@@ -1,0 +1,103 @@
+# Decisions and Open Questions
+
+Snapshot date: 2026-09-22
+
+## Durable product decisions in both documents
+
+These principles are repeated consistently enough to treat them as current direction unless the team explicitly changes them:
+
+- VIVA is a web application for the complete recorded oral-exam workflow.
+- AI assists a human grader; it does not finalize grades.
+- Suggestions must point to existing, timestamped transcript evidence.
+- The backend validates that cited segments exist and belong to the correct submission.
+- Graders can accept, override, or annotate each suggested score.
+- Voice controls have keyboard equivalents.
+- Structured data belongs in PostgreSQL and large recordings belong in object storage.
+- Upload, transcription, and grading are separate steps; transcription is asynchronous.
+- Approved grades are exported to Canvas through a manually uploaded CSV in the MVP.
+- Development data should use mock recordings and synthetic students rather than real protected student records.
+
+## Provisional technical choices
+
+The documents propose the following, but no implementation or architecture decision record exists yet:
+
+- React/TypeScript/Vite/Tailwind frontend on Cloudflare Pages.
+- Python backend on Cloudflare Workers.
+- Supabase PostgreSQL and Supabase Auth.
+- Cloudflare R2 and Queues.
+- AssemblyAI for timestamped transcription and speaker diarization.
+- VT ARC LLM API for grading suggestions.
+- Web Speech API for grader voice commands.
+- GitHub Actions, Wrangler, Docker, pytest, Vitest, and Playwright for delivery and verification.
+
+## Blocking decisions before scaffolding
+
+### 1. Backend framework
+
+**Conflict:** The proposal and Sections 2–3 of the design document specify FastAPI. Section 4.1 and the architecture figure specify Flask.
+
+**Decision needed:** Select one framework and update the design, dependency plan, deployment proof of concept, and API conventions to match.
+
+### 2. MVP AI boundary
+
+**Conflict:** AI-proposed scores are described throughout the core grading flow and MVP, while “auto grading using AI” is also listed as a stretch goal.
+
+**Decision needed:** Define whether MVP includes evidence retrieval only, criterion-level score suggestions, or another clearly bounded behavior. Human approval should remain mandatory under the current principles.
+
+### 3. Roles and authorization
+
+**Conflict:** The text defines instructor, TA, and student. The architecture figure adds an admin view, and the chair persona implies cross-section reporting.
+
+**Decision needed:** Define the MVP role matrix, course/section boundaries, grader assignment rules, and who can approve, export, or view aggregate data.
+
+### 4. Submission upload contract
+
+**Conflict:** The proposal says `/UploadVideo`; a sequence diagram says `/UploadMedia`. The design does not say how the backend safely confirms a direct R2 upload.
+
+**Decision needed:** Specify create-upload, finalize-upload, object validation, idempotency, size/type limits, expiry, abort/retry, and cleanup behavior.
+
+## External confirmations needed
+
+- Exact VT ARC model, credentials, structured-output support, quotas, retention, and availability.
+- Whether transcripts or recordings sent to each vendor satisfy university privacy requirements.
+- AssemblyAI URL-access pattern, file limits, diarization quality expectations, webhook versus polling flow, and retention/deletion settings.
+- Cloudflare Python Workers support for the chosen backend dependencies and Supabase client approach.
+- Canvas CSV column contract and a representative import fixture.
+- Service budgets, quotas, rate limits, and expected class/concurrency scale.
+
+## Product and data questions
+
+- Is an exam one recording per question or one recording for the entire exam?
+- Are written reports optional per exam, per question, or always optional?
+- Can a student pause, resume, or replace a submission after upload?
+- What states make up the submission/transcription/grading lifecycle?
+- What score types and rubric scales are supported?
+- Does the instructor alone finalize grades, or can a TA do so?
+- How are grader disagreements calculated and resolved?
+- Which feedback is visible to students, and when is it released?
+- What is the retention/deletion policy for videos, reports, transcripts, prompts, model responses, and audit logs?
+- How are consent, accessibility, accommodations, and failed recordings handled?
+
+## Engineering questions
+
+- Monorepo layout and package/dependency management.
+- Local emulation strategy for Workers, Queues, R2, and Supabase.
+- Database schema, row-level security, migrations, seed data, and transaction boundaries.
+- API naming/versioning, error envelope, pagination, and OpenAPI ownership.
+- Queue idempotency, retry limits, dead-letter handling, and reconciliation jobs.
+- LLM response schema, prompt versioning, validation, timeout/fallback behavior, and auditability.
+- Observability, secret management, environment separation, backups, and disaster recovery.
+- Browser support matrix for recording, playback, mobile feedback, and speech recognition.
+- Quantitative acceptance criteria for speed, transcription accuracy, evidence validity, accessibility, and grading consistency.
+
+## Decision log template
+
+When a question is resolved, add an entry here:
+
+```text
+YYYY-MM-DD — Decision title
+Decision: What was chosen.
+Reason: Why it was chosen.
+Consequences: What must change or be accepted.
+Supersedes: Earlier document/decision, if any.
+```
