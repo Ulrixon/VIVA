@@ -76,7 +76,7 @@ The command checks for each existing matching alert before creating one; it will
 | $5 | `d77ca9455520464caec1cda845902cbd` |
 | $10 | `31c49b6615254b4f97318611157a1591` |
 
-Cloudflare checks account-wide **usage-based** spend and sends one email per threshold after it is crossed in a billing cycle, then resets for the next cycle. The cycle may not start on the first day of a calendar month. Alerts are informational, evaluated daily, can be delayed, do **not** pause services or cap charges, and exclude recurring subscription fees. See [Cloudflare budget alerts](https://developers.cloudflare.com/billing/manage/budget-alerts/) and the [billing alert rollout notes](https://developers.cloudflare.com/changelog/post/2026-04-13-billable-usage-dashboard-and-budget-alerts/).
+Cloudflare checks account-wide **usage-based** spend and sends a notification after a threshold is crossed in a billing cycle, then resets the alert for the next cycle. Simultaneous thresholds can be deduplicated into fewer emails. The cycle may not start on the first day of a calendar month. Alerts are informational, evaluated daily, can be delayed, do **not** pause services or cap charges, and exclude recurring subscription fees. See [Cloudflare budget alerts](https://developers.cloudflare.com/billing/manage/budget-alerts/) and the [billing alert rollout notes](https://developers.cloudflare.com/changelog/post/2026-04-13-billable-usage-dashboard-and-budget-alerts/).
 
 ## What this does not deploy
 
