@@ -18,6 +18,16 @@ variable "supabase_organization_id" {
   }
 }
 
+variable "supabase_project_ref" {
+  description = "Reference of the existing Supabase VIVA project to import, not a new project name."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-z0-9]{20}$", var.supabase_project_ref))
+    error_message = "supabase_project_ref must be the 20-character project reference."
+  }
+}
+
 variable "project_prefix" {
   description = "Prefix for development resource names. Changing it may replace resources."
   type        = string
@@ -27,12 +37,6 @@ variable "project_prefix" {
     condition     = can(regex("^[a-z][a-z0-9-]{2,35}$", var.project_prefix))
     error_message = "project_prefix must be 3-36 lowercase letters, digits, or hyphens, starting with a letter."
   }
-}
-
-variable "supabase_region" {
-  description = "AWS region for the Supabase project. A project cannot be moved between regions in place."
-  type        = string
-  default     = "us-east-2"
 }
 
 variable "enable_transcription_consumer" {

@@ -73,18 +73,22 @@ resource "cloudflare_queue_consumer" "transcription" {
   }
 }
 
-resource "random_password" "supabase_database" {
-  length  = 32
-  special = false
+# The project already exists. Import keeps Terraform from creating a duplicate.
+# Supabase does not return its current database password via the API. This
+# placeholder is not the real password and is ignored for future changes.
+import {
+  to = supabase_project.viva
+  id = var.supabase_project_ref
 }
 
-resource "supabase_project" "development" {
+resource "supabase_project" "viva" {
   organization_id   = var.supabase_organization_id
-  name              = "VIVA Dev"
-  database_password = random_password.supabase_database.result
-  region            = var.supabase_region
+  name              = "VIVA"
+  database_password = "unused-import-placeholder"
+  region            = "us-east-2"
 
   lifecycle {
     prevent_destroy = true
+    ignore_changes  = [database_password, instance_size]
   }
 }

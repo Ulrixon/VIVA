@@ -4,7 +4,7 @@ Status date: 2026-09-25
 
 ## Overall status
 
-**Phase: documented concept; Terraform scaffold prepared but not applied; application implementation not started.**
+**Phase: documented concept; existing Supabase project imported, Cloudflare infrastructure pending; application implementation not started.**
 
 The proposal and design are substantial, but the repository does not yet contain an executable application. All feature statuses below are based on the files present, not on statements written in future tense in the PDFs.
 
@@ -22,15 +22,15 @@ The proposal and design are substantial, but the repository does not yet contain
 | Frontend application | Not present | No frontend source or package manifest |
 | Backend API | Not present | No Python application or dependency manifest |
 | Database schema/migrations | Not present | No SQL or migration files |
-| R2/Pages/Queue/Workers configuration | Prepared, not applied | `infra/terraform/` defines resource records; no deployed application code or confirmed live resource |
-| Supabase project provisioning | Prepared, not applied | `infra/terraform/` defines a development project in `us-east-2`; credentials currently block apply |
+| R2/Pages/Queue/Workers configuration | Prepared, not created | `infra/terraform/` defines seven Cloudflare resources; all create attempts returned HTTP 403 because the token lacks write permissions |
+| Supabase project management | Imported | Existing healthy `VIVA` project in `us-east-2` is in Terraform state as `supabase_project.viva`; no new project was created |
 | Authentication integration | Not present | No implementation or Supabase configuration |
 | Transcription integration | Not present | No worker or AssemblyAI client |
 | AI grading integration/citation checker | Not present | No implementation, prompt, schema, or tests |
 | Canvas export | Not present | No export module or example fixture |
 | Automated tests | Not present | No test suites or test configuration |
 | CI/CD | Not present | No GitHub Actions workflows |
-| Deployment | Not evidenced | A read-only Terraform plan succeeded; no apply or application deployment is recorded |
+| Deployment | Not evidenced | Terraform apply imported Supabase but created no Cloudflare resources or application deployment |
 | Memory bank | Created | `memory-bank/` |
 
 ## Feature status
@@ -68,8 +68,9 @@ The proposal and design are substantial, but the repository does not yet contain
 
 - The previous documentation/memory-bank work was pushed in commit `9347cc2`.
 - The user selected GitHub Actions Direct Upload for Pages and supplied exact Cloudflare account and Supabase organization identifiers.
-- The current `.env` is ignored by Git. After the latest token update, Cloudflare account/Pages/Workers/Queues reads returned HTTP 200 with no `viva-dev` collisions. R2 returned HTTP 403 / `10042 NotEntitled` and requires dashboard activation. Supabase organization lookup returned HTTP 401 because the new value is not a Management API PAT; a `sbp_` token is required before apply.
-- Terraform 1.16.4 `validate` succeeded, and a read-only plan with the supplied IDs showed 9 creates, 0 changes, and 0 destroys. Terraform files are new local work until committed. No `terraform apply` has been run and no live resource is claimed.
+- The current `.env` is ignored by Git. Supabase PAT and Cloudflare R2 access work. The Cloudflare token has only Read permissions for Pages, Workers Scripts, Queues, R2, and Notifications; create requests returned HTTP 403.
+- Terraform 1.16.4 `validate` succeeded. A saved plan showed 1 import, 7 creates, 0 changes, and 0 destroys. Apply imported the existing Supabase project, but no Cloudflare resource was created. Terraform state lists only `supabase_project.viva`; live Cloudflare lists show no `viva-dev` names. A fresh plan is required after replacing the token.
+- The user requested a $1 Cloudflare account-wide budget alert. Cloudflare's eligible alert types include `billing_budget_alert`, but the current Terraform provider does not model its dollar threshold; API-vs-Terraform-only choice and email recipient are pending.
 
 ## How to update this file
 

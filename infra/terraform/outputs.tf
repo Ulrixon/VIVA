@@ -31,11 +31,5 @@ output "reports_bucket_name" {
 }
 
 output "supabase_project_ref" {
-  value = supabase_project.development.id
-}
-
-output "supabase_database_password" {
-  description = "Store securely outside Terraform state before rotating or migrating state."
-  value       = random_password.supabase_database.result
-  sensitive   = true
+  value = supabase_project.viva.id
 }

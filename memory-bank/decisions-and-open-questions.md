@@ -38,6 +38,12 @@ Reason: The user selected GitHub Actions as the build/deploy owner.
 Consequences: The Pages project has no Cloudflare Git source; switching that same project to Git integration later is not supported. Application code and GitHub Actions workflows still need implementation.
 Supersedes: The previously unspecified Pages deployment mode.
 
+2026-09-25 — Existing Supabase project
+Decision: Import the existing healthy `VIVA` project in organization `yrfrghuietftrkeiodvj`, region `us-east-2`, into Terraform rather than create a second `VIVA Dev` project.
+Reason: The existing project matches the requested region and avoids duplicate resources and possible extra billing.
+Consequences: Terraform ignores changes to the existing database password and instance size; future plans must show no unintended changes to the project. Local Terraform state must be protected and migrated to a shared backend before team use.
+Supersedes: The initial scaffold that would have created `VIVA Dev`.
+
 ## Blocking decisions before scaffolding
 
 ### 1. Backend framework
