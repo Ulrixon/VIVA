@@ -4,7 +4,7 @@
 
 VIVA is a proposed web platform for creating, taking, and grading recorded oral examinations. It is designed to reduce the time instructors spend replaying recordings while keeping every rubric decision traceable to evidence from the student's response.
 
-> **Current status:** Proposal and design phase. The product requirements, architecture, workflows, sequence diagrams, and interface mockups are documented, but the application has not yet been implemented. See the [current progress snapshot](memory-bank/progress.md).
+> **Current status:** Proposal and design phase, with a Terraform development-infrastructure configuration prepared but not yet applied. The application has not been implemented or deployed. See the [current progress snapshot](memory-bank/progress.md).
 
 ## Why VIVA?
 
@@ -55,7 +55,7 @@ VIVA brings that work into one evidence-centered workflow:
 | AI assistance | VT ARC LLM API | Evidence retrieval, score suggestions, and rationales |
 | Delivery | Cloudflare Pages, Wrangler, GitHub Actions | Hosting, testing, and deployment |
 
-The technical choices are still provisional. In particular, most project documentation specifies FastAPI, while one architecture section specifies Flask. That decision and other unresolved questions are tracked in [decisions and open questions](memory-bank/decisions-and-open-questions.md).
+Most technical choices are still provisional. Pages Direct Upload via future GitHub Actions is now selected; the backend framework remains unresolved because most project documentation specifies FastAPI, while one architecture section specifies Flask. These and other decisions are tracked in [decisions and open questions](memory-bank/decisions-and-open-questions.md).
 
 ## Repository structure
 
@@ -64,6 +64,8 @@ VIVA/
 ├── docs/
 │   ├── Capstone Project Proposal.pdf
 │   └── VIVA_Design_doc.pdf
+├── infra/
+│   └── terraform/         # development infrastructure; not yet applied
 ├── memory-bank/
 │   ├── README.md
 │   ├── active-context.md
@@ -84,10 +86,11 @@ VIVA/
 - [Active Context](memory-bank/active-context.md) — current focus, risks, and recommended next actions
 - [Progress](memory-bank/progress.md) — evidence-based implementation status
 - [Architecture](memory-bank/architecture.md) — intended components, data, APIs, and constraints
+- [Terraform infrastructure](infra/terraform/README.md) — Cloudflare and Supabase resources, prerequisites, security notes, and pre-CI task tracker
 
 ## Getting started
 
-There is currently no executable application or development environment to install. Before implementation begins, contributors should review the [memory bank](memory-bank/README.md), resolve the blocking architecture decisions, and define the initial API and data contracts. Build and test instructions should be added here as soon as the first runnable project scaffold is committed.
+There is currently no executable application. The [Terraform configuration](infra/terraform/README.md) can prepare development services once the account tokens are valid and the plan has been reviewed; it does not deploy an API or frontend. Before application implementation begins, contributors should review the [memory bank](memory-bank/README.md), resolve the blocking architecture decisions, and define the initial API and data contracts. Build and test instructions should be added here as soon as the first runnable application scaffold is committed.
 
 ## Team
 

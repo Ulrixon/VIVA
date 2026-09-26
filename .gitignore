@@ -241,6 +241,25 @@ junit.xml
 .wrangler/
 .mf/
 
+# Terraform state, plans, local inputs, and provider downloads
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+!*.tfvars.json.example
+*.tfbackend
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraform.tfstate.lock.info
+# Keep .terraform.lock.hcl tracked to pin provider checksums.
+
 # Supabase CLI local state; keep config.toml, migrations, and seed files
 supabase/.temp/
 supabase/.branches/

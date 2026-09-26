@@ -30,6 +30,14 @@ The documents propose the following, but no implementation or architecture decis
 - Web Speech API for grader voice commands.
 - GitHub Actions, Wrangler, Docker, pytest, Vitest, and Playwright for delivery and verification.
 
+## Confirmed infrastructure decision
+
+2026-09-25 — Pages deployment mode
+Decision: Use a Cloudflare Pages Direct Upload project, with future frontend deployments uploaded by GitHub Actions.
+Reason: The user selected GitHub Actions as the build/deploy owner.
+Consequences: The Pages project has no Cloudflare Git source; switching that same project to Git integration later is not supported. Application code and GitHub Actions workflows still need implementation.
+Supersedes: The previously unspecified Pages deployment mode.
+
 ## Blocking decisions before scaffolding
 
 ### 1. Backend framework

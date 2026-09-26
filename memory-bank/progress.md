@@ -1,10 +1,10 @@
 # Progress
 
-Status date: 2026-09-22
+Status date: 2026-09-25
 
 ## Overall status
 
-**Phase: documented concept; implementation not started.**
+**Phase: documented concept; Terraform scaffold prepared but not applied; application implementation not started.**
 
 The proposal and design are substantial, but the repository does not yet contain an executable application. All feature statuses below are based on the files present, not on statements written in future tense in the PDFs.
 
@@ -22,14 +22,15 @@ The proposal and design are substantial, but the repository does not yet contain
 | Frontend application | Not present | No frontend source or package manifest |
 | Backend API | Not present | No Python application or dependency manifest |
 | Database schema/migrations | Not present | No SQL or migration files |
-| R2/Queue/Workers configuration | Not present | No Wrangler or infrastructure configuration |
+| R2/Pages/Queue/Workers configuration | Prepared, not applied | `infra/terraform/` defines resource records; no deployed application code or confirmed live resource |
+| Supabase project provisioning | Prepared, not applied | `infra/terraform/` defines a development project in `us-east-2`; credentials currently block apply |
 | Authentication integration | Not present | No implementation or Supabase configuration |
 | Transcription integration | Not present | No worker or AssemblyAI client |
 | AI grading integration/citation checker | Not present | No implementation, prompt, schema, or tests |
 | Canvas export | Not present | No export module or example fixture |
 | Automated tests | Not present | No test suites or test configuration |
 | CI/CD | Not present | No GitHub Actions workflows |
-| Deployment | Not evidenced | No deployment configuration or environment documentation |
+| Deployment | Not evidenced | A read-only Terraform plan succeeded; no apply or application deployment is recorded |
 | Memory bank | Created | `memory-bank/` |
 
 ## Feature status
@@ -63,11 +64,12 @@ The proposal and design are substantial, but the repository does not yet contain
 - The line between MVP AI suggestions and stretch-goal auto grading is ambiguous.
 - No acceptance metrics, data-retention policy, API schemas, database constraints, or failure-state UX are specified.
 
-## Repository history at snapshot
+## Infrastructure setup status at snapshot
 
-- `bd66e0d Initial commit` is the only commit visible on `main` and `origin/main`.
-- Before this memory-bank addition, `git status --short` reported `?? docs/` and no other changes.
-- Newly created memory-bank files remain uncommitted until a contributor explicitly commits them.
+- The previous documentation/memory-bank work was pushed in commit `9347cc2`.
+- The user selected GitHub Actions Direct Upload for Pages and supplied exact Cloudflare account and Supabase organization identifiers.
+- The current `.env` is ignored by Git. After the latest token update, Cloudflare account/Pages/Workers/Queues reads returned HTTP 200 with no `viva-dev` collisions. R2 returned HTTP 403 / `10042 NotEntitled` and requires dashboard activation. Supabase organization lookup returned HTTP 401 because the new value is not a Management API PAT; a `sbp_` token is required before apply.
+- Terraform 1.16.4 `validate` succeeded, and a read-only plan with the supplied IDs showed 9 creates, 0 changes, and 0 destroys. Terraform files are new local work until committed. No `terraform apply` has been run and no live resource is claimed.
 
 ## How to update this file
 

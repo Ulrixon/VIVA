@@ -1,25 +1,27 @@
 # Active Context
 
-Snapshot date: 2026-09-22
+Snapshot date: 2026-09-25
 
 ## Current phase
 
-VIVA is in the **proposal and design phase**. The product concept, target architecture, primary workflows, sequence diagrams, and four principal UI mockups exist. Application implementation has not started in this repository.
+VIVA is in the **proposal and design phase with an unapplied infrastructure scaffold**. The product concept, target architecture, primary workflows, sequence diagrams, and four principal UI mockups exist. Application implementation has not started in this repository.
 
 ## Verified repository state
 
-- The tracked repository has one commit: `bd66e0d Initial commit` on `main`.
-- The root README now provides the project overview, planned workflow and MVP, proposed architecture, documentation links, and current design-only status.
+- The documentation and memory bank were pushed to `main` in commit `9347cc2`; check Git history for newer work.
+- The root README now provides the project overview, planned workflow and MVP, proposed architecture, documentation links, and current design-plus-unapplied-infrastructure status.
 - The repository-level `.gitignore` covers the planned Python, React/TypeScript, Vite, Cloudflare/Wrangler, Supabase, Docker, Vitest, and Playwright workflows while keeping lockfiles, migrations, configuration, and example environment files trackable.
-- No frontend, backend, database schema, dependency manifest, infrastructure configuration, automated test, or CI/CD workflow is present.
-- The two source PDFs are present under `docs/`; at the time of this review, Git reported the entire `docs/` directory as untracked.
-- This memory bank was created from a full review of the README, both PDFs, the PDF diagrams/mockups, repository structure, and Git history.
+- `infra/terraform/` now defines development R2, Pages, Worker, Queue, and Supabase resources. Terraform 1.16.4 `validate` succeeded and the read-only plan showed 9 creates, 0 changes, and 0 destroys. Terraform has not been applied; no live infrastructure is confirmed.
+- No frontend, backend, database schema, application dependency manifest, automated test, or CI/CD workflow is present.
+- The two source PDFs are tracked under `docs/`.
 
 Run `git status --short` before relying on the working-tree details above; they are a dated snapshot.
 
 ## Current focus
 
-Preserve the product and architecture context, distinguish planned features from completed work, and resolve foundational contradictions before code scaffolding.
+Validate and apply development infrastructure after working tokens are available, while keeping the difference between resource records and deployed application code explicit.
+
+The user chose GitHub Actions **Direct Upload** for Cloudflare Pages. Cloudflare account ID is `9e218d6992d11d516d1047fae094426d`; Supabase organization slug is `yrfrghuietftrkeiodvj`; Supabase region is `us-east-2`. On 2026-09-25, after token updates, the Cloudflare account and Pages/Workers/Queues list endpoints returned HTTP 200 with no `viva-dev` collisions, while R2 returned HTTP 403 / code `10042 NotEntitled`; the user needs to enable R2 in the dashboard. The updated Supabase value is not a Management API PAT and organization lookup returned HTTP 401; a `sbp_` PAT was requested. Never copy token values into this memory bank.
 
 ## Recommended next actions
 

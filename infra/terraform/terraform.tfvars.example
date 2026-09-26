@@ -1,0 +1,9 @@
+cloudflare_account_id    = "9e218d6992d11d516d1047fae094426d"
+supabase_organization_id = "yrfrghuietftrkeiodvj"
+
+# Development defaults. Set these explicitly only if you need different names/region.
+# project_prefix  = "viva-dev"
+# supabase_region = "us-east-2"
+
+# Enable only after deploying a working transcription queue handler.
+# enable_transcription_consumer = true
