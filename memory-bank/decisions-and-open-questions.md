@@ -44,6 +44,11 @@ Reason: The existing project matches the requested region and avoids duplicate r
 Consequences: Terraform ignores changes to the existing database password and instance size; future plans must show no unintended changes to the project. Local Terraform state must be protected and migrated to a shared backend before team use.
 Supersedes: The initial scaffold that would have created `VIVA Dev`.
 
+2026-09-25 — Cloudflare budget alert
+Decision: Create a $1 USD account-wide Cloudflare budget alert for `cchengshun@vt.edu` through the Cloudflare API, outside Terraform.
+Reason: The current Cloudflare Terraform provider lacks the `billing_budget_alert` type and `total_spend_dollars` filter even though the account's live API offers them.
+Consequences: The alert is informational only and resets each billing cycle; it does not cap usage or charges. `infra/terraform/create-budget-alert.mjs` is the idempotent creation command. A token with Notifications Write is required.
+
 ## Blocking decisions before scaffolding
 
 ### 1. Backend framework

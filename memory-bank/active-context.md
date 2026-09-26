@@ -4,14 +4,15 @@ Snapshot date: 2026-09-25
 
 ## Current phase
 
-VIVA is in the **proposal and design phase with a partially applied infrastructure scaffold**. The existing Supabase project has been imported into Terraform state. Cloudflare resources have not been created. Application implementation has not started in this repository.
+VIVA is in the **proposal and design phase with development infrastructure provisioned**. The existing Supabase project is imported into Terraform state; Cloudflare Pages, Worker records, Queues, and private R2 buckets exist. Application implementation has not started in this repository.
 
 ## Verified repository state
 
-- The documentation and memory bank were pushed to `main` in commit `9347cc2`; check Git history for newer work.
+- Earlier documentation and Terraform import work were pushed to `main`; current cloud-infrastructure work is on `feat/cloud-infra`.
 - The root README now provides the project overview, planned workflow and MVP, proposed architecture, documentation links, and current infrastructure status.
 - The repository-level `.gitignore` covers the planned Python, React/TypeScript, Vite, Cloudflare/Wrangler, Supabase, Docker, Vitest, and Playwright workflows while keeping lockfiles, migrations, configuration, and example environment files trackable.
-- `infra/terraform/` defines development R2, Pages, Worker, and Queue resources and imports the existing Supabase project. Terraform 1.16.4 `validate` succeeded. The reviewed plan showed 1 import, 7 creates, 0 changes, and 0 destroys. Apply imported Supabase but every Cloudflare create returned HTTP 403. State contains only `supabase_project.viva`; live Cloudflare lists confirm no `viva-dev` resources.
+- `infra/terraform/` manages two R2 buckets, one Pages Direct Upload project, two Worker records, two Queues, and the existing Supabase project. Terraform 1.16.4 applied seven Cloudflare creates and a subsequent refreshed plan reported no changes. Both R2 buckets were checked: managed `r2.dev` access is disabled and no custom domains exist.
+- A $1 Cloudflare budget alert to `cchengshun@vt.edu` was created via the API and read back successfully; its policy ID is `d4855e8665ed4af6a1765d1b5190aea6`. This alert is outside Terraform because the provider lacks its dollar filter.
 - No frontend, backend, database schema, application dependency manifest, automated test, or CI/CD workflow is present.
 - The two source PDFs are tracked under `docs/`.
 
@@ -19,22 +20,23 @@ Run `git status --short` before relying on the working-tree details above; they 
 
 ## Current focus
 
-Replace the read-only Cloudflare account token with one that has scoped write permissions, then re-plan and apply the Cloudflare resources. Keep the difference between resource records and deployed application code explicit.
+Protect and migrate the local Terraform state to an encrypted shared backend before team or CI use. Next, implement the frontend and backend code, deploy it with GitHub Actions/Wrangler, and attach the Queue consumer only after its handler is tested. Keep the difference between provisioned resource records and deployed application code explicit.
 
-The user chose GitHub Actions **Direct Upload** for Cloudflare Pages. Cloudflare account ID is `9e218d6992d11d516d1047fae094426d`; Supabase organization slug is `yrfrghuietftrkeiodvj`; existing project ref is `mrfgptvywxcdxqyczxwh`; region is `us-east-2`. Supabase PAT and R2 access now work. The current Cloudflare token is active but has only Read permissions for Pages, Workers Scripts, Queues, R2, and Notifications; all create attempts returned HTTP 403. A replacement token with write permissions was requested. The user also requested a $1 account-wide billing alert; alert implementation choice and recipient are pending. Never copy token values into this memory bank.
+The user chose GitHub Actions **Direct Upload** for Cloudflare Pages. Cloudflare account ID is `9e218d6992d11d516d1047fae094426d`; Supabase organization slug is `yrfrghuietftrkeiodvj`; existing project ref is `mrfgptvywxcdxqyczxwh`; region is `us-east-2`. The Pages project URL is `https://viva-dev.pages.dev`, but no frontend deployment exists. The Worker records have no deployed code or routes, and the transcription Queue has no consumer. Never copy token values into this memory bank.
 
 ## Recommended next actions
 
 These are recommendations inferred from the current state, not an approved schedule:
 
-1. Resolve the backend framework conflict: FastAPI versus Flask.
-2. Confirm the MVP boundary for AI suggestions versus “auto grading.”
-3. Confirm the ARC API model/access details and the privacy path for recordings and transcripts.
-4. Define application roles and permissions, including whether admin and department-chair views exist in the MVP.
-5. Turn the conceptual data model into a schema with ownership rules and migrations.
-6. Define a versioned API contract and normalize the upload/submission endpoint flow.
-7. Choose a repository layout and scaffold the frontend, backend/worker, local database, tests, and CI.
-8. Establish acceptance criteria and measurable targets for the core end-to-end slice.
+1. Migrate local Terraform state to an encrypted, access-controlled shared backend before others run Terraform.
+2. Resolve the backend framework conflict: FastAPI versus Flask.
+3. Confirm the MVP boundary for AI suggestions versus “auto grading.”
+4. Confirm the ARC API model/access details and the privacy path for recordings and transcripts.
+5. Define application roles and permissions, including whether admin and department-chair views exist in the MVP.
+6. Turn the conceptual data model into a schema with ownership rules and migrations.
+7. Define a versioned API contract and normalize the upload/submission endpoint flow.
+8. Scaffold the frontend, backend/worker, local database, tests, and CI; deploy code to the provisioned resources.
+9. Establish acceptance criteria and measurable targets for the core end-to-end slice.
 
 ## Suggested first vertical slice
 

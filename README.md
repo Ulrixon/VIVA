@@ -4,7 +4,7 @@
 
 VIVA is a proposed web platform for creating, taking, and grading recorded oral examinations. It is designed to reduce the time instructors spend replaying recordings while keeping every rubric decision traceable to evidence from the student's response.
 
-> **Current status:** Proposal and design phase. Terraform has imported the existing Supabase `VIVA` project; Cloudflare resources are defined but not yet created because the current token is read-only. The application has not been implemented or deployed. See the [current progress snapshot](memory-bank/progress.md).
+> **Current status:** Proposal and design phase. Terraform has imported the existing Supabase `VIVA` project and provisioned development Cloudflare Pages, Workers, Queues, and private R2 buckets. A $1 Cloudflare budget alert is active. The application has not been implemented or deployed. See the [current progress snapshot](memory-bank/progress.md).
 
 ## Why VIVA?
 
@@ -65,7 +65,7 @@ VIVA/
 │   ├── Capstone Project Proposal.pdf
 │   └── VIVA_Design_doc.pdf
 ├── infra/
-│   └── terraform/         # development infrastructure; not yet applied
+│   └── terraform/         # provisioned development infrastructure
 ├── memory-bank/
 │   ├── README.md
 │   ├── active-context.md
@@ -90,7 +90,7 @@ VIVA/
 
 ## Getting started
 
-There is currently no executable application. The [Terraform configuration](infra/terraform/README.md) can prepare development services once the account tokens are valid and the plan has been reviewed; it does not deploy an API or frontend. Before application implementation begins, contributors should review the [memory bank](memory-bank/README.md), resolve the blocking architecture decisions, and define the initial API and data contracts. Build and test instructions should be added here as soon as the first runnable application scaffold is committed.
+There is currently no executable application. The [Terraform configuration](infra/terraform/README.md) manages provisioned development services but does not deploy an API or frontend. Its state is local and Git-ignored; do not run Terraform from a fresh clone until a shared state backend is configured or all resources are imported. Before application implementation begins, contributors should review the [memory bank](memory-bank/README.md), resolve the blocking architecture decisions, and define the initial API and data contracts. Build and test instructions should be added here as soon as the first runnable application scaffold is committed.
 
 ## Team
 
