@@ -1,6 +1,6 @@
 # Progress
 
-Status date: 2026-09-25
+Memory status updated: 2026-09-26. Live infrastructure evidence dates to 2026-09-25.
 
 ## Overall status
 
@@ -33,7 +33,7 @@ The proposal and design are substantial, but the repository does not yet contain
 | Automated tests | Not present | No test suites or test configuration |
 | CI/CD | Not present | No GitHub Actions workflows |
 | Application deployment | Not present | Pages and Worker records exist, but no frontend/API/queue-handler code is deployed |
-| Memory bank | Created | `memory-bank/` |
+| AI memory bank | Current for this snapshot | `memory-bank/` preserves AI-session context only; `AGENTS.md` directs future AI sessions to read and maintain it; infrastructure facts were synced after the cost audit and alert changes |
 
 ## Feature status
 
@@ -68,7 +68,7 @@ The proposal and design are substantial, but the repository does not yet contain
 
 ## Infrastructure setup status at snapshot
 
-- Earlier documentation and Terraform import work were pushed to `main`; current cloud-infrastructure changes are on `feat/cloud-infra`.
+- Earlier documentation and Terraform import work were pushed to `main`; current cloud-infrastructure changes, including the minimum-cost audit and tiered alerts, were pushed to `origin/feat/cloud-infra`.
 - The user selected GitHub Actions Direct Upload for Pages and supplied exact Cloudflare account and Supabase organization identifiers.
 - The current `.env`, Terraform state, and saved plans are ignored by Git. A new active Cloudflare token with Pages, Workers Scripts, Queues, R2, and Notifications Write permissions was verified without exposing its value.
 - Terraform 1.16.4 created seven Cloudflare resources; the existing Supabase project was imported. A refreshed `plan -detailed-exitcode` returned 0 with no changes. API checks confirmed both R2 buckets have `r2.dev` disabled and no custom domains.
@@ -77,6 +77,6 @@ The proposal and design are substantial, but the repository does not yet contain
 - The disabled-by-default Queue consumer now has a future maximum concurrency of one when enabled. This controls simultaneous processing, not total Queue or external API usage; excessive backlog can expire after 24 hours.
 - Terraform state is local to this checkout. A shared encrypted backend is still required before team or CI runs Terraform; a fresh clone without this state must not apply against existing resources.
 
-## How to update this file
+## AI memory update rule
 
-Move an item to **Implemented** only when corresponding source/configuration exists. Mark it **Verified** only after an appropriate test, local run, or deployed check succeeds, and record that evidence in the table or session notes.
+This file is for future AI-session continuity, not human-facing project reporting. Move an item to **Implemented** only when corresponding source/configuration exists. Mark it **Verified** only after an appropriate test, local run, or deployed check succeeds; record the evidence and date. Recheck Git and live services before relying on an older snapshot.

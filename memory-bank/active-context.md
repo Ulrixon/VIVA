@@ -1,6 +1,6 @@
 # Active Context
 
-Snapshot date: 2026-09-25
+Memory snapshot updated: 2026-09-26. Live infrastructure last checked: 2026-09-25.
 
 ## Current phase
 
@@ -8,7 +8,8 @@ VIVA is in the **proposal and design phase with development infrastructure provi
 
 ## Verified repository state
 
-- Earlier documentation and Terraform import work were pushed to `main`; current cloud-infrastructure work is on `feat/cloud-infra`.
+- Earlier documentation and Terraform import work were pushed to `main`; current cloud-infrastructure work is on `feat/cloud-infra` and has been pushed to `origin/feat/cloud-infra`.
+- This `memory-bank/` folder is reserved for AI-session context preservation, not human-facing project documentation. `AGENTS.md` tells future AI sessions to read and maintain it. The root README and `infra/terraform/README.md` carry the human-facing overview and infrastructure guidance.
 - The root README now provides the project overview, planned workflow and MVP, proposed architecture, documentation links, and current infrastructure status.
 - The repository-level `.gitignore` covers the planned Python, React/TypeScript, Vite, Cloudflare/Wrangler, Supabase, Docker, Vitest, and Playwright workflows while keeping lockfiles, migrations, configuration, and example environment files trackable.
 - `infra/terraform/` manages two R2 buckets, one Pages Direct Upload project, two Worker records, two Queues, and the existing Supabase project. Terraform 1.16.4 applied seven Cloudflare creates and a subsequent refreshed plan reported no changes. Both R2 buckets were checked: managed `r2.dev` access is disabled and no custom domains exist.
@@ -60,4 +61,4 @@ This exercises roles, core relational data, validation, and frontend/backend int
 
 ## Handoff note
 
-Before beginning implementation, read `decisions-and-open-questions.md`. After any meaningful change, update this file with the current focus and update `progress.md` with evidence of what was completed.
+For the next AI session: read `decisions-and-open-questions.md` before implementation, verify this dated snapshot against current files and services, then update this file and `progress.md` after meaningful changes. Do not treat the memory bank itself as proof of live infrastructure state.

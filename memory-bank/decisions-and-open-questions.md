@@ -1,6 +1,6 @@
 # Decisions and Open Questions
 
-Snapshot date: 2026-09-22
+Memory updated: 2026-09-26. Source documents reviewed: 2026-09-22.
 
 ## Durable product decisions in both documents
 
@@ -30,7 +30,7 @@ The documents propose the following, but no implementation or architecture decis
 - Web Speech API for grader voice commands.
 - GitHub Actions, Wrangler, Docker, pytest, Vitest, and Playwright for delivery and verification.
 
-## Confirmed infrastructure decision
+## Confirmed decisions after the source documents
 
 2026-09-25 — Pages deployment mode
 Decision: Use a Cloudflare Pages Direct Upload project, with future frontend deployments uploaded by GitHub Actions.
@@ -53,6 +53,11 @@ Consequences: The alerts are informational only and reset each billing cycle; th
 Decision: Keep Supabase on its existing Free/Nano tier with no add-ons, Cloudflare Workers without a Paid subscription, R2 on private Standard storage, and the Queue consumer disabled until code is tested. Limit future consumer concurrency to one initially.
 Reason: The live account audit found these are the lowest-scale settings currently in use, with no deployed Pages or Worker application and no Queue producers/consumers. Standard R2 storage qualifies for the free tier; its Infrequent Access class does not.
 Consequences: Future upgrades, uploads, queue producers, and external transcription/AI integrations need a cost review and application-level usage limits. The one-consumer limit is not a spending cap and can cause a backlog to expire after 24 hours.
+
+2026-09-26 — AI-only memory bank
+Decision: Use `memory-bank/` only to preserve context between AI assistant sessions, not as human-facing documentation or authoritative project status. `AGENTS.md` directs future AI sessions to read and update it.
+Reason: The user explicitly designated the memory bank for AI memory preservation only.
+Consequences: Keep setup and project guidance in human-facing READMEs. Verify dated memory against current files and services, and never place secrets or student data in memory files.
 
 ## Blocking decisions before scaffolding
 
