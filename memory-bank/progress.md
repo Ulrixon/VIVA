@@ -24,7 +24,8 @@ The proposal and design are substantial, but the repository does not yet contain
 | Database schema/migrations | Not present | No SQL or migration files |
 | R2/Pages/Queue/Workers configuration | Provisioned, verified | Seven Cloudflare resources created through Terraform; refreshed plan reports no changes; R2 public domains disabled |
 | Supabase project management | Imported | Existing healthy `VIVA` project in `us-east-2` is in Terraform state as `supabase_project.viva`; no new project was created |
-| Cloudflare budget alert | Created, verified | $1 account-wide usage alert to `cchengshun@vt.edu`; policy `d4855e8665ed4af6a1765d1b5190aea6` read back via API |
+| Cloudflare budget alerts | Created, verified | $1, $5, and $10 account-wide usage alerts to `cchengshun@vt.edu`; all three read back via API without duplicates |
+| Minimum-cost tier audit | Verified snapshot | Supabase organization Free, sole VIVA project Nano, no project add-ons; Cloudflare subscription API returned only $0-base R2 and no Workers Paid subscription; Queues have zero producers/consumers; Pages has zero deployments |
 | Authentication integration | Not present | No implementation or Supabase configuration |
 | Transcription integration | Not present | No worker or AssemblyAI client |
 | AI grading integration/citation checker | Not present | No implementation, prompt, schema, or tests |
@@ -71,7 +72,9 @@ The proposal and design are substantial, but the repository does not yet contain
 - The user selected GitHub Actions Direct Upload for Pages and supplied exact Cloudflare account and Supabase organization identifiers.
 - The current `.env`, Terraform state, and saved plans are ignored by Git. A new active Cloudflare token with Pages, Workers Scripts, Queues, R2, and Notifications Write permissions was verified without exposing its value.
 - Terraform 1.16.4 created seven Cloudflare resources; the existing Supabase project was imported. A refreshed `plan -detailed-exitcode` returned 0 with no changes. API checks confirmed both R2 buckets have `r2.dev` disabled and no custom domains.
-- The user approved a $1 Cloudflare account-wide budget alert through the API to `cchengshun@vt.edu`. `infra/terraform/create-budget-alert.mjs` created policy `d4855e8665ed4af6a1765d1b5190aea6`; a second run confirmed it without creating a duplicate. It notifies but does not cap spending.
+- A 2026-09-25 cost audit confirmed Supabase Free/Nano and no add-ons, only a $0-base R2 Cloudflare subscription, no Workers Paid subscription, zero Pages deployments, and zero Queue producers/consumers. Both R2 buckets use the Standard storage class, which qualifies for the R2 free tier. Cloudflare's billable-usage API returned no rows at the time of the audit; this does not guarantee future charges are zero.
+- The user approved a $1 Cloudflare account-wide budget alert through the API to `cchengshun@vt.edu`; $5 and $10 escalation alerts were subsequently added. `infra/terraform/create-budget-alert.mjs` confirmed all three idempotently. Policy IDs: $1 `d4855e8665ed4af6a1765d1b5190aea6`, $5 `d77ca9455520464caec1cda845902cbd`, $10 `31c49b6615254b4f97318611157a1591`. These notify but do not cap spending.
+- The disabled-by-default Queue consumer now has a future maximum concurrency of one when enabled. This controls simultaneous processing, not total Queue or external API usage; excessive backlog can expire after 24 hours.
 - Terraform state is local to this checkout. A shared encrypted backend is still required before team or CI runs Terraform; a fresh clone without this state must not apply against existing resources.
 
 ## How to update this file

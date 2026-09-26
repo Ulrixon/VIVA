@@ -3,8 +3,9 @@ locals {
   transcription_worker_name = "${var.project_prefix}-transcription"
 }
 
-# R2 buckets are private by default. Signed upload URLs and restrictive CORS
-# belong in the later application/deployment slice, once the origin is known.
+# R2 buckets are private by default. Standard is intentional: it is the only
+# storage class with an included free tier and has no minimum storage duration.
+# Signed upload URLs and restrictive CORS belong in the later app/deploy slice.
 resource "cloudflare_r2_bucket" "recordings" {
   account_id    = var.cloudflare_account_id
   name          = "${var.project_prefix}-recordings"
@@ -58,6 +59,8 @@ resource "cloudflare_queue" "transcription_dlq" {
 }
 
 # Do not deliver student-record jobs to an empty/unimplemented Worker.
+# When enabled later, cap consumer concurrency at one until throughput and
+# upstream transcription spend are measured. This does not cap queue writes.
 resource "cloudflare_queue_consumer" "transcription" {
   count             = var.enable_transcription_consumer ? 1 : 0
   account_id        = var.cloudflare_account_id
@@ -68,6 +71,7 @@ resource "cloudflare_queue_consumer" "transcription" {
 
   settings = {
     batch_size       = 10
+    max_concurrency  = 1
     max_retries      = 3
     max_wait_time_ms = 5000
   }

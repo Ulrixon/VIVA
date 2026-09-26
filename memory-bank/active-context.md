@@ -12,7 +12,8 @@ VIVA is in the **proposal and design phase with development infrastructure provi
 - The root README now provides the project overview, planned workflow and MVP, proposed architecture, documentation links, and current infrastructure status.
 - The repository-level `.gitignore` covers the planned Python, React/TypeScript, Vite, Cloudflare/Wrangler, Supabase, Docker, Vitest, and Playwright workflows while keeping lockfiles, migrations, configuration, and example environment files trackable.
 - `infra/terraform/` manages two R2 buckets, one Pages Direct Upload project, two Worker records, two Queues, and the existing Supabase project. Terraform 1.16.4 applied seven Cloudflare creates and a subsequent refreshed plan reported no changes. Both R2 buckets were checked: managed `r2.dev` access is disabled and no custom domains exist.
-- A $1 Cloudflare budget alert to `cchengshun@vt.edu` was created via the API and read back successfully; its policy ID is `d4855e8665ed4af6a1765d1b5190aea6`. This alert is outside Terraform because the provider lacks its dollar filter.
+- Cloudflare budget alerts at $1, $5, and $10 to `cchengshun@vt.edu` were created or confirmed through the API, then all read back without duplicates. They are outside Terraform because the provider lacks the dollar filter; they warn but do not cap charges.
+- A live cost audit found Supabase Free/Nano with no selected add-ons; Cloudflare returned only a $0-base R2 subscription and no Workers Paid subscription. Both Queues have no producers/consumers and 24-hour retention; Pages has no deployments. R2 remains private and Standard-class (eligible for its free tier). The billable-usage API returned no rows at this snapshot, not a guarantee of future $0 cost.
 - No frontend, backend, database schema, application dependency manifest, automated test, or CI/CD workflow is present.
 - The two source PDFs are tracked under `docs/`.
 
@@ -20,7 +21,7 @@ Run `git status --short` before relying on the working-tree details above; they 
 
 ## Current focus
 
-Protect and migrate the local Terraform state to an encrypted shared backend before team or CI use. Next, implement the frontend and backend code, deploy it with GitHub Actions/Wrangler, and attach the Queue consumer only after its handler is tested. Keep the difference between provisioned resource records and deployed application code explicit.
+Protect and migrate the local Terraform state to an encrypted shared backend before team or CI use. Keep the account on its current minimum-cost tiers while implementing the frontend and backend code; review pricing before any upgrade or code deployment. Attach the Queue consumer only after its handler is tested. Its Terraform configuration caps future consumer concurrency at one, but this is not a total-usage cap. Keep the difference between provisioned resource records and deployed application code explicit.
 
 The user chose GitHub Actions **Direct Upload** for Cloudflare Pages. Cloudflare account ID is `9e218d6992d11d516d1047fae094426d`; Supabase organization slug is `yrfrghuietftrkeiodvj`; existing project ref is `mrfgptvywxcdxqyczxwh`; region is `us-east-2`. The Pages project URL is `https://viva-dev.pages.dev`, but no frontend deployment exists. The Worker records have no deployed code or routes, and the transcription Queue has no consumer. Never copy token values into this memory bank.
 
@@ -55,6 +56,7 @@ This exercises roles, core relational data, validation, and frontend/backend int
 - Prompt/model outputs must be treated as untrusted structured input.
 - Browser speech recognition support is uneven.
 - External quotas, pricing, uptime, retry behavior, and observability are not yet specified.
+- Cloudflare's budget alerts are daily, usage-only notifications; R2 overage can still be billed. Supabase Free quotas can restrict service. Before uploads/transcription are enabled, design per-upload limits, rate limits, authentication, and a retention policy.
 
 ## Handoff note
 

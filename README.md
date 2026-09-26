@@ -4,7 +4,7 @@
 
 VIVA is a proposed web platform for creating, taking, and grading recorded oral examinations. It is designed to reduce the time instructors spend replaying recordings while keeping every rubric decision traceable to evidence from the student's response.
 
-> **Current status:** Proposal and design phase. Terraform has imported the existing Supabase `VIVA` project and provisioned development Cloudflare Pages, Workers, Queues, and private R2 buckets. A $1 Cloudflare budget alert is active. The application has not been implemented or deployed. See the [current progress snapshot](memory-bank/progress.md).
+> **Current status:** Proposal and design phase. Terraform has imported the existing Supabase `VIVA` project and provisioned development Cloudflare Pages, Workers, Queues, and private R2 buckets. A cost audit confirmed Supabase Free/Nano, no Workers Paid subscription, and no deployed application or queue consumer. Cloudflare usage-budget alerts at $1, $5, and $10 are active; they warn but do not cap charges. See the [infrastructure cost controls](infra/terraform/README.md#minimum-cost-configuration-and-limits) and [current progress snapshot](memory-bank/progress.md).
 
 ## Why VIVA?
 

@@ -45,9 +45,14 @@ Consequences: Terraform ignores changes to the existing database password and in
 Supersedes: The initial scaffold that would have created `VIVA Dev`.
 
 2026-09-25 — Cloudflare budget alert
-Decision: Create a $1 USD account-wide Cloudflare budget alert for `cchengshun@vt.edu` through the Cloudflare API, outside Terraform.
+Decision: Create $1, $5, and $10 USD account-wide Cloudflare budget alerts for `cchengshun@vt.edu` through the Cloudflare API, outside Terraform. The $1 warning was approved first; $5 and $10 were added as escalation warnings during the minimum-cost audit.
 Reason: The current Cloudflare Terraform provider lacks the `billing_budget_alert` type and `total_spend_dollars` filter even though the account's live API offers them.
-Consequences: The alert is informational only and resets each billing cycle; it does not cap usage or charges. `infra/terraform/create-budget-alert.mjs` is the idempotent creation command. A token with Notifications Write is required.
+Consequences: The alerts are informational only and reset each billing cycle; they do not cap usage or charges. `infra/terraform/create-budget-alert.mjs` is the idempotent creation command. A token with Notifications Write is required.
+
+2026-09-25 — Minimum-cost development posture
+Decision: Keep Supabase on its existing Free/Nano tier with no add-ons, Cloudflare Workers without a Paid subscription, R2 on private Standard storage, and the Queue consumer disabled until code is tested. Limit future consumer concurrency to one initially.
+Reason: The live account audit found these are the lowest-scale settings currently in use, with no deployed Pages or Worker application and no Queue producers/consumers. Standard R2 storage qualifies for the free tier; its Infrequent Access class does not.
+Consequences: Future upgrades, uploads, queue producers, and external transcription/AI integrations need a cost review and application-level usage limits. The one-consumer limit is not a spending cap and can cause a backlog to expire after 24 hours.
 
 ## Blocking decisions before scaffolding
 

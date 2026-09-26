@@ -2,7 +2,7 @@
 
 This Terraform configuration prepares a **development** environment before GitHub Actions deploys application code. It defines two private Cloudflare R2 buckets, a Cloudflare Pages Direct Upload project, two Worker records, and a transcription Queue and dead-letter Queue. It also **imports the existing `VIVA` Supabase project** in `us-east-2`; it does not create a second project.
 
-Status on 2026-09-25: the existing Supabase project was imported and all seven Cloudflare resources were created. A fresh Terraform plan reports **no changes**. The $1 budget alert was created separately through the Cloudflare API and read back successfully. This is provisioned infrastructure, **not** a deployed application.
+Status on 2026-09-25: the existing Supabase project was imported and all seven Cloudflare resources were created. A fresh Terraform plan reported **no changes** after provisioning. Cloudflare budget alerts at $1, $5, and $10 were created separately through the API and read back successfully. This is provisioned infrastructure, **not** a deployed application.
 
 | Resource | Name or reference | Verified status |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ Status on 2026-09-25: the existing Supabase project was imported and all seven C
 | Transcription Queue and dead-letter Queue | `viva-dev-transcription`, `viva-dev-transcription-dlq` | Exist; consumer intentionally absent |
 | Private R2 buckets | `viva-dev-recordings`, `viva-dev-reports` | Exist; `r2.dev` disabled and no custom domains |
 | Supabase project | `mrfgptvywxcdxqyczxwh` | Existing `VIVA` project imported without changes |
-| Cloudflare budget alert | `$1` to `cchengshun@vt.edu` | Enabled policy `d4855e8665ed4af6a1765d1b5190aea6`; API-managed |
+| Cloudflare budget alerts | `$1`, `$5`, `$10` to `cchengshun@vt.edu` | Enabled, API-managed policies; IDs below |
 
 The Pages project intentionally has no Git `source` configuration. GitHub Actions will eventually build the frontend and upload its output directly. A Direct Upload project cannot later switch to Cloudflare's Git integration; changing that choice requires a new Pages project.
 
@@ -50,17 +50,33 @@ The existing Supabase database password is **not** known or changed by this conf
 
 After successful apply, `node run.mjs output` shows non-secret resource names and IDs. It does not output the existing Supabase database password.
 
-## $1 billing alert (Cloudflare API, outside Terraform)
+## Minimum-cost configuration and limits
 
-The user approved a Cloudflare account-wide budget alert at **$1 USD** sent to **cchengshun@vt.edu**. The installed Cloudflare Terraform provider does not model `billing_budget_alert` or its `total_spend_dollars` filter, so this is the one infrastructure item managed through Cloudflare's API. With a token granting Notifications Write, run:
+The 2026-09-25 live account audit found the existing Supabase organization on the **Free** plan, its sole `VIVA` project on **Nano** compute, and **no selected project add-ons**. Nano is the smallest Free-plan compute size; Terraform imports the existing project without resizing it. Supabase's Pro-plan Spend Cap does not apply to Free organizations. [Supabase pricing](https://supabase.com/pricing) and [cost controls](https://supabase.com/docs/guides/platform/cost-control) explain the distinction.
+
+Cloudflare's account subscription API returned only an R2 subscription with a **$0 base price** and no Workers Paid subscription. Both R2 buckets use **Standard** storage (the class eligible for R2's monthly free tier), remain private, and have no public domains. Both Queues have **zero producers and zero consumers** and the Free-plan 24-hour message retention. Pages has **zero deployments**, and the Worker records have no deployed code or routes. The billable-usage API returned no rows at the audit time; that is a snapshot, not a guarantee of a $0 invoice. [R2 pricing](https://developers.cloudflare.com/r2/pricing/), [Queues pricing](https://developers.cloudflare.com/queues/platform/pricing/), and [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) remain the sources of truth for current allowances and charges.
+
+Terraform keeps the transcription consumer disabled by default. If enabled later, its maximum concurrency is **one** until real workload and third-party transcription costs are measured. This limits simultaneous processing, **not** total queue writes or monthly spend, and an overloaded queue can lose messages after its 24-hour retention. Do not upgrade Supabase or Workers, attach producers/consumers, turn on Pages Functions, or deploy upload/transcription code without a cost review. Define per-upload size and frequency limits, authentication, rate limits, and a recording retention policy before handling real submissions. These are application controls that cannot be enforced on the currently undeployed code.
+
+Cloudflare has no hard account spending cap in this setup: R2 can incur usage charges above its free tier, and budget emails can arrive after costs accrue. Review **Manage Account → Billing → Billable Usage** and **Subscriptions** regularly. Supabase's Free plan avoids usage overage charges, but service restrictions apply above its quotas. Cloudflare alerts do not cover future AssemblyAI or AI-provider bills; those integrations need their own limits and alerts before activation. [Cloudflare budget alerts](https://developers.cloudflare.com/billing/manage/budget-alerts/) are notifications only.
+
+## Billing alerts (Cloudflare API, outside Terraform)
+
+The user approved an account-wide budget warning at **$1 USD** to **cchengshun@vt.edu**. Additional escalation warnings at **$5** and **$10** use the same recipient. The installed Cloudflare Terraform provider does not model `billing_budget_alert` or its `total_spend_dollars` filter, so these policies are managed through Cloudflare's API. With a token granting Notifications Write, run:
 
 ```bash
 node create-budget-alert.mjs
 ```
 
-The command checks for an existing matching alert before creating one; it will not overwrite a same-named policy with different settings. It does not print the API token. On 2026-09-25, it created policy `d4855e8665ed4af6a1765d1b5190aea6`; a second run confirmed the existing matching alert without creating a duplicate.
+The command checks for each existing matching alert before creating one; it will not overwrite a same-named policy with different settings. It does not print the API token. On 2026-09-25, it verified the existing $1 policy and created the $5 and $10 policies. A second run confirmed all three without creating duplicates.
 
-Cloudflare checks account-wide **usage-based** spend and sends one email after the threshold is crossed in a billing cycle, then resets for the next cycle. The cycle may not start on the first day of a calendar month. The alert is informational, can be delayed, does **not** pause services or cap charges, and excludes recurring subscription fees. See [Cloudflare budget alerts](https://developers.cloudflare.com/billing/manage/budget-alerts/) and the [billing alert rollout notes](https://developers.cloudflare.com/changelog/post/2026-06-15-budget-alerts-default-on/).
+| Threshold | Policy ID |
+| --- | --- |
+| $1 | `d4855e8665ed4af6a1765d1b5190aea6` |
+| $5 | `d77ca9455520464caec1cda845902cbd` |
+| $10 | `31c49b6615254b4f97318611157a1591` |
+
+Cloudflare checks account-wide **usage-based** spend and sends one email per threshold after it is crossed in a billing cycle, then resets for the next cycle. The cycle may not start on the first day of a calendar month. Alerts are informational, evaluated daily, can be delayed, do **not** pause services or cap charges, and exclude recurring subscription fees. See [Cloudflare budget alerts](https://developers.cloudflare.com/billing/manage/budget-alerts/) and the [billing alert rollout notes](https://developers.cloudflare.com/changelog/post/2026-04-13-billable-usage-dashboard-and-budget-alerts/).
 
 ## What this does not deploy
 
@@ -80,7 +96,8 @@ Cloudflare checks account-wide **usage-based** spend and sends one email after t
 | Create API and transcription Worker records | Infrastructure lead (TBD) | P0 | 1 h | Both named Workers exist; they are clearly marked undeployed until code and bindings are added. |
 | Create transcription Queue and dead-letter Queue | Infrastructure lead (TBD) | P0 | 1 h | Both queues exist; no consumer is attached before a working handler is deployed. |
 | Import existing Supabase project | Infrastructure lead (TBD) | P0 | 0.5–1 h | Existing `VIVA` project in organization `yrfrghuietftrkeiodvj`, region `us-east-2`, is in Terraform state; plan shows no changes to it. |
-| Create $1 account-wide budget alert | Infrastructure lead (TBD) | P0 | 0.5 h | Cloudflare notification policy is enabled with a $1 USD threshold and `cchengshun@vt.edu` recipient; read-back confirms it; limitation as notification-only is documented. |
+| Create and verify $1/$5/$10 budget alerts | Infrastructure lead (TBD) | P0 | 0.5 h | Three Cloudflare policies are enabled for `cchengshun@vt.edu`; read-back confirms them; notification-only limitation is documented. |
+| Audit minimum-cost tiers before deployment | Infrastructure lead (TBD) | P0 | 0.5–1 h | Supabase remains Free/Nano with no add-ons; Cloudflare has no Workers Paid subscription; R2 is Standard/private; no queue consumer or app deployment exists; changes to these conditions trigger a cost review. |
 | Connect and test queue consumer | Backend lead (TBD) | P1 | 1–2 h after handler | Test job is processed by deployed Worker; failures retry and reach the dead-letter Queue after the configured limit. |
 
 Estimates cover implementation/verification only and exclude account approval, billing setup, and application-code development. Assign named owners before treating this as a delivery schedule.

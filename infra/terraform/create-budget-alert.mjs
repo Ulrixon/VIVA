@@ -3,11 +3,10 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 // Cloudflare's Terraform provider does not currently expose the dollar-based
-// billing_budget_alert filter, so this alert is managed through the API.
+// billing_budget_alert filter, so these alerts are managed through the API.
 const accountId = "9e218d6992d11d516d1047fae094426d";
-const alertName = "VIVA $1 usage budget alert";
 const recipient = "cchengshun@vt.edu";
-const threshold = "1";
+const thresholds = ["1", "5", "10"];
 
 let token = process.env.CLOUDFLARE_API_TOKEN;
 if (!token) {
@@ -59,31 +58,34 @@ try {
   if (!Array.isArray(policies)) {
     throw new Error("Cloudflare returned an unexpected policy-list shape; no alert was created.");
   }
-  const sameName = policies.find((policy) => policy.name === alertName);
-  const matching = policies.find(
-    (policy) =>
-      policy.alert_type === "billing_budget_alert" &&
-      policy.enabled &&
-      policy.filters?.total_spend_dollars?.map(String).includes(threshold) &&
-      policy.mechanisms?.email?.some((item) => item.id?.toLowerCase() === recipient),
-  );
-  if (matching) {
-    console.log(`The $${threshold} budget alert already exists (policy ${matching.id}).`);
-    process.exit(0);
-  }
-  if (sameName) {
-    throw new Error(`Policy ${sameName.id} already uses the name ${alertName} with different settings; review it manually.`);
-  }
+  for (const threshold of thresholds) {
+    const alertName = `VIVA $${threshold} usage budget alert`;
+    const matching = policies.find(
+      (policy) =>
+        policy.alert_type === "billing_budget_alert" &&
+        policy.enabled &&
+        policy.filters?.total_spend_dollars?.map(String).includes(threshold) &&
+        policy.mechanisms?.email?.some((item) => item.id?.toLowerCase() === recipient),
+    );
+    if (matching) {
+      console.log(`The $${threshold} budget alert already exists (policy ${matching.id}).`);
+      continue;
+    }
+    const sameName = policies.find((policy) => policy.name === alertName);
+    if (sameName) {
+      throw new Error(`Policy ${sameName.id} already uses the name ${alertName} with different settings; review it manually.`);
+    }
 
-  const created = await request("POST", {
-    name: alertName,
-    description: "Email when account-wide usage-based spend crosses $1 in a billing cycle; informational, not a spending cap.",
-    alert_type: "billing_budget_alert",
-    enabled: true,
-    filters: { total_spend_dollars: [threshold] },
-    mechanisms: { email: [{ id: recipient }] },
-  });
-  console.log(`Created $${threshold} budget alert for ${recipient} (policy ${created?.id || "unknown"}).`);
+    const created = await request("POST", {
+      name: alertName,
+      description: `Email when account-wide usage-based spend crosses $${threshold} in a billing cycle; informational, not a spending cap.`,
+      alert_type: "billing_budget_alert",
+      enabled: true,
+      filters: { total_spend_dollars: [threshold] },
+      mechanisms: { email: [{ id: recipient }] },
+    });
+    console.log(`Created $${threshold} budget alert for ${recipient} (policy ${created?.id || "unknown"}).`);
+  }
 } catch (error) {
   console.error(error.message);
   process.exit(1);
