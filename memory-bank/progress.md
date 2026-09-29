@@ -28,7 +28,7 @@ The proposal and design are substantial, but the repository does not yet contain
 | Pull request template | Published on PR branch; merge pending | `.github/pull_request_template.md` in PR #1; not yet on remote `main` |
 | `main` branch protection | Live and verified on 2026-09-29 | GitHub API returned one approval, stale-review dismissal, last-push approval, admin enforcement, and no force pushes/deletion; direct push rejected with `GH006` |
 | Repository-scaffold PR | Open; review pending | [PR #1](https://github.com/Ulrixon/VIVA/pull/1) requests `rcdesai29`; GitHub reported `REVIEW_REQUIRED`/`BLOCKED` |
-| Upload API contract (task 9.2) | Proposed; not reviewed, not implemented | `docs/api/upload-contract.md` on branch `feat/upload-url-contract` (local commit, not pushed, no PR) |
+| Upload API contract (task 9.2) | Proposed; PR open, awaiting review; not merged, not implemented | `docs/api/upload-contract.md` on branch `feat/upload-url-contract`; [PR #3](https://github.com/Ulrixon/VIVA/pull/3) targets `main` and awaits the required teammate approval |
 | Authentication integration | Not present | No implementation or Supabase configuration |
 | Transcription integration | Not present | No worker or AssemblyAI client |
 | AI grading integration/citation checker | Not present | No implementation, prompt, schema, or tests |
