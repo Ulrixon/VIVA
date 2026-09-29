@@ -1,6 +1,6 @@
 # Progress
 
-Memory status updated: 2026-09-29 (after merging current `main` into `feat/cloud-infra`). Live infrastructure evidence dates to 2026-09-29 unless noted.
+Memory status updated: 2026-09-29 (after manual Pages deployment). Live infrastructure evidence dates to 2026-09-29 unless noted.
 
 ## Overall status
 
@@ -23,7 +23,7 @@ The proposal and design are substantial, but the only executable application cod
 | Backend API folder | Published PR-branch scaffold only | `backend/README.md`; no executable API or dependency manifest |
 | Background worker folder | Published PR-branch scaffold only | `worker/README.md`; no handler or queue binding |
 | Database schema/migrations | Not present | No SQL or migration files |
-| R2/Pages/Queue/Workers configuration | Provisioned on separate branch; app deployment pending | `feat/cloud-infra` has the tracked Terraform files; 2026-09-29 normal plan reported no changes; a later reviewed PR to `main` is gated on final acceptance criteria |
+| R2/Pages/Queue/Workers configuration | Provisioned on separate branch; frontend shell deployed, Workers pending | `feat/cloud-infra` has the tracked Terraform files; 2026-09-29 normal plan after Pages deploy reported no changes; a later reviewed PR to `main` is gated on final acceptance criteria |
 | Supabase project management | Imported on separate branch | Existing `VIVA` project in `us-east-2` is tracked in the feature branch's local Terraform state; a read-only Management API SQL query succeeded on 2026-09-29; no new project was created |
 | Cloudflare budget alerts | Created, verified | $1, $5, and $10 account-wide usage alerts to `cchengshun@vt.edu`; all three read back via API without duplicates on 2026-09-25 |
 | Minimum-cost tier audit | Verified snapshot | Supabase organization Free, sole VIVA project Nano, no project add-ons; Cloudflare subscription API returned only $0-base R2 and no Workers Paid subscription; Queues had zero producers/consumers on 2026-09-25 |
@@ -37,7 +37,7 @@ The proposal and design are substantial, but the only executable application cod
 | Canvas export | Not present | No export module or example fixture |
 | Automated tests | Not present | No test suites or test configuration; Vitest is Sprint 1 task 1.8 (Anil), pytest CI is task 1.6 (Rahil) |
 | CI/CD | Not present | No GitHub Actions workflows |
-| Application deployment | Not present | Cloudflare resource records exist on the feature branch, but no frontend/API/queue-handler code is deployed |
+| Application deployment | Frontend shell only | Production Pages `https://viva-dev.pages.dev` and immutable deployment URL returned HTTP 200 on 2026-09-29; live JS bundle contained VIVA shell text. No API/queue-handler code is deployed. |
 | AI memory bank | Current for this snapshot | `memory-bank/` is AI-only continuity context; `AGENTS.md` instructs future AI sessions to maintain it |
 
 ## Feature status
@@ -76,22 +76,23 @@ The proposal and design are substantial, but the only executable application cod
 - Earlier infrastructure work is pushed on `feat/cloud-infra`. The user initially requested all tracked Terraform files remain there, but on 2026-09-29 confirmed a future infra PR should target `main` after the four final acceptance gates pass. No infra PR is open yet.
 - The user selected GitHub Actions Direct Upload for Pages and supplied exact Cloudflare account and Supabase organization identifiers.
 - Terraform 1.16.4 previously created seven Cloudflare resources and imported the existing Supabase project. On 2026-09-29, a refresh-only plan authenticated both providers and reported only API-normalized state values; a normal `plan -detailed-exitcode` returned 0 with no proposed changes. No apply was run. The local state and `.env` are Git-ignored; do not delete or commit them.
-- The 2026-09-25 audit found Supabase Free/Nano and no add-ons, only a $0-base R2 Cloudflare subscription, no Workers Paid subscription, zero Pages deployments, and zero Queue producers/consumers. Both R2 buckets use Standard storage and remain private. This is a dated snapshot, not a future cost guarantee.
+- The 2026-09-25 audit found Supabase Free/Nano and no add-ons, only a $0-base R2 Cloudflare subscription, no Workers Paid subscription, zero Pages deployments at that time, and zero Queue producers/consumers. Pages gained one frontend-shell deployment on 2026-09-29. Both R2 buckets use Standard storage and remain private. This is a dated snapshot, not a future cost guarantee.
 - Cloudflare account-wide $1, $5, and $10 budget alerts to `cchengshun@vt.edu` were verified on 2026-09-25; they notify but do not cap spending. The disabled-by-default Queue consumer is configured for future maximum concurrency of one.
 - GitHub `main` protection was configured and read back on 2026-09-29. A direct push of a content-identical empty commit failed with `GH006: Protected branch update failed` and “Changes must be made through a pull request.” Remote `main` remained at `215e22b`.
 - The repository scaffold from `chore/repository-foundation` was merged into `main` via PR #1 on 2026-09-29. That PR removed the old tracked Terraform scaffold from `main`, while `feat/cloud-infra` retains all Terraform files and local ignored state remains untouched.
 - The frontend shell was merged into `main` via PR #2 on 2026-09-29; current `origin/main` was then merged into `feat/cloud-infra`, preserving Terraform.
+- After `npm ci`, `npm run lint` and `npm run build` passed, Wrangler 4 manually deployed the `main` frontend artifact to Pages production. Cloudflare API reported successful deployment `ea9d3d88-4508-43a4-ab69-b6c417c57f11` for main commit `178146fc1e6cc8861383166c59d3564502944343`. The deployment and production URLs returned HTTP 200, and the live JS included the expected app-shell text.
 
 ## Final infrastructure job gates (user confirmed 2026-09-29)
 
 | Job | Current evidence | Gate status |
 | --- | --- | --- |
 | Hosted Supabase/Postgres connection | Project `ACTIVE_HEALTHY` in `us-east-2`; read-only SQL through the Management API returned database `postgres` and user `supabase_read_only_user`. A native PostgreSQL client connection has not been demonstrated. | Not fully done: native database connection proof remains |
-| Pages and Workers before GitHub Actions | Pages `viva-dev` exists with zero deployments; API and transcription Worker records exist but have `deployed_on: null` and disabled subdomains; no deploy jobs exist. | Not done: no Worker endpoint used by deploy jobs |
+| Pages and Workers before GitHub Actions | Pages `viva-dev` has a successful manual frontend-shell deployment; API and transcription Worker records still have `deployed_on: null` and disabled subdomains; no deploy jobs exist. | Not done: no Worker endpoint used by deploy jobs |
 | Terraform provider access | Both Cloudflare and Supabase resources refreshed; normal Terraform plan exited 0 with no changes. No tokens were printed. | Verified |
 | Private Cloudflare R2 | `viva-dev-recordings` is Standard/private; managed public URL disabled; no custom domains; anonymous GET to its disabled `r2.dev` URL returned HTTP 401. | Verified |
 
-The user chose to wait for real app code rather than placeholder Pages/Worker deployments. Do not open the infra PR or call all jobs done until every gate passes; the eventual infra PR should target `main`. No GitHub Actions secret is currently configured. The Cloudflare alerts are notifications, not a cost cap.
+The user authorized the real frontend shell deployment but continues to disallow placeholder Worker code. Do not open the infra PR or call all jobs done until every gate passes; the eventual infra PR should target `main`. No GitHub Actions deploy workflow or secret is currently configured. The Cloudflare alerts are notifications, not a cost cap.
 
 ## AI memory update rule
 

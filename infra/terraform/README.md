@@ -2,11 +2,11 @@
 
 This Terraform configuration prepares a **development** environment before GitHub Actions deploys application code. It defines two private Cloudflare R2 buckets, a Cloudflare Pages Direct Upload project, two Worker records, and a transcription Queue and dead-letter Queue. It also **imports the existing `VIVA` Supabase project** in `us-east-2`; it does not create a second project.
 
-Status on 2026-09-25: the existing Supabase project was imported and all seven Cloudflare resources were created. A fresh Terraform plan reported **no changes** after provisioning. Cloudflare budget alerts at $1, $5, and $10 were created separately through the API and read back successfully. This is provisioned infrastructure, **not** a deployed application.
+Status on 2026-09-29: the existing Supabase project is imported and all seven Cloudflare resources are provisioned. A fresh Terraform plan authenticated both providers and reported **no changes**. The React/Vite frontend shell from `main` was manually deployed to Pages; this is **not** a functional VIVA application. There is no deployed API or transcription Worker, queue consumer, or GitHub Actions deploy job. Cloudflare budget alerts at $1, $5, and $10 are API-managed and informational only.
 
 | Resource | Name or reference | Verified status |
 | --- | --- | --- |
-| Cloudflare Pages Direct Upload | `viva-dev` / `https://viva-dev.pages.dev` | Project exists; no frontend deployment |
+| Cloudflare Pages Direct Upload | `viva-dev` / `https://viva-dev.pages.dev` | Frontend shell deployed manually on 2026-09-29; production HTTP 200 |
 | API Worker record | `viva-dev-api` | Exists; no API code or route deployed |
 | Transcription Worker record | `viva-dev-transcription` | Exists; no queue handler deployed |
 | Transcription Queue and dead-letter Queue | `viva-dev-transcription`, `viva-dev-transcription-dlq` | Exist; consumer intentionally absent |
@@ -50,11 +50,49 @@ The existing Supabase database password is **not** known or changed by this conf
 
 After successful apply, `node run.mjs output` shows non-secret resource names and IDs. It does not output the existing Supabase database password.
 
+## Deployment and CI/CD handoff
+
+Terraform owns the **resource records**, not application releases. `frontend/` now has a buildable shell; `backend/` and `worker/` are README-only and must not be deployed as placeholders. Keep deploy credentials in a secret manager. The repository-root `.env` is for local use only and its `Cloudflare_API_Token` key is **not** the `CLOUDFLARE_API_TOKEN` name Wrangler expects. Do not commit either the `.env` or Terraform state.
+
+| Service | Collaborator connection | Deployment ownership / current gap |
+| --- | --- | --- |
+| Pages | Account `9e218d6992d11d516d1047fae094426d`, Direct Upload project `viva-dev`, production branch `main`, build output `frontend/dist` | Wrangler uploads the frontend build. The 2026-09-29 shell was uploaded manually; no Actions job exists yet. |
+| API Worker | Existing record `viva-dev-api` | Backend team must add real code and a Wrangler config named `viva-dev-api`, deploy it, enable a route or `workers.dev` subdomain, then verify the endpoint. There is currently no callable API URL. |
+| Transcription Worker / Queue | Worker record `viva-dev-transcription`; Queues `viva-dev-transcription` and `viva-dev-transcription-dlq` | Handler and tests must precede Wrangler deployment. Terraform's `enable_transcription_consumer` remains `false`; coordinate ownership of Queue consumer settings before enabling it. |
+| R2 | Private buckets `viva-dev-recordings` and `viva-dev-reports` | Bind only the required bucket to trusted Worker code through its Wrangler configuration. Do not publish a bucket or put an R2 write credential in browser code. |
+| Supabase | Project ref `mrfgptvywxcdxqyczxwh`, URL `https://mrfgptvywxcdxqyczxwh.supabase.co` | Use the project's publishable key with frontend Data APIs **only after** Auth/RLS policies are designed and tested. Obtain the database connection string from the Supabase dashboard's **Connect** dialog for server code/migrations; a database password is required. The local `Supabase_Key`/`SUPABASE_ACCESS_TOKEN` is a Management API credential for Terraform, **not** a frontend or Postgres password. |
+
+To reproduce the manual frontend release from a reviewed `main` commit, install Node.js and Wrangler, then run from the repository root after supplying `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` securely in your environment:
+
+```bash
+npm ci --prefix frontend
+npm run lint --prefix frontend
+npm run build --prefix frontend
+npx wrangler pages deploy frontend/dist --project-name=viva-dev --branch=main
+```
+
+Use `--branch=<feature-branch>` for a preview; do not mark unreviewed feature code as `main`. Cloudflare's [Direct Upload CI guide](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/) shows the same deployment command and the official `cloudflare/wrangler-action@v4`. On 2026-09-29, this manual production deployment used frontend source from `main` commit `178146fc1e6cc8861383166c59d3564502944343`; Cloudflare reported deployment `ea9d3d88-4508-43a4-ab69-b6c417c57f11` at `https://ea9d3d88.viva-dev.pages.dev`. Both that URL and `https://viva-dev.pages.dev` returned HTTP 200; the live bundle contained the VIVA app-shell text. A transient HTTP 522 on the production alias immediately after upload resolved on retry.
+
+For the future GitHub Actions workflow, create a **dedicated, account-scoped Pages Edit token** and store it as Actions secret `CLOUDFLARE_API_TOKEN`; store the account ID as `CLOUDFLARE_ACCOUNT_ID` (secret or repository variable). On a protected `main` push, check out source, use the supported Node version, run `npm ci --prefix frontend`, lint and build, then invoke `cloudflare/wrangler-action@v4` with `command: pages deploy frontend/dist --project-name=viva-dev`. Pull requests should build/test without deployment credentials. Never expose deployment secrets to untrusted PR code. A separate least-privilege Workers token and a Worker deploy job should be added only after each real handler and its Wrangler config exist. The [Workers GitHub Actions guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) uses `wrangler deploy`; do not invent a Worker endpoint before deployment. Limit any subsequent R2/Queue bindings and third-party secrets to the specific Worker that needs them.
+
+Do **not** add a Terraform apply job yet. Its state is local to this checkout; first migrate to an encrypted, locked shared backend and agree on state ownership. The Pages/Workers deployment tokens should not be reused as the broad infrastructure-management token. Review provider permissions and `terraform plan` in a PR before any approved apply.
+
+### Final infrastructure acceptance status (2026-09-29)
+
+| User requirement | Evidence | Result |
+| --- | --- | --- |
+| Hosted Supabase/Postgres connection | Existing `VIVA` project is healthy; read-only Management API SQL returned database `postgres` and user `supabase_read_only_user`. No native PostgreSQL client connection was demonstrated because no database password/connection string was provided. | **Pending native connection proof** |
+| Pages and Workers before GitHub Actions | Pages frontend shell deployed and HTTP 200. Both Worker records still have `deployed_on: null` and disabled subdomains; no deploy jobs exist. | **Pending real Worker and deploy jobs** |
+| Terraform access | Normal plan refreshed Cloudflare and Supabase and exited 0 with no changes, without printing tokens. | **Verified** |
+| Private R2 | `viva-dev-recordings` managed `r2.dev` URL disabled, no custom domains; anonymous GET to its managed URL returned HTTP 401. | **Verified** |
+
+The infrastructure PR to `main` remains gated until **all four** rows pass. A frontend shell alone does not satisfy the Worker requirement.
+
 ## Minimum-cost configuration and limits
 
 The 2026-09-25 live account audit found the existing Supabase organization on the **Free** plan, its sole `VIVA` project on **Nano** compute, and **no selected project add-ons**. Nano is the smallest Free-plan compute size; Terraform imports the existing project without resizing it. Supabase's Pro-plan Spend Cap does not apply to Free organizations. [Supabase pricing](https://supabase.com/pricing) and [cost controls](https://supabase.com/docs/guides/platform/cost-control) explain the distinction.
 
-Cloudflare's account subscription API returned only an R2 subscription with a **$0 base price** and no Workers Paid subscription. Both R2 buckets use **Standard** storage (the class eligible for R2's monthly free tier), remain private, and have no public domains. Both Queues have **zero producers and zero consumers** and the Free-plan 24-hour message retention. Pages has **zero deployments**, and the Worker records have no deployed code or routes. The billable-usage API returned no rows at the audit time; that is a snapshot, not a guarantee of a $0 invoice. [R2 pricing](https://developers.cloudflare.com/r2/pricing/), [Queues pricing](https://developers.cloudflare.com/queues/platform/pricing/), and [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) remain the sources of truth for current allowances and charges.
+Cloudflare's account subscription API returned only an R2 subscription with a **$0 base price** and no Workers Paid subscription at the 2026-09-25 audit. Both R2 buckets use **Standard** storage (the class eligible for R2's monthly free tier), remain private, and have no public domains. Both Queues had **zero producers and zero consumers** and the Free-plan 24-hour message retention. Pages now has one manually deployed frontend shell; the Worker records still have no deployed code or routes. The billable-usage API returned no rows at the earlier audit time; that is a snapshot, not a guarantee of a $0 invoice. [R2 pricing](https://developers.cloudflare.com/r2/pricing/), [Queues pricing](https://developers.cloudflare.com/queues/platform/pricing/), and [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) remain the sources of truth for current allowances and charges.
 
 Terraform keeps the transcription consumer disabled by default. If enabled later, its maximum concurrency is **one** until real workload and third-party transcription costs are measured. This limits simultaneous processing, **not** total queue writes or monthly spend, and an overloaded queue can lose messages after its 24-hour retention. Do not upgrade Supabase or Workers, attach producers/consumers, turn on Pages Functions, or deploy upload/transcription code without a cost review. Define per-upload size and frequency limits, authentication, rate limits, and a recording retention policy before handling real submissions. These are application controls that cannot be enforced on the currently undeployed code.
 
@@ -80,11 +118,11 @@ Cloudflare checks account-wide **usage-based** spend and sends a notification af
 
 ## What this does not deploy
 
-- The Worker records have no API or transcription code, bindings, routes, or active endpoints. Wrangler/GitHub Actions will deploy these after implementation.
+- The Worker records have no API or transcription code, bindings, routes, or active endpoints. Wrangler/GitHub Actions will deploy these after implementation. The Pages release is only the frontend shell.
 - The transcription Queue has **no consumer by default** so jobs cannot be delivered to an empty Worker. After deploying and testing a queue handler, set `enable_transcription_consumer = true` and apply again. The configured consumer then gets up to three retries and a dead-letter Queue.
 - R2 buckets have no public access. Presigned-upload flow, origin-specific CORS, retention/deletion policy, object limits, and access controls still need design and implementation.
 - Supabase schema, row-level security, Auth configuration, secrets, backups, and application integration remain separate tasks. Do not store real student data before those are complete and approved.
-- GitHub Actions workflows are intentionally deferred until the frontend/backend code and deployment contracts exist.
+- GitHub Actions workflows are not yet implemented; the frontend is ready for a Pages deploy job, while Worker jobs still require code and deployment contracts.
 
 ## Pre-CI task tracker
 
@@ -92,7 +130,7 @@ Cloudflare checks account-wide **usage-based** spend and sends a notification af
 | --- | --- | --- | --- | --- |
 | Confirm account access and secure state | Infrastructure lead (TBD) | P0 | 1–2 h | Both tokens work for the exact account/org; state backend and access controls are agreed before team use. |
 | Create private R2 buckets | Infrastructure lead (TBD) | P0 | 1 h | Recordings and reports buckets exist, are private, and names appear in Terraform outputs. |
-| Create Pages Direct Upload project | Infrastructure lead (TBD) | P0 | 0.5–1 h | `viva-dev` Pages project exists with `main` as production branch and no Git source; no frontend is claimed deployed. |
+| Create Pages Direct Upload project | Infrastructure lead (TBD) | P0 | 0.5–1 h | `viva-dev` Pages project exists with `main` as production branch and no Git source; frontend shell was manually deployed on 2026-09-29. |
 | Create API and transcription Worker records | Infrastructure lead (TBD) | P0 | 1 h | Both named Workers exist; they are clearly marked undeployed until code and bindings are added. |
 | Create transcription Queue and dead-letter Queue | Infrastructure lead (TBD) | P0 | 1 h | Both queues exist; no consumer is attached before a working handler is deployed. |
 | Import existing Supabase project | Infrastructure lead (TBD) | P0 | 0.5–1 h | Existing `VIVA` project in organization `yrfrghuietftrkeiodvj`, region `us-east-2`, is in Terraform state; plan shows no changes to it. |

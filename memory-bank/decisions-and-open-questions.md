@@ -82,6 +82,7 @@ Supersedes: Design-document version numbers for Vite and TypeScript.
 Decision: Merge the latest `main` into `feat/cloud-infra` and manually deploy the actual React/Vite frontend shell to the existing Pages Direct Upload project. Continue to withhold placeholder Worker deployments and the infra PR until every final gate is met.
 Reason: The user explicitly requested a manual deployment test after the frontend became available on `main`, while the prior rejection of placeholder code and strict PR gates still apply.
 Consequences: A successful Pages deployment proves only frontend hosting, not an API Worker endpoint, Supabase native client connectivity, GitHub Actions jobs, or completed application features.
+Implementation evidence: `npm run lint` and `npm run build` passed; Cloudflare reported a successful production deployment of main commit `178146f`; the Pages production and immutable deployment URLs returned HTTP 200 on 2026-09-29. Worker records remained undeployed, so no infra PR was opened.
 
 ## Blocking decisions before implementation
 
