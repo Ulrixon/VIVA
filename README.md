@@ -4,7 +4,7 @@
 
 VIVA is a proposed web platform for creating, taking, and grading recorded oral examinations. It is designed to reduce the time instructors spend replaying recordings while keeping every rubric decision traceable to evidence from the student's response.
 
-> **Current status:** Proposal and design phase. Terraform has imported the existing Supabase `VIVA` project; Cloudflare resources are defined but not yet created because the current token is read-only. The application has not been implemented or deployed. See the [current progress snapshot](memory-bank/progress.md).
+> **Current status:** Proposal and design phase. `main` contains the frontend, backend, and background-worker folder scaffolds, but no executable application or CI/CD. Development Cloudflare resources and the existing Supabase project are managed on `feat/cloud-infra`; Terraform files are intentionally not on `main`. The application has not been deployed.
 
 ## Why VIVA?
 
@@ -55,25 +55,23 @@ VIVA brings that work into one evidence-centered workflow:
 | AI assistance | VT ARC LLM API | Evidence retrieval, score suggestions, and rationales |
 | Delivery | Cloudflare Pages, Wrangler, GitHub Actions | Hosting, testing, and deployment |
 
-Most technical choices are still provisional. Pages Direct Upload via future GitHub Actions is now selected; the backend framework remains unresolved because most project documentation specifies FastAPI, while one architecture section specifies Flask. These and other decisions are tracked in [decisions and open questions](memory-bank/decisions-and-open-questions.md).
+Most technical choices are still provisional. Pages Direct Upload via future GitHub Actions is now selected; the backend framework remains unresolved because most project documentation specifies FastAPI, while one architecture section specifies Flask. Resolve that conflict and the other open architecture choices before implementation.
 
 ## Repository structure
 
 ```text
 VIVA/
+├── .github/
+│   ├── configure-main-protection.mjs
+│   └── pull_request_template.md
+├── backend/             # API scaffold; no executable service yet
 ├── docs/
 │   ├── Capstone Project Proposal.pdf
 │   └── VIVA_Design_doc.pdf
-├── infra/
-│   └── terraform/         # development infrastructure; not yet applied
-├── memory-bank/
-│   ├── README.md
-│   ├── active-context.md
-│   ├── architecture.md
-│   ├── decisions-and-open-questions.md
-│   ├── product-context.md
-│   ├── progress.md
-│   └── project-brief.md
+├── frontend/            # web app scaffold; no executable app yet
+├── memory-bank/         # AI-session context preservation only
+├── worker/              # transcription handler scaffold
+├── AGENTS.md            # AI assistant memory-handling instructions
 ├── LICENSE
 └── README.md
 ```
@@ -82,15 +80,14 @@ VIVA/
 
 - [Capstone Project Proposal](docs/Capstone%20Project%20Proposal.pdf)
 - [VIVA Design Document](docs/VIVA_Design_doc.pdf)
-- [Memory Bank](memory-bank/README.md) — durable project context and maintenance guidance
-- [Active Context](memory-bank/active-context.md) — current focus, risks, and recommended next actions
-- [Progress](memory-bank/progress.md) — evidence-based implementation status
-- [Architecture](memory-bank/architecture.md) — intended components, data, APIs, and constraints
-- [Terraform infrastructure](infra/terraform/README.md) — Cloudflare and Supabase resources, prerequisites, security notes, and pre-CI task tracker
+
+`memory-bank/` preserves context for future AI sessions only; it is not the project's human-facing documentation or a source of truth for current service state. The Terraform configuration and its setup guide live on the separate `feat/cloud-infra` branch.
 
 ## Getting started
 
-There is currently no executable application. The [Terraform configuration](infra/terraform/README.md) can prepare development services once the account tokens are valid and the plan has been reviewed; it does not deploy an API or frontend. Before application implementation begins, contributors should review the [memory bank](memory-bank/README.md), resolve the blocking architecture decisions, and define the initial API and data contracts. Build and test instructions should be added here as soon as the first runnable application scaffold is committed.
+There is currently no executable application. The three component folders mark ownership boundaries, not implemented services. Before implementation, contributors should review the proposal and design document, resolve the blocking architecture decisions, and define the initial API and data contracts. Make changes on a feature branch and open a pull request to `main`; use the PR template to record verification and risks. Build and test instructions should be added here when the first runnable application scaffold is committed.
+
+The PR template does not enforce review. GitHub branch protection must separately require a PR and one teammate approval, including for admins. The repository-admin helper at `.github/configure-main-protection.mjs` can create the rule and supports a read-only `--check` mode; it uses a `GITHUB_TOKEN` or `GH_TOKEN` supplied securely through the environment and never stores it. Treat protection as pending until its live GitHub settings are verified.
 
 ## Team
 

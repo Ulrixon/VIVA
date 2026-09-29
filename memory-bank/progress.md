@@ -1,10 +1,10 @@
 # Progress
 
-Status date: 2026-09-25
+Memory status updated: 2026-09-29. Live infrastructure evidence dates to 2026-09-25.
 
 ## Overall status
 
-**Phase: documented concept; existing Supabase project imported, Cloudflare infrastructure pending; application implementation not started.**
+**Phase: documented concept; development infrastructure provisioned on `feat/cloud-infra`; application implementation not started.**
 
 The proposal and design are substantial, but the repository does not yet contain an executable application. All feature statuses below are based on the files present, not on statements written in future tense in the PDFs.
 
@@ -19,19 +19,22 @@ The proposal and design are substantial, but the repository does not yet contain
 | UI workflow and mockups | Draft | Design document Figures 8–12 |
 | Root project overview | Current | `README.md` summarizes the product, planned MVP and architecture, repository structure, documentation, and design-only status |
 | Repository ignore rules | Prepared for planned stack | `.gitignore` covers Python, Node/Vite, Cloudflare/Wrangler, Supabase, Docker, Vitest/Playwright, local secrets, and runtime media/data |
-| Frontend application | Not present | No frontend source or package manifest |
-| Backend API | Not present | No Python application or dependency manifest |
+| Frontend folder | Scaffold only | `frontend/README.md`; no source or package manifest |
+| Backend API folder | Scaffold only | `backend/README.md`; no executable API or dependency manifest |
+| Background worker folder | Scaffold only | `worker/README.md`; no handler or queue binding |
 | Database schema/migrations | Not present | No SQL or migration files |
-| R2/Pages/Queue/Workers configuration | Prepared, not created | `infra/terraform/` defines seven Cloudflare resources; all create attempts returned HTTP 403 because the token lacks write permissions |
-| Supabase project management | Imported | Existing healthy `VIVA` project in `us-east-2` is in Terraform state as `supabase_project.viva`; no new project was created |
+| R2/Pages/Queue/Workers configuration | Provisioned on separate branch | `feat/cloud-infra` has the tracked Terraform files; 2026-09-25 refreshed plan reported no changes; no Terraform files are intended to remain tracked on `main` |
+| Supabase project management | Imported on separate branch | Existing `VIVA` project in `us-east-2` is tracked in the feature branch's local Terraform state; no new project was created |
+| Pull request template | Added locally on `main` | `.github/pull_request_template.md` |
+| `main` branch protection | Helper prepared; live setting pending | `.github/configure-main-protection.mjs` creates/verifies the intended policy using an admin token; no successful GitHub settings read-back yet |
 | Authentication integration | Not present | No implementation or Supabase configuration |
 | Transcription integration | Not present | No worker or AssemblyAI client |
 | AI grading integration/citation checker | Not present | No implementation, prompt, schema, or tests |
 | Canvas export | Not present | No export module or example fixture |
 | Automated tests | Not present | No test suites or test configuration |
 | CI/CD | Not present | No GitHub Actions workflows |
-| Deployment | Not evidenced | Terraform apply imported Supabase but created no Cloudflare resources or application deployment |
-| Memory bank | Created | `memory-bank/` |
+| Application deployment | Not present | Cloudflare resource records exist on the feature branch, but no frontend/API/queue-handler code is deployed |
+| AI memory bank | Current for this snapshot | `memory-bank/` is AI-only continuity context; `AGENTS.md` instructs future AI sessions to maintain it |
 
 ## Feature status
 
@@ -66,12 +69,13 @@ The proposal and design are substantial, but the repository does not yet contain
 
 ## Infrastructure setup status at snapshot
 
-- The previous documentation/memory-bank work was pushed in commit `9347cc2`.
+- Earlier infrastructure work is pushed on `feat/cloud-infra`; the user explicitly requested all tracked Terraform files remain there, not on `main`.
 - The user selected GitHub Actions Direct Upload for Pages and supplied exact Cloudflare account and Supabase organization identifiers.
-- The current `.env` is ignored by Git. Supabase PAT and Cloudflare R2 access work. The Cloudflare token has only Read permissions for Pages, Workers Scripts, Queues, R2, and Notifications; create requests returned HTTP 403.
-- Terraform 1.16.4 `validate` succeeded. A saved plan showed 1 import, 7 creates, 0 changes, and 0 destroys. Apply imported the existing Supabase project, but no Cloudflare resource was created. Terraform state lists only `supabase_project.viva`; live Cloudflare lists show no `viva-dev` names. A fresh plan is required after replacing the token.
-- The user requested a $1 Cloudflare account-wide budget alert. Cloudflare's eligible alert types include `billing_budget_alert`, but the current Terraform provider does not model its dollar threshold; API-vs-Terraform-only choice and email recipient are pending.
+- Terraform 1.16.4 previously created seven Cloudflare resources and imported the existing Supabase project. A refreshed `plan -detailed-exitcode` returned 0 on 2026-09-25. The local state and `.env` are Git-ignored; do not delete or commit them.
+- The 2026-09-25 audit found Supabase Free/Nano and no add-ons, only a $0-base R2 Cloudflare subscription, no Workers Paid subscription, zero Pages deployments, and zero Queue producers/consumers. Both R2 buckets use Standard storage and remain private. This is a dated snapshot, not a future cost guarantee.
+- Cloudflare account-wide $1, $5, and $10 budget alerts to `cchengshun@vt.edu` were verified on 2026-09-25; they notify but do not cap spending. The disabled-by-default Queue consumer is configured for future maximum concurrency of one.
+- GitHub `main` protection is a separate live setting and remains unverified until the repository API or settings page confirms it.
 
-## How to update this file
+## AI memory update rule
 
-Move an item to **Implemented** only when corresponding source/configuration exists. Mark it **Verified** only after an appropriate test, local run, or deployed check succeeds, and record that evidence in the table or session notes.
+This file is for AI-session continuity, not human-facing reporting. Move an item to **Implemented** only when corresponding source/configuration exists. Mark it **Verified** only after an appropriate test, local run, or deployed check succeeds; record evidence and date. Recheck Git and live services before relying on an older snapshot.

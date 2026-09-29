@@ -1,9 +1,0 @@
-cloudflare_account_id    = "9e218d6992d11d516d1047fae094426d"
-supabase_organization_id = "yrfrghuietftrkeiodvj"
-supabase_project_ref     = "mrfgptvywxcdxqyczxwh"
-
-# Development default. Set this only if you need different Cloudflare names.
-# project_prefix = "viva-dev"
-
-# Enable only after deploying a working transcription queue handler.
-# enable_transcription_consumer = true

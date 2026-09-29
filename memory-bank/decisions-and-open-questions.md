@@ -1,6 +1,6 @@
 # Decisions and Open Questions
 
-Snapshot date: 2026-09-22
+Memory updated: 2026-09-29. Source documents reviewed: 2026-09-22.
 
 ## Durable product decisions in both documents
 
@@ -30,7 +30,7 @@ The documents propose the following, but no implementation or architecture decis
 - Web Speech API for grader voice commands.
 - GitHub Actions, Wrangler, Docker, pytest, Vitest, and Playwright for delivery and verification.
 
-## Confirmed infrastructure decision
+## Confirmed decisions after the source documents
 
 2026-09-25 — Pages deployment mode
 Decision: Use a Cloudflare Pages Direct Upload project, with future frontend deployments uploaded by GitHub Actions.
@@ -44,7 +44,22 @@ Reason: The existing project matches the requested region and avoids duplicate r
 Consequences: Terraform ignores changes to the existing database password and instance size; future plans must show no unintended changes to the project. Local Terraform state must be protected and migrated to a shared backend before team use.
 Supersedes: The initial scaffold that would have created `VIVA Dev`.
 
-## Blocking decisions before scaffolding
+2026-09-25 — Minimum-cost development posture
+Decision: Keep Supabase Free/Nano with no add-ons; Cloudflare Workers without a Paid subscription; private R2 Standard storage; and the Queue consumer disabled until a handler is tested. Use $1, $5, and $10 Cloudflare account-wide usage-budget warnings.
+Reason: The live audit found these lowest-scale settings in use, and the user requested warnings against excess cost.
+Consequences: Cloudflare alerts do not cap spending and do not cover future transcription/AI providers. The full Terraform configuration and API-managed alert helper remain on `feat/cloud-infra`.
+
+2026-09-26 — AI-only memory bank
+Decision: Use `memory-bank/` only for context preservation between AI sessions, not human-facing documentation or authoritative project status.
+Reason: The user explicitly designated it for AI memory preservation only.
+Consequences: Keep human guidance in the root/component READMEs and verify dated memory against current sources.
+
+2026-09-29 — Repository branch split and review policy
+Decision: Place `frontend/`, `backend/`, `worker/`, and a PR template on `main`. Keep **all tracked Terraform files**, including the earlier scaffold, only on `feat/cloud-infra`. Require a pull request and one teammate approval for changes to `main`, with direct pushes rejected.
+Reason: The user explicitly requested this layout and confirmed that the older Terraform scaffold should also be removed from `main`.
+Consequences: The local Git-ignored Terraform state must be preserved. GitHub branch protection requires a separate live settings change and read-back; a PR template alone cannot enforce review.
+
+## Blocking decisions before implementation
 
 ### 1. Backend framework
 
