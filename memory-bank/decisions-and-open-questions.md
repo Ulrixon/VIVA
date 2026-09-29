@@ -59,13 +59,19 @@ Decision: Place `frontend/`, `backend/`, `worker/`, and a PR template on `main` 
 Reason: The user explicitly requested this layout, confirmed that the older Terraform scaffold should also be removed from `main`, and specified a reviewed PR plus proof of a blocked direct push as acceptance criteria.
 Consequences: The local Git-ignored Terraform state must be preserved. GitHub branch protection requires a separate live settings change and read-back; a PR template alone cannot enforce review.
 Review assignment: On 2026-09-29, the user approved requesting review from any existing repository collaborator. An actual collaborator approval is still pending.
-Implementation evidence (2026-09-29): GitHub reported the intended `main` protection, rejected a direct push with `GH006`, and left `main` unchanged. PR #1 is open with `rcdesai29` requested; approval and merge remain pending.
+Implementation evidence (2026-09-29): GitHub reported the intended `main` protection, rejected a direct push with `GH006`, and left `main` unchanged. PR #1 was subsequently approved and merged on 2026-09-29 (`19edef2`).
 
 2026-09-29 — Final infrastructure acceptance and PR destination
 Decision: Treat the four user-provided Supabase/Postgres, Pages/Workers, Terraform-authentication, and private-R2 criteria as strict gates before calling the jobs done or opening the `feat/cloud-infra` PR. Wait for real application code; do not deploy a health-only Worker or placeholder Pages site to satisfy the gate. Once all gates pass, target the infra PR to `main`.
 Reason: The user explicitly confirmed these as the final job requirements, rejected placeholder deployment, and selected `main` as the eventual PR base.
 Consequences: No infra PR is open while the Worker endpoint and deploy jobs are absent. Merging a future infra PR would put Terraform on `main`; do this only after review and the four gates pass. Keep current Terraform state private and unchanged in the meantime.
 Supersedes: The earlier decision that Terraform should remain only on `feat/cloud-infra` permanently. That remains the present branch state, not the future merge destination.
+
+2026-09-29 — Frontend toolchain versions (Sprint 1 task 1.2)
+Decision: Scaffold `frontend/` from the current official create-vite 9.2.1 `react-ts` template (React 19, Vite 8, TypeScript ~6.0, oxlint) and add Tailwind CSS v4 through `@tailwindcss/vite`. Require Node `^20.19.0 || >=22.12.0`.
+Reason: Sprint task 1.2 specifies React 19 + Vite + TypeScript + Tailwind without versions; the current template is the maintained default, and Vite 8's Node floor is documented upstream.
+Consequences: The design document's Vite 7 / TypeScript 5 numbers are superseded for the frontend. `@vitejs/plugin-react` 6 requires Vite 8. Linting uses oxlint (template default), not ESLint. Vitest (task 1.8) and Pages deploy (task 1.9) build on this layout.
+Supersedes: Design-document version numbers for Vite and TypeScript.
 
 ## Blocking decisions before implementation
 
