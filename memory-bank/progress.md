@@ -1,6 +1,6 @@
 # Progress
 
-Memory status updated: 2026-09-29. Live infrastructure evidence dates to 2026-09-25.
+Memory status updated: 2026-09-29. Live infrastructure evidence dates to 2026-09-29 unless noted.
 
 ## Overall status
 
@@ -23,8 +23,8 @@ The proposal and design are substantial, but the repository does not yet contain
 | Backend API folder | Published PR-branch scaffold only | `backend/README.md`; no executable API or dependency manifest |
 | Background worker folder | Published PR-branch scaffold only | `worker/README.md`; no handler or queue binding |
 | Database schema/migrations | Not present | No SQL or migration files |
-| R2/Pages/Queue/Workers configuration | Provisioned on separate branch | `feat/cloud-infra` has the tracked Terraform files; 2026-09-25 refreshed plan reported no changes; no Terraform files are intended to remain tracked on `main` |
-| Supabase project management | Imported on separate branch | Existing `VIVA` project in `us-east-2` is tracked in the feature branch's local Terraform state; no new project was created |
+| R2/Pages/Queue/Workers configuration | Provisioned on separate branch; app deployment pending | `feat/cloud-infra` has the tracked Terraform files; 2026-09-29 normal plan reported no changes; a later reviewed PR to `main` is gated on final acceptance criteria |
+| Supabase project management | Imported on separate branch | Existing `VIVA` project in `us-east-2` is tracked in the feature branch's local Terraform state; a read-only Management API SQL query succeeded on 2026-09-29; no new project was created |
 | Pull request template | Published on PR branch; merge pending | `.github/pull_request_template.md` in PR #1; not yet on remote `main` |
 | `main` branch protection | Live and verified on 2026-09-29 | GitHub API returned one approval, stale-review dismissal, last-push approval, admin enforcement, and no force pushes/deletion; direct push rejected with `GH006` |
 | Repository-scaffold PR | Open; review pending | [PR #1](https://github.com/Ulrixon/VIVA/pull/1) requests `rcdesai29`; GitHub reported `REVIEW_REQUIRED`/`BLOCKED` |
@@ -70,13 +70,24 @@ The proposal and design are substantial, but the repository does not yet contain
 
 ## Infrastructure setup status at snapshot
 
-- Earlier infrastructure work is pushed on `feat/cloud-infra`; the user explicitly requested all tracked Terraform files remain there, not on `main`.
+- Earlier infrastructure work is pushed on `feat/cloud-infra`. The user initially requested all tracked Terraform files remain there, but on 2026-09-29 confirmed a future infra PR should target `main` after the four final acceptance gates pass. No infra PR is open yet.
 - The user selected GitHub Actions Direct Upload for Pages and supplied exact Cloudflare account and Supabase organization identifiers.
-- Terraform 1.16.4 previously created seven Cloudflare resources and imported the existing Supabase project. A refreshed `plan -detailed-exitcode` returned 0 on 2026-09-25. The local state and `.env` are Git-ignored; do not delete or commit them.
+- Terraform 1.16.4 previously created seven Cloudflare resources and imported the existing Supabase project. On 2026-09-29, a refresh-only plan authenticated both providers and reported only API-normalized state values; a normal `plan -detailed-exitcode` returned 0 with no proposed changes. No apply was run. The local state and `.env` are Git-ignored; do not delete or commit them.
 - The 2026-09-25 audit found Supabase Free/Nano and no add-ons, only a $0-base R2 Cloudflare subscription, no Workers Paid subscription, zero Pages deployments, and zero Queue producers/consumers. Both R2 buckets use Standard storage and remain private. This is a dated snapshot, not a future cost guarantee.
 - Cloudflare account-wide $1, $5, and $10 budget alerts to `cchengshun@vt.edu` were verified on 2026-09-25; they notify but do not cap spending. The disabled-by-default Queue consumer is configured for future maximum concurrency of one.
 - GitHub `main` protection was configured and read back on 2026-09-29. A direct push of a content-identical empty commit failed with `GH006: Protected branch update failed` and “Changes must be made through a pull request.” Remote `main` remained at `215e22b`.
 - The repository scaffold is published on `chore/repository-foundation` in PR #1, with review requested from `rcdesai29`. At the last check GitHub reported `REVIEW_REQUIRED` and `BLOCKED`; a teammate approval and merge remain pending. The proposed PR removes the old tracked Terraform scaffold from `main`, while `feat/cloud-infra` retains all Terraform files and local ignored state remains untouched.
+
+## Final infrastructure job gates (user confirmed 2026-09-29)
+
+| Job | Current evidence | Gate status |
+| --- | --- | --- |
+| Hosted Supabase/Postgres connection | Project `ACTIVE_HEALTHY` in `us-east-2`; read-only SQL through the Management API returned database `postgres` and user `supabase_read_only_user`. A native PostgreSQL client connection has not been demonstrated. | Not fully done: native database connection proof remains |
+| Pages and Workers before GitHub Actions | Pages `viva-dev` exists with zero deployments; API and transcription Worker records exist but have `deployed_on: null` and disabled subdomains; no deploy jobs exist. | Not done: no Worker endpoint used by deploy jobs |
+| Terraform provider access | Both Cloudflare and Supabase resources refreshed; normal Terraform plan exited 0 with no changes. No tokens were printed. | Verified |
+| Private Cloudflare R2 | `viva-dev-recordings` is Standard/private; managed public URL disabled; no custom domains; anonymous GET to its disabled `r2.dev` URL returned HTTP 401. | Verified |
+
+The user chose to wait for real app code rather than placeholder Pages/Worker deployments. Do not open the infra PR or call all jobs done until every gate passes; the eventual infra PR should target `main`. No GitHub Actions secret is currently configured. The Cloudflare alerts are notifications, not a cost cap.
 
 ## AI memory update rule
 

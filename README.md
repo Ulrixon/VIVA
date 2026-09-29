@@ -4,7 +4,7 @@
 
 VIVA is a proposed web platform for creating, taking, and grading recorded oral examinations. It is designed to reduce the time instructors spend replaying recordings while keeping every rubric decision traceable to evidence from the student's response.
 
-> **Current status:** Proposal and design phase. `main` contains the frontend, backend, and background-worker folder scaffolds, but no executable application or CI/CD. Development Cloudflare resources and the existing Supabase project are managed on `feat/cloud-infra`; Terraform files are intentionally not on `main`. The application has not been deployed.
+> **Current status:** Proposal and design phase. The frontend, backend, and background-worker folders are scaffolds, with no executable application or CI/CD. Development Cloudflare resources and the existing Supabase project are managed on `feat/cloud-infra`; Terraform is currently kept there. A later reviewed infrastructure PR may bring it to `main` only after the agreed acceptance criteria are met. The application has not been deployed.
 
 ## Why VIVA?
 
@@ -81,7 +81,7 @@ VIVA/
 - [Capstone Project Proposal](docs/Capstone%20Project%20Proposal.pdf)
 - [VIVA Design Document](docs/VIVA_Design_doc.pdf)
 
-`memory-bank/` preserves context for future AI sessions only; it is not the project's human-facing documentation or a source of truth for current service state. The Terraform configuration and its setup guide live on the separate `feat/cloud-infra` branch.
+`memory-bank/` preserves context for future AI sessions only; it is not the project's human-facing documentation or a source of truth for current service state. The Terraform configuration and its setup guide currently live on the separate `feat/cloud-infra` branch. Its future PR to `main` is gated on verified Supabase database access, Terraform provider authentication, private R2 access denial, and a deployed Pages project plus real Worker endpoint used by deployment jobs. Placeholder deployments do not satisfy that gate.
 
 ## Getting started
 

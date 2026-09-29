@@ -2,7 +2,7 @@
 
 This folder exists **only to preserve context for future AI assistant sessions** working on VIVA. It is a dated memory of product intent, decisions, verified status, risks, and next steps. It is not human-facing project documentation or a source of truth for current implementation or cloud state.
 
-Last memory sync: 2026-09-29. Source PDFs were reviewed on 2026-09-22; cloud infrastructure was last audited on 2026-09-25.
+Last memory sync: 2026-09-29. Source PDFs were reviewed on 2026-09-22; cloud infrastructure was last audited on 2026-09-29.
 
 ## AI session startup
 
@@ -30,7 +30,7 @@ Last memory sync: 2026-09-29. Source PDFs were reviewed on 2026-09-22; cloud inf
 
 ## Latest preserved state
 
-The published `chore/repository-foundation` branch carries `frontend/`, `backend/`, and `worker/` scaffolds plus a PR template in [PR #1](https://github.com/Ulrixon/VIVA/pull/1). The user chose to keep all tracked Terraform files on `feat/cloud-infra`, removing the older scaffold from the proposed `main` changes. The feature branch contains the provisioned Cloudflare/Supabase configuration and three usage-budget alerts. No application or CI/CD is deployed. On 2026-09-29, GitHub reported `main` protection requiring a PR and one approval, and rejected a content-identical direct-push probe with `GH006`; remote `main` stayed unchanged. Review was requested from `rcdesai29`, but approval and merge are pending. Recheck live GitHub state before relying on this dated snapshot.
+The published `chore/repository-foundation` branch carries `frontend/`, `backend/`, and `worker/` scaffolds plus a PR template in [PR #1](https://github.com/Ulrixon/VIVA/pull/1). The feature branch `feat/cloud-infra` contains the provisioned Cloudflare/Supabase configuration and three usage-budget alerts. On 2026-09-29, GitHub protection rejected a direct `main` push with `GH006`; PR #1 still required teammate review at the last check. A live infrastructure audit verified Supabase read-only SQL access, successful Cloudflare/Supabase Terraform refresh and a no-change plan, and private R2 access denial. Pages had no deployment, Worker records had never been deployed, and no deploy jobs existed. The user chose to wait for real app code rather than placeholders; no infra PR is open. A future infra PR should target `main` only after all four final acceptance criteria pass, superseding the earlier permanent branch-only destination. Recheck live state before relying on this dated snapshot.
 
 ## Reviewed sources
 

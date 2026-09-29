@@ -61,6 +61,12 @@ Consequences: The local Git-ignored Terraform state must be preserved. GitHub br
 Review assignment: On 2026-09-29, the user approved requesting review from any existing repository collaborator. An actual collaborator approval is still pending.
 Implementation evidence (2026-09-29): GitHub reported the intended `main` protection, rejected a direct push with `GH006`, and left `main` unchanged. PR #1 is open with `rcdesai29` requested; approval and merge remain pending.
 
+2026-09-29 — Final infrastructure acceptance and PR destination
+Decision: Treat the four user-provided Supabase/Postgres, Pages/Workers, Terraform-authentication, and private-R2 criteria as strict gates before calling the jobs done or opening the `feat/cloud-infra` PR. Wait for real application code; do not deploy a health-only Worker or placeholder Pages site to satisfy the gate. Once all gates pass, target the infra PR to `main`.
+Reason: The user explicitly confirmed these as the final job requirements, rejected placeholder deployment, and selected `main` as the eventual PR base.
+Consequences: No infra PR is open while the Worker endpoint and deploy jobs are absent. Merging a future infra PR would put Terraform on `main`; do this only after review and the four gates pass. Keep current Terraform state private and unchanged in the meantime.
+Supersedes: The earlier decision that Terraform should remain only on `feat/cloud-infra` permanently. That remains the present branch state, not the future merge destination.
+
 ## Blocking decisions before implementation
 
 ### 1. Backend framework
