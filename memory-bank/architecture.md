@@ -33,7 +33,7 @@ The design document also names pytest 8, Vitest 3, Playwright 1, Docker, Postman
 1. The frontend authenticates the user and sends a session token with API requests.
 2. The backend checks identity, role, input, and ownership.
 3. The browser receives a short-lived upload URL and sends a recording directly to R2.
-4. The backend stores submission metadata and enqueues transcription.
+4. The backend stores submission metadata and enqueues transcription. (Task 9.2 MVP assumption: enqueue one job right after the student's Submit, not at each upload.)
 5. A queue worker sends the recording URL to AssemblyAI, stores numbered transcript segments, and updates processing status.
 6. On grader request, the backend sends transcript segments, rubric criteria, and sample answers to the ARC LLM.
 7. The citation checker verifies that returned segment IDs exist and belong to the current submission.
@@ -64,7 +64,7 @@ The documents use these conceptual endpoints:
 - `POST /Login`
 - `POST /UploadAssignment`
 - `GET /Exams`
-- `GET /UploadUrl`
+- `GET /UploadUrl` (task 9.2 recommends `POST`, pending team confirmation)
 - `POST /UploadVideo` (Figure 4 and proposal: the browser's upload to R2 through the signed URL, not a backend endpoint; the documents define no backend completion endpoint, and `/UploadMedia` is only the task 9.2 contract's working name)
 - `GET /ClassSubmissions`
 - `GET /IndividualSubmission`
