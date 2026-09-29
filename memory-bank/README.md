@@ -1,16 +1,15 @@
 # VIVA Memory Bank
 
-This folder is the durable project context for VIVA. It records both the intended product and the verified implementation status so a future contributor can resume work without rereading every source document.
+This folder exists **only to preserve context for future AI assistant sessions** working on VIVA. It is a dated memory of product intent, decisions, verified status, risks, and next steps. It is not human-facing project documentation or a source of truth for current implementation or cloud state.
 
-Last full review: 2026-09-22
+Last memory sync: 2026-09-29. Source PDFs were reviewed on 2026-09-22; cloud infrastructure was last audited on 2026-09-29.
 
-## Start here
+## AI session startup
 
-1. Read [project-brief.md](project-brief.md) for the product's purpose and scope.
-2. Read [active-context.md](active-context.md) for the current focus and recommended next actions.
-3. Read [progress.md](progress.md) for what is actually present in the repository.
-4. Consult [architecture.md](architecture.md) before making technical changes.
-5. Check [decisions-and-open-questions.md](decisions-and-open-questions.md) before treating a documented idea as settled.
+1. Read [active-context.md](active-context.md) and [progress.md](progress.md) to recover the latest working state.
+2. Read [project-brief.md](project-brief.md) and [product-context.md](product-context.md) when product intent matters.
+3. Consult [architecture.md](architecture.md) before technical changes and [decisions-and-open-questions.md](decisions-and-open-questions.md) before treating a proposal as settled.
+4. Verify dated claims against current files, Git branches, and live services when relevant.
 
 ## Files
 
@@ -21,13 +20,17 @@ Last full review: 2026-09-22
 - `progress.md` — evidence-based implementation status and artifact inventory.
 - `decisions-and-open-questions.md` — settled principles, provisional choices, conflicts, and missing decisions.
 
-## Source of truth rules
+## Memory rules for AI assistants
 
-- The repository is the source of truth for implementation status.
-- The PDFs describe the planned system; they are not proof that a feature exists.
-- Explicit decisions made after the PDFs should be recorded here and should supersede older proposals.
-- Do not silently resolve contradictions. Add the resolution, date, and reason to `decisions-and-open-questions.md`.
-- Update `active-context.md` and `progress.md` at the end of each meaningful work session.
+- Source files, tests, Git/Terraform state, and verified live service settings take precedence over this memory. The PDFs describe plans, not completed features.
+- Record confirmed decisions with date and reason. Keep unresolved contradictions explicit and separate observations from recommendations.
+- Update `active-context.md` and `progress.md` after meaningful changes so a later AI session can resume accurately.
+- Never store API tokens, passwords, `.env` contents, Terraform state, or student data here.
+- Keep human-facing setup and contribution instructions in the root or component READMEs. This folder is for AI memory preservation only.
+
+## Latest preserved state
+
+The published `chore/repository-foundation` branch carries `frontend/`, `backend/`, and `worker/` scaffolds plus a PR template in [PR #1](https://github.com/Ulrixon/VIVA/pull/1). The feature branch `feat/cloud-infra` contains the provisioned Cloudflare/Supabase configuration and three usage-budget alerts. On 2026-09-29, GitHub protection rejected a direct `main` push with `GH006`; PR #1 still required teammate review at the last check. A live infrastructure audit verified Supabase read-only SQL access, successful Cloudflare/Supabase Terraform refresh and a no-change plan, and private R2 access denial. Pages had no deployment, Worker records had never been deployed, and no deploy jobs existed. The user chose to wait for real app code rather than placeholders; no infra PR is open. A future infra PR should target `main` only after all four final acceptance criteria pass, superseding the earlier permanent branch-only destination. Recheck live state before relying on this dated snapshot.
 
 ## Reviewed sources
 

@@ -1,6 +1,6 @@
 # Decisions and Open Questions
 
-Snapshot date: 2026-09-22
+Memory updated: 2026-09-29. Source documents reviewed: 2026-09-22.
 
 ## Durable product decisions in both documents
 
@@ -30,7 +30,7 @@ The documents propose the following, but no implementation or architecture decis
 - Web Speech API for grader voice commands.
 - GitHub Actions, Wrangler, Docker, pytest, Vitest, and Playwright for delivery and verification.
 
-## Confirmed infrastructure decision
+## Confirmed decisions after the source documents
 
 2026-09-25 — Pages deployment mode
 Decision: Use a Cloudflare Pages Direct Upload project, with future frontend deployments uploaded by GitHub Actions.
@@ -44,7 +44,30 @@ Reason: The existing project matches the requested region and avoids duplicate r
 Consequences: Terraform ignores changes to the existing database password and instance size; future plans must show no unintended changes to the project. Local Terraform state must be protected and migrated to a shared backend before team use.
 Supersedes: The initial scaffold that would have created `VIVA Dev`.
 
-## Blocking decisions before scaffolding
+2026-09-25 — Minimum-cost development posture
+Decision: Keep Supabase Free/Nano with no add-ons; Cloudflare Workers without a Paid subscription; private R2 Standard storage; and the Queue consumer disabled until a handler is tested. Use $1, $5, and $10 Cloudflare account-wide usage-budget warnings.
+Reason: The live audit found these lowest-scale settings in use, and the user requested warnings against excess cost.
+Consequences: Cloudflare alerts do not cap spending and do not cover future transcription/AI providers. The full Terraform configuration and API-managed alert helper remain on `feat/cloud-infra`.
+
+2026-09-26 — AI-only memory bank
+Decision: Use `memory-bank/` only for context preservation between AI sessions, not human-facing documentation or authoritative project status.
+Reason: The user explicitly designated it for AI memory preservation only.
+Consequences: Keep human guidance in the root/component READMEs and verify dated memory against current sources.
+
+2026-09-29 — Repository branch split and review policy
+Decision: Place `frontend/`, `backend/`, `worker/`, and a PR template on `main` through a reviewed pull request. Keep **all tracked Terraform files**, including the earlier scaffold, only on `feat/cloud-infra`. Require a pull request and one teammate approval for changes to `main`, with direct pushes rejected.
+Reason: The user explicitly requested this layout, confirmed that the older Terraform scaffold should also be removed from `main`, and specified a reviewed PR plus proof of a blocked direct push as acceptance criteria.
+Consequences: The local Git-ignored Terraform state must be preserved. GitHub branch protection requires a separate live settings change and read-back; a PR template alone cannot enforce review.
+Review assignment: On 2026-09-29, the user approved requesting review from any existing repository collaborator. An actual collaborator approval is still pending.
+Implementation evidence (2026-09-29): GitHub reported the intended `main` protection, rejected a direct push with `GH006`, and left `main` unchanged. PR #1 is open with `rcdesai29` requested; approval and merge remain pending.
+
+2026-09-29 — Final infrastructure acceptance and PR destination
+Decision: Treat the four user-provided Supabase/Postgres, Pages/Workers, Terraform-authentication, and private-R2 criteria as strict gates before calling the jobs done or opening the `feat/cloud-infra` PR. Wait for real application code; do not deploy a health-only Worker or placeholder Pages site to satisfy the gate. Once all gates pass, target the infra PR to `main`.
+Reason: The user explicitly confirmed these as the final job requirements, rejected placeholder deployment, and selected `main` as the eventual PR base.
+Consequences: No infra PR is open while the Worker endpoint and deploy jobs are absent. Merging a future infra PR would put Terraform on `main`; do this only after review and the four gates pass. Keep current Terraform state private and unchanged in the meantime.
+Supersedes: The earlier decision that Terraform should remain only on `feat/cloud-infra` permanently. That remains the present branch state, not the future merge destination.
+
+## Blocking decisions before implementation
 
 ### 1. Backend framework
 

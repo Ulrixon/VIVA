@@ -1,27 +1,32 @@
 # Active Context
 
-Snapshot date: 2026-09-25
+Memory snapshot updated: 2026-09-29. Live infrastructure last checked: 2026-09-29.
 
 ## Current phase
 
-VIVA is in the **proposal and design phase with a partially applied infrastructure scaffold**. The existing Supabase project has been imported into Terraform state. Cloudflare resources have not been created. Application implementation has not started in this repository.
+VIVA is in the **proposal and design phase with development infrastructure provisioned on `feat/cloud-infra`**. The existing Supabase project and seven Cloudflare resources were managed there. [PR #1](https://github.com/Ulrixon/VIVA/pull/1) proposes `chore/repository-foundation` for reviewed merge into `main`, with three component-folder scaffolds, a PR template, and no tracked Terraform. Application implementation has not started.
 
 ## Verified repository state
 
-- The documentation and memory bank were pushed to `main` in commit `9347cc2`; check Git history for newer work.
-- The root README now provides the project overview, planned workflow and MVP, proposed architecture, documentation links, and current infrastructure status.
+- All Terraform files remain on `feat/cloud-infra` for now; the older tracked `infra/terraform` scaffold is being removed from `main` by PR #1 without deleting local, Git-ignored state. The user later confirmed a future infra PR should target `main` once all four acceptance gates pass, reversing the earlier permanent branch-only destination.
+- The published PR branch contains `frontend/`, `backend/`, and `worker/` README scaffolds, `.github/pull_request_template.md`, and an admin-only helper to create/verify branch protection. These are placeholders and repository metadata, not executable application services or CI/CD. Remote `main` does not yet have them because PR #1 is open.
+- `memory-bank/` is for AI-session context only. `AGENTS.md` directs future AI sessions to read and maintain it; the root and component READMEs are human-facing.
+- The root README describes the project, proposed architecture, repository layout, and current branch split.
 - The repository-level `.gitignore` covers the planned Python, React/TypeScript, Vite, Cloudflare/Wrangler, Supabase, Docker, Vitest, and Playwright workflows while keeping lockfiles, migrations, configuration, and example environment files trackable.
-- `infra/terraform/` defines development R2, Pages, Worker, and Queue resources and imports the existing Supabase project. Terraform 1.16.4 `validate` succeeded. The reviewed plan showed 1 import, 7 creates, 0 changes, and 0 destroys. Apply imported Supabase but every Cloudflare create returned HTTP 403. State contains only `supabase_project.viva`; live Cloudflare lists confirm no `viva-dev` resources.
-- No frontend, backend, database schema, application dependency manifest, automated test, or CI/CD workflow is present.
+- The `feat/cloud-infra` branch contains Terraform for two private Standard-class R2 buckets, one Pages Direct Upload project, two Worker records, two Queues, and the existing Supabase project. A normal Terraform plan on 2026-09-29 refreshed both providers and reported no changes. Supabase was Free/Nano with no add-ons at the prior cost audit; Cloudflare had no Workers Paid subscription. Account-wide $1, $5, and $10 usage-budget alerts were active but do not cap charges.
+- The 2026-09-29 live audit found Supabase `ACTIVE_HEALTHY` in `us-east-2` and a read-only Management API SQL result for database `postgres` as `supabase_read_only_user`; this is not a native `psql` connection. The R2 recordings bucket was Standard/private, with `r2.dev` disabled, no custom domains, and an anonymous request to the disabled public URL returned HTTP 401. Pages `viva-dev` existed with zero deployments. Both Worker records had `deployed_on: null` and disabled subdomains; no usable Worker endpoint or GitHub Actions deploy job existed.
+- No executable frontend/backend/worker, database schema, application dependency manifest, automated test, or CI/CD workflow is present.
+- On 2026-09-29, GitHub read-back showed `main` requires a PR and one approval, dismisses stale approvals, requires another person to approve the last push, applies to admins, and disallows force pushes/deletion. A content-identical empty-commit direct push was rejected with `GH006` and “Changes must be made through a pull request”; remote `main` remained at `215e22b`.
+- PR #1 is open with review requested from existing collaborator `rcdesai29`. GitHub reported `REVIEW_REQUIRED` and `BLOCKED` at the last check. A teammate must actually approve it; the AI cannot supply that approval. Local `main` remains aligned with `origin/main`.
 - The two source PDFs are tracked under `docs/`.
 
 Run `git status --short` before relying on the working-tree details above; they are a dated snapshot.
 
 ## Current focus
 
-Replace the read-only Cloudflare account token with one that has scoped write permissions, then re-plan and apply the Cloudflare resources. Keep the difference between resource records and deployed application code explicit.
+Await a teammate review of PR #1, then merge it through the protected workflow and verify the resulting `main` tree. Do not open an infrastructure PR or mark all four infrastructure jobs done yet: the Pages/Worker endpoint/deploy-job criterion is unmet, and a native PostgreSQL client connection has not been shown. The user chose to wait for real app code, not deploy placeholders. Once the four criteria pass, target the infra PR to `main`; until then Terraform remains on `feat/cloud-infra`. Protect and migrate local Terraform state before team/CI use. Keep provisioned resource records distinct from deployed application code.
 
-The user chose GitHub Actions **Direct Upload** for Cloudflare Pages. Cloudflare account ID is `9e218d6992d11d516d1047fae094426d`; Supabase organization slug is `yrfrghuietftrkeiodvj`; existing project ref is `mrfgptvywxcdxqyczxwh`; region is `us-east-2`. Supabase PAT and R2 access now work. The current Cloudflare token is active but has only Read permissions for Pages, Workers Scripts, Queues, R2, and Notifications; all create attempts returned HTTP 403. A replacement token with write permissions was requested. The user also requested a $1 account-wide billing alert; alert implementation choice and recipient are pending. Never copy token values into this memory bank.
+The user chose GitHub Actions **Direct Upload** for Cloudflare Pages. Cloudflare account ID is `9e218d6992d11d516d1047fae094426d`; Supabase organization slug is `yrfrghuietftrkeiodvj`; existing project ref is `mrfgptvywxcdxqyczxwh`; region is `us-east-2`. The Pages project has no frontend deployment, the Worker records have no application code, and the Queue has no consumer. Never copy token values into this memory bank.
 
 ## Recommended next actions
 
@@ -33,7 +38,7 @@ These are recommendations inferred from the current state, not an approved sched
 4. Define application roles and permissions, including whether admin and department-chair views exist in the MVP.
 5. Turn the conceptual data model into a schema with ownership rules and migrations.
 6. Define a versioned API contract and normalize the upload/submission endpoint flow.
-7. Choose a repository layout and scaffold the frontend, backend/worker, local database, tests, and CI.
+7. Implement the frontend, backend, and background worker within the new folder boundaries; add tests and CI when runnable code exists.
 8. Establish acceptance criteria and measurable targets for the core end-to-end slice.
 
 ## Suggested first vertical slice
@@ -56,4 +61,4 @@ This exercises roles, core relational data, validation, and frontend/backend int
 
 ## Handoff note
 
-Before beginning implementation, read `decisions-and-open-questions.md`. After any meaningful change, update this file with the current focus and update `progress.md` with evidence of what was completed.
+For the next AI session: read `decisions-and-open-questions.md`, verify this dated snapshot against current branches and GitHub settings, then update this file and `progress.md` after meaningful changes. Do not treat memory as proof of live repository protection or infrastructure state.
