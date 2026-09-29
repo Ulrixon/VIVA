@@ -30,7 +30,7 @@ Last memory sync: 2026-09-29. Source PDFs were reviewed on 2026-09-22; cloud inf
 
 ## Latest preserved state
 
-`main` is being prepared with `frontend/`, `backend/`, and `worker/` scaffolds plus a PR template. The user chose to keep all tracked Terraform files on `feat/cloud-infra`, removing the older scaffold from `main`. The feature branch contains the provisioned Cloudflare/Supabase configuration and three usage-budget alerts. No application or CI/CD is deployed. GitHub branch protection is a separate live repository setting and must be verified before claiming it is active.
+The local `chore/repository-foundation` branch carries `frontend/`, `backend/`, and `worker/` scaffolds plus a PR template for review into `main`. The user chose to keep all tracked Terraform files on `feat/cloud-infra`, removing the older scaffold from the proposed `main` changes. The feature branch contains the provisioned Cloudflare/Supabase configuration and three usage-budget alerts. No application or CI/CD is deployed. A 2026-09-29 direct `main` push attempt failed because GitHub authentication was unavailable; it did not demonstrate branch protection. The scaffold commit is preserved on the PR branch, and local `main` has been realigned to `origin/main` to avoid an unreviewed direct push. GitHub branch protection is a separate live repository setting and must be verified before claiming it is active.
 
 ## Reviewed sources
 

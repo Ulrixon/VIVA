@@ -19,13 +19,13 @@ The proposal and design are substantial, but the repository does not yet contain
 | UI workflow and mockups | Draft | Design document Figures 8–12 |
 | Root project overview | Current | `README.md` summarizes the product, planned MVP and architecture, repository structure, documentation, and design-only status |
 | Repository ignore rules | Prepared for planned stack | `.gitignore` covers Python, Node/Vite, Cloudflare/Wrangler, Supabase, Docker, Vitest/Playwright, local secrets, and runtime media/data |
-| Frontend folder | Scaffold only | `frontend/README.md`; no source or package manifest |
-| Backend API folder | Scaffold only | `backend/README.md`; no executable API or dependency manifest |
-| Background worker folder | Scaffold only | `worker/README.md`; no handler or queue binding |
+| Frontend folder | Local PR-branch scaffold only | `frontend/README.md`; no source or package manifest |
+| Backend API folder | Local PR-branch scaffold only | `backend/README.md`; no executable API or dependency manifest |
+| Background worker folder | Local PR-branch scaffold only | `worker/README.md`; no handler or queue binding |
 | Database schema/migrations | Not present | No SQL or migration files |
 | R2/Pages/Queue/Workers configuration | Provisioned on separate branch | `feat/cloud-infra` has the tracked Terraform files; 2026-09-25 refreshed plan reported no changes; no Terraform files are intended to remain tracked on `main` |
 | Supabase project management | Imported on separate branch | Existing `VIVA` project in `us-east-2` is tracked in the feature branch's local Terraform state; no new project was created |
-| Pull request template | Added locally on `main` | `.github/pull_request_template.md` |
+| Pull request template | Added locally on PR branch | `.github/pull_request_template.md`; not yet published to remote `main` |
 | `main` branch protection | Helper prepared; live setting pending | `.github/configure-main-protection.mjs` creates/verifies the intended policy using an admin token; no successful GitHub settings read-back yet |
 | Authentication integration | Not present | No implementation or Supabase configuration |
 | Transcription integration | Not present | No worker or AssemblyAI client |
@@ -75,6 +75,7 @@ The proposal and design are substantial, but the repository does not yet contain
 - The 2026-09-25 audit found Supabase Free/Nano and no add-ons, only a $0-base R2 Cloudflare subscription, no Workers Paid subscription, zero Pages deployments, and zero Queue producers/consumers. Both R2 buckets use Standard storage and remain private. This is a dated snapshot, not a future cost guarantee.
 - Cloudflare account-wide $1, $5, and $10 budget alerts to `cchengshun@vt.edu` were verified on 2026-09-25; they notify but do not cap spending. The disabled-by-default Queue consumer is configured for future maximum concurrency of one.
 - GitHub `main` protection is a separate live setting and remains unverified until the repository API or settings page confirms it.
+- The 2026-09-29 direct `main` push attempt failed at Git authentication, before GitHub could evaluate protection. The scaffold commit is preserved on local `chore/repository-foundation`; local `main` has been realigned to `origin/main` to avoid an unreviewed direct push. GitHub access is needed to publish the branch, open a PR, apply/read back protection, and test a real direct-push rejection. A teammate's approval is still required.
 
 ## AI memory update rule
 

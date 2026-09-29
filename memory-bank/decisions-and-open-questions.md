@@ -55,9 +55,10 @@ Reason: The user explicitly designated it for AI memory preservation only.
 Consequences: Keep human guidance in the root/component READMEs and verify dated memory against current sources.
 
 2026-09-29 — Repository branch split and review policy
-Decision: Place `frontend/`, `backend/`, `worker/`, and a PR template on `main`. Keep **all tracked Terraform files**, including the earlier scaffold, only on `feat/cloud-infra`. Require a pull request and one teammate approval for changes to `main`, with direct pushes rejected.
-Reason: The user explicitly requested this layout and confirmed that the older Terraform scaffold should also be removed from `main`.
+Decision: Place `frontend/`, `backend/`, `worker/`, and a PR template on `main` through a reviewed pull request. Keep **all tracked Terraform files**, including the earlier scaffold, only on `feat/cloud-infra`. Require a pull request and one teammate approval for changes to `main`, with direct pushes rejected.
+Reason: The user explicitly requested this layout, confirmed that the older Terraform scaffold should also be removed from `main`, and specified a reviewed PR plus proof of a blocked direct push as acceptance criteria.
 Consequences: The local Git-ignored Terraform state must be preserved. GitHub branch protection requires a separate live settings change and read-back; a PR template alone cannot enforce review.
+Review assignment: On 2026-09-29, the user approved requesting review from any existing repository collaborator. An actual collaborator approval is still pending.
 
 ## Blocking decisions before implementation
 
