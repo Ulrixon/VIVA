@@ -4,7 +4,7 @@
 
 VIVA is a proposed web platform for creating, taking, and grading recorded oral examinations. It is designed to reduce the time instructors spend replaying recordings while keeping every rubric decision traceable to evidence from the student's response.
 
-> **Current status:** Proposal and design phase. The frontend, backend, and background-worker folders are scaffolds, with no executable application or CI/CD. Development Cloudflare resources and the existing Supabase project are managed on `feat/cloud-infra`; Terraform is currently kept there. A later reviewed infrastructure PR may bring it to `main` only after the agreed acceptance criteria are met. The application has not been deployed.
+> **Current status:** Sprint 1 foundations. The frontend contains an empty React app shell; the backend and background-worker folders are scaffolds, and there is no CI/CD. Development Cloudflare resources and the existing Supabase project are managed on `feat/cloud-infra`; Terraform is currently kept there. A later reviewed infrastructure PR may bring it to `main` only after the agreed acceptance criteria are met. The application has not been deployed.
 
 ## Why VIVA?
 
@@ -68,7 +68,7 @@ VIVA/
 ├── docs/
 │   ├── Capstone Project Proposal.pdf
 │   └── VIVA_Design_doc.pdf
-├── frontend/            # web app scaffold; no executable app yet
+├── frontend/            # React + Vite + Tailwind app shell
 ├── memory-bank/         # AI-session context preservation only
 ├── worker/              # transcription handler scaffold
 ├── AGENTS.md            # AI assistant memory-handling instructions
@@ -85,7 +85,7 @@ VIVA/
 
 ## Getting started
 
-There is currently no executable application. The three component folders mark ownership boundaries, not implemented services. Before implementation, contributors should review the proposal and design document, resolve the blocking architecture decisions, and define the initial API and data contracts. Make changes on a feature branch and open a pull request to `main`; use the PR template to record verification and risks. Build and test instructions should be added here when the first runnable application scaffold is committed.
+The only runnable component so far is the frontend app shell; see [frontend/README.md](frontend/README.md) for prerequisites and `npm` commands. The backend and worker folders mark ownership boundaries, not implemented services. Before implementation, contributors should review the proposal and design document, resolve the blocking architecture decisions, and define the initial API and data contracts. Make changes on a feature branch and open a pull request to `main`; use the PR template to record verification and risks. Add build and test instructions for other components to their own READMEs as they become runnable.
 
 The PR template does not enforce review by itself. As verified on 2026-09-29, GitHub protection for `main` requires a PR and one approving review, applies to admins, and rejects direct pushes. The repository-admin helper at `.github/configure-main-protection.mjs` can create the rule and supports a read-only `--check` mode; it uses a `GITHUB_TOKEN` or `GH_TOKEN` supplied securely through the environment and never stores it. Recheck the live rule before relying on this dated verification.
 
