@@ -4,7 +4,7 @@
 
 VIVA is a proposed web platform for creating, taking, and grading recorded oral examinations. It is designed to reduce the time instructors spend replaying recordings while keeping every rubric decision traceable to evidence from the student's response.
 
-> **Current status:** Proposal and design phase. Terraform has imported the existing Supabase `VIVA` project and provisioned development Cloudflare Pages, Workers, Queues, and private R2 buckets. A 2026-09-25 cost audit confirmed Supabase Free/Nano, no Workers Paid subscription, and no deployed application or queue consumer. Cloudflare usage-budget alerts at $1, $5, and $10 are active; they warn but do not cap charges. See the [infrastructure status and cost controls](infra/terraform/README.md).
+> **Current status:** Sprint 1 foundations. The frontend contains a React app shell; the backend and background-worker folders are scaffolds, and there is no CI/CD. Development Cloudflare resources and the existing Supabase project are managed on `feat/cloud-infra`. Cloudflare usage-budget alerts at $1, $5, and $10 warn but do not cap charges. A reviewed infrastructure PR to `main` is gated on the agreed acceptance criteria. See the [infrastructure status and cost controls](infra/terraform/README.md).
 
 ## Why VIVA?
 
@@ -61,12 +61,18 @@ Most technical choices are still provisional. Pages Direct Upload via future Git
 
 ```text
 VIVA/
+├── .github/
+│   ├── configure-main-protection.mjs
+│   └── pull_request_template.md
+├── backend/             # API scaffold; no executable service yet
 ├── docs/
 │   ├── Capstone Project Proposal.pdf
 │   └── VIVA_Design_doc.pdf
 ├── infra/
 │   └── terraform/         # provisioned development infrastructure
+├── frontend/            # React + Vite + Tailwind app shell
 ├── memory-bank/         # AI-session context preservation only
+├── worker/              # transcription handler scaffold
 ├── AGENTS.md            # AI assistant memory-handling instructions
 ├── LICENSE
 └── README.md
@@ -78,11 +84,15 @@ VIVA/
 - [VIVA Design Document](docs/VIVA_Design_doc.pdf)
 - [Terraform infrastructure](infra/terraform/README.md) — Cloudflare and Supabase resources, prerequisites, security notes, and pre-CI task tracker
 
-`memory-bank/` preserves context for future AI sessions only; it is not the project's human-facing documentation or a source of truth for current service state.
+`memory-bank/` preserves context for future AI sessions only; it is not human-facing documentation or a source of truth for current service state. This infrastructure guide currently exists only on `feat/cloud-infra`. Its future PR to `main` is gated on verified Supabase database access, Terraform provider authentication, private R2 access denial, and a deployed Pages project plus real Worker endpoint used by deployment jobs. Placeholder deployments do not satisfy that gate.
 
 ## Getting started
 
-There is currently no executable application. The [Terraform configuration](infra/terraform/README.md) manages provisioned development services but does not deploy an API or frontend. Its state is local and Git-ignored; do not run Terraform from a fresh clone until a shared state backend is configured or all resources are imported. Before application implementation begins, contributors should review the proposal and design document, resolve the blocking architecture decisions, and define the initial API and data contracts. Build and test instructions should be added here as soon as the first runnable application scaffold is committed.
+The only runnable component so far is the frontend app shell; see [frontend/README.md](frontend/README.md) for prerequisites and `npm` commands. The backend and worker folders mark ownership boundaries, not implemented services. Before implementation, contributors should review the proposal and design document, resolve the blocking architecture decisions, and define the initial API and data contracts. Make changes on a feature branch and open a pull request to `main`; use the PR template to record verification and risks. Add build and test instructions for other components to their own READMEs as they become runnable.
+
+The [Terraform configuration](infra/terraform/README.md) manages provisioned development services but does not deploy an API. Its state is local and Git-ignored; do not run Terraform from a fresh clone until a shared state backend is configured or all resources are imported.
+
+The PR template does not enforce review by itself. As verified on 2026-09-29, GitHub protection for `main` requires a PR and one approving review, applies to admins, and rejects direct pushes. The repository-admin helper at `.github/configure-main-protection.mjs` can create the rule and supports a read-only `--check` mode; it uses a `GITHUB_TOKEN` or `GH_TOKEN` supplied securely through the environment and never stores it. Recheck the live rule before relying on this dated verification.
 
 ## Team
 
