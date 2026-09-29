@@ -28,6 +28,7 @@ The proposal and design are substantial, but the repository does not yet contain
 | Pull request template | Published on PR branch; merge pending | `.github/pull_request_template.md` in PR #1; not yet on remote `main` |
 | `main` branch protection | Live and verified on 2026-09-29 | GitHub API returned one approval, stale-review dismissal, last-push approval, admin enforcement, and no force pushes/deletion; direct push rejected with `GH006` |
 | Repository-scaffold PR | Open; review pending | [PR #1](https://github.com/Ulrixon/VIVA/pull/1) requests `rcdesai29`; GitHub reported `REVIEW_REQUIRED`/`BLOCKED` |
+| Upload API contract (task 9.2) | Proposed; not reviewed, not implemented | `docs/api/upload-contract.md` on branch `feat/upload-url-contract` (local commit, not pushed, no PR) |
 | Authentication integration | Not present | No implementation or Supabase configuration |
 | Transcription integration | Not present | No worker or AssemblyAI client |
 | AI grading integration/citation checker | Not present | No implementation, prompt, schema, or tests |
@@ -59,7 +60,7 @@ The proposal and design are substantial, but the repository does not yet contain
 ## Documentation gaps affecting implementation
 
 - FastAPI is specified in most sections, while Section 4.1 and Figure 1 specify Flask.
-- The proposed upload-completion endpoint is named both `/UploadVideo` and `/UploadMedia`.
+- The documents define no backend upload-completion endpoint. Figure 4's `POST /UploadVideo` is the browser-to-R2 upload, and `/UploadMedia` appears in no PDF (Figure 1 only has a Media Controller "Upload Media" operation).
 - The ARC LLM model is explicitly marked “to confirm.”
 - The architecture figure has a placeholder caption and a broken `Figure ??` reference.
 - The exact development laptops and recording setup are placeholders.

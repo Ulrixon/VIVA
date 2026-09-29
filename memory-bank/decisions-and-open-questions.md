@@ -89,9 +89,11 @@ Supersedes: The earlier decision that Terraform should remain only on `feat/clou
 
 ### 4. Submission upload contract
 
-**Conflict:** The proposal says `/UploadVideo`; a sequence diagram says `/UploadMedia`. The design does not say how the backend safely confirms a direct R2 upload.
+**Gap (corrected 2026-09-29 after visual inspection of design Figures 1 and 4):** `POST /UploadVideo` in Figure 4 and in the proposal is the browser's upload to R2 through the signed URL, not a backend endpoint. No project PDF contains the path `/UploadMedia`; Figure 1 only lists a Media Controller operation labeled "Upload Media". The documents define no backend completion endpoint. In Figure 4, R2 notifies the Media Service, which records the submission. The design does not say how the backend safely confirms a direct R2 upload.
 
 **Decision needed:** Specify create-upload, finalize-upload, object validation, idempotency, size/type limits, expiry, abort/retry, and cleanup behavior.
+
+**Status (2026-09-29, task 9.2, revised):** A proposed contract exists on branch `feat/upload-url-contract` in `docs/api/upload-contract.md`. It proposes `GET /UploadUrl` (Assignment Service; Media Service creates a pending record and presigns an R2 `PUT`) and a browser-initiated completion call handled by the Media Service (server-side `HEAD`/signature verification, idempotent completion, video-only enqueue), 30-minute URLs, a 24-hour completion window, and provisional 500 MB video / 25 MB PDF limits. It documents deliberate departures from Figure 4: `PUT` instead of `POST` (R2 presigned URLs do not support `POST` form uploads, per Cloudflare docs), browser completion instead of R2 notification (R2 notifications go to a Queue consumer, and none exists), a pending record at URL issue, and separate stages for stored object, verified upload, and final submission. This is a proposal awaiting team review, not a confirmed decision. Still open: the completion endpoint name (`/UploadMedia` is only a working name), JSON casing, versioning, when an upload becomes a final submission, transcription enqueue timing, limits, per-question uploads, retention, and optional R2 notifications.
 
 ## External confirmations needed
 

@@ -65,7 +65,7 @@ The documents use these conceptual endpoints:
 - `POST /UploadAssignment`
 - `GET /Exams`
 - `GET /UploadUrl`
-- `POST /UploadVideo` or `POST /UploadMedia` (documents disagree)
+- `POST /UploadVideo` (Figure 4 and proposal: the browser's upload to R2 through the signed URL, not a backend endpoint; the documents define no backend completion endpoint, and `/UploadMedia` is only the task 9.2 contract's working name)
 - `GET /ClassSubmissions`
 - `GET /IndividualSubmission`
 - `POST /SubmitScore`
