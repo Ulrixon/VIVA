@@ -2,7 +2,7 @@
 
 This Terraform configuration prepares a **development** environment before GitHub Actions deploys application code. It defines two private Cloudflare R2 buckets, a Cloudflare Pages Direct Upload project, two Worker records, and a transcription Queue and dead-letter Queue. It also **imports the existing `VIVA` Supabase project** in `us-east-2`; it does not create a second project.
 
-Status on 2026-09-29: the existing Supabase project is imported and all seven Cloudflare resources are provisioned. A fresh Terraform plan authenticated both providers and reported **no changes**. The React/Vite frontend shell from `main` was manually deployed to Pages; this is **not** a functional VIVA application. There is no deployed API or transcription Worker, queue consumer, or GitHub Actions deploy job. Cloudflare budget alerts at $1, $5, and $10 are API-managed and informational only.
+Status on 2026-09-29: the existing Supabase project is imported and all seven Cloudflare resources are provisioned. A fresh Terraform plan authenticated both providers and reported **no changes**. A dedicated database login was created and verified through a native PostgreSQL client over the session pooler. The React/Vite frontend shell from `main` was manually deployed to Pages; this is **not** a functional VIVA application. There is no deployed API or transcription Worker, queue consumer, or GitHub Actions deploy job. Cloudflare budget alerts at $1, $5, and $10 are API-managed and informational only.
 
 | Resource | Name or reference | Verified status |
 | --- | --- | --- |
@@ -12,6 +12,7 @@ Status on 2026-09-29: the existing Supabase project is imported and all seven Cl
 | Transcription Queue and dead-letter Queue | `viva-dev-transcription`, `viva-dev-transcription-dlq` | Exist; consumer intentionally absent |
 | Private R2 buckets | `viva-dev-recordings`, `viva-dev-reports` | Exist; `r2.dev` disabled and no custom domains |
 | Supabase project | `mrfgptvywxcdxqyczxwh` | Existing `VIVA` project imported without changes |
+| Postgres connection-check login | `viva_native_probe` | Native TLS PostgreSQL connection verified through the session pooler; no application-data grants |
 | Cloudflare budget alerts | `$1`, `$5`, `$10` to `cchengshun@vt.edu` | Enabled, API-managed policies; IDs below |
 
 The Pages project intentionally has no Git `source` configuration. GitHub Actions will eventually build the frontend and upload its output directly. A Direct Upload project cannot later switch to Cloudflare's Git integration; changing that choice requires a new Pages project.
@@ -50,6 +51,32 @@ The existing Supabase database password is **not** known or changed by this conf
 
 After successful apply, `node run.mjs output` shows non-secret resource names and IDs. It does not output the existing Supabase database password.
 
+## Dedicated native Postgres connection check
+
+On 2026-09-29, `viva_native_probe` was created as a separate database **LOGIN** role using the Supabase Management API SQL endpoint. This did **not** reset the existing `postgres` password or add a database/project. The role has no superuser, role/database creation, replication, or RLS-bypass powers; it has a one-connection limit, a default read-only transaction setting, and no explicit table grants. A read-back showed no `CREATE` privilege on the database or `public` schema and no usage on `auth` or `storage`. The default read-only setting is an accident guard, **not** a substitute for actual object grants and RLS. This is a connection-check account, **not** an application, migration, or CI service account.
+
+The non-secret connection parameters are:
+
+| Parameter | Value |
+| --- | --- |
+| Host | `aws-0-us-east-2.pooler.supabase.com` |
+| Port / mode | `5432` / session pooler |
+| Database | `postgres` |
+| Client username | `viva_native_probe.mrfgptvywxcdxqyczxwh` |
+| TLS | Required by the probe client; TLS 1.3 observed |
+
+The direct `db.mrfgptvywxcdxqyczxwh.supabase.co:5432` endpoint resolves to IPv6, but this workspace returned `ENETUNREACH` for IPv6. The [Supabase connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres) recommends the IPv4 session pooler for this situation. The Python `psycopg2` client connected through that pooler and returned database `postgres` and current user `viva_native_probe`; this is a native PostgreSQL wire-protocol connection, **not** a Management API query. The script is idempotent: a second run reused the role and credential without rotation.
+
+The randomly generated password is stored **only** in `/home/ryan/.local/share/viva/db-native-probe.json` on the Linux filesystem, with a `0700` parent directory and `0600` file permissions. It is not in Git, Terraform state, the Windows-mounted `.env`, or this README. Git-ignore is not access control: the Windows-mounted `.env` reports permissive Unix mode bits, although its NTFS ACL was not audited. Treat the new local credential file as a secret: move it into an approved password manager for handoff or backup, do not paste it into chat, and do not add it to GitHub Actions. On another machine, this same script refuses to rotate an existing role if its saved credential is absent. From the repository root, a team member with the saved credential and a Supabase Management API token can rerun the check with Python 3 and `psycopg2` installed:
+
+```bash
+python3 infra/terraform/provision-db-probe.py
+```
+
+The probe currently uses `sslmode=require`, which encrypts traffic but **does not verify the server certificate or hostname**. To make it use `verify-full`, download this project's CA certificate from Supabase **Database Settings → SSL Configuration** and set `SUPABASE_DB_CA_CERT` to the certificate path before running it. The project's server-side SSL enforcement was **off** when checked; it was not changed because enabling it can briefly reboot the database. Review both settings before any production or student-data use. See [Supabase's SSL guidance](https://supabase.com/docs/guides/platform/ssl-enforcement).
+
+The current [Supabase Terraform provider resource list](https://supabase.com/docs/guides/deployment/terraform/reference) has no database-role resource, so this narrowly scoped role was bootstrapped outside Terraform by `provision-db-probe.py`. The script verifies a login but does not reconcile future privilege drift or rotate the password. Do not add broad grants to it. Once the real backend and schema exist, define a **separate** service identity and least-privilege grants for that workload.
+
 ## Deployment and CI/CD handoff
 
 Terraform owns the **resource records**, not application releases. `frontend/` now has a buildable shell; `backend/` and `worker/` are README-only and must not be deployed as placeholders. Keep deploy credentials in a secret manager. The repository-root `.env` is for local use only and its `Cloudflare_API_Token` key is **not** the `CLOUDFLARE_API_TOKEN` name Wrangler expects. Do not commit either the `.env` or Terraform state.
@@ -60,7 +87,7 @@ Terraform owns the **resource records**, not application releases. `frontend/` n
 | API Worker | Existing record `viva-dev-api` | Backend team must add real code and a Wrangler config named `viva-dev-api`, deploy it, enable a route or `workers.dev` subdomain, then verify the endpoint. There is currently no callable API URL. |
 | Transcription Worker / Queue | Worker record `viva-dev-transcription`; Queues `viva-dev-transcription` and `viva-dev-transcription-dlq` | Handler and tests must precede Wrangler deployment. Terraform's `enable_transcription_consumer` remains `false`; coordinate ownership of Queue consumer settings before enabling it. |
 | R2 | Private buckets `viva-dev-recordings` and `viva-dev-reports` | Bind only the required bucket to trusted Worker code through its Wrangler configuration. Do not publish a bucket or put an R2 write credential in browser code. |
-| Supabase | Project ref `mrfgptvywxcdxqyczxwh`, URL `https://mrfgptvywxcdxqyczxwh.supabase.co` | Use the project's publishable key with frontend Data APIs **only after** Auth/RLS policies are designed and tested. Obtain the database connection string from the Supabase dashboard's **Connect** dialog for server code/migrations; a database password is required. The local `Supabase_Key`/`SUPABASE_ACCESS_TOKEN` is a Management API credential for Terraform, **not** a frontend or Postgres password. |
+| Supabase | Project ref `mrfgptvywxcdxqyczxwh`, URL `https://mrfgptvywxcdxqyczxwh.supabase.co`; connection-check role described above | Use the project's publishable key with frontend Data APIs **only after** Auth/RLS policies are designed and tested. Obtain an appropriate connection string and distinct service credentials for server code/migrations. The local `Supabase_Key`/`SUPABASE_ACCESS_TOKEN` is a Management API credential for Terraform, **not** a frontend or Postgres password. Do not deploy the probe login as an app account. |
 
 To reproduce the manual frontend release from a reviewed `main` commit, install Node.js and Wrangler, then run from the repository root after supplying `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` securely in your environment:
 
@@ -81,7 +108,7 @@ Do **not** add a Terraform apply job yet. Its state is local to this checkout; f
 
 | User requirement | Evidence | Result |
 | --- | --- | --- |
-| Hosted Supabase/Postgres connection | Existing `VIVA` project is healthy; read-only Management API SQL returned database `postgres` and user `supabase_read_only_user`. No native PostgreSQL client connection was demonstrated because no database password/connection string was provided. | **Pending native connection proof** |
+| Hosted Supabase/Postgres connection | Existing `VIVA` project is healthy. Dedicated `viva_native_probe` logged in with a native `psycopg2` client through the IPv4 session pooler, returned database `postgres` and current user `viva_native_probe`, and negotiated TLS 1.3. Direct IPv6 connectivity was unavailable in this workspace. | **Verified for native client via pooler** |
 | Pages and Workers before GitHub Actions | Pages frontend shell deployed and HTTP 200. Both Worker records still have `deployed_on: null` and disabled subdomains; no deploy jobs exist. | **Pending real Worker and deploy jobs** |
 | Terraform access | Normal plan refreshed Cloudflare and Supabase and exited 0 with no changes, without printing tokens. | **Verified** |
 | Private R2 | `viva-dev-recordings` managed `r2.dev` URL disabled, no custom domains; anonymous GET to its managed URL returned HTTP 401. | **Verified** |
@@ -135,7 +162,7 @@ Cloudflare checks account-wide **usage-based** spend and sends a notification af
 | Create transcription Queue and dead-letter Queue | Infrastructure lead (TBD) | P0 | 1 h | Both queues exist; no consumer is attached before a working handler is deployed. |
 | Import existing Supabase project | Infrastructure lead (TBD) | P0 | 0.5–1 h | Existing `VIVA` project in organization `yrfrghuietftrkeiodvj`, region `us-east-2`, is in Terraform state; plan shows no changes to it. |
 | Create and verify $1/$5/$10 budget alerts | Infrastructure lead (TBD) | P0 | 0.5 h | Three Cloudflare policies are enabled for `cchengshun@vt.edu`; read-back confirms them; notification-only limitation is documented. |
-| Audit minimum-cost tiers before deployment | Infrastructure lead (TBD) | P0 | 0.5–1 h | Supabase remains Free/Nano with no add-ons; Cloudflare has no Workers Paid subscription; R2 is Standard/private; no queue consumer or app deployment exists; changes to these conditions trigger a cost review. |
+| Audit minimum-cost tiers before deployment | Infrastructure lead (TBD) | P0 | 0.5–1 h | Supabase remains Free/Nano with no add-ons; Cloudflare has no Workers Paid subscription; R2 is Standard/private; no queue consumer exists; the Pages shell deployment and future changes trigger a cost review. |
 | Connect and test queue consumer | Backend lead (TBD) | P1 | 1–2 h after handler | Test job is processed by deployed Worker; failures retry and reach the dead-letter Queue after the configured limit. |
 
 Estimates cover implementation/verification only and exclude account approval, billing setup, and application-code development. Assign named owners before treating this as a delivery schedule.

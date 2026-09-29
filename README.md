@@ -4,7 +4,7 @@
 
 VIVA is a proposed web platform for creating, taking, and grading recorded oral examinations. It is designed to reduce the time instructors spend replaying recordings while keeping every rubric decision traceable to evidence from the student's response.
 
-> **Current status:** Sprint 1 foundations. The React frontend shell is manually deployed at [viva-dev.pages.dev](https://viva-dev.pages.dev); it is not a functional exam application. Backend and background-worker folders remain scaffolds, with no Worker endpoint or CI/CD. Development Cloudflare resources and the existing Supabase project are managed on `feat/cloud-infra`. Cloudflare usage-budget alerts at $1, $5, and $10 warn but do not cap charges. A reviewed infrastructure PR to `main` remains gated on the agreed acceptance criteria. See the [infrastructure status and cost controls](infra/terraform/README.md).
+> **Current status:** Sprint 1 foundations. The React frontend shell is manually deployed at [viva-dev.pages.dev](https://viva-dev.pages.dev); it is not a functional exam application. A dedicated login has verified native PostgreSQL connectivity through Supabase's session pooler. Backend and background-worker folders remain scaffolds, with no Worker endpoint or CI/CD. Development Cloudflare resources and the existing Supabase project are managed on `feat/cloud-infra`. Cloudflare usage-budget alerts at $1, $5, and $10 warn but do not cap charges. A reviewed infrastructure PR to `main` remains gated on the agreed acceptance criteria. See the [infrastructure status and cost controls](infra/terraform/README.md).
 
 ## Why VIVA?
 

@@ -84,6 +84,11 @@ Reason: The user explicitly requested a manual deployment test after the fronten
 Consequences: A successful Pages deployment proves only frontend hosting, not an API Worker endpoint, Supabase native client connectivity, GitHub Actions jobs, or completed application features.
 Implementation evidence: `npm run lint` and `npm run build` passed; Cloudflare reported a successful production deployment of main commit `178146f`; the Pages production and immutable deployment URLs returned HTTP 200 on 2026-09-29. Worker records remained undeployed, so no infra PR was opened.
 
+2026-09-29 — Dedicated Postgres connection-check login
+Decision: Create `viva_native_probe` as a narrowly scoped database LOGIN role outside Terraform, store its random password in a mode-0600 Linux-home file outside Git, and verify it with a native PostgreSQL client through Supabase's IPv4 session pooler. Do not use it as an app/CI/migration identity.
+Reason: The user requested native connection proof and a database-specific account without sharing or resetting the existing `postgres` password. The current Supabase Terraform provider has no database-role resource, and the workspace cannot route IPv6 to the direct host.
+Consequences: The native-client acceptance gate is met via the session pooler. The role has no application-data grants and a one-connection limit. TLS 1.3 was negotiated with `sslmode=require`, which does not verify server identity; the project CA certificate is still needed for `verify-full`. Server-side SSL enforcement was off and was not changed because enabling it can briefly reboot the database. A future backend needs a distinct role and privileges after schema/RLS design.
+
 ## Blocking decisions before implementation
 
 ### 1. Backend framework

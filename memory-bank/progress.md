@@ -1,6 +1,6 @@
 # Progress
 
-Memory status updated: 2026-09-29 (after manual Pages deployment). Live infrastructure evidence dates to 2026-09-29 unless noted.
+Memory status updated: 2026-09-29 (after dedicated Postgres login creation). Live infrastructure evidence dates to 2026-09-29 unless noted.
 
 ## Overall status
 
@@ -25,6 +25,7 @@ The proposal and design are substantial, but the only executable application cod
 | Database schema/migrations | Not present | No SQL or migration files |
 | R2/Pages/Queue/Workers configuration | Provisioned on separate branch; frontend shell deployed, Workers pending | `feat/cloud-infra` has the tracked Terraform files; 2026-09-29 normal plan after Pages deploy reported no changes; a later reviewed PR to `main` is gated on final acceptance criteria |
 | Supabase project management | Imported on separate branch | Existing `VIVA` project in `us-east-2` is tracked in the feature branch's local Terraform state; a read-only Management API SQL query succeeded on 2026-09-29; no new project was created |
+| Dedicated Postgres connection-check login | Created and native connection verified | `viva_native_probe` created through Management API SQL outside Terraform. `psycopg2` authenticated through the IPv4 session pooler on port 5432 with TLS 1.3, returning database `postgres` and the expected user. Password stored outside Git in a mode-0600 file; no application-data grants. |
 | Cloudflare budget alerts | Created, verified | $1, $5, and $10 account-wide usage alerts to `cchengshun@vt.edu`; all three read back via API without duplicates on 2026-09-25 |
 | Minimum-cost tier audit | Verified snapshot | Supabase organization Free, sole VIVA project Nano, no project add-ons; Cloudflare subscription API returned only $0-base R2 and no Workers Paid subscription; Queues had zero producers/consumers on 2026-09-25 |
 | Pull request template | On `main` | `.github/pull_request_template.md`, merged via PR #1 on 2026-09-29 |
@@ -82,12 +83,13 @@ The proposal and design are substantial, but the only executable application cod
 - The repository scaffold from `chore/repository-foundation` was merged into `main` via PR #1 on 2026-09-29. That PR removed the old tracked Terraform scaffold from `main`, while `feat/cloud-infra` retains all Terraform files and local ignored state remains untouched.
 - The frontend shell was merged into `main` via PR #2 on 2026-09-29; current `origin/main` was then merged into `feat/cloud-infra`, preserving Terraform.
 - After `npm ci`, `npm run lint` and `npm run build` passed, Wrangler 4 manually deployed the `main` frontend artifact to Pages production. Cloudflare API reported successful deployment `ea9d3d88-4508-43a4-ab69-b6c417c57f11` for main commit `178146fc1e6cc8861383166c59d3564502944343`. The deployment and production URLs returned HTTP 200, and the live JS included the expected app-shell text.
+- On 2026-09-29, Management API SQL as `postgres` created connection-check role `viva_native_probe` with no elevated role/database powers or application-data grants, a one-connection limit, and default read-only transactions. A native `psycopg2` session-pooler connection succeeded over TLS 1.3 and returned database `postgres` and current user `viva_native_probe`; repeat runs reused the role/password without rotation. A post-change Terraform plan exited 0 with no changes. Direct IPv6 was unreachable from this workspace. Server-certificate verification was not enabled because the project CA certificate was not supplied, and server-side SSL enforcement was off; neither setting was changed.
 
 ## Final infrastructure job gates (user confirmed 2026-09-29)
 
 | Job | Current evidence | Gate status |
 | --- | --- | --- |
-| Hosted Supabase/Postgres connection | Project `ACTIVE_HEALTHY` in `us-east-2`; read-only SQL through the Management API returned database `postgres` and user `supabase_read_only_user`. A native PostgreSQL client connection has not been demonstrated. | Not fully done: native database connection proof remains |
+| Hosted Supabase/Postgres connection | Project `ACTIVE_HEALTHY` in `us-east-2`; a dedicated login authenticated through the IPv4 session pooler using native PostgreSQL protocol over TLS 1.3 and returned database `postgres` and expected user. Direct IPv6 is unavailable in this workspace. | Verified for native client via pooler |
 | Pages and Workers before GitHub Actions | Pages `viva-dev` has a successful manual frontend-shell deployment; API and transcription Worker records still have `deployed_on: null` and disabled subdomains; no deploy jobs exist. | Not done: no Worker endpoint used by deploy jobs |
 | Terraform provider access | Both Cloudflare and Supabase resources refreshed; normal Terraform plan exited 0 with no changes. No tokens were printed. | Verified |
 | Private Cloudflare R2 | `viva-dev-recordings` is Standard/private; managed public URL disabled; no custom domains; anonymous GET to its disabled `r2.dev` URL returned HTTP 401. | Verified |
