@@ -19,14 +19,15 @@ The proposal and design are substantial, but the repository does not yet contain
 | UI workflow and mockups | Draft | Design document Figures 8–12 |
 | Root project overview | Current | `README.md` summarizes the product, planned MVP and architecture, repository structure, documentation, and design-only status |
 | Repository ignore rules | Prepared for planned stack | `.gitignore` covers Python, Node/Vite, Cloudflare/Wrangler, Supabase, Docker, Vitest/Playwright, local secrets, and runtime media/data |
-| Frontend folder | Local PR-branch scaffold only | `frontend/README.md`; no source or package manifest |
-| Backend API folder | Local PR-branch scaffold only | `backend/README.md`; no executable API or dependency manifest |
-| Background worker folder | Local PR-branch scaffold only | `worker/README.md`; no handler or queue binding |
+| Frontend folder | Published PR-branch scaffold only | `frontend/README.md`; no source or package manifest |
+| Backend API folder | Published PR-branch scaffold only | `backend/README.md`; no executable API or dependency manifest |
+| Background worker folder | Published PR-branch scaffold only | `worker/README.md`; no handler or queue binding |
 | Database schema/migrations | Not present | No SQL or migration files |
 | R2/Pages/Queue/Workers configuration | Provisioned on separate branch | `feat/cloud-infra` has the tracked Terraform files; 2026-09-25 refreshed plan reported no changes; no Terraform files are intended to remain tracked on `main` |
 | Supabase project management | Imported on separate branch | Existing `VIVA` project in `us-east-2` is tracked in the feature branch's local Terraform state; no new project was created |
-| Pull request template | Added locally on PR branch | `.github/pull_request_template.md`; not yet published to remote `main` |
-| `main` branch protection | Helper prepared; live setting pending | `.github/configure-main-protection.mjs` creates/verifies the intended policy using an admin token; no successful GitHub settings read-back yet |
+| Pull request template | Published on PR branch; merge pending | `.github/pull_request_template.md` in PR #1; not yet on remote `main` |
+| `main` branch protection | Live and verified on 2026-09-29 | GitHub API returned one approval, stale-review dismissal, last-push approval, admin enforcement, and no force pushes/deletion; direct push rejected with `GH006` |
+| Repository-scaffold PR | Open; review pending | [PR #1](https://github.com/Ulrixon/VIVA/pull/1) requests `rcdesai29`; GitHub reported `REVIEW_REQUIRED`/`BLOCKED` |
 | Authentication integration | Not present | No implementation or Supabase configuration |
 | Transcription integration | Not present | No worker or AssemblyAI client |
 | AI grading integration/citation checker | Not present | No implementation, prompt, schema, or tests |
@@ -74,8 +75,8 @@ The proposal and design are substantial, but the repository does not yet contain
 - Terraform 1.16.4 previously created seven Cloudflare resources and imported the existing Supabase project. A refreshed `plan -detailed-exitcode` returned 0 on 2026-09-25. The local state and `.env` are Git-ignored; do not delete or commit them.
 - The 2026-09-25 audit found Supabase Free/Nano and no add-ons, only a $0-base R2 Cloudflare subscription, no Workers Paid subscription, zero Pages deployments, and zero Queue producers/consumers. Both R2 buckets use Standard storage and remain private. This is a dated snapshot, not a future cost guarantee.
 - Cloudflare account-wide $1, $5, and $10 budget alerts to `cchengshun@vt.edu` were verified on 2026-09-25; they notify but do not cap spending. The disabled-by-default Queue consumer is configured for future maximum concurrency of one.
-- GitHub `main` protection is a separate live setting and remains unverified until the repository API or settings page confirms it.
-- The 2026-09-29 direct `main` push attempt failed at Git authentication, before GitHub could evaluate protection. The scaffold commit is preserved on local `chore/repository-foundation`; local `main` has been realigned to `origin/main` to avoid an unreviewed direct push. GitHub access is needed to publish the branch, open a PR, apply/read back protection, and test a real direct-push rejection. A teammate's approval is still required.
+- GitHub `main` protection was configured and read back on 2026-09-29. A direct push of a content-identical empty commit failed with `GH006: Protected branch update failed` and “Changes must be made through a pull request.” Remote `main` remained at `215e22b`.
+- The repository scaffold is published on `chore/repository-foundation` in PR #1, with review requested from `rcdesai29`. At the last check GitHub reported `REVIEW_REQUIRED` and `BLOCKED`; a teammate approval and merge remain pending. The proposed PR removes the old tracked Terraform scaffold from `main`, while `feat/cloud-infra` retains all Terraform files and local ignored state remains untouched.
 
 ## AI memory update rule
 

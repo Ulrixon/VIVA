@@ -4,26 +4,26 @@ Memory snapshot updated: 2026-09-29. Live infrastructure last checked: 2026-09-2
 
 ## Current phase
 
-VIVA is in the **proposal and design phase with development infrastructure provisioned on `feat/cloud-infra`**. The existing Supabase project and seven Cloudflare resources were managed there. `chore/repository-foundation` is being prepared for a reviewed PR into `main`, with three component-folder scaffolds, a PR template, and no tracked Terraform. Application implementation has not started.
+VIVA is in the **proposal and design phase with development infrastructure provisioned on `feat/cloud-infra`**. The existing Supabase project and seven Cloudflare resources were managed there. [PR #1](https://github.com/Ulrixon/VIVA/pull/1) proposes `chore/repository-foundation` for reviewed merge into `main`, with three component-folder scaffolds, a PR template, and no tracked Terraform. Application implementation has not started.
 
 ## Verified repository state
 
 - The user explicitly chose to keep all Terraform files on `feat/cloud-infra`; the older tracked `infra/terraform` scaffold is being removed from `main` without deleting the local, Git-ignored state.
-- The local PR branch now contains `frontend/`, `backend/`, and `worker/` README scaffolds, `.github/pull_request_template.md`, and an admin-only helper to create/verify the intended branch protection. These are placeholders and repository metadata, not executable application services or CI/CD. Remote `main` does not yet have them.
+- The published PR branch contains `frontend/`, `backend/`, and `worker/` README scaffolds, `.github/pull_request_template.md`, and an admin-only helper to create/verify branch protection. These are placeholders and repository metadata, not executable application services or CI/CD. Remote `main` does not yet have them because PR #1 is open.
 - `memory-bank/` is for AI-session context only. `AGENTS.md` directs future AI sessions to read and maintain it; the root and component READMEs are human-facing.
 - The root README describes the project, proposed architecture, repository layout, and current branch split.
 - The repository-level `.gitignore` covers the planned Python, React/TypeScript, Vite, Cloudflare/Wrangler, Supabase, Docker, Vitest, and Playwright workflows while keeping lockfiles, migrations, configuration, and example environment files trackable.
 - The `feat/cloud-infra` branch contains Terraform for two private Standard-class R2 buckets, one Pages Direct Upload project, two Worker records, two Queues, and the existing Supabase project. A refreshed plan on 2026-09-25 reported no changes. Supabase was Free/Nano with no add-ons; Cloudflare had no Workers Paid subscription. Account-wide $1, $5, and $10 usage-budget alerts were active but do not cap charges.
 - No executable frontend/backend/worker, database schema, application dependency manifest, automated test, or CI/CD workflow is present.
-- GitHub `main` branch protection still needs a live read-back before claiming direct pushes are blocked and one approval is required.
-- The scaffold commit is preserved on local `chore/repository-foundation`; local `main` has been realigned to `origin/main`. A 2026-09-29 read-only `git ls-remote` check and earlier direct push attempt failed because the VS Code Git credential socket was unavailable; neither was a protection-rule rejection. A connected GitHub integration or restored CLI login is required to publish, open a PR, configure the live rule, and demonstrate a blocked direct push. The user authorized requesting review from any existing collaborator, but a teammate must actually approve the PR; the AI cannot supply that approval.
+- On 2026-09-29, GitHub read-back showed `main` requires a PR and one approval, dismisses stale approvals, requires another person to approve the last push, applies to admins, and disallows force pushes/deletion. A content-identical empty-commit direct push was rejected with `GH006` and “Changes must be made through a pull request”; remote `main` remained at `215e22b`.
+- PR #1 is open with review requested from existing collaborator `rcdesai29`. GitHub reported `REVIEW_REQUIRED` and `BLOCKED` at the last check. A teammate must actually approve it; the AI cannot supply that approval. Local `main` remains aligned with `origin/main`.
 - The two source PDFs are tracked under `docs/`.
 
 Run `git status --short` before relying on the working-tree details above; they are a dated snapshot.
 
 ## Current focus
 
-Finish the GitHub repository setup through a reviewed PR into `main`: preserve the component scaffolds and PR template, keep Terraform only on `feat/cloud-infra`, configure/read back branch protection requiring a PR and one teammate approval, and demonstrate a direct push rejected by GitHub. Then protect and migrate local Terraform state before team/CI use. Keep provisioned resource records distinct from deployed application code.
+Await a teammate review of PR #1, then merge it through the protected workflow and verify the resulting `main` tree. The branch protection and direct-push rejection are already verified. Keep Terraform only on `feat/cloud-infra`; then protect and migrate local Terraform state before team/CI use. Keep provisioned resource records distinct from deployed application code.
 
 The user chose GitHub Actions **Direct Upload** for Cloudflare Pages. Cloudflare account ID is `9e218d6992d11d516d1047fae094426d`; Supabase organization slug is `yrfrghuietftrkeiodvj`; existing project ref is `mrfgptvywxcdxqyczxwh`; region is `us-east-2`. The Pages project has no frontend deployment, the Worker records have no application code, and the Queue has no consumer. Never copy token values into this memory bank.
 

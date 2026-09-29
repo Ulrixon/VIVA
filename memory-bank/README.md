@@ -30,7 +30,7 @@ Last memory sync: 2026-09-29. Source PDFs were reviewed on 2026-09-22; cloud inf
 
 ## Latest preserved state
 
-The local `chore/repository-foundation` branch carries `frontend/`, `backend/`, and `worker/` scaffolds plus a PR template for review into `main`. The user chose to keep all tracked Terraform files on `feat/cloud-infra`, removing the older scaffold from the proposed `main` changes. The feature branch contains the provisioned Cloudflare/Supabase configuration and three usage-budget alerts. No application or CI/CD is deployed. A 2026-09-29 direct `main` push attempt failed because GitHub authentication was unavailable; it did not demonstrate branch protection. The scaffold commit is preserved on the PR branch, and local `main` has been realigned to `origin/main` to avoid an unreviewed direct push. GitHub branch protection is a separate live repository setting and must be verified before claiming it is active.
+The published `chore/repository-foundation` branch carries `frontend/`, `backend/`, and `worker/` scaffolds plus a PR template in [PR #1](https://github.com/Ulrixon/VIVA/pull/1). The user chose to keep all tracked Terraform files on `feat/cloud-infra`, removing the older scaffold from the proposed `main` changes. The feature branch contains the provisioned Cloudflare/Supabase configuration and three usage-budget alerts. No application or CI/CD is deployed. On 2026-09-29, GitHub reported `main` protection requiring a PR and one approval, and rejected a content-identical direct-push probe with `GH006`; remote `main` stayed unchanged. Review was requested from `rcdesai29`, but approval and merge are pending. Recheck live GitHub state before relying on this dated snapshot.
 
 ## Reviewed sources
 

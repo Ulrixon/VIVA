@@ -87,7 +87,7 @@ VIVA/
 
 There is currently no executable application. The three component folders mark ownership boundaries, not implemented services. Before implementation, contributors should review the proposal and design document, resolve the blocking architecture decisions, and define the initial API and data contracts. Make changes on a feature branch and open a pull request to `main`; use the PR template to record verification and risks. Build and test instructions should be added here when the first runnable application scaffold is committed.
 
-The PR template does not enforce review. GitHub branch protection must separately require a PR and one teammate approval, including for admins. The repository-admin helper at `.github/configure-main-protection.mjs` can create the rule and supports a read-only `--check` mode; it uses a `GITHUB_TOKEN` or `GH_TOKEN` supplied securely through the environment and never stores it. Treat protection as pending until its live GitHub settings are verified.
+The PR template does not enforce review by itself. As verified on 2026-09-29, GitHub protection for `main` requires a PR and one approving review, applies to admins, and rejects direct pushes. The repository-admin helper at `.github/configure-main-protection.mjs` can create the rule and supports a read-only `--check` mode; it uses a `GITHUB_TOKEN` or `GH_TOKEN` supplied securely through the environment and never stores it. Recheck the live rule before relying on this dated verification.
 
 ## Team
 

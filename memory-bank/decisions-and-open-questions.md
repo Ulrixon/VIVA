@@ -59,6 +59,7 @@ Decision: Place `frontend/`, `backend/`, `worker/`, and a PR template on `main` 
 Reason: The user explicitly requested this layout, confirmed that the older Terraform scaffold should also be removed from `main`, and specified a reviewed PR plus proof of a blocked direct push as acceptance criteria.
 Consequences: The local Git-ignored Terraform state must be preserved. GitHub branch protection requires a separate live settings change and read-back; a PR template alone cannot enforce review.
 Review assignment: On 2026-09-29, the user approved requesting review from any existing repository collaborator. An actual collaborator approval is still pending.
+Implementation evidence (2026-09-29): GitHub reported the intended `main` protection, rejected a direct push with `GH006`, and left `main` unchanged. PR #1 is open with `rcdesai29` requested; approval and merge remain pending.
 
 ## Blocking decisions before implementation
 
