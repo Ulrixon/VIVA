@@ -73,6 +73,12 @@ Reason: Sprint task 1.2 specifies React 19 + Vite + TypeScript + Tailwind withou
 Consequences: The design document's Vite 7 / TypeScript 5 numbers are superseded for the frontend. `@vitejs/plugin-react` 6 requires Vite 8. Linting uses oxlint (template default), not ESLint. Vitest (task 1.8) and Pages deploy (task 1.9) build on this layout.
 Supersedes: Design-document version numbers for Vite and TypeScript.
 
+2026-09-29 — Task 9.2 MVP submission behavior (provisional)
+Decision: For the MVP only, students may re-record before Submit; Submit makes the submission final and locked (A1); transcription starts right after Submit as one job for that submission (A2); no waiting for the due date and no scheduler (A3).
+Reason: The user chose the simplest behavior after the team replied that it may "first implement one of them or let the instructor select attempts." The design documents do not say whether Submit locks, whether resubmission is allowed, or what happens at the due date.
+Consequences: A1–A3 are current MVP assumptions, not documented facts or permanent architecture. Configurable/multiple attempts are deferred to the next team meeting and are not designed. The Submit endpoint has no owner.
+Supersedes: The earlier task 9.2 wording that labelled Submit-locks and transcribe-at-Submit as documented.
+
 ## Blocking decisions before implementation
 
 ### 1. Backend framework
@@ -95,9 +101,11 @@ Supersedes: Design-document version numbers for Vite and TypeScript.
 
 ### 4. Submission upload contract
 
-**Conflict:** The proposal says `/UploadVideo`; a sequence diagram says `/UploadMedia`. The design does not say how the backend safely confirms a direct R2 upload.
+**Gap (corrected 2026-09-29 after visual inspection of design Figures 1 and 4):** `POST /UploadVideo` in Figure 4 and in the proposal is the browser's upload to R2 through the signed URL, not a backend endpoint. No project PDF contains the path `/UploadMedia`; Figure 1 only lists a Media Controller operation labeled "Upload Media". The documents define no backend completion endpoint. In Figure 4, R2 notifies the Media Service, which records the submission. The design does not say how the backend safely confirms a direct R2 upload.
 
 **Decision needed:** Specify create-upload, finalize-upload, object validation, idempotency, size/type limits, expiry, abort/retry, and cleanup behavior.
+
+**Status (2026-09-29, task 9.2, third revision, pushed to PR #3):** `docs/api/upload-contract.md` (branch `feat/upload-url-contract`, PR #3) separates three kinds of statement. *Documented facts:* re-recording is available before final submission (design 5.3, Figure 10); exams have due dates (design 5.2); one transcription job per submission (Table 2); a job is placed "after a video is uploaded" and retried, then error status (design 2.7); one submission row per student submission (design 2.5); role comes from the Supabase token (Table 2); the Sprint 1 plan names FastAPI on Python Workers for task 1.3. The documents do not say whether Submit locks, whether resubmission is allowed, what happens at the due date, or exactly when transcription starts. *Current MVP assumptions, not team decisions:* A1 Submit makes the submission final and locked; A2 transcription starts right after Submit as one job for that submission (follows from A1); A3 no waiting for the due date and no scheduler. The team replied it may "first implement one of them or let the instructor select attempts"; configurable/multiple attempts are deferred to next week's meeting and are not designed. *Task 9.2 engineering defaults:* browser-called completion with server-side R2 verification; `POST /UploadMedia` as a working name (not a design path); camelCase JSON; no `/v1`; one flow for video and PDF via `kind`; proposed configurable limits (500 MB webm/mp4, 25 MB PDF) and cleanup timers with exact periods TBD; final-recording retention is out of scope. *Product/design questions for the team:* (1) recording per exam vs per question; (2) configurable/multiple attempts (deferred); (3) confirm `GET` -> `POST /UploadUrl` (recommended; the design and task title say `GET`). *Coordination item:* how task 3.1 stores upload-attempt state (persistent state required, separate table not mandated). *Ownership gap:* no task owns the Submit endpoint that finalizes the submission and enqueues transcription. *Implementation checks:* R2 presigning in FastAPI on Python Workers (task 1.3); re-check limits and timers against task 5.1 recordings.
 
 ## External confirmations needed
 
@@ -112,7 +120,7 @@ Supersedes: Design-document version numbers for Vite and TypeScript.
 
 - Is an exam one recording per question or one recording for the entire exam?
 - Are written reports optional per exam, per question, or always optional?
-- Can a student pause, resume, or replace a submission after upload?
+- Can a student pause, resume, or replace a submission after upload? (Task 9.2 MVP assumption: re-record before Submit; Submit locks. Attempts are deferred to team discussion.)
 - What states make up the submission/transcription/grading lifecycle?
 - What score types and rubric scales are supported?
 - Does the instructor alone finalize grades, or can a TA do so?

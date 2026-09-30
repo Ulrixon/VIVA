@@ -1,10 +1,10 @@
 # Progress
 
-Memory status updated: 2026-09-29 (after Sprint 1 task 1.2). Live infrastructure evidence dates to 2026-09-29 unless noted.
+Memory status updated: 2026-09-29 (after the Sprint 1 task 1.2 merge and the task 9.2 revision). Live infrastructure evidence dates to 2026-09-29 unless noted.
 
 ## Overall status
 
-**Phase: Sprint 1 foundations; development infrastructure provisioned on `feat/cloud-infra`; frontend app shell implemented on local branch `feat/frontend-scaffold` (not yet merged).**
+**Phase: Sprint 1 foundations; development infrastructure provisioned on `feat/cloud-infra`; frontend app shell merged into `main` via PR #2.**
 
 The proposal and design are substantial, but the repository does not yet contain an executable application. All feature statuses below are based on the files present, not on statements written in future tense in the PDFs.
 
@@ -19,15 +19,16 @@ The proposal and design are substantial, but the repository does not yet contain
 | UI workflow and mockups | Draft | Design document Figures 8–12 |
 | Root project overview | Current | `README.md` summarizes the product, planned MVP and architecture, repository structure, documentation, and design-only status |
 | Repository ignore rules | Prepared for planned stack | `.gitignore` covers Python, Node/Vite, Cloudflare/Wrangler, Supabase, Docker, Vitest/Playwright, local secrets, and runtime media/data |
-| Frontend app shell (Sprint 1 task 1.2) | Implemented and verified on local branch `feat/frontend-scaffold`; not pushed, no PR | React 19.3 + Vite 8.3 + TypeScript 6.0 + Tailwind 4.3 (`@tailwindcss/vite`), oxlint, static `src/components/AppShell.tsx`. Verified 2026-09-29: `npm run lint` and `npm run build` exit 0; built CSS contains Tailwind v4.3.3 output; a fresh clone of the branch ran `npm ci` + `npm run dev` (HTTP 200) and rendered the shell in a browser at 1280px and 375px with no console errors or horizontal overflow. `main` still has only `frontend/README.md`. |
-| Backend API folder | Published PR-branch scaffold only | `backend/README.md`; no executable API or dependency manifest |
-| Background worker folder | Published PR-branch scaffold only | `worker/README.md`; no handler or queue binding |
+| Frontend app shell (Sprint 1 task 1.2) | Implemented, verified, and merged into `main` via [PR #2](https://github.com/Ulrixon/VIVA/pull/2) on 2026-09-29 (`178146f`) | React 19.3 + Vite 8.3 + TypeScript 6.0 + Tailwind 4.3 (`@tailwindcss/vite`), oxlint, static `src/components/AppShell.tsx`. Verified 2026-09-29: `npm run lint` and `npm run build` exit 0; built CSS contains Tailwind v4.3.3 output; a fresh clone of the branch ran `npm ci` + `npm run dev` (HTTP 200) and rendered the shell in a browser at 1280px and 375px with no console errors or horizontal overflow. |
+| Backend API folder | Scaffold only, on `main` via PR #1 | `backend/README.md`; no executable API or dependency manifest |
+| Background worker folder | Scaffold only, on `main` via PR #1 | `worker/README.md`; no handler or queue binding |
 | Database schema/migrations | Not present | No SQL or migration files |
 | R2/Pages/Queue/Workers configuration | Provisioned on separate branch; app deployment pending | `feat/cloud-infra` has the tracked Terraform files; 2026-09-29 normal plan reported no changes; a later reviewed PR to `main` is gated on final acceptance criteria |
 | Supabase project management | Imported on separate branch | Existing `VIVA` project in `us-east-2` is tracked in the feature branch's local Terraform state; a read-only Management API SQL query succeeded on 2026-09-29; no new project was created |
 | Pull request template | On `main` | `.github/pull_request_template.md`, merged via PR #1 on 2026-09-29 |
 | `main` branch protection | Live and verified on 2026-09-29 | GitHub API returned one approval, stale-review dismissal, last-push approval, admin enforcement, and no force pushes/deletion; direct push rejected with `GH006` |
 | Repository-scaffold PR | Merged 2026-09-29 | [PR #1](https://github.com/Ulrixon/VIVA/pull/1) merged as `19edef2` |
+| Upload API contract (task 9.2) | Proposed; revisions with engineering defaults and MVP assumptions A1–A3 pushed to PR #3; awaiting review; not merged, not implemented | `docs/api/upload-contract.md` on branch `feat/upload-url-contract`; [PR #3](https://github.com/Ulrixon/VIVA/pull/3) targets `main`; Ulrixon approved an earlier revision on 2026-09-29, and the pushed revisions need re-approval because stale approvals are dismissed |
 | Authentication integration | Not present | No implementation or Supabase configuration |
 | Transcription integration | Not present | No worker or AssemblyAI client |
 | AI grading integration/citation checker | Not present | No implementation, prompt, schema, or tests |
@@ -59,7 +60,7 @@ The proposal and design are substantial, but the repository does not yet contain
 ## Documentation gaps affecting implementation
 
 - FastAPI is specified in most sections, while Section 4.1 and Figure 1 specify Flask.
-- The proposed upload-completion endpoint is named both `/UploadVideo` and `/UploadMedia`.
+- The documents define no backend upload-completion endpoint. Figure 4's `POST /UploadVideo` is the browser-to-R2 upload, and `/UploadMedia` appears in no PDF (Figure 1 only has a Media Controller "Upload Media" operation).
 - The ARC LLM model is explicitly marked “to confirm.”
 - The architecture figure has a placeholder caption and a broken `Figure ??` reference.
 - The exact development laptops and recording setup are placeholders.

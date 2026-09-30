@@ -80,6 +80,7 @@ VIVA/
 
 - [Capstone Project Proposal](docs/Capstone%20Project%20Proposal.pdf)
 - [VIVA Design Document](docs/VIVA_Design_doc.pdf)
+- [Upload API contract](docs/api/upload-contract.md) — proposed `/UploadUrl` and upload-completion contract (Sprint 1 task 9.2), awaiting team review
 
 `memory-bank/` preserves context for future AI sessions only; it is not the project's human-facing documentation or a source of truth for current service state. The Terraform configuration and its setup guide currently live on the separate `feat/cloud-infra` branch. Its future PR to `main` is gated on verified Supabase database access, Terraform provider authentication, private R2 access denial, and a deployed Pages project plus real Worker endpoint used by deployment jobs. Placeholder deployments do not satisfy that gate.
 
