@@ -1,6 +1,6 @@
 # Decisions and Open Questions
 
-Memory updated: 2026-09-29. Source documents reviewed: 2026-09-22.
+Memory updated: 2026-09-30. Source documents reviewed: 2026-09-22.
 
 ## Durable product decisions in both documents
 
@@ -89,6 +89,18 @@ Decision: Create `viva_native_probe` as a narrowly scoped database LOGIN role ou
 Reason: The user requested native connection proof and a database-specific account without sharing or resetting the existing `postgres` password. The current Supabase Terraform provider has no database-role resource, and the workspace cannot route IPv6 to the direct host.
 Consequences: The native-client acceptance gate is met via the session pooler. The role has no application-data grants and a one-connection limit. TLS 1.3 was negotiated with `sslmode=require`, which does not verify server identity; the project CA certificate is still needed for `verify-full`. Server-side SSL enforcement was off and was not changed because enabling it can briefly reboot the database. A future backend needs a distinct role and privileges after schema/RLS design.
 
+2026-09-29 — Task 9.2 MVP submission behavior (provisional)
+Decision: For the MVP only, students may re-record before Submit; Submit makes the submission final and locked (A1); transcription starts right after Submit as one job for that submission (A2); no waiting for the due date and no scheduler (A3).
+Reason: The user chose the simplest behavior after the team replied that it may "first implement one of them or let the instructor select attempts." The design documents do not say whether Submit locks, whether resubmission is allowed, or what happens at the due date.
+Consequences: A1–A3 are current MVP assumptions, not documented facts or permanent architecture. Configurable/multiple attempts are deferred to the next team meeting and are not designed. The Submit endpoint has no owner.
+Supersedes: The earlier task 9.2 wording that labelled Submit-locks and transcribe-at-Submit as documented.
+
+2026-09-30 — Open cloud-services review before final deployment completion
+Decision: Open the `feat/cloud-infra` PR to `main` now and request review from existing teammates. Keep the pending real Worker endpoint and deployment jobs explicit; do not mark all four infrastructure tasks done.
+Reason: The user explicitly requested a PR for cloud services "for now" and asked others to review, after the missing Worker and CI/CD work had been explained.
+Consequences: Preserve the latest reviewed `main` upload-contract documentation in the infra branch, update stale PR-gating language, and request eligible collaborators rather than the PR author. Creating this PR does not authorize merging it or deploying placeholder code, changing cloud resources, or enabling the queue consumer.
+Supersedes: Only the PR-opening restriction in the 2026-09-29 final infrastructure acceptance and manual-deployment decisions. The four task-completion criteria, no-placeholder decision, `main` destination, secret handling, and minimum-cost posture remain unchanged.
+
 ## Blocking decisions before implementation
 
 ### 1. Backend framework
@@ -111,9 +123,11 @@ Consequences: The native-client acceptance gate is met via the session pooler. T
 
 ### 4. Submission upload contract
 
-**Conflict:** The proposal says `/UploadVideo`; a sequence diagram says `/UploadMedia`. The design does not say how the backend safely confirms a direct R2 upload.
+**Gap (corrected 2026-09-29 after visual inspection of design Figures 1 and 4):** `POST /UploadVideo` in Figure 4 and in the proposal is the browser's upload to R2 through the signed URL, not a backend endpoint. No project PDF contains the path `/UploadMedia`; Figure 1 only lists a Media Controller operation labeled "Upload Media". The documents define no backend completion endpoint. In Figure 4, R2 notifies the Media Service, which records the submission. The design does not say how the backend safely confirms a direct R2 upload.
 
 **Decision needed:** Specify create-upload, finalize-upload, object validation, idempotency, size/type limits, expiry, abort/retry, and cleanup behavior.
+
+**Status (2026-09-29, task 9.2, third revision, pushed to PR #3):** `docs/api/upload-contract.md` (branch `feat/upload-url-contract`, PR #3) separates three kinds of statement. *Documented facts:* re-recording is available before final submission (design 5.3, Figure 10); exams have due dates (design 5.2); one transcription job per submission (Table 2); a job is placed "after a video is uploaded" and retried, then error status (design 2.7); one submission row per student submission (design 2.5); role comes from the Supabase token (Table 2); the Sprint 1 plan names FastAPI on Python Workers for task 1.3. The documents do not say whether Submit locks, whether resubmission is allowed, what happens at the due date, or exactly when transcription starts. *Current MVP assumptions, not team decisions:* A1 Submit makes the submission final and locked; A2 transcription starts right after Submit as one job for that submission (follows from A1); A3 no waiting for the due date and no scheduler. The team replied it may "first implement one of them or let the instructor select attempts"; configurable/multiple attempts are deferred to next week's meeting and are not designed. *Task 9.2 engineering defaults:* browser-called completion with server-side R2 verification; `POST /UploadMedia` as a working name (not a design path); camelCase JSON; no `/v1`; one flow for video and PDF via `kind`; proposed configurable limits (500 MB webm/mp4, 25 MB PDF) and cleanup timers with exact periods TBD; final-recording retention is out of scope. *Product/design questions for the team:* (1) recording per exam vs per question; (2) configurable/multiple attempts (deferred); (3) confirm `GET` -> `POST /UploadUrl` (recommended; the design and task title say `GET`). *Coordination item:* how task 3.1 stores upload-attempt state (persistent state required, separate table not mandated). *Ownership gap:* no task owns the Submit endpoint that finalizes the submission and enqueues transcription. *Implementation checks:* R2 presigning in FastAPI on Python Workers (task 1.3); re-check limits and timers against task 5.1 recordings.
 
 ## External confirmations needed
 
@@ -128,7 +142,7 @@ Consequences: The native-client acceptance gate is met via the session pooler. T
 
 - Is an exam one recording per question or one recording for the entire exam?
 - Are written reports optional per exam, per question, or always optional?
-- Can a student pause, resume, or replace a submission after upload?
+- Can a student pause, resume, or replace a submission after upload? (Task 9.2 MVP assumption: re-record before Submit; Submit locks. Attempts are deferred to team discussion.)
 - What states make up the submission/transcription/grading lifecycle?
 - What score types and rubric scales are supported?
 - Does the instructor alone finalize grades, or can a TA do so?

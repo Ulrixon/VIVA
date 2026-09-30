@@ -4,7 +4,7 @@
 
 VIVA is a proposed web platform for creating, taking, and grading recorded oral examinations. It is designed to reduce the time instructors spend replaying recordings while keeping every rubric decision traceable to evidence from the student's response.
 
-> **Current status:** Sprint 1 foundations. The React frontend shell is manually deployed at [viva-dev.pages.dev](https://viva-dev.pages.dev); it is not a functional exam application. A dedicated login has verified native PostgreSQL connectivity through Supabase's session pooler. Backend and background-worker folders remain scaffolds, with no Worker endpoint or CI/CD. Development Cloudflare resources and the existing Supabase project are managed on `feat/cloud-infra`. Cloudflare usage-budget alerts at $1, $5, and $10 warn but do not cap charges. A reviewed infrastructure PR to `main` remains gated on the agreed acceptance criteria. See the [infrastructure status and cost controls](infra/terraform/README.md).
+> **Current status:** Sprint 1 foundations. The React frontend shell is manually deployed at [viva-dev.pages.dev](https://viva-dev.pages.dev); it is not a functional exam application. A dedicated login has verified native PostgreSQL connectivity through Supabase's session pooler. Backend and background-worker folders remain scaffolds, with no Worker endpoint or CI/CD. Development Cloudflare resources and the existing Supabase project are managed on `feat/cloud-infra`, now being submitted for review against `main`. Cloudflare usage-budget alerts at $1, $5, and $10 warn but do not cap charges. The Worker endpoint and deployment-job acceptance criterion remains incomplete. See the [infrastructure status and cost controls](infra/terraform/README.md).
 
 ## Why VIVA?
 
@@ -83,8 +83,9 @@ VIVA/
 - [Capstone Project Proposal](docs/Capstone%20Project%20Proposal.pdf)
 - [VIVA Design Document](docs/VIVA_Design_doc.pdf)
 - [Terraform infrastructure](infra/terraform/README.md) — Cloudflare and Supabase resources, prerequisites, security notes, and pre-CI task tracker
+- [Upload API contract](docs/api/upload-contract.md) — proposed `/UploadUrl` and upload-completion contract (Sprint 1 task 9.2), awaiting team review
 
-`memory-bank/` preserves context for future AI sessions only; it is not human-facing documentation or a source of truth for current service state. This infrastructure guide currently exists only on `feat/cloud-infra`. Its future PR to `main` is gated on verified Supabase database access, Terraform provider authentication, private R2 access denial, and a deployed Pages project plus real Worker endpoint used by deployment jobs. Placeholder deployments do not satisfy that gate.
+`memory-bank/` preserves context for future AI sessions only; it is not human-facing documentation or a source of truth for current service state. This infrastructure guide currently exists on `feat/cloud-infra`. On 2026-09-30, the user requested a cloud-services PR to `main` for review now, before the remaining deployment work is complete. Opening the PR does not mark all infrastructure tasks done: a real Worker endpoint used by deployment jobs is still required. Placeholder deployments do not satisfy that criterion.
 
 ## Getting started
 
