@@ -1,10 +1,10 @@
 # Active Context
 
-Memory snapshot updated: 2026-09-30 (cloud-services review preparation). Live infrastructure last checked: 2026-09-29; GitHub branches and collaborators checked: 2026-09-30.
+Memory snapshot updated: 2026-09-30 (cloud-services PR #4 opened). Live infrastructure last checked: 2026-09-29; GitHub branches, collaborators, and review requests checked: 2026-09-30.
 
 ## Current phase
 
-VIVA is in **Sprint 1 foundations with development infrastructure provisioned on `feat/cloud-infra`**. Sprint 1 runs from 2026-09-28 to 2026-10-11. The existing Supabase project and seven Cloudflare resources are managed on the infrastructure branch. [PR #1](https://github.com/Ulrixon/VIVA/pull/1) merged the repository scaffolds into `main`; [PR #2](https://github.com/Ulrixon/VIVA/pull/2) merged the React/Vite frontend shell. [PR #3](https://github.com/Ulrixon/VIVA/pull/3) merged the proposed upload contract; fetched `origin/main` is `e1ab973` and is being synchronized into `feat/cloud-infra` while preserving Terraform.
+VIVA is in **Sprint 1 foundations with development infrastructure provisioned on `feat/cloud-infra`**. Sprint 1 runs from 2026-09-28 to 2026-10-11. The existing Supabase project and seven Cloudflare resources are managed on the infrastructure branch. [PR #1](https://github.com/Ulrixon/VIVA/pull/1) merged the repository scaffolds into `main`; [PR #2](https://github.com/Ulrixon/VIVA/pull/2) merged the React/Vite frontend shell. [PR #3](https://github.com/Ulrixon/VIVA/pull/3) merged the proposed upload contract; fetched `origin/main` is `e1ab973` and was synchronized into `feat/cloud-infra` by merge commit `9ebc092`, preserving Terraform and the upload contract. [Cloud-services PR #4](https://github.com/Ulrixon/VIVA/pull/4) is open to `main` for teammate review.
 
 ## Verified repository state
 
@@ -26,7 +26,7 @@ Run `git status --short` before relying on the working-tree details above; they 
 
 ## Current focus
 
-The user requested a cloud-services PR to `main` now and reviews from other collaborators on 2026-09-30. Open review of the existing services and handoff, not a claim that all four infrastructure tasks are complete. The real frontend shell is manually deployed; native database connectivity is verified through the pooler, using a connection-check-only login. A real Worker endpoint used by deploy jobs is still missing. Do not deploy placeholder code, enable the Queue consumer, or change cloud resources just to open this PR. Protect and migrate local Terraform state before team/CI use; keep costs at current minimum tiers.
+The user requested a cloud-services PR to `main` now and reviews from other collaborators on 2026-09-30. [PR #4](https://github.com/Ulrixon/VIVA/pull/4) is open, non-draft, and unmerged; GitHub confirmed review requests for `WeiJuLi`, `rcdesai29`, and `anilkommi`. This is review of existing services and handoff, not a claim that all four infrastructure tasks are complete. The real frontend shell is manually deployed; native database connectivity is verified through the pooler, using a connection-check-only login. A real Worker endpoint used by deploy jobs is still missing. No cloud changes were run for opening this PR. Do not deploy placeholder code or enable the Queue consumer. Protect and migrate local Terraform state before team/CI use; keep costs at current minimum tiers.
 
 Sprint 1 task 9.2 (Rahil): the upload contract for `/UploadUrl` (`POST` recommended, pending team confirmation) and upload completion (`POST /UploadMedia`, a working name) is now on `main` through merged [PR #3](https://github.com/Ulrixon/VIVA/pull/3). It is design only. Its revisions separate documented facts, engineering defaults, and MVP assumptions A1–A3 (Submit locks; transcription right after Submit, one job per submission; no deadline wait), and sort follow-ups into three product questions, one coordination item (task 3.1 upload-attempt storage), one ownership gap (Submit endpoint), and two implementation checks. Dependencies: 1.3, 1.11, 3.1, 4.2, 4.3, 4.5, and an unassigned queue worker. Next step: raise the product questions at the team meeting and coordinate implementation ownership, not request re-approval of the already merged PR.
 

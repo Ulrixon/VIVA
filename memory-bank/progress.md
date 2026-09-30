@@ -1,6 +1,6 @@
 # Progress
 
-Memory status updated: 2026-09-30 (cloud-services PR preparation and latest main synchronization). Live infrastructure evidence dates to 2026-09-29 unless noted.
+Memory status updated: 2026-09-30 (cloud-services PR #4 opened and latest main synchronized). Live infrastructure evidence dates to 2026-09-29 unless noted.
 
 ## Overall status
 
@@ -33,6 +33,7 @@ The proposal and design are substantial, but the only executable application cod
 | Repository-scaffold PR | Merged 2026-09-29 | [PR #1](https://github.com/Ulrixon/VIVA/pull/1) merged as `19edef2` |
 | Frontend-scaffold PR | Merged 2026-09-29 | [PR #2](https://github.com/Ulrixon/VIVA/pull/2) merged as `178146f` |
 | Upload API contract (task 9.2) | Proposed design merged into `main`; not implemented | `docs/api/upload-contract.md`; [PR #3](https://github.com/Ulrixon/VIVA/pull/3) merged as `e1ab973`, verified by fetching `origin/main` on 2026-09-30; preserve its engineering defaults, provisional assumptions A1–A3, and unresolved questions |
+| Cloud-services PR | Open, reviews requested; not merged | [PR #4](https://github.com/Ulrixon/VIVA/pull/4), `feat/cloud-infra` → `main`; 2026-09-30 GitHub read-back confirmed requests for `WeiJuLi`, `rcdesai29`, and `anilkommi`; the Worker/deploy-job criterion remains incomplete |
 | Authentication integration | Not present | No implementation or Supabase configuration |
 | Transcription integration | Not present | No worker or AssemblyAI client |
 | AI grading integration/citation checker | Not present | No implementation, prompt, schema, or tests |
@@ -86,6 +87,7 @@ The proposal and design are substantial, but the only executable application cod
 - After `npm ci`, `npm run lint` and `npm run build` passed, Wrangler 4 manually deployed the `main` frontend artifact to Pages production. Cloudflare API reported successful deployment `ea9d3d88-4508-43a4-ab69-b6c417c57f11` for main commit `178146fc1e6cc8861383166c59d3564502944343`. The deployment and production URLs returned HTTP 200, and the live JS included the expected app-shell text.
 - On 2026-09-29, Management API SQL as `postgres` created connection-check role `viva_native_probe` with no elevated role/database powers or application-data grants, a one-connection limit, and default read-only transactions. A native `psycopg2` session-pooler connection succeeded over TLS 1.3 and returned database `postgres` and current user `viva_native_probe`; repeat runs reused the role/password without rotation. A post-change Terraform plan exited 0 with no changes. Direct IPv6 was unreachable from this workspace. Server-certificate verification was not enabled because the project CA certificate was not supplied, and server-side SSL enforcement was off; neither setting was changed.
 - On 2026-09-30, Terraform `validate` and `fmt -check -recursive` passed; Node syntax checks passed for both infrastructure helpers and Python compilation passed for the database-probe script. Validation initially failed because provider plugins could not start within the restricted sandbox; rerunning outside that restriction succeeded. No apply, database-role mutation, or application deployment was run for PR preparation.
+- On 2026-09-30, latest `main` (`e1ab973`, including merged upload-contract PR #3) was merged into `feat/cloud-infra` as `9ebc092`. Documentation conflicts retained both the cloud evidence and the reviewed upload-contract context. [PR #4](https://github.com/Ulrixon/VIVA/pull/4) opened to `main`; GitHub read-back confirmed it is non-draft, open, conflict-free (`MERGEABLE`), and has all three teammate review requests. It was not merged.
 
 ## Final infrastructure job gates (user confirmed 2026-09-29)
 

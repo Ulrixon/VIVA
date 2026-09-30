@@ -32,6 +32,8 @@ Last memory sync: 2026-09-30. Source PDFs were reviewed on 2026-09-22; cloud inf
 
 [PR #1](https://github.com/Ulrixon/VIVA/pull/1) merged the component scaffolds and repository protections into `main`, and [PR #2](https://github.com/Ulrixon/VIVA/pull/2) merged the React/Vite frontend shell on 2026-09-29. [PR #3](https://github.com/Ulrixon/VIVA/pull/3) also merged the proposed upload contract; fetched `origin/main` is `e1ab973`. `feat/cloud-infra` retains Terraform for the imported Supabase project and seven Cloudflare resources. A 2026-09-29 live check verified a dedicated native PostgreSQL-protocol connection through Supabase's session pooler, Cloudflare/Supabase Terraform authentication and a no-change plan, and private R2 access denial. The real frontend shell was manually deployed to Pages and its public URLs returned HTTP 200. Worker records have never been deployed and no deploy jobs exist; the user disallowed placeholder Worker code. On 2026-09-30, the user requested a cloud-services PR now and teammate reviews, superseding only the earlier restriction on opening it before all gates pass. The Worker/deploy-job task remains incomplete. Recheck live state before relying on this dated snapshot.
 
+On 2026-09-30, [cloud-services PR #4](https://github.com/Ulrixon/VIVA/pull/4) opened from `feat/cloud-infra` to `main`. GitHub confirmed review requests for `WeiJuLi`, `rcdesai29`, and `anilkommi`; the PR is open and unmerged. The latest `main` was merged into the infra branch as `9ebc092`, preserving the upload contract unchanged. No cloud apply or deployment was performed to open the PR.
+
 ## Reviewed sources
 
 - `README.md`

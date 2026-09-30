@@ -100,6 +100,7 @@ Decision: Open the `feat/cloud-infra` PR to `main` now and request review from e
 Reason: The user explicitly requested a PR for cloud services "for now" and asked others to review, after the missing Worker and CI/CD work had been explained.
 Consequences: Preserve the latest reviewed `main` upload-contract documentation in the infra branch, update stale PR-gating language, and request eligible collaborators rather than the PR author. Creating this PR does not authorize merging it or deploying placeholder code, changing cloud resources, or enabling the queue consumer.
 Supersedes: Only the PR-opening restriction in the 2026-09-29 final infrastructure acceptance and manual-deployment decisions. The four task-completion criteria, no-placeholder decision, `main` destination, secret handling, and minimum-cost posture remain unchanged.
+Implementation evidence: [PR #4](https://github.com/Ulrixon/VIVA/pull/4) opened on 2026-09-30 from `feat/cloud-infra` to `main`; GitHub confirmed review requests for `WeiJuLi`, `rcdesai29`, and `anilkommi`. No merge or cloud changes were run.
 
 ## Blocking decisions before implementation
 

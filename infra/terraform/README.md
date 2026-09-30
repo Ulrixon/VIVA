@@ -113,7 +113,7 @@ Do **not** add a Terraform apply job yet. Its state is local to this checkout; f
 | Terraform access | Normal plan refreshed Cloudflare and Supabase and exited 0 with no changes, without printing tokens. | **Verified** |
 | Private R2 | `viva-dev-recordings` managed `r2.dev` URL disabled, no custom domains; anonymous GET to its managed URL returned HTTP 401. | **Verified** |
 
-On 2026-09-30, the user requested a cloud-services PR to `main` for review now, superseding the earlier instruction to wait before opening it. The table remains the task-completion criteria: opening a PR does **not** make the pending Worker/deploy-job row pass. A frontend shell alone does not satisfy the Worker requirement. No cloud changes or additional deployments are part of opening this review.
+On 2026-09-30, the user requested a cloud-services PR to `main` for review now, superseding the earlier instruction to wait before opening it. [PR #4](https://github.com/Ulrixon/VIVA/pull/4) is open with teammate review requests. The table remains the task-completion criteria: opening a PR does **not** make the pending Worker/deploy-job row pass. A frontend shell alone does not satisfy the Worker requirement. No cloud changes or additional deployments are part of opening this review.
 
 ## Minimum-cost configuration and limits
 
