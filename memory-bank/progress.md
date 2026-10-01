@@ -20,7 +20,7 @@ The proposal and design are substantial, but the repository does not yet contain
 | Root project overview | Current | `README.md` summarizes the product, planned MVP and architecture, repository structure, documentation, and design-only status |
 | Repository ignore rules | Prepared for planned stack | `.gitignore` covers Python, Node/Vite, Cloudflare/Wrangler, Supabase, Docker, Vitest/Playwright, local secrets, and runtime media/data |
 | Frontend app shell (Sprint 1 task 1.2) | Implemented, verified, and merged into `main` via [PR #2](https://github.com/Ulrixon/VIVA/pull/2) on 2026-09-29 (`178146f`) | React 19.3 + Vite 8.3 + TypeScript 6.0 + Tailwind 4.3 (`@tailwindcss/vite`), oxlint, static `src/components/AppShell.tsx`. Verified 2026-09-29: `npm run lint` and `npm run build` exit 0; built CSS contains Tailwind v4.3.3 output; a fresh clone of the branch ran `npm ci` + `npm run dev` (HTTP 200) and rendered the shell in a browser at 1280px and 375px with no console errors or horizontal overflow. |
-| Backend API folder | Scaffold only, on `main` via PR #1 | `backend/README.md`; no executable API or dependency manifest |
+| Backend API (Sprint 1 task 1.3) | FastAPI on Python Workers scaffold on branch `feat/backend-health-worker` (latest backend commit `2e842aa`, local, not pushed or PR'd as of 2026-10-01; includes the backend pre-PR check scripts) | `GET /health` and JSON 404 verified locally (pytest 2 passed; `pywrangler dev`) and live on 2026-10-01 at `https://viva-dev-api.cchengshun.workers.dev` (200 `{"status":"ok","version":"6eb54eb"}`; unknown route 404 `{"detail":"Not Found"}`). Redeployed `d2c9b97` (version ID `24d09eaa-884c-4427-ba2b-4c79874d2e75`) with Workers Logs enabled; pre-PR check passed with ⚠️ startup 3040 ms and about 1 s warm-median latency. Bundle 8.63 MiB uncompressed (13% of 64 MiB). `main` still has only the README scaffold. |
 | Background worker folder | Scaffold only, on `main` via PR #1 | `worker/README.md`; no handler or queue binding |
 | Database schema/migrations | Not present | No SQL or migration files |
 | R2/Pages/Queue/Workers configuration | Provisioned on separate branch; app deployment pending | `feat/cloud-infra` has the tracked Terraform files; 2026-09-29 normal plan reported no changes; a later reviewed PR to `main` is gated on final acceptance criteria |
@@ -33,7 +33,7 @@ The proposal and design are substantial, but the repository does not yet contain
 | Transcription integration | Not present | No worker or AssemblyAI client |
 | AI grading integration/citation checker | Not present | No implementation, prompt, schema, or tests |
 | Canvas export | Not present | No export module or example fixture |
-| Automated tests | Not present | No test suites or test configuration; Vitest is Sprint 1 task 1.8 (Anil), pytest CI is task 1.6 (Rahil) |
+| Automated tests | Backend pytest only, on `feat/backend-health-worker` | `backend/tests/test_health.py` (not on `main`, no CI); Vitest is Sprint 1 task 1.8 (Anil), pytest CI is task 1.6 (Rahil) |
 | CI/CD | Not present | No GitHub Actions workflows |
 | Application deployment | Not present | Cloudflare resource records exist on the feature branch, but no frontend/API/queue-handler code is deployed |
 | AI memory bank | Current for this snapshot | `memory-bank/` is AI-only continuity context; `AGENTS.md` instructs future AI sessions to maintain it |
@@ -84,7 +84,7 @@ The proposal and design are substantial, but the repository does not yet contain
 | Job | Current evidence | Gate status |
 | --- | --- | --- |
 | Hosted Supabase/Postgres connection | Project `ACTIVE_HEALTHY` in `us-east-2`; read-only SQL through the Management API returned database `postgres` and user `supabase_read_only_user`. A native PostgreSQL client connection has not been demonstrated. | Not fully done: native database connection proof remains |
-| Pages and Workers before GitHub Actions | Pages `viva-dev` exists with zero deployments; API and transcription Worker records exist but have `deployed_on: null` and disabled subdomains; no deploy jobs exist. | Not done: no Worker endpoint used by deploy jobs |
+| Pages and Workers before GitHub Actions | Pages `viva-dev` exists with zero deployments; API and transcription Worker records exist. On 2026-10-01 `viva-dev-api` received real task-1.3 code by manual `pywrangler deploy` and is live at `https://viva-dev-api.cchengshun.workers.dev`; the transcription Worker still has no code; no deploy jobs exist. | Not done: the API endpoint exists, but no GitHub Actions deploy job uses it |
 | Terraform provider access | Both Cloudflare and Supabase resources refreshed; normal Terraform plan exited 0 with no changes. No tokens were printed. | Verified |
 | Private Cloudflare R2 | `viva-dev-recordings` is Standard/private; managed public URL disabled; no custom domains; anonymous GET to its disabled `r2.dev` URL returned HTTP 401. | Verified |
 
