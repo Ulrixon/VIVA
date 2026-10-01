@@ -1,6 +1,6 @@
 # Active Context
 
-Memory snapshot updated: 2026-10-01 (PR #4 synchronization with backend PR #5). Live Pages/API/R2/Queues/Supabase, native database connection, and billing alerts checked: 2026-10-01.
+Memory snapshot updated: 2026-10-01 (PR #4 backend synchronization and Terraform validation CI). Live Pages/API/R2/Queues/Supabase, native database connection, and billing alerts checked: 2026-10-01.
 
 ## Current phase
 
@@ -9,7 +9,8 @@ VIVA is in **Sprint 1 foundations with development infrastructure provisioned on
 ## Verified repository state
 
 - All Terraform files remain on `feat/cloud-infra` for now; the older tracked `infra/terraform` scaffold was removed from `main` by PR #1 without deleting local, Git-ignored state. The user selected `main` as the eventual PR base, then on 2026-09-30 explicitly requested opening the cloud-services PR now with teammate reviews even though the Worker/deploy-job criterion is incomplete.
-- `main` contains the frontend React/Vite app shell and a FastAPI Python Worker with `/health`, pytest tests, Wrangler configuration, manual deploy and pre-PR check scripts. `worker/` is still README-only. The PR template includes a backend check-report section; no GitHub Actions workflows exist.
+- `main` contains the frontend React/Vite app shell and a FastAPI Python Worker with `/health`, pytest tests, Wrangler configuration, manual deploy and pre-PR check scripts. `worker/` is still README-only. The PR template includes a backend check-report section; application test/deploy workflows are absent.
+- On `feat/cloud-infra`, `.github/workflows/terraform-validation.yml` adds credential-free configuration CI for relevant PRs to `main`, relevant `main` pushes, and manual dispatch after the default-branch merge. SHA-pinned actions and Terraform 1.16.4 run `fmt`, backend-disabled readonly `init`, and `validate` with `contents: read`, a ten-minute timeout, and cancellation of superseded runs. Those commands passed in a clean temporary checkout with cloud credentials unset. This is not cloud authentication, plan/apply, or deployment CI; branch protection was not changed. Check the live PR for GitHub-run results before asserting them.
 - `main` now also contains `docs/api/upload-contract.md`, merged through PR #3; it is a proposed design, not executable upload code.
 - `memory-bank/` is for AI-session context only. `AGENTS.md` directs future AI sessions to read and maintain it; the root and component READMEs are human-facing.
 - The root README describes the project, proposed architecture, repository layout, and current branch split.
@@ -28,7 +29,7 @@ Run `git status --short` before relying on the working-tree details above; they 
 
 ## Current focus
 
-[PR #4](https://github.com/Ulrixon/VIVA/pull/4) remains open and unmerged; its October 1 update integrates backend PR #5 and documents verified manual provisioning/deployments. Existing review requests are for `WeiJuLi`, `rcdesai29`, and `anilkommi`. The development cloud foundation is provisioned; Pages and the reviewed task-1.3 API are manually deployed. Do not describe the undeployed transcription Worker as released, or claim the full endpoint-used-by-deploy-jobs criterion passes while Actions jobs are absent. No cloud mutations were needed for this update. Keep the Queue consumer disabled and migrate private local Terraform state before team/CI use.
+[PR #4](https://github.com/Ulrixon/VIVA/pull/4) remains open and unmerged; its October 1 updates integrate backend PR #5, document verified manual provisioning/deployments, and add Terraform validation CI. Existing review requests are for `WeiJuLi`, `rcdesai29`, and `anilkommi`. The development cloud foundation is provisioned; Pages and the reviewed task-1.3 API are manually deployed. Do not describe the undeployed transcription Worker as released, or claim the full endpoint-used-by-deploy-jobs criterion passes while Actions deployment jobs are absent. No cloud mutations were needed for these updates. Keep the Queue consumer disabled and migrate private local Terraform state before team/CI plan/apply; backend-disabled configuration validation needs no shared state.
 
 Sprint 1 task 9.2 (Rahil): the upload contract for `/UploadUrl` (`POST` recommended, pending team confirmation) and upload completion (`POST /UploadMedia`, a working name) is now on `main` through merged [PR #3](https://github.com/Ulrixon/VIVA/pull/3). It is design only. Its revisions separate documented facts, engineering defaults, and MVP assumptions A1–A3 (Submit locks; transcription right after Submit, one job per submission; no deadline wait), and sort follow-ups into three product questions, one coordination item (task 3.1 upload-attempt storage), one ownership gap (Submit endpoint), and two implementation checks. Dependencies: 1.3, 1.11, 3.1, 4.2, 4.3, 4.5, and an unassigned queue worker. Next step: raise the product questions at the team meeting and coordinate implementation ownership, not request re-approval of the already merged PR.
 
@@ -40,7 +41,7 @@ The user chose GitHub Actions **Direct Upload** for Cloudflare Pages. Cloudflare
 
 These are recommendations inferred from the current state, not an approved schedule:
 
-1. Migrate local Terraform state to an encrypted, access-controlled shared backend before others run Terraform.
+1. Migrate local Terraform state to an encrypted, access-controlled shared backend before others run Terraform plan/apply; credential-free backend-disabled validation is already supported.
 2. Align older Flask design references with the implemented task-1.3 FastAPI scaffold; preserve any remaining team architecture decisions explicitly.
 3. Confirm the MVP boundary for AI suggestions versus “auto grading.”
 4. Confirm the ARC API model/access details and the privacy path for recordings and transcripts.

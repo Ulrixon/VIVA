@@ -63,7 +63,8 @@ Most feature-level technical choices are still provisional. Pages Direct Upload 
 VIVA/
 ├── .github/
 │   ├── configure-main-protection.mjs
-│   └── pull_request_template.md
+│   ├── pull_request_template.md
+│   └── workflows/terraform-validation.yml # credential-free configuration checks
 ├── backend/             # FastAPI health Worker, tests, manual deploy/check scripts
 ├── docs/
 │   ├── Capstone Project Proposal.pdf
@@ -91,7 +92,7 @@ VIVA/
 
 The runnable components are the frontend app shell and backend health scaffold; see [frontend/README.md](frontend/README.md) and [backend/README.md](backend/README.md) for setup, tests, and manual deployment. `worker/` remains an ownership scaffold without a handler. Before implementing feature routes, contributors should review the proposal, design, and upload contract and resolve the remaining data/authorization decisions. Make changes on a feature branch and open a pull request to `main`; use the PR template to record verification and risks.
 
-The [Terraform configuration](infra/terraform/README.md) manages provisioned development services; Wrangler owns application releases and the API's endpoint/log settings. The infrastructure README documents manual Pages/API releases and the future CI/CD handoff. Terraform state is local and Git-ignored; do not run Terraform from a fresh clone until a shared state backend is configured or all resources are imported.
+The [Terraform configuration](infra/terraform/README.md) manages provisioned development services; Wrangler owns application releases and the API's endpoint/log settings. The infrastructure README documents manual Pages/API releases and the future CI/CD handoff. [Terraform validation CI](.github/workflows/terraform-validation.yml) checks formatting and configuration on relevant PRs and `main` pushes, without cloud credentials or state access. Terraform state is local and Git-ignored; do not plan or apply from a fresh clone until a shared state backend is configured or all resources are imported. Backend-disabled configuration validation is safe from a fresh clone.
 
 The PR template does not enforce review by itself. As verified on 2026-09-29, GitHub protection for `main` requires a PR and one approving review, applies to admins, and rejects direct pushes. The repository-admin helper at `.github/configure-main-protection.mjs` can create the rule and supports a read-only `--check` mode; it uses a `GITHUB_TOKEN` or `GH_TOKEN` supplied securely through the environment and never stores it. Recheck the live rule before relying on this dated verification.
 

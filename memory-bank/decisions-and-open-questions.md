@@ -120,6 +120,12 @@ Reason: The user requested the backend merges and manual cloud-service status. A
 Consequences: The development cloud foundation is provisioned, and Pages/API are manually deployed. The transcription Worker remains undeployed and Queues idle; Actions deploy jobs are absent, so the original full deployment-job criterion remains incomplete. Ignoring these API settings also means Terraform will not audit/reconcile their future drift; use Wrangler release checks. No live apply, release, queue activation, or DB-role change was performed for the PR update.
 Implementation evidence: On 2026-10-01 Pages returned 200; `/health` returned 200 with version `2e842aa`; an unknown route returned JSON 404; native Postgres probe succeeded with TLS 1.3; anonymous R2 access returned 401; billing alerts were enabled. After the scoped ownership fix, Terraform plan reported no changes and validation/format checks passed.
 
+2026-10-01 — Credential-free Terraform validation CI in PR #4
+Decision: Add configuration-only GitHub Actions validation to `feat/cloud-infra`/PR #4, using direct Terraform commands rather than the credential-loading `run.mjs` wrapper. Run formatting, backend-disabled readonly provider initialization, and validation for relevant PRs to `main`, relevant `main` pushes, and manual dispatch after the workflow reaches the default branch.
+Reason: The user explicitly requested Terraform validation CI in the existing cloud-services PR. No cloud credentials or shared state are needed to validate configuration; avoiding duplicate feature-push runs and canceling superseded runs limits unnecessary Actions usage.
+Consequences: Pin Terraform 1.16.4 and action commit SHAs, retain the provider lockfile, grant only `contents: read`, and impose a ten-minute timeout. Do not plan/apply, authenticate live cloud services, deploy applications, upload state, or change branch protection. A path-filtered workflow should not become globally required without an always-triggered gate. The original deployment-job acceptance clause remains incomplete.
+Implementation evidence: Clean temporary checkout formatting, readonly backend-disabled initialization, and validation passed without cloud credentials; YAML/security review passed. Live GitHub check results must be read from PR #4 before claiming a successful hosted run.
+
 ## Blocking decisions before implementation
 
 ### 1. Backend framework

@@ -1,6 +1,6 @@
 # Progress
 
-Memory status updated: 2026-10-01 (PR #4 update with merged backend PR #5). Core service access/deployment checks and a native database login were rerun on 2026-10-01; cost-tier audit remains dated 2026-09-25.
+Memory status updated: 2026-10-01 (PR #4 backend merge update and Terraform validation CI). Core service access/deployment checks and a native database login were rerun on 2026-10-01; cost-tier audit remains dated 2026-09-25.
 
 ## Overall status
 
@@ -39,7 +39,8 @@ The executable application code is the frontend shell and FastAPI health scaffol
 | AI grading integration/citation checker | Not present | No implementation, prompt, schema, or tests |
 | Canvas export | Not present | No export module or example fixture |
 | Automated tests | Backend pytest on `main`; no CI | `backend/tests/test_health.py`: two tests passed again on 2026-10-01 outside the restricted sandbox; Vitest is Sprint 1 task 1.8 (Anil), pytest CI is task 1.6 (Rahil) |
-| CI/CD | Not present | No GitHub Actions workflows |
+| Terraform configuration CI | Implemented on `feat/cloud-infra`; clean-checkout checks passed locally | `.github/workflows/terraform-validation.yml`: Terraform 1.16.4 formatting, backend-disabled readonly init, and validation; no cloud credentials/state/plan/apply. Inspect live PR checks for GitHub-run results. |
+| Application test/deployment CI/CD | Not present | No application test/deploy workflows; Terraform validation does not satisfy the deploy-job clause |
 | Application deployment | Pages shell and API health scaffold manually deployed | On 2026-10-01 Pages production returned 200 and API `/health` returned 200 with `2e842aa`. Transcription handler remains undeployed; no Actions deploy jobs exist. |
 | AI memory bank | Current for this snapshot | `memory-bank/` is AI-only continuity context; `AGENTS.md` instructs future AI sessions to maintain it |
 
@@ -89,17 +90,18 @@ The executable application code is the frontend shell and FastAPI health scaffol
 - On 2026-09-30, Terraform `validate` and `fmt -check -recursive` passed; Node syntax checks passed for both infrastructure helpers and Python compilation passed for the database-probe script. Validation initially failed because provider plugins could not start within the restricted sandbox; rerunning outside that restriction succeeded. No apply, database-role mutation, or application deployment was run for PR preparation.
 - On 2026-09-30, latest `main` (`e1ab973`, including merged upload-contract PR #3) was merged into `feat/cloud-infra` as `9ebc092`. Documentation conflicts retained both the cloud evidence and the reviewed upload-contract context. [PR #4](https://github.com/Ulrixon/VIVA/pull/4) opened to `main`; GitHub read-back confirmed it is non-draft, open, conflict-free (`MERGEABLE`), and has all three teammate review requests. It was not merged.
 - On 2026-10-01, backend [PR #5](https://github.com/Ulrixon/VIVA/pull/5) was merged into `main` as `f98f06f`. The user requested syncing those backend changes into PR #4 and documenting manual cloud deployment. Live checks confirmed Pages/API responses, healthy Supabase, the existing native database login, private R2/anonymous 401, idle Queues, and enabled alerts. Terraform originally proposed resetting API routing/logs; after excluding only Wrangler-owned `subdomain`/`observability` on the API record, a normal plan reported no changes and validation/format checks passed. No live apply, deployment, or DB-role change was run for this update.
+- Later on 2026-10-01, the user requested Terraform validation CI in the same PR. The workflow uses SHA-pinned actions, Terraform 1.16.4, read-only repository permissions, relevant PR/main path filters, a timeout, and canceled superseded runs. A clean temporary checkout initialized the locked Cloudflare 5.24.0 and Supabase 1.11.0 providers without cloud credentials or state, and formatting/validation passed. Workflow syntax/security review passed. No plan/apply, deployment, state migration, secret setup, or branch-protection change was performed.
 
 ## Final infrastructure job gates (user confirmed 2026-09-29)
 
 | Job | Current evidence | Gate status |
 | --- | --- | --- |
 | Hosted Supabase/Postgres connection | On 2026-10-01 project was healthy; the existing `viva_native_probe` authenticated using native PostgreSQL over TLS 1.3 through the IPv4 session pooler and returned database `postgres` and expected user. | Verified for native client via pooler |
-| Pages and Workers before GitHub Actions | Pages shell and reviewed API health scaffold are manually deployed. October 1 checks returned Pages 200, API health 200 with `2e842aa`, and unknown-route JSON 404. Transcription is undeployed; no Actions jobs exist. | Hosting verified; endpoint-used-by-deploy-jobs clause still incomplete |
+| Pages and Workers before GitHub Actions | Pages shell and reviewed API health scaffold are manually deployed. October 1 checks returned Pages 200, API health 200 with `2e842aa`, and unknown-route JSON 404. Transcription is undeployed; no Actions deploy jobs exist. | Hosting verified; endpoint-used-by-deploy-jobs clause still incomplete |
 | Terraform provider access | Both Cloudflare and Supabase resources refreshed; normal Terraform plan exited 0 with no changes. No tokens were printed. | Verified |
 | Private Cloudflare R2 | `viva-dev-recordings` is Standard/private; managed public URL disabled; no custom domains; anonymous GET to its disabled `r2.dev` URL returned HTTP 401. | Verified |
 
-The user authorized PR #4 before every completion criterion passes, then requested the latest backend merge/manual-deployment status update on 2026-10-01. The deployed API is reviewed task-1.3 code, not a fabricated infra placeholder. Do not claim every Worker or all four jobs are complete: transcription is undeployed and GitHub Actions workflows are absent. The PR update does not authorize merging or new cloud deployments. Cloudflare alerts are notifications, not a cost cap.
+The user authorized PR #4 before every completion criterion passes, then requested the latest backend merge/manual-deployment status update and Terraform validation CI on 2026-10-01. The deployed API is reviewed task-1.3 code, not a fabricated infra placeholder. Do not claim every Worker or all four jobs are complete: transcription is undeployed and GitHub Actions deployment workflows are absent. Validation CI does not close that gap. The PR update does not authorize merging or new cloud deployments. Cloudflare alerts are notifications, not a cost cap.
 
 ## AI memory update rule
 

@@ -51,6 +51,22 @@ The existing Supabase database password is **not** known or changed by this conf
 
 After successful apply, `node run.mjs output` shows non-secret resource names and IDs. It does not output the existing Supabase database password.
 
+## Terraform validation CI
+
+[Terraform validation](../../.github/workflows/terraform-validation.yml) runs for pull requests targeting `main` and pushes to `main` that change `infra/terraform/**` or the workflow itself. Manual dispatch is available once the workflow is on the default branch. Feature-branch pushes are checked through their PR, avoiding duplicate push/PR runs. Superseded runs are canceled and each job has a ten-minute timeout.
+
+The `Terraform fmt and validate` job pins Terraform **1.16.4** and action commit SHAs, uses the committed provider lockfile without rewriting it, and grants only `contents: read`. It does not use `.env`, `run.mjs`, cloud tokens, saved plans, or Terraform state. It runs these commands directly from `infra/terraform`:
+
+```bash
+terraform fmt -check -recursive -no-color
+terraform init -backend=false -input=false -lockfile=readonly -no-color
+terraform validate -no-color
+```
+
+These commands can also be run in a fresh clone without cloud credentials. Initialization downloads locked public provider packages, with the state backend disabled. [Terraform validation](https://developer.hashicorp.com/terraform/cli/commands/validate) checks syntax, provider schemas, and internal consistency; it does **not** authenticate cloud APIs, check deployed services, run a plan/apply, or deploy application code. Existing manual provider-authentication evidence remains separate.
+
+This change does not alter branch protection or automatically require this check. A globally required path-filtered workflow can leave unrelated PRs blocked by a skipped, pending check; use an always-triggered gate if the team later requires it repository-wide. Application test/deploy jobs and a shared-state Terraform apply workflow remain unimplemented.
+
 ## Dedicated native Postgres connection check
 
 On 2026-09-29, `viva_native_probe` was created as a separate database **LOGIN** role using the Supabase Management API SQL endpoint. This did **not** reset the existing `postgres` password or add a database/project. The role has no superuser, role/database creation, replication, or RLS-bypass powers; it has a one-connection limit, a default read-only transaction setting, and no explicit table grants. A read-back showed no `CREATE` privilege on the database or `public` schema and no usage on `auth` or `storage`. The default read-only setting is an accident guard, **not** a substitute for actual object grants and RLS. This is a connection-check account, **not** an application, migration, or CI service account.
@@ -102,7 +118,7 @@ npx wrangler pages deploy frontend/dist --project-name=viva-dev --branch=main
 
 Use `--branch=<feature-branch>` for a preview; do not mark unreviewed feature code as `main`. Cloudflare's [Direct Upload CI guide](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/) shows the same deployment command and the official `cloudflare/wrangler-action@v4`. On 2026-09-29, this manual production deployment used frontend source from `main` commit `178146fc1e6cc8861383166c59d3564502944343`; Cloudflare reported deployment `ea9d3d88-4508-43a4-ab69-b6c417c57f11` at `https://ea9d3d88.viva-dev.pages.dev`. Both that URL and `https://viva-dev.pages.dev` returned HTTP 200; the live bundle contained the VIVA app-shell text. A transient HTTP 522 on the production alias immediately after upload resolved on retry.
 
-For the future GitHub Actions workflow, create a **dedicated, account-scoped Pages Edit token** and store it as Actions secret `CLOUDFLARE_API_TOKEN`; store the account ID as `CLOUDFLARE_ACCOUNT_ID` (secret or repository variable). On a protected `main` push, check out source, use the supported Node version, run `npm ci --prefix frontend`, lint and build, then invoke `cloudflare/wrangler-action@v4` with `command: pages deploy frontend/dist --project-name=viva-dev`. Pull requests should build/test without deployment credentials. Never expose deployment secrets to untrusted PR code. Add a separate least-privilege Workers token and an API job using the committed backend deploy script (which runs `uv run pywrangler deploy` with the backend build version), then smoke-check the published health URL. Install Python 3.13+, Node 22+, and uv for that Python job. The [Workers GitHub Actions guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) describes the CI credential setup. No workflows exist yet. Limit future R2/Queue bindings and third-party secrets to the Worker that needs them; add a transcription deploy job only after its handler exists.
+For the future GitHub Actions deployment workflow, create a **dedicated, account-scoped Pages Edit token** and store it as Actions secret `CLOUDFLARE_API_TOKEN`; store the account ID as `CLOUDFLARE_ACCOUNT_ID` (secret or repository variable). On a protected `main` push, check out source, use the supported Node version, run `npm ci --prefix frontend`, lint and build, then invoke `cloudflare/wrangler-action@v4` with `command: pages deploy frontend/dist --project-name=viva-dev`. Pull requests should build/test without deployment credentials. Never expose deployment secrets to untrusted PR code. Add a separate least-privilege Workers token and an API job using the committed backend deploy script (which runs `uv run pywrangler deploy` with the backend build version), then smoke-check the published health URL. Install Python 3.13+, Node 22+, and uv for that Python job. The [Workers GitHub Actions guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) describes the CI credential setup. Only the credential-free Terraform validation workflow exists; application deployment workflows are still pending. Limit future R2/Queue bindings and third-party secrets to the Worker that needs them; add a transcription deploy job only after its handler exists.
 
 Do **not** add a Terraform apply job yet. Its state is local to this checkout; first migrate to an encrypted, locked shared backend and agree on state ownership. The Pages/Workers deployment tokens should not be reused as the broad infrastructure-management token. Review provider permissions and `terraform plan` in a PR before any approved apply.
 
@@ -151,7 +167,7 @@ Cloudflare checks account-wide **usage-based** spend and sends a notification af
 - The transcription Queue has **no consumer by default** so jobs cannot be delivered to an empty Worker. After deploying and testing a queue handler, set `enable_transcription_consumer = true` and apply again. The configured consumer then gets up to three retries and a dead-letter Queue.
 - R2 buckets have no public access. Presigned-upload flow, origin-specific CORS, retention/deletion policy, object limits, and access controls still need design and implementation.
 - Supabase schema, row-level security, Auth configuration, secrets, backups, and application integration remain separate tasks. Do not store real student data before those are complete and approved.
-- GitHub Actions workflows are not yet implemented; the frontend and API health scaffold are ready for deploy-job integration, while a transcription job still requires a tested handler.
+- GitHub Actions deployment workflows are not yet implemented; the credential-free Terraform validation workflow only checks configuration. The frontend and API health scaffold are ready for deploy-job integration, while a transcription job still requires a tested handler.
 
 ## Pre-CI task tracker
 
