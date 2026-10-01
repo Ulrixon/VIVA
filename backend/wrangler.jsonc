@@ -1,0 +1,13 @@
+{
+  // Existing Worker record created by Terraform on feat/cloud-infra.
+  "name": "viva-dev-api",
+  "account_id": "9e218d6992d11d516d1047fae094426d",
+  "main": "src/entry.py",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["python_workers"],
+  "workers_dev": true,
+  // Overridden at deploy time with the Git commit SHA.
+  "vars": {
+    "BUILD_VERSION": "dev"
+  }
+}

@@ -312,3 +312,8 @@ $RECYCLE.BIN/
 !.vscode/launch.json
 !.vscode/tasks.json
 !.vscode/*.code-snippets
+
+# Cloudflare Python Workers (pywrangler) build output, regenerated on dev/deploy
+python_modules/
+.venv-workers/
+pylock.toml
