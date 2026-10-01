@@ -79,6 +79,12 @@ Reason: The user chose the simplest behavior after the team replied that it may 
 Consequences: A1–A3 are current MVP assumptions, not documented facts or permanent architecture. Configurable/multiple attempts are deferred to the next team meeting and are not designed. The Submit endpoint has no owner.
 Supersedes: The earlier task 9.2 wording that labelled Submit-locks and transcribe-at-Submit as documented.
 
+2026-10-01 — Backend scaffold on Cloudflare Python Workers (task 1.3)
+Decision: Scaffold `backend/` as FastAPI on Cloudflare Python Workers using pywrangler (`workers-py`) and `workers.asgi.entrypoint`, deploying to the existing Terraform-created Worker `viva-dev-api` with `workers_dev: true`. `GET /health` returns `{"status","version"}`, where `version` comes from the `BUILD_VERSION` var (default `dev`, set to the short commit SHA at deploy with `--var`). The FastAPI app lives in `src/app.py` (no Workers imports, so pytest can load it) and `src/entry.py` holds the Workers glue.
+Reason: The user's assigned task specifies FastAPI on Python Workers with Wrangler and a `/health` endpoint whose deployed response includes the build version. Cheng-Shun approved deploying to his account. The account had no `workers.dev` subdomain; the user registered the dashboard default, `cchengshun.workers.dev`.
+Consequences: This is task deliverable code, not a placeholder deployed to satisfy the infra gate, but it does give `viva-dev-api` a live endpoint. Cloudflare's FastAPI template requires Python >=3.13; the Workers runtime bundles CPython 3.14 (Pyodide). Preview URLs are enabled by default because `preview_urls` is unset. A `terraform plan` on `feat/cloud-infra` has not yet been run to confirm Wrangler's subdomain/code changes cause no drift.
+Supersedes: Nothing; it implements the FastAPI side of the open framework conflict for this task without a formal team decision.
+
 ## Blocking decisions before implementation
 
 ### 1. Backend framework
