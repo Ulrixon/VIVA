@@ -2,7 +2,7 @@
 # Pre-PR check for backend API changes.
 #
 #   export API="https://viva-dev-api.<account-subdomain>.workers.dev"
-#   backend/scripts/deploy.sh                  # deploy HEAD first
+#   backend/scripts/deploy.sh                  # deploy the committed backend first
 #   backend/scripts/pre-pr-check.sh <task-id>  # e.g. 1.3 runs acceptance/task-1.3.sh
 #
 # Prints a Markdown report (also saved to backend/.pre-pr/report.md) to paste
@@ -28,7 +28,10 @@ mkdir -p .pre-pr
 rows=.pre-pr/rows.md
 : > "$rows"
 failed=0
-sha=$(git rev-parse --short HEAD)
+# The deployed version is the last commit that changed backend/, so commits
+# touching only docs or memory-bank/ do not require a redeploy.
+sha=$(git log -1 --format=%h -- .)
+head=$(git rev-parse --short HEAD)
 
 # record STATUS CHECK DETAILS  (STATUS is ✅, ⚠️ or ❌)
 record() {
@@ -47,7 +50,7 @@ section() {
 # expect METHOD PATH STATUS JQ_FILTER DESCRIPTION
 # Calls the deployed API. A non-empty JQ_FILTER must evaluate to true against
 # the response body, which also requires the body to be JSON. In filters, $sha
-# is the HEAD commit.
+# is the last commit that changed backend/.
 expect() {
   local method=$1 path=$2 want=$3 filter=$4 desc=$5 body code detail
   body=$(mktemp)
@@ -87,9 +90,9 @@ if [ -f .pre-pr/deploy.log ] && [ -f .pre-pr/deployed-sha ]; then
   deployed=$(cat .pre-pr/deployed-sha)
   version_id=$(grep -o 'Current Version ID: [^ ]*' .pre-pr/deploy.log | tail -1 | cut -d' ' -f4)
   if [ "$deployed" = "$sha" ]; then
-    record "✅" "Deployed from HEAD" "commit \`$sha\`, Worker version \`${version_id:-unknown}\`"
+    record "✅" "Deployed version is current" "backend commit \`$sha\`, Worker version \`${version_id:-unknown}\`"
   else
-    record "❌" "Deployed from HEAD" "last deploy was \`$deployed\` but HEAD is \`$sha\`; run scripts/deploy.sh"
+    record "❌" "Deployed version is current" "last deploy was \`$deployed\` but the latest backend commit is \`$sha\`; run scripts/deploy.sh"
   fi
 
   startup_ms=$(grep -o 'Worker Startup Time: [0-9]*' .pre-pr/deploy.log | tail -1 | grep -o '[0-9]*$')
@@ -101,7 +104,7 @@ if [ -f .pre-pr/deploy.log ] && [ -f .pre-pr/deployed-sha ]; then
     record "✅" "Startup time" "$startup_ms ms (limit 1000 ms)"
   fi
 else
-  record "❌" "Deployed from HEAD" "no deploy record; run scripts/deploy.sh"
+  record "❌" "Deployed version is current" "no deploy record; run scripts/deploy.sh"
 fi
 
 if uv run pywrangler deploy --dry-run --outdir .pre-pr/dist > .pre-pr/dry-run.log 2>&1; then
@@ -152,7 +155,7 @@ record "$status" "Latency, 10 × GET /health" "first ${first}s (cold if the Work
 {
   echo "## Backend pre-PR check"
   echo
-  echo "Task $task · commit \`$sha\` · \`$API\` · $(date '+%Y-%m-%d %H:%M %Z')"
+  echo "Task $task · backend commit \`$sha\` (HEAD \`$head\`) · \`$API\` · $(date '+%Y-%m-%d %H:%M %Z')"
   echo
   echo "| | Check | Details |"
   echo "|---|---|---|"

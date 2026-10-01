@@ -27,17 +27,17 @@ Run these from `backend/`:
 uv sync                    # install dependencies
 uv run pytest              # run tests
 uv run pywrangler dev      # local Worker on http://localhost:8787
-uv run pywrangler deploy --var BUILD_VERSION:$(git rev-parse --short HEAD)
+scripts/deploy.sh          # deploy; see "Before opening a PR"
 ```
 
-`BUILD_VERSION` defaults to `dev`. Deploys set it to the commit SHA, so commit before deploying.
+`BUILD_VERSION` defaults to `dev`. `scripts/deploy.sh` sets it to the last commit that changed `backend/`, and refuses to deploy uncommitted backend changes. Commits that touch only docs or `memory-bank/` don't change the version, so they don't need a redeploy.
 
 ## Before opening a PR
 
 Every backend PR includes a pre-PR check report in its description.
 
 1. Write the task's acceptance criteria as `acceptance/task-<id>.sh`, one `expect` line per criterion (see `acceptance/task-1.3.sh` and `expect()` in `scripts/pre-pr-check.sh`).
-2. Commit, then deploy with `scripts/deploy.sh`. It refuses to deploy uncommitted changes, so the deployed version always matches a commit.
+2. Commit, then deploy with `scripts/deploy.sh`.
 3. Run the check and paste the printed Markdown into the PR's "Backend pre-PR check" section:
 
    ```sh
@@ -48,7 +48,7 @@ Every backend PR includes a pre-PR check report in its description.
 The report covers:
 
 - **A. Correctness:** pytest plus the task's acceptance criteria against the deployed Worker.
-- **D. Operations:** the deploy matches HEAD; startup time; bundle size against the 64 MiB uncompressed limit; Workers Logs enabled; latency (first request versus warm requests).
+- **D. Operations:** the deployed version matches the latest backend commit; startup time; bundle size against the 64 MiB uncompressed limit; Workers Logs enabled; latency (first request versus warm requests).
 
 Output is saved in `.pre-pr/` (Git-ignored). Any ❌ makes the script exit non-zero; ⚠️ items need a sentence in the PR explaining them.
 

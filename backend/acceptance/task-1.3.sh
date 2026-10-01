@@ -1,5 +1,5 @@
 # Sprint 1 task 1.3: FastAPI on Cloudflare Python Workers with /health.
-# Sourced by scripts/pre-pr-check.sh; see expect() there. $sha is the HEAD commit.
+# Sourced by scripts/pre-pr-check.sh; see expect() there. $sha is the last commit that changed backend/.
 
 # "When GET /health is called on the deployed Worker, it returns 200 and the build version."
 expect GET /health 200 '.status == "ok" and .version == $sha' \
