@@ -31,3 +31,25 @@ uv run pywrangler deploy --var BUILD_VERSION:$(git rev-parse --short HEAD)
 ```
 
 `BUILD_VERSION` defaults to `dev`. Deploys set it to the commit SHA, so commit before deploying.
+
+## Before opening a PR
+
+Every backend PR includes a pre-PR check report in its description.
+
+1. Write the task's acceptance criteria as `acceptance/task-<id>.sh`, one `expect` line per criterion (see `acceptance/task-1.3.sh` and `expect()` in `scripts/pre-pr-check.sh`).
+2. Commit, then deploy with `scripts/deploy.sh`. It refuses to deploy uncommitted changes, so the deployed version always matches a commit.
+3. Run the check and paste the printed Markdown into the PR's "Backend pre-PR check" section:
+
+   ```sh
+   export API="https://viva-dev-api.cchengshun.workers.dev"
+   scripts/pre-pr-check.sh 1.3
+   ```
+
+The report covers:
+
+- **A. Correctness:** pytest plus the task's acceptance criteria against the deployed Worker.
+- **D. Operations:** the deploy matches HEAD; startup time; bundle size against the 64 MiB uncompressed limit; Workers Logs enabled; latency (first request versus warm requests).
+
+Output is saved in `.pre-pr/` (Git-ignored). Any ❌ makes the script exit non-zero; ⚠️ items need a sentence in the PR explaining them.
+
+To watch live requests, run `uv run pywrangler tail` and call the API from another terminal.

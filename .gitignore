@@ -317,3 +317,6 @@ $RECYCLE.BIN/
 python_modules/
 .venv-workers/
 pylock.toml
+
+# Backend deploy and pre-PR check output
+.pre-pr/
