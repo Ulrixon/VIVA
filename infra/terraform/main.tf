@@ -41,6 +41,12 @@ resource "cloudflare_pages_project" "frontend" {
 resource "cloudflare_worker" "api" {
   account_id = var.cloudflare_account_id
   name       = local.api_worker_name
+
+  # The reviewed backend's Wrangler config owns its endpoint, preview URLs,
+  # and logs. Provider defaults otherwise disable them on the next apply.
+  lifecycle {
+    ignore_changes = [observability, subdomain]
+  }
 }
 
 resource "cloudflare_worker" "transcription" {

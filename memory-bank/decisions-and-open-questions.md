@@ -1,6 +1,6 @@
 # Decisions and Open Questions
 
-Memory updated: 2026-09-30. Source documents reviewed: 2026-09-22.
+Memory updated: 2026-10-01. Source documents reviewed: 2026-09-22.
 
 ## Durable product decisions in both documents
 
@@ -102,13 +102,31 @@ Consequences: Preserve the latest reviewed `main` upload-contract documentation 
 Supersedes: Only the PR-opening restriction in the 2026-09-29 final infrastructure acceptance and manual-deployment decisions. The four task-completion criteria, no-placeholder decision, `main` destination, secret handling, and minimum-cost posture remain unchanged.
 Implementation evidence: [PR #4](https://github.com/Ulrixon/VIVA/pull/4) opened on 2026-09-30 from `feat/cloud-infra` to `main`; GitHub confirmed review requests for `WeiJuLi`, `rcdesai29`, and `anilkommi`. No merge or cloud changes were run.
 
+2026-10-01 — Backend scaffold on Cloudflare Python Workers (task 1.3)
+Decision: Scaffold `backend/` as FastAPI on Cloudflare Python Workers using pywrangler (`workers-py`) and `workers.asgi.entrypoint`, deploying to the existing Terraform-created Worker `viva-dev-api` with `workers_dev: true`. `GET /health` returns `{"status","version"}`, where `version` comes from the `BUILD_VERSION` var (default `dev`, set to the short commit SHA at deploy with `--var`). The FastAPI app lives in `src/app.py` (no Workers imports, so pytest can load it) and `src/entry.py` holds the Workers glue.
+Reason: The user's assigned task specifies FastAPI on Python Workers with Wrangler and a `/health` endpoint whose deployed response includes the build version. Cheng-Shun approved deploying to his account. The account had no `workers.dev` subdomain; the user registered the dashboard default, `cchengshun.workers.dev`.
+Consequences: This is task deliverable code, not a placeholder deployed to satisfy the infra gate, but it does give `viva-dev-api` a live endpoint. Cloudflare's FastAPI template requires Python >=3.13; the Workers runtime bundles CPython 3.14 (Pyodide). Preview URLs are enabled by default because `preview_urls` is unset. PR #5 merged into `main` as `f98f06f`; the live version verified on 2026-10-01 is `2e842aa`. Terraform/Wrangler ownership was subsequently checked and reconciled below.
+Supersedes: Nothing; it implements the FastAPI side of the open framework conflict for this task without a formal team decision.
+
+2026-10-01 — Backend pre-PR check for every backend API PR
+Decision: Before each backend PR, deploy with `backend/scripts/deploy.sh` and paste the Markdown report from `backend/scripts/pre-pr-check.sh <task-id>` into the PR. Section A covers pytest plus per-task acceptance criteria in `backend/acceptance/task-<id>.sh` against the deployed Worker. Section D covers whether the deployed version is current, startup time, bundle size, Workers Logs, and latency. Any ❌ fails. ⚠️ items need an explanation in the PR. The deployed `BUILD_VERSION` is the last commit that changed `backend/`, so docs and memory-bank commits do not force a redeploy.
+Reason: The user asked for a repeatable pre-PR check whose record appears in each backend PR. Cloudflare's limits page (updated 2026-09-05) gives a 64 MiB uncompressed Worker size for Free and Paid and no compressed limit (the earlier 3 MB-compressed advice was outdated), plus a 1-second startup limit. Python Workers reported 2867–3040 ms at deploy yet deployed, so startup time is recorded as ⚠️, not a failure.
+Consequences: The PR template has a "Backend pre-PR check" section and a checklist item. Workers Logs (`observability.enabled`) is set in `wrangler.jsonc`; the infra ownership update below prevents Terraform from resetting it.
+Supersedes: Nothing.
+
+2026-10-01 — Backend merge and manual cloud-status update for PR #4
+Decision: Synchronize newly merged `main` backend PR #5 into `feat/cloud-infra` and update PR #4 with verified manual provisioning/deployment status. Leave the API record's `subdomain` and `observability` to the backend's checked-in Wrangler configuration through scoped Terraform `ignore_changes`.
+Reason: The user requested the backend merges and manual cloud-service status. A read-only plan found Terraform's defaults would disable the manually deployed API endpoint, preview URLs, and logs. Preserving Wrangler's existing settings is a required compatibility fix, not a new deployment.
+Consequences: The development cloud foundation is provisioned, and Pages/API are manually deployed. The transcription Worker remains undeployed and Queues idle; Actions deploy jobs are absent, so the original full deployment-job criterion remains incomplete. Ignoring these API settings also means Terraform will not audit/reconcile their future drift; use Wrangler release checks. No live apply, release, queue activation, or DB-role change was performed for the PR update.
+Implementation evidence: On 2026-10-01 Pages returned 200; `/health` returned 200 with version `2e842aa`; an unknown route returned JSON 404; native Postgres probe succeeded with TLS 1.3; anonymous R2 access returned 401; billing alerts were enabled. After the scoped ownership fix, Terraform plan reported no changes and validation/format checks passed.
+
 ## Blocking decisions before implementation
 
 ### 1. Backend framework
 
 **Conflict:** The proposal and Sections 2–3 of the design document specify FastAPI. Section 4.1 and the architecture figure specify Flask.
 
-**Decision needed:** Select one framework and update the design, dependency plan, deployment proof of concept, and API conventions to match.
+**Current implementation (2026-10-01):** PR #5 implements a FastAPI health scaffold on Python Workers and its manual deployment is verified. Align the older Flask references with this implementation and confirm the feature dependency/API conventions; do not treat the health scaffold as proof of full database/application compatibility.
 
 ### 2. MVP AI boundary
 

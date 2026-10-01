@@ -4,7 +4,7 @@
 
 VIVA is a proposed web platform for creating, taking, and grading recorded oral examinations. It is designed to reduce the time instructors spend replaying recordings while keeping every rubric decision traceable to evidence from the student's response.
 
-> **Current status:** Sprint 1 foundations. The React frontend shell is manually deployed at [viva-dev.pages.dev](https://viva-dev.pages.dev); it is not a functional exam application. A dedicated login has verified native PostgreSQL connectivity through Supabase's session pooler. Backend and background-worker folders remain scaffolds, with no Worker endpoint or CI/CD. Development Cloudflare resources and the existing Supabase project are managed on `feat/cloud-infra`, under review in [PR #4](https://github.com/Ulrixon/VIVA/pull/4) targeting `main`. Cloudflare usage-budget alerts at $1, $5, and $10 warn but do not cap charges. The Worker endpoint and deployment-job acceptance criterion remains incomplete. See the [infrastructure status and cost controls](infra/terraform/README.md).
+> **Current status (2026-10-01):** Sprint 1 foundations. The development cloud foundation is provisioned, and the [React frontend shell](https://viva-dev.pages.dev) plus [FastAPI health backend](https://viva-dev-api.cchengshun.workers.dev/health) are manually deployed. Backend [PR #5](https://github.com/Ulrixon/VIVA/pull/5) is merged into `main`; `/health` returns build version `2e842aa`. Native PostgreSQL connectivity is verified through Supabase's session pooler. The exam application, transcription handler, and GitHub Actions deployments are not implemented. Infrastructure remains under review in [PR #4](https://github.com/Ulrixon/VIVA/pull/4). Cloudflare $1/$5/$10 alerts warn but do not cap charges. See the [infrastructure status and cost controls](infra/terraform/README.md).
 
 ## Why VIVA?
 
@@ -55,7 +55,7 @@ VIVA brings that work into one evidence-centered workflow:
 | AI assistance | VT ARC LLM API | Evidence retrieval, score suggestions, and rationales |
 | Delivery | Cloudflare Pages, Wrangler, GitHub Actions | Hosting, testing, and deployment |
 
-Most technical choices are still provisional. Pages Direct Upload via future GitHub Actions is now selected; the backend framework remains unresolved because most project documentation specifies FastAPI, while one architecture section specifies Flask. Resolve that conflict and the other open architecture choices before implementation.
+Most feature-level technical choices are still provisional. Pages Direct Upload via future GitHub Actions is selected, and the current backend uses FastAPI on Cloudflare Python Workers. Older Flask references in the design need alignment; feature dependencies and database integration still need validation.
 
 ## Repository structure
 
@@ -64,7 +64,7 @@ VIVA/
 ├── .github/
 │   ├── configure-main-protection.mjs
 │   └── pull_request_template.md
-├── backend/             # API scaffold; no executable service yet
+├── backend/             # FastAPI health Worker, tests, manual deploy/check scripts
 ├── docs/
 │   ├── Capstone Project Proposal.pdf
 │   └── VIVA_Design_doc.pdf
@@ -85,13 +85,13 @@ VIVA/
 - [Terraform infrastructure](infra/terraform/README.md) — Cloudflare and Supabase resources, prerequisites, security notes, and pre-CI task tracker
 - [Upload API contract](docs/api/upload-contract.md) — proposed `/UploadUrl` and upload-completion contract (Sprint 1 task 9.2), awaiting team review
 
-`memory-bank/` preserves context for future AI sessions only; it is not human-facing documentation or a source of truth for current service state. This infrastructure guide currently exists on `feat/cloud-infra`. On 2026-09-30, the user requested a cloud-services PR to `main` for review now, before the remaining deployment work is complete. Opening the PR does not mark all infrastructure tasks done: a real Worker endpoint used by deployment jobs is still required. Placeholder deployments do not satisfy that criterion.
+`memory-bank/` preserves context for future AI sessions only; it is not human-facing documentation or a source of truth for current service state. This infrastructure guide currently exists on `feat/cloud-infra`, under review in PR #4. The frontend and reviewed backend are manually deployed, but no GitHub Actions deploy jobs exist; the agreed endpoint-used-by-deploy-jobs clause remains incomplete. The transcription Worker record is provisioned but undeployed.
 
 ## Getting started
 
-The only runnable component so far is the frontend app shell; see [frontend/README.md](frontend/README.md) for prerequisites and `npm` commands. The backend and worker folders mark ownership boundaries, not implemented services. Before implementation, contributors should review the proposal and design document, resolve the blocking architecture decisions, and define the initial API and data contracts. Make changes on a feature branch and open a pull request to `main`; use the PR template to record verification and risks. Add build and test instructions for other components to their own READMEs as they become runnable.
+The runnable components are the frontend app shell and backend health scaffold; see [frontend/README.md](frontend/README.md) and [backend/README.md](backend/README.md) for setup, tests, and manual deployment. `worker/` remains an ownership scaffold without a handler. Before implementing feature routes, contributors should review the proposal, design, and upload contract and resolve the remaining data/authorization decisions. Make changes on a feature branch and open a pull request to `main`; use the PR template to record verification and risks.
 
-The [Terraform configuration](infra/terraform/README.md) manages provisioned development services but does not deploy an API. Its infrastructure README documents the manual Pages release and the handoff for future CI/CD. Terraform state is local and Git-ignored; do not run Terraform from a fresh clone until a shared state backend is configured or all resources are imported.
+The [Terraform configuration](infra/terraform/README.md) manages provisioned development services; Wrangler owns application releases and the API's endpoint/log settings. The infrastructure README documents manual Pages/API releases and the future CI/CD handoff. Terraform state is local and Git-ignored; do not run Terraform from a fresh clone until a shared state backend is configured or all resources are imported.
 
 The PR template does not enforce review by itself. As verified on 2026-09-29, GitHub protection for `main` requires a PR and one approving review, applies to admins, and rejects direct pushes. The repository-admin helper at `.github/configure-main-protection.mjs` can create the rule and supports a read-only `--check` mode; it uses a `GITHUB_TOKEN` or `GH_TOKEN` supplied securely through the environment and never stores it. Recheck the live rule before relying on this dated verification.
 
