@@ -85,6 +85,12 @@ Reason: The user's assigned task specifies FastAPI on Python Workers with Wrangl
 Consequences: This is task deliverable code, not a placeholder deployed to satisfy the infra gate, but it does give `viva-dev-api` a live endpoint. Cloudflare's FastAPI template requires Python >=3.13; the Workers runtime bundles CPython 3.14 (Pyodide). Preview URLs are enabled by default because `preview_urls` is unset. A `terraform plan` on `feat/cloud-infra` has not yet been run to confirm Wrangler's subdomain/code changes cause no drift.
 Supersedes: Nothing; it implements the FastAPI side of the open framework conflict for this task without a formal team decision.
 
+2026-10-01 — Backend pre-PR check for every backend API PR
+Decision: Before each backend PR, deploy with `backend/scripts/deploy.sh` and paste the Markdown report from `backend/scripts/pre-pr-check.sh <task-id>` into the PR. Section A covers pytest plus per-task acceptance criteria in `backend/acceptance/task-<id>.sh` against the deployed Worker. Section D covers whether the deployed version is current, startup time, bundle size, Workers Logs, and latency. Any ❌ fails. ⚠️ items need an explanation in the PR. The deployed `BUILD_VERSION` is the last commit that changed `backend/`, so docs and memory-bank commits do not force a redeploy.
+Reason: The user asked for a repeatable pre-PR check whose record appears in each backend PR. Cloudflare's limits page (updated 2026-09-05) gives a 64 MiB uncompressed Worker size for Free and Paid and no compressed limit (the earlier 3 MB-compressed advice was outdated), plus a 1-second startup limit. Python Workers reported 2867–3040 ms at deploy yet deployed, so startup time is recorded as ⚠️, not a failure.
+Consequences: The PR template has a "Backend pre-PR check" section and a checklist item. Workers Logs (`observability.enabled`) is now set in `wrangler.jsonc`; whether Terraform manages that setting is unconfirmed.
+Supersedes: Nothing.
+
 ## Blocking decisions before implementation
 
 ### 1. Backend framework
