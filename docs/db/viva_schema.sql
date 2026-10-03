@@ -1,0 +1,697 @@
+-- =====================================================================
+-- VIVA (Voice-Interactive Vetting System) Database Schema
+-- Target: Supabase PostgreSQL 15
+--
+-- Conventions
+--   Primary keys    BIGINT identity columns, except users.id, which is the
+--                   Supabase Auth UUID.
+--   Timestamps      TIMESTAMPTZ, so deadlines and upload times are stored
+--                   in UTC and compared correctly across time zones.
+--   Media times     INTEGER milliseconds, matching AssemblyAI timestamps
+--                   and avoiding floating-point rounding when seeking video.
+--   Grade records   Foreign keys from scores and submissions use
+--                   ON DELETE RESTRICT. Grades are student education
+--                   records and are never removed as a side effect of
+--                   deleting a user, course, or exam. Deactivate users
+--                   instead of deleting them.
+--   Security        Row Level Security is enabled on every table. See the
+--                   ROW LEVEL SECURITY section at the end of the file.
+--
+-- Sections
+--   1. Users and courses
+--   2. Exams and rubrics
+--   3. Rosters and grader assignments
+--   4. Submissions and transcripts
+--   5. AI suggestions and citations
+--   6. Grading
+--   7. Audit log
+--   8. Indexes
+--   9. Profile creation on signup
+--  10. Row Level Security
+--  11. Catalog documentation (COMMENT ON)
+-- =====================================================================
+
+
+-- =====================================================================
+-- 1. USERS AND COURSES
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- users
+-- One profile row for each Supabase Auth account.
+--
+-- Passwords, sessions, and email verification are managed by Supabase
+-- Auth in auth.users; this table holds application data only.
+--
+-- role       Global role used for routing and queries. The authoritative
+--            value for permission checks is the role claim in the user's
+--            app_metadata, which only the backend can modify. This column
+--            is a copy and must be updated together with app_metadata.
+--            New accounts always start as 'student'.
+-- email      Restricted to vt.edu addresses.
+-- sis_user_id  Student SIS ID, used to match rows in the Canvas CSV export.
+-- is_active  Set to FALSE to disable an account without losing its
+--            grading history.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.users (
+    id            UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+    email         VARCHAR(255) NOT NULL UNIQUE
+                  CHECK (lower(email) LIKE '%@vt.edu'),
+    full_name     VARCHAR(255),
+    role          VARCHAR(20) NOT NULL DEFAULT 'student'
+                  CHECK (role IN ('student', 'ta', 'instructor', 'admin')),
+    sis_user_id   VARCHAR(64) UNIQUE,
+    is_active     BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- ---------------------------------------------------------------------
+-- courses
+-- A course section. Exams, rosters, and dashboard statistics are scoped
+-- to a course.
+--
+-- A course is identified by code, term, and section together, so two
+-- sections of the same course in one term are separate rows.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.courses (
+    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    code          VARCHAR(40)  NOT NULL,                 -- e.g. CS 4520
+    title         VARCHAR(255) NOT NULL,
+    term          VARCHAR(40)  NOT NULL,                 -- e.g. Fall 2026
+    section       VARCHAR(20)  NOT NULL DEFAULT '001',
+    created_by    UUID REFERENCES public.users(id) ON DELETE SET NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (code, term, section)
+);
+
+-- ---------------------------------------------------------------------
+-- enrollments
+-- Membership of a user in a course, with the role they hold in that
+-- course.
+--
+-- course_role is separate from users.role because the same person can be
+-- a TA in one course and a student in another. A user who has no
+-- enrollment row for a course cannot see that course or its exams.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.enrollments (
+    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    course_id     BIGINT NOT NULL REFERENCES public.courses(id) ON DELETE CASCADE,
+    user_id       UUID   NOT NULL REFERENCES public.users(id)   ON DELETE CASCADE,
+    course_role   VARCHAR(20) NOT NULL
+                  CHECK (course_role IN ('student', 'ta', 'instructor')),
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (course_id, user_id)
+);
+
+
+-- =====================================================================
+-- 2. EXAMS AND RUBRICS
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- exams
+-- An oral exam created by an instructor in the Exam Builder.
+--
+-- is_published  Unpublished exams are hidden from students.
+-- due_at        Submission deadline.
+-- allow_multiple_attempts  Whether a student may resubmit before the
+--               deadline. Only the latest submission is active.
+--
+-- Deleting an exam removes its questions, rubric, and documents. A course
+-- with exams cannot be deleted.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.exams (
+    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    course_id     BIGINT NOT NULL REFERENCES public.courses(id) ON DELETE RESTRICT,
+    title         VARCHAR(255) NOT NULL,
+    instructions  TEXT,
+    due_at        TIMESTAMPTZ,
+    is_published  BOOLEAN NOT NULL DEFAULT FALSE,
+    allow_multiple_attempts BOOLEAN NOT NULL DEFAULT TRUE,
+    created_by    UUID REFERENCES public.users(id) ON DELETE SET NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- ---------------------------------------------------------------------
+-- questions
+-- The questions a student answers in an exam.
+--
+-- question_number  Display order within the exam, starting at 1
+--                  ("Question 1 of 3"). Unique within an exam.
+-- sample_answer    Optional model answer. Included in the prompt sent to
+--                  the AI grading assistant.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.questions (
+    id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    exam_id         BIGINT NOT NULL REFERENCES public.exams(id) ON DELETE CASCADE,
+    question_number INTEGER NOT NULL CHECK (question_number >= 1),
+    prompt          TEXT NOT NULL,
+    sample_answer   TEXT,
+    UNIQUE (exam_id, question_number)
+);
+
+-- ---------------------------------------------------------------------
+-- rubric_criteria
+-- The criteria an exam is graded on. Each exam defines its own criteria.
+--
+-- position     Display order of the criterion in the rubric.
+-- description  Definition shown to graders at all times in the grading
+--              workspace.
+-- max_points   Required. The exam total is the sum of max_points.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.rubric_criteria (
+    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    exam_id       BIGINT NOT NULL REFERENCES public.exams(id) ON DELETE CASCADE,
+    position      INTEGER NOT NULL CHECK (position >= 1),
+    name          VARCHAR(255) NOT NULL,                 -- e.g. Conceptual Accuracy
+    description   TEXT,
+    max_points    NUMERIC(5,2) NOT NULL CHECK (max_points > 0),
+    UNIQUE (exam_id, position)
+);
+
+-- ---------------------------------------------------------------------
+-- rubric_levels
+-- Named score levels within a criterion, such as Proficient (4 points) or
+-- Developing (2 points).
+--
+-- The rule that points must not exceed the criterion's max_points spans
+-- two tables, so the API validates it when the rubric is saved.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.rubric_levels (
+    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    criterion_id  BIGINT NOT NULL REFERENCES public.rubric_criteria(id) ON DELETE CASCADE,
+    label         VARCHAR(80) NOT NULL,
+    points        NUMERIC(5,2) NOT NULL CHECK (points >= 0),
+    description   TEXT,
+    UNIQUE (criterion_id, label)
+);
+
+-- ---------------------------------------------------------------------
+-- exam_documents
+-- Files an instructor attaches to an exam, such as a PDF of instructions.
+--
+-- The file itself is stored in Cloudflare R2. This table stores only the
+-- object key and file details. Download links are generated on request
+-- as short-lived signed URLs and are never stored.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.exam_documents (
+    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    exam_id       BIGINT NOT NULL REFERENCES public.exams(id) ON DELETE CASCADE,
+    r2_object_key TEXT NOT NULL UNIQUE,
+    file_name     VARCHAR(255) NOT NULL,
+    content_type  VARCHAR(100) NOT NULL,
+    size_bytes    BIGINT NOT NULL CHECK (size_bytes > 0),
+    uploaded_by   UUID REFERENCES public.users(id) ON DELETE SET NULL,
+    uploaded_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+
+-- =====================================================================
+-- 3. ROSTERS AND GRADER ASSIGNMENTS
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- exam_assignments
+-- The exam roster: which students may take an exam.
+--
+-- Each student appears at most once per exam. Removing a student sets
+-- status to 'removed' instead of deleting the row, so the student loses
+-- access but their existing submission and grades are preserved.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.exam_assignments (
+    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    exam_id       BIGINT NOT NULL REFERENCES public.exams(id) ON DELETE CASCADE,
+    student_id    UUID   NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
+    status        VARCHAR(20) NOT NULL DEFAULT 'active'
+                  CHECK (status IN ('active', 'removed')),
+    assigned_by   UUID REFERENCES public.users(id) ON DELETE SET NULL,
+    assigned_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (exam_id, student_id)
+);
+
+-- ---------------------------------------------------------------------
+-- exam_graders
+-- The TAs and instructors who grade an exam. An exam appears in the
+-- grading queue of every user listed here.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.exam_graders (
+    exam_id       BIGINT NOT NULL REFERENCES public.exams(id) ON DELETE CASCADE,
+    grader_id     UUID   NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
+    PRIMARY KEY (exam_id, grader_id)
+);
+
+
+-- =====================================================================
+-- 4. SUBMISSIONS AND TRANSCRIPTS
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- submissions
+-- A student's recorded answer to an exam, with an optional written report.
+--
+-- video_r2_key / report_r2_key
+--               R2 object keys. Files are uploaded directly from the
+--               browser to R2 and never pass through the backend.
+-- duration_ms   Recording length. Empty until transcription finishes.
+-- status        Processing state:
+--                 uploaded           file stored, waiting for transcription
+--                 transcribing       transcription job in progress
+--                 ready_for_grading  transcript saved
+--                 error              transcription failed after all retries
+--                 graded             all criteria scored
+--                 approved           final grades approved by the instructor
+-- error_message Reason shown when status is 'error'.
+-- is_active     A student may resubmit before the deadline. Only one
+--               submission per student and exam can be active; older
+--               ones are kept with is_active = FALSE.
+-- final_comment Overall comment exported to Canvas with the final score.
+--
+-- The composite foreign key to exam_assignments guarantees that only
+-- students on the exam roster can submit.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.submissions (
+    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    exam_id       BIGINT NOT NULL,
+    student_id    UUID   NOT NULL,
+    video_r2_key  TEXT NOT NULL UNIQUE,
+    report_r2_key TEXT UNIQUE,
+    duration_ms   INTEGER CHECK (duration_ms IS NULL OR duration_ms > 0),
+    status        VARCHAR(30) NOT NULL DEFAULT 'uploaded'
+                  CHECK (status IN ('uploaded', 'transcribing', 'ready_for_grading',
+                                    'error', 'graded', 'approved')),
+    error_message TEXT,
+    is_active     BOOLEAN NOT NULL DEFAULT TRUE,
+    final_comment TEXT,
+    uploaded_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    FOREIGN KEY (exam_id, student_id)
+        REFERENCES public.exam_assignments (exam_id, student_id) ON DELETE RESTRICT
+);
+
+-- At most one active submission per student per exam.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_one_active_submission
+    ON public.submissions (exam_id, student_id) WHERE is_active;
+
+-- ---------------------------------------------------------------------
+-- submission_graders
+-- The grader responsible for a specific submission. A grader can save
+-- scores only for submissions assigned to them.
+--
+-- is_second_grader  Marks the second grader when a submission is graded
+--                   twice to check consistency between graders.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.submission_graders (
+    submission_id    BIGINT NOT NULL REFERENCES public.submissions(id) ON DELETE CASCADE,
+    grader_id        UUID   NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
+    is_second_grader BOOLEAN NOT NULL DEFAULT FALSE,
+    assigned_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (submission_id, grader_id)
+);
+
+-- ---------------------------------------------------------------------
+-- transcripts
+-- The AssemblyAI transcription job and result for one submission.
+--
+-- assemblyai_id     AssemblyAI's transcript ID, used for debugging and
+--                   re-fetching results.
+-- speech_model      AssemblyAI model used for this transcript.
+-- full_text         Complete transcript text. The numbered pieces are in
+--                   transcript_segments.
+-- mean_confidence   Average word-level confidence, 0 to 1.
+-- speakers_swapped  TRUE when a grader has used "Swap speakers" because
+--                   the examiner and student labels were reversed.
+-- attempts          Number of transcription attempts, including retries.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.transcripts (
+    id                 BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    submission_id      BIGINT NOT NULL UNIQUE REFERENCES public.submissions(id) ON DELETE CASCADE,
+    assemblyai_id      VARCHAR(100) UNIQUE,
+    speech_model       VARCHAR(60) NOT NULL DEFAULT 'universal-3-pro',
+    full_text          TEXT,
+    mean_confidence    REAL CHECK (mean_confidence IS NULL OR mean_confidence BETWEEN 0 AND 1),
+    speakers_swapped   BOOLEAN NOT NULL DEFAULT FALSE,
+    attempts           INTEGER NOT NULL DEFAULT 0,
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    completed_at       TIMESTAMPTZ
+);
+
+-- ---------------------------------------------------------------------
+-- transcript_segments
+-- The transcript split into numbered pieces, each with timing and a
+-- speaker. Segments are the unit of evidence: AI suggestions cite segment
+-- IDs, and clicking a segment seeks the video to start_ms.
+--
+-- segment_no          Order within the submission, starting at 1.
+-- raw_speaker         Label returned by AssemblyAI (A, B, ...).
+-- speaker             Mapped role: examiner, student, or unknown.
+-- speaker_confidence  Confidence of the speaker label, 0 to 1.
+--
+-- submission_id is stored on each segment so that citations can be
+-- restricted to segments of the same submission (see
+-- ai_suggestion_citations).
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.transcript_segments (
+    id                 BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    submission_id      BIGINT NOT NULL REFERENCES public.submissions(id) ON DELETE CASCADE,
+    segment_no         INTEGER NOT NULL CHECK (segment_no >= 1),
+    start_ms           INTEGER NOT NULL CHECK (start_ms >= 0),
+    end_ms             INTEGER NOT NULL,
+    raw_speaker        VARCHAR(10) NOT NULL,
+    speaker            VARCHAR(20) NOT NULL DEFAULT 'unknown'
+                       CHECK (speaker IN ('examiner', 'student', 'unknown')),
+    speaker_confidence REAL CHECK (speaker_confidence IS NULL OR speaker_confidence BETWEEN 0 AND 1),
+    text               TEXT NOT NULL,
+    CHECK (end_ms > start_ms),
+    UNIQUE (submission_id, segment_no),
+    UNIQUE (submission_id, id)
+);
+
+
+-- =====================================================================
+-- 5. AI SUGGESTIONS AND CITATIONS
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- ai_suggestions
+-- A score suggested by the AI grading assistant for one criterion of one
+-- submission. Suggestions are never final; a grader must accept or
+-- override them in criterion_scores.
+--
+-- status          supported    all citations passed the citation checker
+--                 unsupported  a citation failed; no score is shown
+--                 failed       the AI call or JSON parsing failed
+-- suggested_points  Empty unless status is 'supported'.
+-- rationale       Short explanation of the suggested score.
+-- model_name / prompt_version
+--                 Which model and prompt produced the suggestion, so AI
+--                 results can be compared across versions.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.ai_suggestions (
+    id               BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    submission_id    BIGINT NOT NULL REFERENCES public.submissions(id) ON DELETE CASCADE,
+    criterion_id     BIGINT NOT NULL REFERENCES public.rubric_criteria(id) ON DELETE RESTRICT,
+    suggested_points NUMERIC(5,2),
+    rationale        TEXT,
+    status           VARCHAR(20) NOT NULL
+                     CHECK (status IN ('supported', 'unsupported', 'failed')),
+    model_name       VARCHAR(120) NOT NULL,
+    prompt_version   VARCHAR(40)  NOT NULL,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (status = 'supported' OR suggested_points IS NULL),
+    UNIQUE (id, submission_id)
+);
+
+-- ---------------------------------------------------------------------
+-- ai_suggestion_citations
+-- The transcript segments an AI suggestion cites as evidence.
+--
+-- Both foreign keys include submission_id, so the database rejects any
+-- citation of a segment that does not exist or that belongs to a
+-- different submission. The rule that a cited segment must be spoken by
+-- the student depends on speaker labels, which a grader can swap, so the
+-- backend citation checker enforces that rule.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.ai_suggestion_citations (
+    suggestion_id BIGINT NOT NULL,
+    submission_id BIGINT NOT NULL,
+    segment_id    BIGINT NOT NULL,
+    PRIMARY KEY (suggestion_id, segment_id),
+    FOREIGN KEY (suggestion_id, submission_id)
+        REFERENCES public.ai_suggestions (id, submission_id) ON DELETE CASCADE,
+    FOREIGN KEY (submission_id, segment_id)
+        REFERENCES public.transcript_segments (submission_id, id) ON DELETE CASCADE
+);
+
+
+-- =====================================================================
+-- 6. GRADING
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- criterion_scores
+-- A grader's decision on one criterion of one submission. This is the
+-- human grade; AI suggestions only feed into it.
+--
+-- decision          accepted    grader kept the AI suggestion
+--                   overridden  grader entered a different score
+--                   annotated   grader kept the score and added a comment
+-- points            Must not exceed the criterion's max_points; the API
+--                   enforces the upper bound.
+-- ai_suggestion_id  The suggestion the grader started from, if any. Used
+--                   to measure how often AI assistance is used.
+--
+-- One row per grader per criterion, so two graders can score the same
+-- submission independently without overwriting each other.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.criterion_scores (
+    id               BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    submission_id    BIGINT NOT NULL REFERENCES public.submissions(id) ON DELETE RESTRICT,
+    criterion_id     BIGINT NOT NULL REFERENCES public.rubric_criteria(id) ON DELETE RESTRICT,
+    grader_id        UUID   NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
+    points           NUMERIC(5,2) NOT NULL CHECK (points >= 0),
+    decision         VARCHAR(20) NOT NULL
+                     CHECK (decision IN ('accepted', 'overridden', 'annotated')),
+    comment          TEXT,
+    ai_suggestion_id BIGINT REFERENCES public.ai_suggestions(id) ON DELETE SET NULL,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (submission_id, criterion_id, grader_id)
+);
+
+-- ---------------------------------------------------------------------
+-- grader_intervals
+-- Time ranges a grader marks on the video as their own evidence.
+--
+-- criterion_id  Optional link to the criterion the interval supports.
+-- note          Optional grader note for the interval.
+-- The end time must be after the start time.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.grader_intervals (
+    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    submission_id BIGINT NOT NULL REFERENCES public.submissions(id) ON DELETE CASCADE,
+    grader_id     UUID   NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
+    criterion_id  BIGINT REFERENCES public.rubric_criteria(id) ON DELETE SET NULL,
+    start_ms      INTEGER NOT NULL CHECK (start_ms >= 0),
+    end_ms        INTEGER NOT NULL,
+    note          TEXT,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (end_ms > start_ms)
+);
+
+-- ---------------------------------------------------------------------
+-- grade_approvals
+-- The instructor's approval of final grades for an exam. Once an exam is
+-- approved, its grades are locked, students can see their feedback, and
+-- the Canvas CSV can be exported. Each exam is approved at most once.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.grade_approvals (
+    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    exam_id       BIGINT NOT NULL UNIQUE REFERENCES public.exams(id) ON DELETE RESTRICT,
+    approved_by   UUID REFERENCES public.users(id) ON DELETE SET NULL,
+    approved_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+
+-- =====================================================================
+-- 7. AUDIT LOG
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- audit_logs
+-- Append-only record of every grading and administrative action, used
+-- for fairness reviews and to measure grading effort.
+--
+-- action         Dotted event name, e.g. score.accepted, grades.approved.
+-- target_type / target_id
+--                The affected record. target_id is TEXT because targets
+--                may have UUID or numeric IDs.
+-- submission_id / criterion_id
+--                Set for grading actions so reviews can filter directly.
+-- old_value / new_value
+--                State before and after the action, as JSON.
+-- time_spent_ms  Time the grader spent on the action.
+--
+-- A trigger rejects every UPDATE and DELETE on this table.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.audit_logs (
+    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    actor_user_id UUID REFERENCES public.users(id) ON DELETE SET NULL,
+    action        VARCHAR(80) NOT NULL,
+    target_type   VARCHAR(80),
+    target_id     TEXT,
+    submission_id BIGINT REFERENCES public.submissions(id) ON DELETE SET NULL,
+    criterion_id  BIGINT REFERENCES public.rubric_criteria(id) ON DELETE SET NULL,
+    old_value     JSONB,
+    new_value     JSONB,
+    time_spent_ms INTEGER CHECK (time_spent_ms IS NULL OR time_spent_ms >= 0),
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Blocks any change to existing audit rows.
+CREATE OR REPLACE FUNCTION public.block_audit_log_changes()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'audit_logs is append-only';
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_audit_logs_append_only ON public.audit_logs;
+CREATE TRIGGER trg_audit_logs_append_only
+    BEFORE UPDATE OR DELETE ON public.audit_logs
+    FOR EACH ROW EXECUTE FUNCTION public.block_audit_log_changes();
+
+
+-- =====================================================================
+-- 8. INDEXES
+-- Support the most frequent lookups: a user's courses and exams, a
+-- class's submissions by status, a submission's transcript and scores,
+-- and audit history by grader.
+-- =====================================================================
+CREATE INDEX IF NOT EXISTS idx_enrollments_user         ON public.enrollments (user_id);
+CREATE INDEX IF NOT EXISTS idx_exams_course             ON public.exams (course_id);
+CREATE INDEX IF NOT EXISTS idx_exam_assignments_student ON public.exam_assignments (student_id);
+CREATE INDEX IF NOT EXISTS idx_submissions_exam_status  ON public.submissions (exam_id, status);
+CREATE INDEX IF NOT EXISTS idx_segments_submission      ON public.transcript_segments (submission_id, segment_no);
+CREATE INDEX IF NOT EXISTS idx_scores_submission        ON public.criterion_scores (submission_id);
+CREATE INDEX IF NOT EXISTS idx_scores_grader            ON public.criterion_scores (grader_id);
+CREATE INDEX IF NOT EXISTS idx_audit_actor_time         ON public.audit_logs (actor_user_id, created_at);
+
+
+-- =====================================================================
+-- 9. PROFILE CREATION ON SIGNUP
+-- When Supabase Auth creates an account, this trigger creates the
+-- matching public.users row. Every new user starts as 'student'; only an
+-- admin can assign an elevated role.
+--
+-- SECURITY DEFINER lets the function write to public.users on behalf of
+-- the auth system. search_path is set to empty so the function cannot be
+-- redirected to a malicious object with the same name.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+    INSERT INTO public.users (id, email, full_name, role)
+    VALUES (NEW.id, NEW.email, NEW.raw_user_meta_data ->> 'full_name', 'student');
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+    AFTER INSERT ON auth.users
+    FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+
+-- =====================================================================
+-- 10. ROW LEVEL SECURITY
+-- Supabase exposes the public schema through its REST API, so every table
+-- has RLS enabled. A table with RLS enabled and no policy denies all
+-- access to the anon and authenticated roles.
+--
+-- The FastAPI backend connects with the service role key, which bypasses
+-- RLS; the backend's own authorization checks apply there. The policies
+-- below limit what a logged-in user can read directly. Tables without a
+-- policy remain deny-all until one is added.
+-- =====================================================================
+ALTER TABLE public.users                   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.courses                 ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.enrollments             ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.exams                   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.questions               ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.rubric_criteria         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.rubric_levels           ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.exam_documents          ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.exam_assignments        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.exam_graders            ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.submissions             ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.submission_graders      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.transcripts             ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.transcript_segments     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.ai_suggestions          ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.ai_suggestion_citations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.criterion_scores        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.grader_intervals        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.grade_approvals         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.audit_logs              ENABLE ROW LEVEL SECURITY;
+
+-- A user can read only their own profile.
+DROP POLICY IF EXISTS users_select_self ON public.users;
+CREATE POLICY users_select_self ON public.users
+    FOR SELECT TO authenticated
+    USING (id = auth.uid());
+
+-- A user can read only their own enrollment rows.
+DROP POLICY IF EXISTS enrollments_select_self ON public.enrollments;
+CREATE POLICY enrollments_select_self ON public.enrollments
+    FOR SELECT TO authenticated
+    USING (user_id = auth.uid());
+
+-- A user can read a course only if they are enrolled in it.
+DROP POLICY IF EXISTS courses_select_enrolled ON public.courses;
+CREATE POLICY courses_select_enrolled ON public.courses
+    FOR SELECT TO authenticated
+    USING (EXISTS (
+        SELECT 1 FROM public.enrollments e
+        WHERE e.course_id = courses.id AND e.user_id = auth.uid()
+    ));
+
+-- TAs and instructors can read every exam in their courses.
+-- Students can read an exam only if it is published and they are an
+-- active member of its roster.
+DROP POLICY IF EXISTS exams_select_visible ON public.exams;
+CREATE POLICY exams_select_visible ON public.exams
+    FOR SELECT TO authenticated
+    USING (
+        EXISTS (
+            SELECT 1 FROM public.enrollments e
+            WHERE e.course_id = exams.course_id
+              AND e.user_id = auth.uid()
+              AND e.course_role IN ('ta', 'instructor')
+        )
+        OR (
+            exams.is_published
+            AND EXISTS (
+                SELECT 1 FROM public.exam_assignments a
+                WHERE a.exam_id = exams.id
+                  AND a.student_id = auth.uid()
+                  AND a.status = 'active'
+            )
+        )
+    );
+
+-- A student can read their own roster rows.
+DROP POLICY IF EXISTS exam_assignments_select_self ON public.exam_assignments;
+CREATE POLICY exam_assignments_select_self ON public.exam_assignments
+    FOR SELECT TO authenticated
+    USING (student_id = auth.uid());
+
+
+-- =====================================================================
+-- 11. CATALOG DOCUMENTATION
+-- Stores a short description of each table in the database itself, so it
+-- appears in the Supabase dashboard and in tools such as psql (\d+).
+-- =====================================================================
+COMMENT ON TABLE public.users                   IS 'Application profile for each Supabase Auth user; role mirrors the app_metadata role claim';
+COMMENT ON TABLE public.courses                 IS 'Course sections that own exams and rosters';
+COMMENT ON TABLE public.enrollments             IS 'Course membership with the user''s role in that course';
+COMMENT ON TABLE public.exams                   IS 'Oral exams created by instructors';
+COMMENT ON TABLE public.questions               IS 'Numbered exam questions with optional sample answers';
+COMMENT ON TABLE public.rubric_criteria         IS 'Grading criteria for an exam, each with a maximum point value';
+COMMENT ON TABLE public.rubric_levels           IS 'Named score levels within a rubric criterion';
+COMMENT ON TABLE public.exam_documents          IS 'Files attached to an exam, stored in R2 by object key';
+COMMENT ON TABLE public.exam_assignments        IS 'Exam roster; removing a student changes status and preserves submissions';
+COMMENT ON TABLE public.exam_graders            IS 'Graders responsible for an exam';
+COMMENT ON TABLE public.submissions             IS 'Student video and report submissions stored in R2, with processing status';
+COMMENT ON TABLE public.submission_graders      IS 'Grader assigned to each submission, including second graders';
+COMMENT ON TABLE public.transcripts             IS 'AssemblyAI transcription job and result for a submission';
+COMMENT ON TABLE public.transcript_segments     IS 'Numbered transcript segments with timing and speaker labels';
+COMMENT ON TABLE public.ai_suggestions          IS 'AI-suggested scores per criterion; never final until a grader acts';
+COMMENT ON TABLE public.ai_suggestion_citations IS 'Transcript segments cited by an AI suggestion, restricted to the same submission';
+COMMENT ON TABLE public.criterion_scores        IS 'Grader decisions per criterion, one row per grader';
+COMMENT ON TABLE public.grader_intervals        IS 'Video time ranges marked by graders as evidence';
+COMMENT ON TABLE public.grade_approvals         IS 'Instructor approval that locks an exam''s grades and enables export';
+COMMENT ON TABLE public.audit_logs              IS 'Append-only audit trail of grading and administrative actions';
