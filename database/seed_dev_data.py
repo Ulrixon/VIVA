@@ -4,7 +4,8 @@
 Creates one test account per role through the Supabase Auth Admin API, so
 passwords, email confirmation, and the role claim in app_metadata are set
 exactly as they would be for real users. Then it enrolls the instructor,
-TA, and students in a test course.
+TA, and students in a test course. The TA account has the student account
+role and the TA course role, because TA exists only as a course role.
 
 Safe to run repeatedly: existing users, the course, and enrollments are
 updated instead of duplicated.
@@ -32,13 +33,18 @@ import urllib.request
 
 LOCAL_DEV_PASSWORD = "VivaDev!2026"
 
-# (email, full name, global role, course role or None if not enrolled)
+# (email, full name, account role, course role or None if not enrolled)
+# TA is a course role only: the TA account is a student account that holds
+# the TA role in the test course.
 TEST_USERS = [
     ("viva.admin@vt.edu",      "VIVA Admin",      "admin",      None),
     ("viva.instructor@vt.edu", "Test Instructor", "instructor", "instructor"),
-    ("viva.ta@vt.edu",         "Test TA",         "ta",         "ta"),
+    ("viva.ta@vt.edu",         "Test TA",         "student",    "ta"),
     ("viva.student1@vt.edu",   "Test Student 1",  "student",    "student"),
     ("viva.student2@vt.edu",   "Test Student 2",  "student",    "student"),
+    # Not enrolled anywhere: used to check that course data stays hidden
+    # from students outside the course.
+    ("viva.outsider@vt.edu",   "Test Outsider",   "student",    None),
 ]
 
 TEST_COURSE = {
@@ -151,7 +157,7 @@ def ensure_user(sb: Supabase, email: str, full_name: str, role: str,
     if status not in (200, 204):
         fail(f"Could not set role for {email} ({status}): {data}")
 
-    print(f"  {action:8} {email:28} role={role}")
+    print(f"  {action:8} {email:28} account role={role}")
     return user_id
 
 

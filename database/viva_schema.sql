@@ -43,8 +43,10 @@
 -- Passwords, sessions, and email verification are managed by Supabase
 -- Auth in auth.users; this table holds application data only.
 --
--- role       Global role used for routing and queries. The authoritative
---            value for permission checks is the role claim in the user's
+-- role       Account role: student, instructor, or admin. TA is not an
+--            account role; a TA is a student account that holds the TA
+--            course role in enrollments. The authoritative value for
+--            permission checks is the role claim in the user's
 --            app_metadata, which only the backend can modify. This column
 --            is a copy and must be updated together with app_metadata.
 --            New accounts always start as 'student'.
@@ -59,7 +61,7 @@ CREATE TABLE IF NOT EXISTS public.users (
                   CHECK (lower(email) LIKE '%@vt.edu'),
     full_name     VARCHAR(255),
     role          VARCHAR(20) NOT NULL DEFAULT 'student'
-                  CHECK (role IN ('student', 'ta', 'instructor', 'admin')),
+                  CHECK (role IN ('student', 'instructor', 'admin')),
     sis_user_id   VARCHAR(64) UNIQUE,
     is_active     BOOLEAN NOT NULL DEFAULT TRUE,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -240,6 +242,67 @@ CREATE TABLE IF NOT EXISTS public.exam_graders (
     grader_id     UUID   NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
     PRIMARY KEY (exam_id, grader_id)
 );
+
+-- ---------------------------------------------------------------------
+-- roster_invites
+-- Roster entries for students who do not have a VIVA account yet.
+--
+-- A roster upload never rejects a vt.edu email just because no account
+-- exists. Students with an account are added to exam_assignments
+-- directly; everyone else gets a pending invite here. When that person
+-- signs up and verifies their email, the invite is claimed: they are
+-- added to the exam roster and enrolled in the course automatically.
+--
+-- email   Stored in lowercase, so matching at signup is exact.
+-- status  pending    waiting for the student to sign up
+--         claimed    converted into an exam_assignments row
+--         cancelled  removed by the instructor before it was claimed
+-- At most one pending invite per email per exam.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.roster_invites (
+    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    exam_id       BIGINT NOT NULL REFERENCES public.exams(id) ON DELETE CASCADE,
+    email         VARCHAR(255) NOT NULL
+                  CHECK (email = lower(email) AND email LIKE '%@vt.edu'),
+    status        VARCHAR(20) NOT NULL DEFAULT 'pending'
+                  CHECK (status IN ('pending', 'claimed', 'cancelled')),
+    invited_by    UUID REFERENCES public.users(id) ON DELETE SET NULL,
+    claimed_by    UUID REFERENCES public.users(id) ON DELETE SET NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    claimed_at    TIMESTAMPTZ,
+    CHECK ((status = 'claimed') = (claimed_by IS NOT NULL AND claimed_at IS NOT NULL))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_roster_invites_pending
+    ON public.roster_invites (exam_id, email) WHERE status = 'pending';
+
+-- ---------------------------------------------------------------------
+-- Automatic course enrollment for rostered students
+-- Adding a student to an exam roster also enrolls them in the exam's
+-- course as a student, if they are not already a member of that course.
+-- An existing enrollment (for example as a TA) is left unchanged.
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.enroll_rostered_student()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+    INSERT INTO public.enrollments (course_id, user_id, course_role)
+    SELECT e.course_id, NEW.student_id, 'student'
+    FROM public.exams e
+    WHERE e.id = NEW.exam_id
+    ON CONFLICT (course_id, user_id) DO NOTHING;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_enroll_rostered_student ON public.exam_assignments;
+CREATE TRIGGER trg_enroll_rostered_student
+    AFTER INSERT OR UPDATE OF status ON public.exam_assignments
+    FOR EACH ROW
+    WHEN (NEW.status = 'active')
+    EXECUTE FUNCTION public.enroll_rostered_student();
 
 
 -- =====================================================================
@@ -550,6 +613,7 @@ CREATE TRIGGER trg_audit_logs_append_only
 CREATE INDEX IF NOT EXISTS idx_enrollments_user         ON public.enrollments (user_id);
 CREATE INDEX IF NOT EXISTS idx_exams_course             ON public.exams (course_id);
 CREATE INDEX IF NOT EXISTS idx_exam_assignments_student ON public.exam_assignments (student_id);
+CREATE INDEX IF NOT EXISTS idx_roster_invites_email     ON public.roster_invites (email) WHERE status = 'pending';
 CREATE INDEX IF NOT EXISTS idx_submissions_exam_status  ON public.submissions (exam_id, status);
 CREATE INDEX IF NOT EXISTS idx_segments_submission      ON public.transcript_segments (submission_id, segment_no);
 CREATE INDEX IF NOT EXISTS idx_scores_submission        ON public.criterion_scores (submission_id);
@@ -558,15 +622,47 @@ CREATE INDEX IF NOT EXISTS idx_audit_actor_time         ON public.audit_logs (ac
 
 
 -- =====================================================================
--- 9. PROFILE CREATION ON SIGNUP
--- When Supabase Auth creates an account, this trigger creates the
--- matching public.users row. Every new user starts as 'student'; only an
--- admin can assign an elevated role.
+-- 9. PROFILE CREATION AND ROSTER INVITES ON SIGNUP
+-- When Supabase Auth creates an account, a trigger creates the matching
+-- public.users row. Every new user starts as 'student'; only an admin can
+-- assign an elevated role.
 --
--- SECURITY DEFINER lets the function write to public.users on behalf of
--- the auth system. search_path is set to empty so the function cannot be
+-- Pending roster invites for the account's email are claimed only once
+-- the email is verified, so nobody can take another student's roster
+-- place by signing up with that student's address. Accounts created
+-- already verified (for example by the seed script) claim immediately.
+--
+-- SECURITY DEFINER lets these functions write to public tables on behalf
+-- of the auth system. search_path is set to empty so a function cannot be
 -- redirected to a malicious object with the same name.
 -- =====================================================================
+
+-- Converts every pending invite for an email into an exam roster entry.
+-- Enrollment in the course follows from trg_enroll_rostered_student.
+CREATE OR REPLACE FUNCTION public.claim_roster_invites(p_user_id UUID, p_email TEXT)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+    INSERT INTO public.exam_assignments (exam_id, student_id, assigned_by)
+    SELECT i.exam_id, p_user_id, i.invited_by
+    FROM public.roster_invites i
+    WHERE i.email = lower(p_email) AND i.status = 'pending'
+    ON CONFLICT (exam_id, student_id) DO NOTHING;
+
+    UPDATE public.roster_invites
+    SET status = 'claimed', claimed_by = p_user_id, claimed_at = now()
+    WHERE email = lower(p_email) AND status = 'pending';
+END;
+$$;
+
+-- Supabase exposes public functions through its REST API. Only the
+-- triggers below may call this one; otherwise a user could claim invites
+-- for an email they do not own.
+REVOKE EXECUTE ON FUNCTION public.claim_roster_invites(UUID, TEXT) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION public.claim_roster_invites(UUID, TEXT) FROM anon, authenticated;
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -576,6 +672,10 @@ AS $$
 BEGIN
     INSERT INTO public.users (id, email, full_name, role)
     VALUES (NEW.id, NEW.email, NEW.raw_user_meta_data ->> 'full_name', 'student');
+
+    IF NEW.email_confirmed_at IS NOT NULL THEN
+        PERFORM public.claim_roster_invites(NEW.id, NEW.email);
+    END IF;
     RETURN NEW;
 END;
 $$;
@@ -584,6 +684,26 @@ DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
     AFTER INSERT ON auth.users
     FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+-- Claims pending invites when a user verifies their email.
+CREATE OR REPLACE FUNCTION public.handle_user_email_confirmed()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+    PERFORM public.claim_roster_invites(NEW.id, NEW.email);
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS on_auth_user_email_confirmed ON auth.users;
+CREATE TRIGGER on_auth_user_email_confirmed
+    AFTER UPDATE OF email_confirmed_at ON auth.users
+    FOR EACH ROW
+    WHEN (OLD.email_confirmed_at IS NULL AND NEW.email_confirmed_at IS NOT NULL)
+    EXECUTE FUNCTION public.handle_user_email_confirmed();
 
 
 -- =====================================================================
@@ -607,6 +727,7 @@ ALTER TABLE public.rubric_levels           ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.exam_documents          ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.exam_assignments        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.exam_graders            ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.roster_invites          ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.submissions             ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.submission_graders      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.transcripts             ENABLE ROW LEVEL SECURITY;
@@ -675,9 +796,9 @@ CREATE POLICY exam_assignments_select_self ON public.exam_assignments
 -- Stores a short description of each table in the database itself, so it
 -- appears in the Supabase dashboard and in tools such as psql (\d+).
 -- =====================================================================
-COMMENT ON TABLE public.users                   IS 'Application profile for each Supabase Auth user; role mirrors the app_metadata role claim';
+COMMENT ON TABLE public.users                   IS 'Application profile for each Supabase Auth user; account role (student, instructor, admin) mirrors the app_metadata role claim';
 COMMENT ON TABLE public.courses                 IS 'Course sections that own exams and rosters';
-COMMENT ON TABLE public.enrollments             IS 'Course membership with the user''s role in that course';
+COMMENT ON TABLE public.enrollments             IS 'Course membership with the user''s role in that course; TA exists only here';
 COMMENT ON TABLE public.exams                   IS 'Oral exams created by instructors';
 COMMENT ON TABLE public.questions               IS 'Numbered exam questions with optional sample answers';
 COMMENT ON TABLE public.rubric_criteria         IS 'Grading criteria for an exam, each with a maximum point value';
@@ -685,6 +806,7 @@ COMMENT ON TABLE public.rubric_levels           IS 'Named score levels within a 
 COMMENT ON TABLE public.exam_documents          IS 'Files attached to an exam, stored in R2 by object key';
 COMMENT ON TABLE public.exam_assignments        IS 'Exam roster; removing a student changes status and preserves submissions';
 COMMENT ON TABLE public.exam_graders            IS 'Graders responsible for an exam';
+COMMENT ON TABLE public.roster_invites          IS 'Roster entries for students without an account; claimed when they sign up and verify their email';
 COMMENT ON TABLE public.submissions             IS 'Student video and report submissions stored in R2, with processing status';
 COMMENT ON TABLE public.submission_graders      IS 'Grader assigned to each submission, including second graders';
 COMMENT ON TABLE public.transcripts             IS 'AssemblyAI transcription job and result for a submission';

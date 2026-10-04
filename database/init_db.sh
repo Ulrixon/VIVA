@@ -3,7 +3,8 @@
 # init_db.sh: create and initialize the VIVA database
 #
 # Local (default): starts Supabase in Docker, rebuilds the database from
-# the migrations, and seeds test users and a test course.
+# the migrations, seeds test users and a test course, and verifies that
+# roles appear in login tokens and course data is hidden from non-members.
 #
 #   ./database/init_db.sh                 # create (or rebuild) and seed
 #   ./database/init_db.sh --no-seed       # create (or rebuild) only
@@ -12,11 +13,11 @@
 # or drops remote data. Seeding is opt-in.
 #
 #   SUPABASE_PROJECT_REF=abcd1234 SUPABASE_DB_PASSWORD=... \
-#     ./scripts/init_db.sh --remote
+#     ./database/init_db.sh --remote
 #
 #   SUPABASE_PROJECT_REF=abcd1234 SUPABASE_DB_PASSWORD=... \
 #   SUPABASE_SERVICE_ROLE_KEY=... SEED_PASSWORD=... \
-#     ./scripts/init_db.sh --remote --seed
+#     ./database/init_db.sh --remote --seed
 #
 # Requirements: Docker (local only), Supabase CLI, Python 3.10+
 #
@@ -27,6 +28,8 @@
 #   SUPABASE_SERVICE_ROLE_KEY  Service role key (remote seeding only)
 #   SEED_PASSWORD              Password for seeded test users
 #                              (required for remote; optional locally)
+#   SUPABASE_ANON_KEY          Anon key (remote only). When set with
+#                              --seed, the auth setup is verified too.
 # =====================================================================
 set -euo pipefail
 
@@ -55,6 +58,7 @@ SCHEMA_FILE="${SCHEMA_FILE:-$ROOT/database/viva_schema.sql}"
 MIGRATION_DIR="$ROOT/supabase/migrations"
 MIGRATION_FILE="$MIGRATION_DIR/20260928000000_initial_schema.sql"
 SEED_SCRIPT="$ROOT/database/seed_dev_data.py"
+VERIFY_SCRIPT="$ROOT/database/verify_auth_setup.py"
 
 info() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33mWARN:\033[0m %s\n' "$*" >&2; }
@@ -100,6 +104,12 @@ run_seed() {
     python3 "$SEED_SCRIPT"
 }
 
+run_verify() {
+    [[ -f "$VERIFY_SCRIPT" ]] || die "Verify script not found: $VERIFY_SCRIPT"
+    info "Verifying roles in login tokens and course visibility"
+    python3 "$VERIFY_SCRIPT"
+}
+
 # ---------------------------------------------------------------------
 # Local database
 # ---------------------------------------------------------------------
@@ -118,13 +128,16 @@ init_local() {
 
     if [[ "$SEED" == "yes" ]]; then
         # Read the local API URL and service role key from the running stack.
-        local status_env api_url service_key
+        local status_env api_url service_key anon_key
         status_env="$(supabase status -o env)"
         api_url="$(sed -n 's/^API_URL="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' <<<"$status_env")"
         service_key="$(sed -n 's/^SERVICE_ROLE_KEY="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' <<<"$status_env")"
-        [[ -n "$api_url" && -n "$service_key" ]] || die "Could not read API_URL or SERVICE_ROLE_KEY from 'supabase status'."
+        anon_key="$(sed -n 's/^ANON_KEY="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' <<<"$status_env")"
+        [[ -n "$api_url" && -n "$service_key" && -n "$anon_key" ]] \
+            || die "Could not read API_URL, SERVICE_ROLE_KEY, or ANON_KEY from 'supabase status'."
 
         SUPABASE_URL="$api_url" SUPABASE_SERVICE_ROLE_KEY="$service_key" run_seed
+        SUPABASE_URL="$api_url" SUPABASE_ANON_KEY="$anon_key" run_verify
     fi
 
     info "Local database is ready. Run 'supabase status' for URLs and keys."
@@ -156,6 +169,9 @@ init_remote() {
 
     if [[ "$SEED" == "yes" ]]; then
         SUPABASE_URL="https://${SUPABASE_PROJECT_REF}.supabase.co" run_seed
+        if [[ -n "${SUPABASE_ANON_KEY:-}" ]]; then
+            SUPABASE_URL="https://${SUPABASE_PROJECT_REF}.supabase.co" run_verify
+        fi
     fi
 
     info "Hosted database is up to date."
