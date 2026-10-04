@@ -94,4 +94,4 @@ These names are proposals, not an implemented or finalized API contract.
 
 ## Known architecture conflict
 
-Most of the proposal and design document specify **FastAPI on Cloudflare Workers**. Section 4.1 and Figure 1 of the design document instead label the server **Flask/Python**. The backend framework must be explicitly resolved before scaffolding. See `decisions-and-open-questions.md`.
+Most of the proposal and design document specify **FastAPI on Cloudflare Workers**. Section 4.1 and Figure 1 instead label the server **Flask/Python**. On 2026-10-01, PR #5 merged the FastAPI/Python Workers health scaffold with Python >=3.13 and a verified manual deployment. This establishes the current implementation, not a completed feature API or a formal rewrite of the older design. Align the Flask references and validate future dependencies/database integration; see `decisions-and-open-questions.md`.

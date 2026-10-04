@@ -1,6 +1,6 @@
 # Decisions and Open Questions
 
-Memory updated: 2026-09-29. Source documents reviewed: 2026-09-22.
+Memory updated: 2026-10-01. Source documents reviewed: 2026-09-22.
 
 ## Durable product decisions in both documents
 
@@ -44,21 +44,26 @@ Reason: The existing project matches the requested region and avoids duplicate r
 Consequences: Terraform ignores changes to the existing database password and instance size; future plans must show no unintended changes to the project. Local Terraform state must be protected and migrated to a shared backend before team use.
 Supersedes: The initial scaffold that would have created `VIVA Dev`.
 
+2026-09-25 — Cloudflare budget alert
+Decision: Create $1, $5, and $10 USD account-wide Cloudflare budget alerts for `cchengshun@vt.edu` through the Cloudflare API, outside Terraform. The $1 warning was approved first; $5 and $10 were added as escalation warnings during the minimum-cost audit.
+Reason: The current Cloudflare Terraform provider lacks the `billing_budget_alert` type and `total_spend_dollars` filter even though the account's live API offers them.
+Consequences: The alerts are informational only and reset each billing cycle; they do not cap usage or charges. `infra/terraform/create-budget-alert.mjs` is the idempotent creation command. A token with Notifications Write is required.
+
 2026-09-25 — Minimum-cost development posture
-Decision: Keep Supabase Free/Nano with no add-ons; Cloudflare Workers without a Paid subscription; private R2 Standard storage; and the Queue consumer disabled until a handler is tested. Use $1, $5, and $10 Cloudflare account-wide usage-budget warnings.
-Reason: The live audit found these lowest-scale settings in use, and the user requested warnings against excess cost.
-Consequences: Cloudflare alerts do not cap spending and do not cover future transcription/AI providers. The full Terraform configuration and API-managed alert helper remain on `feat/cloud-infra`.
+Decision: Keep Supabase on its existing Free/Nano tier with no add-ons, Cloudflare Workers without a Paid subscription, R2 on private Standard storage, and the Queue consumer disabled until code is tested. Limit future consumer concurrency to one initially.
+Reason: The live account audit found these are the lowest-scale settings currently in use, with no deployed Pages or Worker application and no Queue producers/consumers. Standard R2 storage qualifies for the free tier; its Infrequent Access class does not.
+Consequences: Future upgrades, uploads, queue producers, and external transcription/AI integrations need a cost review and application-level usage limits. The one-consumer limit is not a spending cap and can cause a backlog to expire after 24 hours.
 
 2026-09-26 — AI-only memory bank
-Decision: Use `memory-bank/` only for context preservation between AI sessions, not human-facing documentation or authoritative project status.
-Reason: The user explicitly designated it for AI memory preservation only.
-Consequences: Keep human guidance in the root/component READMEs and verify dated memory against current sources.
+Decision: Use `memory-bank/` only to preserve context between AI assistant sessions, not as human-facing documentation or authoritative project status. `AGENTS.md` directs future AI sessions to read and update it.
+Reason: The user explicitly designated the memory bank for AI memory preservation only.
+Consequences: Keep setup and project guidance in human-facing READMEs. Verify dated memory against current files and services, and never place secrets or student data in memory files.
 
 2026-09-29 — Repository branch split and review policy
 Decision: Place `frontend/`, `backend/`, `worker/`, and a PR template on `main` through a reviewed pull request. Keep **all tracked Terraform files**, including the earlier scaffold, only on `feat/cloud-infra`. Require a pull request and one teammate approval for changes to `main`, with direct pushes rejected.
 Reason: The user explicitly requested this layout, confirmed that the older Terraform scaffold should also be removed from `main`, and specified a reviewed PR plus proof of a blocked direct push as acceptance criteria.
 Consequences: The local Git-ignored Terraform state must be preserved. GitHub branch protection requires a separate live settings change and read-back; a PR template alone cannot enforce review.
-Review assignment: On 2026-09-29, the user approved requesting review from any existing repository collaborator. An actual collaborator approval is still pending.
+Review assignment: On 2026-09-29, the user approved requesting review from any existing repository collaborator. PR #1 was subsequently reviewed and merged.
 Implementation evidence (2026-09-29): GitHub reported the intended `main` protection, rejected a direct push with `GH006`, and left `main` unchanged. PR #1 was subsequently approved and merged on 2026-09-29 (`19edef2`).
 
 2026-09-29 — Final infrastructure acceptance and PR destination
@@ -73,23 +78,53 @@ Reason: Sprint task 1.2 specifies React 19 + Vite + TypeScript + Tailwind withou
 Consequences: The design document's Vite 7 / TypeScript 5 numbers are superseded for the frontend. `@vitejs/plugin-react` 6 requires Vite 8. Linting uses oxlint (template default), not ESLint. Vitest (task 1.8) and Pages deploy (task 1.9) build on this layout.
 Supersedes: Design-document version numbers for Vite and TypeScript.
 
+2026-09-29 — Manual deployment of real frontend shell
+Decision: Merge the latest `main` into `feat/cloud-infra` and manually deploy the actual React/Vite frontend shell to the existing Pages Direct Upload project. Continue to withhold placeholder Worker deployments and the infra PR until every final gate is met.
+Reason: The user explicitly requested a manual deployment test after the frontend became available on `main`, while the prior rejection of placeholder code and strict PR gates still apply.
+Consequences: A successful Pages deployment proves only frontend hosting, not an API Worker endpoint, Supabase native client connectivity, GitHub Actions jobs, or completed application features.
+Implementation evidence: `npm run lint` and `npm run build` passed; Cloudflare reported a successful production deployment of main commit `178146f`; the Pages production and immutable deployment URLs returned HTTP 200 on 2026-09-29. Worker records remained undeployed, so no infra PR was opened.
+
+2026-09-29 — Dedicated Postgres connection-check login
+Decision: Create `viva_native_probe` as a narrowly scoped database LOGIN role outside Terraform, store its random password in a mode-0600 Linux-home file outside Git, and verify it with a native PostgreSQL client through Supabase's IPv4 session pooler. Do not use it as an app/CI/migration identity.
+Reason: The user requested native connection proof and a database-specific account without sharing or resetting the existing `postgres` password. The current Supabase Terraform provider has no database-role resource, and the workspace cannot route IPv6 to the direct host.
+Consequences: The native-client acceptance gate is met via the session pooler. The role has no application-data grants and a one-connection limit. TLS 1.3 was negotiated with `sslmode=require`, which does not verify server identity; the project CA certificate is still needed for `verify-full`. Server-side SSL enforcement was off and was not changed because enabling it can briefly reboot the database. A future backend needs a distinct role and privileges after schema/RLS design.
+
 2026-09-29 — Task 9.2 MVP submission behavior (provisional)
 Decision: For the MVP only, students may re-record before Submit; Submit makes the submission final and locked (A1); transcription starts right after Submit as one job for that submission (A2); no waiting for the due date and no scheduler (A3).
 Reason: The user chose the simplest behavior after the team replied that it may "first implement one of them or let the instructor select attempts." The design documents do not say whether Submit locks, whether resubmission is allowed, or what happens at the due date.
 Consequences: A1–A3 are current MVP assumptions, not documented facts or permanent architecture. Configurable/multiple attempts are deferred to the next team meeting and are not designed. The Submit endpoint has no owner.
 Supersedes: The earlier task 9.2 wording that labelled Submit-locks and transcribe-at-Submit as documented.
 
+2026-09-30 — Open cloud-services review before final deployment completion
+Decision: Open the `feat/cloud-infra` PR to `main` now and request review from existing teammates. Keep the pending real Worker endpoint and deployment jobs explicit; do not mark all four infrastructure tasks done.
+Reason: The user explicitly requested a PR for cloud services "for now" and asked others to review, after the missing Worker and CI/CD work had been explained.
+Consequences: Preserve the latest reviewed `main` upload-contract documentation in the infra branch, update stale PR-gating language, and request eligible collaborators rather than the PR author. Creating this PR does not authorize merging it or deploying placeholder code, changing cloud resources, or enabling the queue consumer.
+Supersedes: Only the PR-opening restriction in the 2026-09-29 final infrastructure acceptance and manual-deployment decisions. The four task-completion criteria, no-placeholder decision, `main` destination, secret handling, and minimum-cost posture remain unchanged.
+Implementation evidence: [PR #4](https://github.com/Ulrixon/VIVA/pull/4) opened on 2026-09-30 from `feat/cloud-infra` to `main`; GitHub confirmed review requests for `WeiJuLi`, `rcdesai29`, and `anilkommi`. No merge or cloud changes were run.
+
 2026-10-01 — Backend scaffold on Cloudflare Python Workers (task 1.3)
 Decision: Scaffold `backend/` as FastAPI on Cloudflare Python Workers using pywrangler (`workers-py`) and `workers.asgi.entrypoint`, deploying to the existing Terraform-created Worker `viva-dev-api` with `workers_dev: true`. `GET /health` returns `{"status","version"}`, where `version` comes from the `BUILD_VERSION` var (default `dev`, set to the short commit SHA at deploy with `--var`). The FastAPI app lives in `src/app.py` (no Workers imports, so pytest can load it) and `src/entry.py` holds the Workers glue.
 Reason: The user's assigned task specifies FastAPI on Python Workers with Wrangler and a `/health` endpoint whose deployed response includes the build version. Cheng-Shun approved deploying to his account. The account had no `workers.dev` subdomain; the user registered the dashboard default, `cchengshun.workers.dev`.
-Consequences: This is task deliverable code, not a placeholder deployed to satisfy the infra gate, but it does give `viva-dev-api` a live endpoint. Cloudflare's FastAPI template requires Python >=3.13; the Workers runtime bundles CPython 3.14 (Pyodide). Preview URLs are enabled by default because `preview_urls` is unset. A `terraform plan` on `feat/cloud-infra` has not yet been run to confirm Wrangler's subdomain/code changes cause no drift.
+Consequences: This is task deliverable code, not a placeholder deployed to satisfy the infra gate, but it does give `viva-dev-api` a live endpoint. Cloudflare's FastAPI template requires Python >=3.13; the Workers runtime bundles CPython 3.14 (Pyodide). Preview URLs are enabled by default because `preview_urls` is unset. PR #5 merged into `main` as `f98f06f`; the live version verified on 2026-10-01 is `2e842aa`. Terraform/Wrangler ownership was subsequently checked and reconciled below.
 Supersedes: Nothing; it implements the FastAPI side of the open framework conflict for this task without a formal team decision.
 
 2026-10-01 — Backend pre-PR check for every backend API PR
 Decision: Before each backend PR, deploy with `backend/scripts/deploy.sh` and paste the Markdown report from `backend/scripts/pre-pr-check.sh <task-id>` into the PR. Section A covers pytest plus per-task acceptance criteria in `backend/acceptance/task-<id>.sh` against the deployed Worker. Section D covers whether the deployed version is current, startup time, bundle size, Workers Logs, and latency. Any ❌ fails. ⚠️ items need an explanation in the PR. The deployed `BUILD_VERSION` is the last commit that changed `backend/`, so docs and memory-bank commits do not force a redeploy.
 Reason: The user asked for a repeatable pre-PR check whose record appears in each backend PR. Cloudflare's limits page (updated 2026-09-05) gives a 64 MiB uncompressed Worker size for Free and Paid and no compressed limit (the earlier 3 MB-compressed advice was outdated), plus a 1-second startup limit. Python Workers reported 2867–3040 ms at deploy yet deployed, so startup time is recorded as ⚠️, not a failure.
-Consequences: The PR template has a "Backend pre-PR check" section and a checklist item. Workers Logs (`observability.enabled`) is now set in `wrangler.jsonc`; whether Terraform manages that setting is unconfirmed.
+Consequences: The PR template has a "Backend pre-PR check" section and a checklist item. Workers Logs (`observability.enabled`) is set in `wrangler.jsonc`; the infra ownership update below prevents Terraform from resetting it.
 Supersedes: Nothing.
+
+2026-10-01 — Backend merge and manual cloud-status update for PR #4
+Decision: Synchronize newly merged `main` backend PR #5 into `feat/cloud-infra` and update PR #4 with verified manual provisioning/deployment status. Leave the API record's `subdomain` and `observability` to the backend's checked-in Wrangler configuration through scoped Terraform `ignore_changes`.
+Reason: The user requested the backend merges and manual cloud-service status. A read-only plan found Terraform's defaults would disable the manually deployed API endpoint, preview URLs, and logs. Preserving Wrangler's existing settings is a required compatibility fix, not a new deployment.
+Consequences: The development cloud foundation is provisioned, and Pages/API are manually deployed. The transcription Worker remains undeployed and Queues idle; Actions deploy jobs are absent, so the original full deployment-job criterion remains incomplete. Ignoring these API settings also means Terraform will not audit/reconcile their future drift; use Wrangler release checks. No live apply, release, queue activation, or DB-role change was performed for the PR update.
+Implementation evidence: On 2026-10-01 Pages returned 200; `/health` returned 200 with version `2e842aa`; an unknown route returned JSON 404; native Postgres probe succeeded with TLS 1.3; anonymous R2 access returned 401; billing alerts were enabled. After the scoped ownership fix, Terraform plan reported no changes and validation/format checks passed.
+
+2026-10-01 — Credential-free Terraform validation CI in PR #4
+Decision: Add configuration-only GitHub Actions validation to `feat/cloud-infra`/PR #4, using direct Terraform commands rather than the credential-loading `run.mjs` wrapper. Run formatting, backend-disabled readonly provider initialization, and validation for relevant PRs to `main`, relevant `main` pushes, and manual dispatch after the workflow reaches the default branch.
+Reason: The user explicitly requested Terraform validation CI in the existing cloud-services PR. No cloud credentials or shared state are needed to validate configuration; avoiding duplicate feature-push runs and canceling superseded runs limits unnecessary Actions usage.
+Consequences: Pin Terraform 1.16.4 and action commit SHAs, retain the provider lockfile, grant only `contents: read`, and impose a ten-minute timeout. Do not plan/apply, authenticate live cloud services, deploy applications, upload state, or change branch protection. A path-filtered workflow should not become globally required without an always-triggered gate. The original deployment-job acceptance clause remains incomplete.
+Implementation evidence: Clean temporary checkout formatting, readonly backend-disabled initialization, and validation passed without cloud credentials; YAML/security review passed. Live GitHub check results must be read from PR #4 before claiming a successful hosted run.
 
 ## Blocking decisions before implementation
 
@@ -97,7 +132,7 @@ Supersedes: Nothing.
 
 **Conflict:** The proposal and Sections 2–3 of the design document specify FastAPI. Section 4.1 and the architecture figure specify Flask.
 
-**Decision needed:** Select one framework and update the design, dependency plan, deployment proof of concept, and API conventions to match.
+**Current implementation (2026-10-01):** PR #5 implements a FastAPI health scaffold on Python Workers and its manual deployment is verified. Align the older Flask references with this implementation and confirm the feature dependency/API conventions; do not treat the health scaffold as proof of full database/application compatibility.
 
 ### 2. MVP AI boundary
 
