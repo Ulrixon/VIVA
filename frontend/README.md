@@ -1,8 +1,8 @@
 # Frontend
 
-The VIVA web application: React 19, TypeScript, Vite, and Tailwind CSS v4. It is planned to deploy to Cloudflare Pages through GitHub Actions Direct Upload.
+The VIVA web application: React 19, TypeScript, Vite, and Tailwind CSS v4. The current shell was manually deployed to [viva-dev.pages.dev](https://viva-dev.pages.dev) on 2026-09-29; future releases are planned through GitHub Actions Direct Upload. See the [infrastructure handoff](../infra/terraform/README.md#deployment-and-cicd-handoff) on `feat/cloud-infra` for deployment details.
 
-Status: empty app shell only (left navigation, top bar, and main content area). There are no pages, routing, API calls, authentication, tests, or deployment workflow yet.
+Status: empty app shell only (left navigation, top bar, and main content area). There are no feature pages, routing, API calls, authentication, tests, or deployment workflow yet. The public URL proves static hosting, not a working VIVA service.
 
 ## Prerequisites
 

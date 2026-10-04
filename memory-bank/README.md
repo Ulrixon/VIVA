@@ -2,14 +2,14 @@
 
 This folder exists **only to preserve context for future AI assistant sessions** working on VIVA. It is a dated memory of product intent, decisions, verified status, risks, and next steps. It is not human-facing project documentation or a source of truth for current implementation or cloud state.
 
-Last memory sync: 2026-09-29. Source PDFs were reviewed on 2026-09-22; cloud infrastructure was last audited on 2026-09-29.
+Last memory sync: 2026-10-01. Source PDFs were reviewed on 2026-09-22; core service deployments/access and native database connectivity were checked on 2026-10-01. Minimum-cost tier audit remains dated 2026-09-25.
 
 ## AI session startup
 
 1. Read [active-context.md](active-context.md) and [progress.md](progress.md) to recover the latest working state.
 2. Read [project-brief.md](project-brief.md) and [product-context.md](product-context.md) when product intent matters.
 3. Consult [architecture.md](architecture.md) before technical changes and [decisions-and-open-questions.md](decisions-and-open-questions.md) before treating a proposal as settled.
-4. Verify dated claims against current files, Git branches, and live services when relevant.
+4. Verify dated claims against current files, Git branches, Terraform state, and live services when relevant. Never assume this memory is current simply because it is present.
 
 ## Files
 
@@ -30,7 +30,9 @@ Last memory sync: 2026-09-29. Source PDFs were reviewed on 2026-09-22; cloud inf
 
 ## Latest preserved state
 
-[PR #1](https://github.com/Ulrixon/VIVA/pull/1) (`chore/repository-foundation`: `frontend/`, `backend/`, `worker/` scaffolds plus a PR template) was merged into `main` on 2026-09-29 (merge commit `19edef2`). Sprint 1 task 1.2 (React/Vite/TypeScript/Tailwind app shell, owner Rahil Desai) was merged into `main` via [PR #2](https://github.com/Ulrixon/VIVA/pull/2) on 2026-09-29 (merge commit `178146f`). Task 9.2's proposed upload contract is in [PR #3](https://github.com/Ulrixon/VIVA/pull/3) on `feat/upload-url-contract`; see `active-context.md`. The feature branch `feat/cloud-infra` contains the provisioned Cloudflare/Supabase configuration and three usage-budget alerts. On 2026-09-29, GitHub protection rejected a direct `main` push with `GH006`. A live infrastructure audit verified Supabase read-only SQL access, successful Cloudflare/Supabase Terraform refresh and a no-change plan, and private R2 access denial. Pages had no deployment, Worker records had never been deployed, and no deploy jobs existed. The user chose to wait for real app code rather than placeholders; no infra PR is open. A future infra PR should target `main` only after all four final acceptance criteria pass, superseding the earlier permanent branch-only destination. Recheck live state before relying on this dated snapshot.
+[PR #1](https://github.com/Ulrixon/VIVA/pull/1) merged repository foundations, [PR #2](https://github.com/Ulrixon/VIVA/pull/2) the frontend shell, [PR #3](https://github.com/Ulrixon/VIVA/pull/3) the proposed upload contract, and [PR #5](https://github.com/Ulrixon/VIVA/pull/5) the FastAPI health backend. Fetched `origin/main` is `f98f06f`. The cloud foundation is provisioned on `feat/cloud-infra`; Pages and the API are manually deployed. On 2026-10-01 Pages returned 200, API `/health` returned 200 with `2e842aa`, native Postgres login succeeded over TLS 1.3, private R2 denied anonymous access with 401, both Queues had no producers/consumers, and all three budget alerts were enabled. The transcription Worker is still undeployed and Actions deployment jobs are absent. Credential-free Terraform validation CI was added to PR #4, with fresh-checkout formatting, backend-disabled readonly initialization, and validation passing locally. The API record now leaves endpoint/preview/log settings to Wrangler so Terraform will not disable them; repeat plan reported no changes. PR #4 remains open for review, not a claim that all acceptance clauses are complete. Recheck live state before relying on this snapshot.
+
+On 2026-09-30, [cloud-services PR #4](https://github.com/Ulrixon/VIVA/pull/4) opened from `feat/cloud-infra` to `main`. GitHub confirmed review requests for `WeiJuLi`, `rcdesai29`, and `anilkommi`; the PR is open and unmerged. The latest `main` was merged into the infra branch as `9ebc092`, preserving the upload contract unchanged. No cloud apply or deployment was performed to open the PR.
 
 ## Reviewed sources
 

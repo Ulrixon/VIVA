@@ -1,12 +1,12 @@
 # Progress
 
-Memory status updated: 2026-09-29 (after the Sprint 1 task 1.2 merge and the task 9.2 revision). Live infrastructure evidence dates to 2026-09-29 unless noted.
+Memory status updated: 2026-10-01 (PR #4 backend merge update and Terraform validation CI). Core service access/deployment checks and a native database login were rerun on 2026-10-01; cost-tier audit remains dated 2026-09-25.
 
 ## Overall status
 
-**Phase: Sprint 1 foundations; development infrastructure provisioned on `feat/cloud-infra`; frontend app shell merged into `main` via PR #2.**
+**Phase: Sprint 1 foundations; development infrastructure provisioned on `feat/cloud-infra`; frontend shell and FastAPI health backend merged into `main` and manually deployed.**
 
-The proposal and design are substantial, but the repository does not yet contain an executable application. All feature statuses below are based on the files present, not on statements written in future tense in the PDFs.
+The executable application code is the frontend shell and FastAPI health scaffold. Feature API, database integration, and transcription remain unimplemented. All feature statuses below are based on source and checks, not future-tense statements in the PDFs.
 
 ## Artifact status
 
@@ -17,25 +17,31 @@ The proposal and design are substantial, but the repository does not yet contain
 | Architecture diagram | Draft | Design document Figure 1; caption is still “Enter Caption” |
 | API/data-flow sequence diagrams | Draft | Design document Figures 2–7 |
 | UI workflow and mockups | Draft | Design document Figures 8–12 |
-| Root project overview | Current | `README.md` summarizes the product, planned MVP and architecture, repository structure, documentation, and design-only status |
+| Root project overview | Current | `README.md` summarizes the product, planned MVP and architecture, repository structure, and infrastructure status |
 | Repository ignore rules | Prepared for planned stack | `.gitignore` covers Python, Node/Vite, Cloudflare/Wrangler, Supabase, Docker, Vitest/Playwright, local secrets, and runtime media/data |
 | Frontend app shell (Sprint 1 task 1.2) | Implemented, verified, and merged into `main` via [PR #2](https://github.com/Ulrixon/VIVA/pull/2) on 2026-09-29 (`178146f`) | React 19.3 + Vite 8.3 + TypeScript 6.0 + Tailwind 4.3 (`@tailwindcss/vite`), oxlint, static `src/components/AppShell.tsx`. Verified 2026-09-29: `npm run lint` and `npm run build` exit 0; built CSS contains Tailwind v4.3.3 output; a fresh clone of the branch ran `npm ci` + `npm run dev` (HTTP 200) and rendered the shell in a browser at 1280px and 375px with no console errors or horizontal overflow. |
-| Backend API (Sprint 1 task 1.3) | FastAPI on Python Workers scaffold on branch `feat/backend-health-worker` (latest backend commit `2e842aa`, local, not pushed or PR'd as of 2026-10-01; includes the backend pre-PR check scripts) | `GET /health` and JSON 404 verified locally (pytest 2 passed; `pywrangler dev`) and live on 2026-10-01 at `https://viva-dev-api.cchengshun.workers.dev` (200 `{"status":"ok","version":"6eb54eb"}`; unknown route 404 `{"detail":"Not Found"}`). Redeployed `d2c9b97` (version ID `24d09eaa-884c-4427-ba2b-4c79874d2e75`) with Workers Logs enabled; pre-PR check passed with ⚠️ startup 3040 ms and about 1 s warm-median latency. Bundle 8.63 MiB uncompressed (13% of 64 MiB). `main` still has only the README scaffold. |
+| Backend API (Sprint 1 task 1.3) | Merged through PR #5 and manually deployed | `main` merge `f98f06f` includes FastAPI health source, pytest, Wrangler, and deployment/check scripts. On 2026-10-01, live `/health` returned 200 with `{"status":"ok","version":"2e842aa"}`; unknown route returned JSON 404. Two unit tests passed again with Python 3.13.5. No feature routes or database integration yet. |
 | Background worker folder | Scaffold only, on `main` via PR #1 | `worker/README.md`; no handler or queue binding |
 | Database schema/migrations | Not present | No SQL or migration files |
-| R2/Pages/Queue/Workers configuration | Provisioned on separate branch; app deployment pending | `feat/cloud-infra` has the tracked Terraform files; 2026-09-29 normal plan reported no changes; a later reviewed PR to `main` is gated on final acceptance criteria |
+| R2/Pages/Queue/Workers configuration | Foundation provisioned; Pages/API manually deployed; PR #4 under review | The October 1 plan initially proposed disabling the API endpoint/logs. Scoped `ignore_changes` leaves API subdomain/observability to Wrangler; repeat plan reported no changes. Transcription record is undeployed and both Queues have zero producers/consumers. |
 | Supabase project management | Imported on separate branch | Existing `VIVA` project in `us-east-2` is tracked in the feature branch's local Terraform state; a read-only Management API SQL query succeeded on 2026-09-29; no new project was created |
+| Dedicated Postgres connection-check login | Created and native connection verified | `viva_native_probe` created through Management API SQL outside Terraform. `psycopg2` authenticated through the IPv4 session pooler on port 5432 with TLS 1.3, returning database `postgres` and the expected user. Password stored outside Git in a mode-0600 file; no application-data grants. |
+| Cloudflare budget alerts | Created, verified | $1, $5, and $10 account-wide usage alerts to `cchengshun@vt.edu`; all three read back as enabled on 2026-10-01; informational only |
+| Minimum-cost tier audit | Verified snapshot | Supabase organization Free, sole VIVA project Nano, no project add-ons; Cloudflare subscription API returned only $0-base R2 and no Workers Paid subscription; Queues had zero producers/consumers on 2026-09-25 |
 | Pull request template | On `main` | `.github/pull_request_template.md`, merged via PR #1 on 2026-09-29 |
 | `main` branch protection | Live and verified on 2026-09-29 | GitHub API returned one approval, stale-review dismissal, last-push approval, admin enforcement, and no force pushes/deletion; direct push rejected with `GH006` |
 | Repository-scaffold PR | Merged 2026-09-29 | [PR #1](https://github.com/Ulrixon/VIVA/pull/1) merged as `19edef2` |
-| Upload API contract (task 9.2) | Proposed; revisions with engineering defaults and MVP assumptions A1–A3 pushed to PR #3; awaiting review; not merged, not implemented | `docs/api/upload-contract.md` on branch `feat/upload-url-contract`; [PR #3](https://github.com/Ulrixon/VIVA/pull/3) targets `main`; Ulrixon approved an earlier revision on 2026-09-29, and the pushed revisions need re-approval because stale approvals are dismissed |
+| Frontend-scaffold PR | Merged 2026-09-29 | [PR #2](https://github.com/Ulrixon/VIVA/pull/2) merged as `178146f` |
+| Upload API contract (task 9.2) | Proposed design merged into `main`; not implemented | `docs/api/upload-contract.md`; [PR #3](https://github.com/Ulrixon/VIVA/pull/3) merged as `e1ab973`, verified by fetching `origin/main` on 2026-09-30; preserve its engineering defaults, provisional assumptions A1–A3, and unresolved questions |
+| Cloud-services PR | Open, reviews requested; backend/main synchronized; not merged | [PR #4](https://github.com/Ulrixon/VIVA/pull/4), `feat/cloud-infra` → `main`; October 1 update includes backend PR #5 and verified manual hosting. Existing reviewer requests are for `WeiJuLi`, `rcdesai29`, and `anilkommi`; the deploy-job clause remains incomplete |
 | Authentication integration | Not present | No implementation or Supabase configuration |
 | Transcription integration | Not present | No worker or AssemblyAI client |
 | AI grading integration/citation checker | Not present | No implementation, prompt, schema, or tests |
 | Canvas export | Not present | No export module or example fixture |
-| Automated tests | Backend pytest only, on `feat/backend-health-worker` | `backend/tests/test_health.py` (not on `main`, no CI); Vitest is Sprint 1 task 1.8 (Anil), pytest CI is task 1.6 (Rahil) |
-| CI/CD | Not present | No GitHub Actions workflows |
-| Application deployment | Not present | Cloudflare resource records exist on the feature branch, but no frontend/API/queue-handler code is deployed |
+| Automated tests | Backend pytest on `main`; no CI | `backend/tests/test_health.py`: two tests passed again on 2026-10-01 outside the restricted sandbox; Vitest is Sprint 1 task 1.8 (Anil), pytest CI is task 1.6 (Rahil) |
+| Terraform configuration CI | Implemented on `feat/cloud-infra`; clean-checkout checks passed locally | `.github/workflows/terraform-validation.yml`: Terraform 1.16.4 formatting, backend-disabled readonly init, and validation; no cloud credentials/state/plan/apply. Inspect live PR checks for GitHub-run results. |
+| Application test/deployment CI/CD | Not present | No application test/deploy workflows; Terraform validation does not satisfy the deploy-job clause |
+| Application deployment | Pages shell and API health scaffold manually deployed | On 2026-10-01 Pages production returned 200 and API `/health` returned 200 with `2e842aa`. Transcription handler remains undeployed; no Actions deploy jobs exist. |
 | AI memory bank | Current for this snapshot | `memory-bank/` is AI-only continuity context; `AGENTS.md` instructs future AI sessions to maintain it |
 
 ## Feature status
@@ -71,24 +77,31 @@ The proposal and design are substantial, but the repository does not yet contain
 
 ## Infrastructure setup status at snapshot
 
-- Earlier infrastructure work is pushed on `feat/cloud-infra`. The user initially requested all tracked Terraform files remain there, but on 2026-09-29 confirmed a future infra PR should target `main` after the four final acceptance gates pass. No infra PR is open yet.
+- Earlier infrastructure work is pushed on `feat/cloud-infra`. The user initially requested all tracked Terraform files remain there, then selected `main` as the eventual PR destination. On 2026-09-30, the user explicitly requested opening the cloud-services PR now and teammate reviews, superseding the earlier PR-opening gate but not the unfinished task criteria.
 - The user selected GitHub Actions Direct Upload for Pages and supplied exact Cloudflare account and Supabase organization identifiers.
 - Terraform 1.16.4 previously created seven Cloudflare resources and imported the existing Supabase project. On 2026-09-29, a refresh-only plan authenticated both providers and reported only API-normalized state values; a normal `plan -detailed-exitcode` returned 0 with no proposed changes. No apply was run. The local state and `.env` are Git-ignored; do not delete or commit them.
-- The 2026-09-25 audit found Supabase Free/Nano and no add-ons, only a $0-base R2 Cloudflare subscription, no Workers Paid subscription, zero Pages deployments, and zero Queue producers/consumers. Both R2 buckets use Standard storage and remain private. This is a dated snapshot, not a future cost guarantee.
+- The 2026-09-25 audit found Supabase Free/Nano and no add-ons, only a $0-base R2 Cloudflare subscription, no Workers Paid subscription, zero Pages deployments at that time, and zero Queue producers/consumers. Pages gained one frontend-shell deployment on 2026-09-29. Both R2 buckets use Standard storage and remain private. This is a dated snapshot, not a future cost guarantee.
 - Cloudflare account-wide $1, $5, and $10 budget alerts to `cchengshun@vt.edu` were verified on 2026-09-25; they notify but do not cap spending. The disabled-by-default Queue consumer is configured for future maximum concurrency of one.
 - GitHub `main` protection was configured and read back on 2026-09-29. A direct push of a content-identical empty commit failed with `GH006: Protected branch update failed` and “Changes must be made through a pull request.” Remote `main` remained at `215e22b`.
 - The repository scaffold from `chore/repository-foundation` was merged into `main` via PR #1 on 2026-09-29. That PR removed the old tracked Terraform scaffold from `main`, while `feat/cloud-infra` retains all Terraform files and local ignored state remains untouched.
+- The frontend shell was merged into `main` via PR #2 on 2026-09-29; current `origin/main` was then merged into `feat/cloud-infra`, preserving Terraform.
+- After `npm ci`, `npm run lint` and `npm run build` passed, Wrangler 4 manually deployed the `main` frontend artifact to Pages production. Cloudflare API reported successful deployment `ea9d3d88-4508-43a4-ab69-b6c417c57f11` for main commit `178146fc1e6cc8861383166c59d3564502944343`. The deployment and production URLs returned HTTP 200, and the live JS included the expected app-shell text.
+- On 2026-09-29, Management API SQL as `postgres` created connection-check role `viva_native_probe` with no elevated role/database powers or application-data grants, a one-connection limit, and default read-only transactions. A native `psycopg2` session-pooler connection succeeded over TLS 1.3 and returned database `postgres` and current user `viva_native_probe`; repeat runs reused the role/password without rotation. A post-change Terraform plan exited 0 with no changes. Direct IPv6 was unreachable from this workspace. Server-certificate verification was not enabled because the project CA certificate was not supplied, and server-side SSL enforcement was off; neither setting was changed.
+- On 2026-09-30, Terraform `validate` and `fmt -check -recursive` passed; Node syntax checks passed for both infrastructure helpers and Python compilation passed for the database-probe script. Validation initially failed because provider plugins could not start within the restricted sandbox; rerunning outside that restriction succeeded. No apply, database-role mutation, or application deployment was run for PR preparation.
+- On 2026-09-30, latest `main` (`e1ab973`, including merged upload-contract PR #3) was merged into `feat/cloud-infra` as `9ebc092`. Documentation conflicts retained both the cloud evidence and the reviewed upload-contract context. [PR #4](https://github.com/Ulrixon/VIVA/pull/4) opened to `main`; GitHub read-back confirmed it is non-draft, open, conflict-free (`MERGEABLE`), and has all three teammate review requests. It was not merged.
+- On 2026-10-01, backend [PR #5](https://github.com/Ulrixon/VIVA/pull/5) was merged into `main` as `f98f06f`. The user requested syncing those backend changes into PR #4 and documenting manual cloud deployment. Live checks confirmed Pages/API responses, healthy Supabase, the existing native database login, private R2/anonymous 401, idle Queues, and enabled alerts. Terraform originally proposed resetting API routing/logs; after excluding only Wrangler-owned `subdomain`/`observability` on the API record, a normal plan reported no changes and validation/format checks passed. No live apply, deployment, or DB-role change was run for this update.
+- Later on 2026-10-01, the user requested Terraform validation CI in the same PR. The workflow uses SHA-pinned actions, Terraform 1.16.4, read-only repository permissions, relevant PR/main path filters, a timeout, and canceled superseded runs. A clean temporary checkout initialized the locked Cloudflare 5.24.0 and Supabase 1.11.0 providers without cloud credentials or state, and formatting/validation passed. Workflow syntax/security review passed. No plan/apply, deployment, state migration, secret setup, or branch-protection change was performed.
 
 ## Final infrastructure job gates (user confirmed 2026-09-29)
 
 | Job | Current evidence | Gate status |
 | --- | --- | --- |
-| Hosted Supabase/Postgres connection | Project `ACTIVE_HEALTHY` in `us-east-2`; read-only SQL through the Management API returned database `postgres` and user `supabase_read_only_user`. A native PostgreSQL client connection has not been demonstrated. | Not fully done: native database connection proof remains |
-| Pages and Workers before GitHub Actions | Pages `viva-dev` exists with zero deployments; API and transcription Worker records exist. On 2026-10-01 `viva-dev-api` received real task-1.3 code by manual `pywrangler deploy` and is live at `https://viva-dev-api.cchengshun.workers.dev`; the transcription Worker still has no code; no deploy jobs exist. | Not done: the API endpoint exists, but no GitHub Actions deploy job uses it |
+| Hosted Supabase/Postgres connection | On 2026-10-01 project was healthy; the existing `viva_native_probe` authenticated using native PostgreSQL over TLS 1.3 through the IPv4 session pooler and returned database `postgres` and expected user. | Verified for native client via pooler |
+| Pages and Workers before GitHub Actions | Pages shell and reviewed API health scaffold are manually deployed. October 1 checks returned Pages 200, API health 200 with `2e842aa`, and unknown-route JSON 404. Transcription is undeployed; no Actions deploy jobs exist. | Hosting verified; endpoint-used-by-deploy-jobs clause still incomplete |
 | Terraform provider access | Both Cloudflare and Supabase resources refreshed; normal Terraform plan exited 0 with no changes. No tokens were printed. | Verified |
 | Private Cloudflare R2 | `viva-dev-recordings` is Standard/private; managed public URL disabled; no custom domains; anonymous GET to its disabled `r2.dev` URL returned HTTP 401. | Verified |
 
-The user chose to wait for real app code rather than placeholder Pages/Worker deployments. Do not open the infra PR or call all jobs done until every gate passes; the eventual infra PR should target `main`. No GitHub Actions secret is currently configured. The Cloudflare alerts are notifications, not a cost cap.
+The user authorized PR #4 before every completion criterion passes, then requested the latest backend merge/manual-deployment status update and Terraform validation CI on 2026-10-01. The deployed API is reviewed task-1.3 code, not a fabricated infra placeholder. Do not claim every Worker or all four jobs are complete: transcription is undeployed and GitHub Actions deployment workflows are absent. Validation CI does not close that gap. The PR update does not authorize merging or new cloud deployments. Cloudflare alerts are notifications, not a cost cap.
 
 ## AI memory update rule
 
