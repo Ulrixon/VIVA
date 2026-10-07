@@ -1,0 +1,79 @@
+name: Backend deploy
+
+# Deploys reviewed backend code to the viva-dev-api Worker after it reaches
+# main. Pull requests never run this workflow, so PR code cannot read the
+# Cloudflare deploy token.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Queue deploys instead of canceling one halfway through.
+concurrency:
+  group: backend-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Test, deploy, and smoke-check viva-dev-api
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend
+    env:
+      API_URL: https://viva-dev-api.cchengshun.workers.dev
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          # deploy.sh versions the build by the last commit that changed
+          # backend/, which needs full history to find.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Node.js for Wrangler
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: "22"
+          package-manager-cache: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: "0.12.21"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Run tests
+        run: uv run pytest
+
+      - name: Deploy to Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
+        run: scripts/deploy.sh
+
+      - name: Smoke-check /health reports the new version
+        run: |
+          expected=$(git log -1 --format=%h -- .)
+          for attempt in $(seq 1 12); do
+            body=$(curl -s --max-time 20 "$API_URL/health" || true)
+            echo "attempt $attempt: $body"
+            if [ "$(jq -r '.version // empty' <<< "$body" 2>/dev/null)" = "$expected" ]; then
+              echo "::notice title=Backend deployed::$API_URL/health reports version $expected"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error title=Smoke check failed::$API_URL/health did not report version $expected"
+          exit 1

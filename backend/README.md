@@ -17,7 +17,7 @@ The proposed upload contract (`/UploadUrl`, recommended as `POST` pending team c
 
 - [uv](https://docs.astral.sh/uv/) and Python 3.13 (`uv python install 3.13`)
 - Node.js 22 or newer (Wrangler runs through `npx`)
-- `npx wrangler login` with access to the VIVA Cloudflare account (deploy only)
+- `npx wrangler login` with access to the VIVA Cloudflare account (manual deploys only)
 
 ## Commands
 
@@ -27,10 +27,18 @@ Run these from `backend/`:
 uv sync                    # install dependencies
 uv run pytest              # run tests
 uv run pywrangler dev      # local Worker on http://localhost:8787
-scripts/deploy.sh          # deploy; see "Before opening a PR"
+scripts/deploy.sh          # manual deploy; see "Deployment"
 ```
 
 `BUILD_VERSION` defaults to `dev`. `scripts/deploy.sh` sets it to the last commit that changed `backend/`, and refuses to deploy uncommitted backend changes. Commits that touch only docs or `memory-bank/` don't change the version, so they don't need a redeploy.
+
+## Deployment
+
+Merging a change under `backend/` into `main` deploys it automatically. The [Backend deploy](../.github/workflows/backend-deploy.yml) workflow installs dependencies with `uv sync --locked`, runs pytest, runs `scripts/deploy.sh`, and then checks that `/health` reports the new version. Failing tests stop the deploy. The run's summary page shows the deployed version.
+
+The workflow authenticates with the `CLOUDFLARE_WORKERS_API_TOKEN` repository secret, a Cloudflare Account API token limited to Workers Scripts: Edit. Pull requests never run it, so PR code cannot read the token. To redeploy `main` without a new merge, use **Run workflow** on the workflow's Actions page.
+
+Run `scripts/deploy.sh` by hand only for the pre-PR check below or to recover from a failed automatic deploy.
 
 ## Before opening a PR
 
