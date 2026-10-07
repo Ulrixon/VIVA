@@ -32,7 +32,7 @@ The executable application code is the frontend shell and FastAPI health scaffol
 | `main` branch protection | Live and verified on 2026-09-29 | GitHub API returned one approval, stale-review dismissal, last-push approval, admin enforcement, and no force pushes/deletion; direct push rejected with `GH006` |
 | Repository-scaffold PR | Merged 2026-09-29 | [PR #1](https://github.com/Ulrixon/VIVA/pull/1) merged as `19edef2` |
 | Frontend-scaffold PR | Merged 2026-09-29 | [PR #2](https://github.com/Ulrixon/VIVA/pull/2) merged as `178146f` |
-| Upload API contract (task 9.2) | Proposed design merged into `main`; not implemented | `docs/api/upload-contract.md`; [PR #3](https://github.com/Ulrixon/VIVA/pull/3) merged as `e1ab973`, verified by fetching `origin/main` on 2026-09-30; preserve its engineering defaults, provisional assumptions A1–A3, and unresolved questions |
+| Upload API contract (task 9.2) | Proposed design merged into `main`; not implemented | `docs/api/upload-contract.md`; [PR #3](https://github.com/Ulrixon/VIVA/pull/3) merged as `e1ab973`, verified by fetching `origin/main` on 2026-09-30. Revised 2026-10-07 on local branch `docs/upload-contract-update` (not pushed): `POST /UploadUrl` and `POST /CompleteUpload`, Roles-document auth, schema ID types, resubmission before deadline (re-checked at completion); A1–A3 removed. Open: C1, C2, G1, R1, V1, V2 |
 | Cloud-services PR | Open, reviews requested; backend/main synchronized; not merged | [PR #4](https://github.com/Ulrixon/VIVA/pull/4), `feat/cloud-infra` → `main`; October 1 update includes backend PR #5 and verified manual hosting. Existing reviewer requests are for `WeiJuLi`, `rcdesai29`, and `anilkommi`; the deploy-job clause remains incomplete |
 | Authentication integration | Not present | No implementation or Supabase configuration |
 | Transcription integration | Not present | No worker or AssemblyAI client |
@@ -66,7 +66,7 @@ The executable application code is the frontend shell and FastAPI health scaffol
 ## Documentation gaps affecting implementation
 
 - FastAPI is specified in most sections, while Section 4.1 and Figure 1 specify Flask.
-- The documents define no backend upload-completion endpoint. Figure 4's `POST /UploadVideo` is the browser-to-R2 upload, and `/UploadMedia` appears in no PDF (Figure 1 only has a Media Controller "Upload Media" operation).
+- The design PDFs define no backend upload-completion endpoint; Figure 4's `POST /UploadVideo` is the browser-to-R2 upload. The Roles document names completion `POST /CompleteUpload`, which the team adopted for task 9.2 on 2026-10-07. The Roles document still shows the GET method for `/UploadUrl`; the team chose `POST`.
 - The ARC LLM model is explicitly marked “to confirm.”
 - The architecture figure has a placeholder caption and a broken `Figure ??` reference.
 - The exact development laptops and recording setup are placeholders.
