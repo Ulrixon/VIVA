@@ -10,7 +10,9 @@ The proposed upload contract (`/UploadUrl`, recommended as `POST` pending team c
 
 - `src/app.py` – the FastAPI app. It has no Workers imports, so tests can load it with plain Python.
 - `src/entry.py` – the Workers entry point that wraps the app as an ASGI handler.
+- `src/llm/` – async client for the VT ARC LLM API (see "ARC LLM client"). No route uses it yet.
 - `wrangler.jsonc` – Worker configuration. It deploys to the existing `viva-dev-api` Worker.
+- `scripts/arc_probe.py` – manual ARC access check for task 5.3.
 - `tests/` – pytest tests.
 
 ## Prerequisites
@@ -31,6 +33,31 @@ scripts/deploy.sh          # manual deploy; see "Deployment"
 ```
 
 `BUILD_VERSION` defaults to `dev`. `scripts/deploy.sh` sets it to the last commit that changed `backend/`, and refuses to deploy uncommitted backend changes. Commits that touch only docs or `memory-bank/` don't change the version, so they don't need a redeploy.
+
+## ARC LLM client
+
+`src/llm/arc_client.py` calls the OpenAI-compatible [VT ARC LLM API](https://www.docs.arc.vt.edu/ai/011_llm_api_arc_vt_edu.html) (`/chat/completions` and `/embeddings`) with async `httpx`. It retries 429 (waiting ARC's `error.retry_after_s`), 5xx, and connection failures, and does not retry timeouts or other 4xx errors. Errors and logs include only the HTTP status and ARC's short error code or reason, never the key, prompts, or ARC's error text. Findings for task 5.3 are in [docs/integrations/arc-llm.md](../docs/integrations/arc-llm.md).
+
+Settings are read from the Worker `env` or, for scripts, the process environment:
+
+| Variable | Default |
+| --- | --- |
+| `ARC_API_KEY` | none; required |
+| `ARC_API_BASE_URL` | `https://llm-api.arc.vt.edu/api/v1` (must be `https`) |
+| `ARC_MODEL` | `gpt-oss-120b` |
+| `ARC_EMBEDDING_MODEL` | `Qwen3-Embedding-4B` |
+| `ARC_TIMEOUT_SECONDS` | `120` |
+
+ARC keys are personal, and ARC prohibits sharing them. For local use, copy `.dev.vars.example` to `.dev.vars` (Git-ignored) and set your own key in an editor. Tests use mocks and need no key. The deployed Worker has no ARC key; who may provide one for a shared deployment is an open question.
+
+In testing on 2026-10-07, requests from outside the VT network returned HTTP 403 and succeeded once connected to the VT VPN. ARC does not document this restriction; see the findings page.
+
+```sh
+uv run python scripts/arc_probe.py   # dry run: lists checks, sends nothing
+# Live: loads your key in a subshell (not printed, not kept in your shell) and
+# sends a few tiny synthetic prompts.
+(set -a; . ./.dev.vars; set +a; uv run python scripts/arc_probe.py --live)
+```
 
 ## Deployment
 

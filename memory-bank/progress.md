@@ -1,6 +1,6 @@
 # Progress
 
-Memory status updated: 2026-10-01 (PR #4 backend merge update and Terraform validation CI). Core service access/deployment checks and a native database login were rerun on 2026-10-01; cost-tier audit remains dated 2026-09-25.
+Memory status updated: 2026-10-01 (PR #4 backend merge update and Terraform validation CI). Core service access/deployment checks and a native database login were rerun on 2026-10-01; cost-tier audit remains dated 2026-09-25. The task 5.3 artifact row was added 2026-10-07; other rows were not resynced and predate later merges.
 
 ## Overall status
 
@@ -36,6 +36,7 @@ The executable application code is the frontend shell and FastAPI health scaffol
 | Cloud-services PR | Open, reviews requested; backend/main synchronized; not merged | [PR #4](https://github.com/Ulrixon/VIVA/pull/4), `feat/cloud-infra` → `main`; October 1 update includes backend PR #5 and verified manual hosting. Existing reviewer requests are for `WeiJuLi`, `rcdesai29`, and `anilkommi`; the deploy-job clause remains incomplete |
 | Authentication integration | Not present | No implementation or Supabase configuration |
 | Transcription integration | Not present | No worker or AssemblyAI client |
+| ARC LLM client and access check (Sprint 1 task 5.3) | Implemented on branch `feat/arc-llm-client`, not merged; live access verified from the VT VPN on 2026-10-07 | `backend/src/llm/` (async httpx client, env-based settings), `backend/scripts/arc_probe.py`, and mocked tests; the full backend suite (39 tests) passed locally. A live probe run by Rahil passed all 10 checks: chat, `json_object`, and `json_schema` for three chat models, plus a 2,560-dimension embedding. Off the VT network the same requests returned 403. Findings: `docs/integrations/arc-llm.md`. Under local `pywrangler dev` (Pyodide) on 2026-10-07 the client ran against a mocked transport and httpx made an outbound request; not verified from a deployed Worker. |
 | AI grading integration/citation checker | Not present | No implementation, prompt, schema, or tests |
 | Canvas export | Not present | No export module or example fixture |
 | Automated tests | Backend pytest on `main`; no CI | `backend/tests/test_health.py`: two tests passed again on 2026-10-01 outside the restricted sandbox; Vitest is Sprint 1 task 1.8 (Anil), pytest CI is task 1.6 (Rahil) |

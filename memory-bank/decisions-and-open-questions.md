@@ -156,7 +156,7 @@ Implementation evidence: Clean temporary checkout formatting, readonly backend-d
 
 ## External confirmations needed
 
-- Exact VT ARC model, credentials, structured-output support, quotas, retention, and availability.
+- VT ARC: credentials for a shared deployment (ARC prohibits sharing personal keys), whether off-VT-network access is allowed (requests returned 403 off the VPN on 2026-10-07; not documented by ARC), and retention (ARC logs all interactions). Models, documented limits, and `json_object`/`json_schema` acceptance were confirmed for task 5.3 on 2026-10-07; see `docs/integrations/arc-llm.md`.
 - Whether transcripts or recordings sent to each vendor satisfy university privacy requirements.
 - AssemblyAI URL-access pattern, file limits, diarization quality expectations, webhook versus polling flow, and retention/deletion settings.
 - Cloudflare Python Workers support for the chosen backend dependencies and Supabase client approach.

@@ -14,7 +14,7 @@ This file summarizes the architecture proposed in the documents. Nothing here sh
 | Media storage | Cloudflare R2 | Student recordings and uploaded reports |
 | Async processing | Cloudflare Queues plus a Python Worker | Retryable transcription jobs |
 | Transcription | AssemblyAI `/v2/transcript`, `universal-3-pro`, speaker labels enabled | Timestamped transcription and diarization |
-| Grading assistant | VT ARC LLM API; model not yet confirmed | Criterion-level evidence IDs, suggested score, and rationale |
+| Grading assistant | VT ARC LLM API; available models confirmed by task 5.3 (2026-10-07), grading model not yet chosen | Criterion-level evidence IDs, suggested score, and rationale |
 | Voice input | Browser Web Speech API (`SpeechRecognition`) | Short grader commands with keyboard fallback |
 | Export | Backend CSV module | Canvas-compatible final grade export |
 | CI/CD | GitHub Actions and Wrangler 4 | Test pull requests and deploy merged code |

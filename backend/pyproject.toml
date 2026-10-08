@@ -5,6 +5,7 @@ description = "VIVA API on Cloudflare Python Workers"
 requires-python = ">=3.13"
 dependencies = [
     "fastapi",
+    "httpx",
 ]
 
 [dependency-groups]
@@ -12,7 +13,6 @@ dev = [
     "workers-py",
     "workers-runtime-sdk",
     "pytest",
-    "httpx",
 ]
 
 [tool.pytest.ini_options]

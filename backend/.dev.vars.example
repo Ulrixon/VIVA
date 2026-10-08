@@ -1,0 +1,13 @@
+# Local settings for `uv run pywrangler dev` and backend scripts.
+# Copy to backend/.dev.vars (Git-ignored) and fill in values in your editor.
+# Never commit real values, and never paste keys into chat or issue trackers.
+
+# Personal ARC LLM API key from llm.arc.vt.edu (Settings > Account > API keys).
+# Keys are personal; ARC prohibits sharing them.
+ARC_API_KEY=
+
+# Optional overrides. The defaults are shown.
+# ARC_API_BASE_URL=https://llm-api.arc.vt.edu/api/v1
+# ARC_MODEL=gpt-oss-120b
+# ARC_EMBEDDING_MODEL=Qwen3-Embedding-4B
+# ARC_TIMEOUT_SECONDS=120

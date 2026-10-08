@@ -1,6 +1,6 @@
 # Active Context
 
-Memory snapshot updated: 2026-10-01 (PR #4 backend synchronization and Terraform validation CI). Live Pages/API/R2/Queues/Supabase, native database connection, and billing alerts checked: 2026-10-01.
+Memory snapshot updated: 2026-10-01 (PR #4 backend synchronization and Terraform validation CI). Live Pages/API/R2/Queues/Supabase, native database connection, and billing alerts checked: 2026-10-01. The task 5.3 entry under "Current focus" was added 2026-10-07; other sections were not resynced and predate later merges, so check Git first.
 
 ## Current phase
 
@@ -35,6 +35,8 @@ Sprint 1 task 9.2 (Rahil): the upload contract for `/UploadUrl` (`POST` recommen
 
 Sprint 1 task 1.3: PR #5 is merged and `viva-dev-api` is manually deployed with backend version `2e842aa` (last commit touching `backend/`). The code includes per-task acceptance criteria, manual deployment, and pre-PR check scripts, with Workers Logs configured in Wrangler. Earlier `6eb54eb`/`d2c9b97` releases and their reported startup/latency warnings are historical, not the current version. Docs-only or memory-only commits do not require redeployment. There is no GitHub Actions job yet; future backend PRs should retain the required pre-PR check report.
 
+Sprint 1 task 5.3 (Rahil), as of 2026-10-07: branch `feat/arc-llm-client` adds an async httpx ARC client (`backend/src/llm/`), a manual probe (`backend/scripts/arc_probe.py`), mocked tests, `backend/.dev.vars.example`, and findings in `docs/integrations/arc-llm.md`; not merged. No route uses the client, and the deployed Worker has no ARC key. A live probe run by Rahil on 2026-10-07 from the VT VPN passed all 10 checks: chat, `json_object`, and `json_schema` for `gpt-oss-120b`, `GLM-5.3` (reported as `GLM-5.3-1`), and `DeepSeek-V4.1-Flash`, plus a 2,560-dimension `Qwen3-Embedding-4B` embedding. The same requests from a home network without the VPN returned HTTP 403 (observed, not documented ARC policy). Open: who may provide an ARC credential for a shared deployment (ARC prohibits sharing personal keys), whether Cloudflare can reach ARC, and approval to send student transcripts to ARC, which logs all interactions. Under local `pywrangler dev` (Pyodide, no deploy) the client imported and ran against a mocked transport, and httpx made an outbound request; calls from Cloudflare's network are untested.
+
 The user chose GitHub Actions **Direct Upload** for Cloudflare Pages. Cloudflare account ID is `9e218d6992d11d516d1047fae094426d`; Supabase organization slug is `yrfrghuietftrkeiodvj`; existing project ref is `mrfgptvywxcdxqyczxwh`; region is `us-east-2`. Pages serves `https://viva-dev.pages.dev`; the API health endpoint is `https://viva-dev-api.cchengshun.workers.dev/health`. The transcription Worker has no code and the Queue has no consumer. Never copy token values into this memory bank.
 
 ## Recommended next actions
@@ -44,7 +46,7 @@ These are recommendations inferred from the current state, not an approved sched
 1. Migrate local Terraform state to an encrypted, access-controlled shared backend before others run Terraform plan/apply; credential-free backend-disabled validation is already supported.
 2. Align older Flask design references with the implemented task-1.3 FastAPI scaffold; preserve any remaining team architecture decisions explicitly.
 3. Confirm the MVP boundary for AI suggestions versus “auto grading.”
-4. Confirm the ARC API model/access details and the privacy path for recordings and transcripts.
+4. Confirm the privacy path for recordings and transcripts, and how a deployed backend can reach ARC (task 5.3 confirmed the ARC models and JSON support from the VT network).
 5. Define application roles and permissions, including whether admin and department-chair views exist in the MVP.
 6. Turn the conceptual data model into a schema with ownership rules and migrations.
 7. Resolve the task 9.2 product questions (recording granularity, attempts, `GET` vs `POST /UploadUrl`), assign the Submit endpoint, and align the other API contracts with it.
