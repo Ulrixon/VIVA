@@ -1,0 +1,92 @@
+# Deploys the frontend to Cloudflare Pages whenever code is merged into main.
+#
+# The tests run first; if they fail, nothing is deployed. If the build or
+# the upload fails, the workflow fails and Cloudflare keeps serving the
+# last successful deployment, because a Pages deployment only goes live
+# after it uploads completely.
+#
+# One-time setup (repository Settings -> Secrets and variables -> Actions):
+#   Secrets
+#     CLOUDFLARE_WORKERS_API_TOKEN  Account API token shared with the
+#                             backend deploy; it needs "Cloudflare Pages: Edit"
+#                             in addition to "Workers Scripts: Edit"
+#     CLOUDFLARE_ACCOUNT_ID   Cloudflare account ID
+#   Variables (not secret; they end up in the public JavaScript bundle)
+#     CF_PAGES_PROJECT        Name of the Pages project, e.g. viva-frontend
+#     VITE_SUPABASE_URL       Hosted Supabase API URL
+#     VITE_SUPABASE_ANON_KEY  Hosted Supabase anon key
+#     VITE_API_BASE_URL       Deployed backend Worker URL
+#
+# Never put the Supabase service role key in a VITE_ variable: everything
+# with that prefix is copied into the code that runs in users' browsers.
+
+name: Deploy frontend
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:      # manual re-deploy from the Actions tab
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer merge replaces a waiting one.
+concurrency:
+  group: deploy-frontend
+  cancel-in-progress: false
+
+jobs:
+  test:
+    uses: ./.github/workflows/frontend-tests.yml
+
+  deploy:
+    name: Build and deploy to Cloudflare Pages
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.deployment-url }}
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build
+        working-directory: frontend
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VITE_BUILD_VERSION: ${{ github.sha }}
+        run: npm run build
+
+      - name: Deploy to Cloudflare Pages
+        id: deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: >-
+            pages deploy frontend/dist
+            --project-name=${{ vars.CF_PAGES_PROJECT }}
+            --branch=main
+            --commit-hash=${{ github.sha }}
+
+      - name: Summary
+        run: |
+          echo "### Frontend deployed" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Commit: \`${GITHUB_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- URL: ${{ steps.deploy.outputs.deployment-url }}" >> "$GITHUB_STEP_SUMMARY"
