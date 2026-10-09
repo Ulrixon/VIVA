@@ -7,8 +7,9 @@
 #
 # One-time setup (repository Settings -> Secrets and variables -> Actions):
 #   Secrets
-#     CLOUDFLARE_API_TOKEN    API token with the "Cloudflare Pages: Edit"
-#                             permission, scoped to the team's account
+#     CLOUDFLARE_WORKERS_API_TOKEN  Account API token shared with the
+#                             backend deploy; it needs "Cloudflare Pages: Edit"
+#                             in addition to "Workers Scripts: Edit"
 #     CLOUDFLARE_ACCOUNT_ID   Cloudflare account ID
 #   Variables (not secret; they end up in the public JavaScript bundle)
 #     CF_PAGES_PROJECT        Name of the Pages project, e.g. viva-frontend
@@ -75,7 +76,7 @@ jobs:
         id: deploy
         uses: cloudflare/wrangler-action@v3
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          apiToken: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: >-
             pages deploy frontend/dist
