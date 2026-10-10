@@ -73,3 +73,4 @@ Runtime check: `pywrangler dev` locally with a temporary, uncommitted protected 
 
 - Access-token expiry is assumed to be the Supabase default of 3600 s; the spec's one-hour role-change window (§6.3) relies on it. This design does not depend on the value.
 - Merging backend changes to `main` triggers `backend-deploy.yml`, which deploys to `viva-dev-api`.
+- The 503 mapping for network errors and the 5 s timeout were exercised only on CPython with httpx `MockTransport`; the local `pywrangler dev` check observed only the 401 path, so error/timeout behavior inside the Workers (Pyodide fetch-based) runtime is unverified until a deployed route exists.

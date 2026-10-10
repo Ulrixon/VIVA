@@ -134,6 +134,7 @@ Open decision: should the backend expose `GET /Me`? — add it / keep it propose
 Dependency: a backend database client for course-role and ownership checks (steps 3–4) and any `users.is_active` read — owner not identified; needs team assignment.
 Verified 2026-10-10: the Supabase project signs access tokens with ES256 (public JWKS fetched; a project member confirmed the dashboard shows ECC P-256 as the current key).
 Unverified: access-token expiry is assumed to be the Supabase default of 3600 s (the PDF's one-hour role-change window, §6.3, relies on it).
+Unverified: the 503 mapping for network errors and the 5 s timeout were exercised only on CPython with httpx `MockTransport`; the local `pywrangler dev` check observed only the 401 path, so error/timeout behavior inside the Workers (Pyodide fetch-based) runtime is unverified until a deployed route exists.
 Consequences: adds public `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to `backend/wrangler.jsonc` `vars` and moves `httpx` to runtime dependencies. Merging to `main` triggers `backend-deploy.yml`, which deploys `viva-dev-api`.
 Implementation evidence: see `progress.md` (2026-10-10 update). Local only; not pushed, no PR, not deployed.
 

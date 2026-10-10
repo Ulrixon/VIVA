@@ -96,6 +96,11 @@ def test_empty_bearer_token_401(supabase):
     assert supabase.requests == []
 
 
+def test_non_ascii_token_401(supabase):
+    assert_401(client.get("/me", headers={"Authorization": "Bearer t\xe9k".encode("latin-1")}))
+    assert supabase.requests == []
+
+
 def test_lowercase_bearer_accepted(supabase):
     assert client.get("/me", headers={"Authorization": "bearer tok"}).status_code == 200
 

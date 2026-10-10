@@ -14,7 +14,7 @@
 
 - All commands run from `backend/`.
 - Only new runtime dependency: `httpx` (moved from the dev group). `uv sync --locked` must pass with the updated `uv.lock`.
-- Config names: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`. Values: `https://mrfgptvywxcdxqyczxwh.supabase.co` and the publishable key from `frontend/.env.example` on `origin/feat/login-page` (ends `uSn1uB`). No secrets.
+- Config names: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`. Values: `https://mrfgptvywxcdxqyczxwh.supabase.co` and the publishable key from `frontend/.env.example` on `origin/feat/login-page` (ends `gSn1uB`). No secrets.
 - Role comes only from `app_metadata.role`; empty or missing means `student`. Never read `user_metadata`.
 - Status codes: 401 (with `WWW-Authenticate: Bearer`) for missing/invalid/expired/signed-out/banned; 403 wrong role; 503 Supabase unreachable or unexpected response; 500 missing config.
 - Do not push, open a PR, run `scripts/deploy.sh`, or run `scripts/pre-pr-check.sh` without explicit authorization. Merging to `main` auto-deploys `viva-dev-api`.

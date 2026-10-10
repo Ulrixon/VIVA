@@ -41,15 +41,15 @@ The executable application code is the frontend shell and FastAPI health scaffol
 | Repository-scaffold PR | Merged 2026-09-29 | [PR #1](https://github.com/Ulrixon/VIVA/pull/1) merged as `19edef2` |
 | Frontend-scaffold PR | Merged 2026-09-29 | [PR #2](https://github.com/Ulrixon/VIVA/pull/2) merged as `178146f` |
 | Upload API contract (task 9.2) | Proposed design merged into `main`; not implemented | `docs/api/upload-contract.md`; [PR #3](https://github.com/Ulrixon/VIVA/pull/3) merged as `e1ab973`, verified by fetching `origin/main` on 2026-09-30; preserve its engineering defaults, provisional assumptions A1–A3, and unresolved questions |
-| Cloud-services PR | Open, reviews requested; backend/main synchronized; not merged | [PR #4](https://github.com/Ulrixon/VIVA/pull/4), `feat/cloud-infra` → `main`; October 1 update includes backend PR #5 and verified manual hosting. Existing reviewer requests are for `WeiJuLi`, `rcdesai29`, and `anilkommi`; the deploy-job clause remains incomplete |
+| Cloud-services PR | Merged (2026-10-10) | [PR #4](https://github.com/Ulrixon/VIVA/pull/4), `feat/cloud-infra` → `main`, merged as `7211507`; October 1 update included backend PR #5 and verified manual hosting. Deploy workflows landed later (see CI/CD row) |
 | Authentication integration | Partial; backend dependencies only | 2026-10-10: task 4.5 auth dependencies (`current_user`, `require_account_role`) are implemented on local `feat/auth-middleware`, not pushed or deployed, and no route uses them yet. Signup (4.1) and login (4.4) are not covered by this work. |
 | Transcription integration | Not present | No worker or AssemblyAI client |
 | AI grading integration/citation checker | Not present | No implementation, prompt, schema, or tests |
 | Canvas export | Not present | No export module or example fixture |
-| Automated tests | Backend pytest on `main`; no CI | `backend/tests/test_health.py`: two tests passed again on 2026-10-01 outside the restricted sandbox; Vitest is Sprint 1 task 1.8 (Anil), pytest CI is task 1.6 (Rahil) |
+| Automated tests | Backend pytest on `main`; pytest runs on PRs via PR #9 (`ded6c14`) | `backend/tests/test_health.py`: two tests passed again on 2026-10-01 outside the restricted sandbox; Vitest is Sprint 1 task 1.8 (Anil); pytest CI (task 1.6, Rahil) merged via PR #9. Hosted run results not checked |
 | Terraform configuration CI | On `main` via PR #4 (`7211507`); clean-checkout checks passed locally on 2026-10-01 | `.github/workflows/terraform-validation.yml`: Terraform 1.16.4 formatting, backend-disabled readonly init, and validation; no cloud credentials/state/plan/apply. Inspect live PR checks for GitHub-run results. |
-| Application test/deployment CI/CD | Not present | No application test/deploy workflows; Terraform validation does not satisfy the deploy-job clause |
-| Application deployment | Pages shell and API health scaffold manually deployed | On 2026-10-01 Pages production returned 200 and API `/health` returned 200 with `2e842aa`. Transcription handler remains undeployed; no Actions deploy jobs exist. |
+| Application test/deployment CI/CD | On `main` as of 2026-10-10 (workflows exist; hosted run results not checked) | Backend pytest on PRs via PR #9 (`ded6c14`); backend deploy-on-merge via PR #8 (`1e0b79b`); frontend-tests and deploy-frontend workflows via PRs #12–#14. No CI or deploy success is claimed here |
+| Application deployment | Pages shell and API health scaffold manually deployed | On 2026-10-01 Pages production returned 200 and API `/health` returned 200 with `2e842aa`. Transcription handler remains undeployed. As of 2026-10-10, Actions deploy workflows exist on `main` (PRs #8, #12–#14); their hosted run results were not checked. |
 | AI memory bank | Current for this snapshot | `memory-bank/` is AI-only continuity context; `AGENTS.md` instructs future AI sessions to maintain it |
 
 ## Feature status

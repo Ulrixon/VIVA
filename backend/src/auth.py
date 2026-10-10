@@ -19,7 +19,7 @@ def _unauthorized():
 
 async def current_user(request: Request) -> CurrentUser:
     scheme, _, token = request.headers.get("authorization", "").partition(" ")
-    if scheme.lower() != "bearer" or not token.strip():
+    if scheme.lower() != "bearer" or not token.strip() or not token.isascii():
         raise _unauthorized()
 
     # Worker vars live in the ASGI scope; a missing one is a deployment error.
