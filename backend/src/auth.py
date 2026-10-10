@@ -1,7 +1,8 @@
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from fastapi import HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from httpx import AsyncClient, HTTPError
 
 
@@ -58,3 +59,12 @@ async def current_user(request: Request) -> CurrentUser:
     if banned_until and banned_until > datetime.now(timezone.utc):
         raise _unauthorized()
     return CurrentUser(id=user_id, email=email, role=role)
+
+
+def require_account_role(*roles: str) -> Callable[..., Awaitable[CurrentUser]]:
+    async def dependency(user: CurrentUser = Depends(current_user)) -> CurrentUser:
+        if user.role not in roles:
+            raise HTTPException(403, "Insufficient role")
+        return user
+
+    return dependency

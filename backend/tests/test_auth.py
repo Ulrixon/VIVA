@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 
 import auth
-from auth import CurrentUser, current_user
+from auth import CurrentUser, current_user, require_account_role
 
 ENV = SimpleNamespace(
     SUPABASE_URL="https://example.supabase.co",
@@ -21,6 +21,16 @@ api = FastAPI()
 
 @api.get("/me")
 async def me(user: CurrentUser = Depends(current_user)):
+    return asdict(user)
+
+
+@api.get("/admin-only")
+async def admin_only(user: CurrentUser = Depends(require_account_role("admin"))):
+    return asdict(user)
+
+
+@api.get("/instructor-only")
+async def instructor_only(user: CurrentUser = Depends(require_account_role("instructor"))):
     return asdict(user)
 
 
@@ -172,3 +182,29 @@ def test_missing_config_500(supabase):
     bare = TestClient(api, raise_server_exceptions=False)
     assert bare.get("/me", headers=BEARER).status_code == 500
     assert supabase.requests == []
+
+
+def test_student_on_admin_route_403(supabase):
+    assert client.get("/admin-only", headers=BEARER).status_code == 403
+
+
+def test_admin_on_admin_route_200(supabase):
+    supabase.response = httpx.Response(200, json=user(role="admin"))
+    response = client.get("/admin-only", headers=BEARER)
+    assert response.status_code == 200
+    assert response.json()["role"] == "admin"
+
+
+def test_self_set_role_cannot_reach_instructor_route(supabase):
+    data = user() | {"user_metadata": {"role": "instructor"}}
+    supabase.response = httpx.Response(200, json=data)
+    assert client.get("/instructor-only", headers=BEARER).status_code == 403
+
+
+def test_unknown_role_403(supabase):
+    supabase.response = httpx.Response(200, json=user(role="ta"))
+    assert client.get("/admin-only", headers=BEARER).status_code == 403
+
+
+def test_role_route_still_401_without_token(supabase):
+    assert_401(client.get("/admin-only"))
