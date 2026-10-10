@@ -1,6 +1,14 @@
 # Progress
 
-Memory status updated: 2026-10-01 (PR #4 backend merge update and Terraform validation CI). Core service access/deployment checks and a native database login were rerun on 2026-10-01; cost-tier audit remains dated 2026-09-25.
+Memory status updated: 2026-10-10 (task 4.5 backend auth dependencies; `origin/main` refreshed). Core service access/deployment checks and a native database login were last rerun on 2026-10-01; cost-tier audit remains dated 2026-09-25. See the 2026-10-10 section below for items that supersede older rows.
+
+## Update 2026-10-10 (supersedes older rows where they conflict)
+
+`origin/main` was at `ec8982a`. Now on `main` (merged since the October 1 snapshot): Terraform/cloud infrastructure (PR #4, `7211507`); SQL schema `database/viva_schema.sql` and `docs/Roles and Permissions.pdf` (PR #7, `8df9909`); backend deploy-on-merge workflow, task 1.7 (PR #8, `1e0b79b`); pytest workflow for PRs, task 1.6 (PR #9, `ded6c14`); frontend test/deploy pipeline and deploy-script updates (PRs #12–#14, `1cc3055`, `3894773`, `ec8982a`). Workflows on `main`: backend-deploy, backend-tests, deploy-frontend, frontend-tests, terraform-validation. The "Database schema/migrations: Not present", "no CI", and "PR #4 open" rows below are stale. Whether the hosted runs of these workflows succeeded was not checked.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Backend auth dependencies (task 4.5) | Implemented on local branch `feat/auth-middleware`; not pushed, no PR, not deployed | `backend/src/auth.py` (`current_user`, `require_account_role`), design in `docs/superpowers/specs/2026-10-10-auth-middleware-design.md`. 2026-10-10: `uv run pytest -v` passed 30 tests (28 auth tests). Local `pywrangler dev` with a temporary, uncommitted route: no token gave 401, a fake bearer token gave 401 via the real Supabase call, `/health` gave 200. No route uses the dependencies yet. Step 3 (course role) and step 4 (assignment/ownership) of the spec's request check are not implemented. |
 
 ## Overall status
 

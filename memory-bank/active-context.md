@@ -1,6 +1,15 @@
 # Active Context
 
-Memory snapshot updated: 2026-10-01 (PR #4 backend synchronization and Terraform validation CI). Live Pages/API/R2/Queues/Supabase, native database connection, and billing alerts checked: 2026-10-01.
+Memory snapshot updated: 2026-10-10 (task 4.5 backend auth dependencies on `feat/auth-middleware`; `origin/main` facts refreshed). Live Pages/API/R2/Queues/Supabase, native database connection, and billing alerts were last checked 2026-10-01 and not rechecked on 2026-10-10.
+
+## Update 2026-10-10 (supersedes older lines below where they conflict)
+
+- `origin/main` was at `ec8982a` on 2026-10-10. Merged since the October 1 snapshot: PR #4 cloud-infra (`7211507`); PR #7 SQL schema and database setup, including `database/viva_schema.sql` and `docs/Roles and Permissions.pdf` (`8df9909`); PR #8 backend deploy-on-merge workflow, task 1.7 (`1e0b79b`); PR #9 pytest workflow for PRs, task 1.6 (`ded6c14`); PRs #12–#14 frontend test/deploy pipeline and deploy-script updates (`1cc3055`, `3894773`, `ec8982a`).
+- Workflows on `main`: backend-deploy, backend-tests, deploy-frontend, frontend-tests, terraform-validation. A merge to `main` that changes `backend/**` deploys `viva-dev-api` automatically. The statements below that PR #4 is open, that Terraform is only on `feat/cloud-infra`, and that application test/deploy workflows or a database schema are absent are stale.
+- The current authentication and authorization specification is `docs/Roles and Permissions.pdf` (PR #7).
+- Task 4.5 (backend auth dependencies) is implemented on local branch `feat/auth-middleware`: not pushed, no PR, not deployed. Design: `docs/superpowers/specs/2026-10-10-auth-middleware-design.md`. `backend/src/auth.py` has `current_user` (verifies the bearer token by calling Supabase `GET /auth/v1/user`) and `require_account_role(*roles)`. No route uses them yet. Verified 2026-10-10: `uv run pytest -v` in `backend/` passed 30 tests (28 in `tests/test_auth.py`); a temporary uncommitted protected route under `uv run pywrangler dev` returned 401 with no token, 401 with a fake bearer token (through the real Supabase call, so `httpx` and outbound fetch work in the local Workers runtime), and 200 from `/health`. The temporary route was reverted. Local `pywrangler dev` only; the deployed Worker was not tested.
+- The Supabase project signs access tokens with ES256 (public JWKS fetched 2026-10-10; dashboard shows ECC P-256 as the current key). Access-token expiry was not checked; 3600 s (the Supabase default) is assumed.
+- Task 4.5 adds `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (both public) to `backend/wrangler.jsonc` `vars` and moves `httpx` to runtime dependencies. Merging it to `main` will deploy `viva-dev-api`.
 
 ## Current phase
 
