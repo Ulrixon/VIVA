@@ -24,7 +24,7 @@ npm run dev
 | Variable | Where to find it |
 | --- | --- |
 | `VITE_SUPABASE_URL` | Already filled in by `.env.example` |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase dashboard → VIVA → **Project Settings → API Keys** → Publishable key (`sb_publishable_...`) |
+| `VITE_SUPABASE_ANON_KEY` | Supabase dashboard → VIVA → **Project Settings → API Keys** → Publishable key (`sb_publishable_...`) |
 
 The publishable key is safe in browser code; Row Level Security protects the data. Never put a secret or `service_role` key here. Restart `npm run dev` after editing `.env.local`.
 
