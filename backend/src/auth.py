@@ -42,13 +42,19 @@ async def current_user(request: Request) -> CurrentUser:
         raise unexpected
     try:
         data = response.json()
-        user_id = data["id"]
-    except (ValueError, KeyError, TypeError):
+        user_id, email = data["id"], data.get("email")
+        meta = data.get("app_metadata") or {}
+        banned_until = data.get("banned_until")
+        role = meta.get("role") or "student"
+        if not (isinstance(user_id, str) and user_id and isinstance(meta, dict)):
+            raise ValueError
+        if banned_until:
+            banned_until = datetime.fromisoformat(banned_until)
+            if banned_until.tzinfo is None:
+                banned_until = banned_until.replace(tzinfo=timezone.utc)
+    except (ValueError, KeyError, TypeError, AttributeError):
         raise unexpected
 
-    banned_until = data.get("banned_until")
-    if banned_until and datetime.fromisoformat(banned_until) > datetime.now(timezone.utc):
+    if banned_until and banned_until > datetime.now(timezone.utc):
         raise _unauthorized()
-
-    role = (data.get("app_metadata") or {}).get("role") or "student"
-    return CurrentUser(id=user_id, email=data.get("email"), role=role)
+    return CurrentUser(id=user_id, email=email, role=role)

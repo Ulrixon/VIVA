@@ -110,6 +110,12 @@ def test_banned_user_401(supabase):
     assert_401(client.get("/me", headers=BEARER))
 
 
+def test_naive_future_ban_401(supabase):
+    data = user() | {"banned_until": iso(timedelta(days=1)).rstrip("Z")}
+    supabase.response = httpx.Response(200, json=data)
+    assert_401(client.get("/me", headers=BEARER))
+
+
 def test_past_ban_allowed(supabase):
     data = user() | {"banned_until": iso(-timedelta(days=1))}
     supabase.response = httpx.Response(200, json=data)
@@ -134,6 +140,10 @@ def test_supabase_unavailable_503(supabase, response, error):
     [
         httpx.Response(200, content=b"not json"),
         httpx.Response(200, json={"email": "x"}),
+        httpx.Response(200, json=user() | {"id": None}),
+        httpx.Response(200, json=user() | {"app_metadata": "x"}),
+        httpx.Response(200, json=user() | {"banned_until": "garbage"}),
+        httpx.Response(200, json=user() | {"banned_until": 5}),
     ],
 )
 def test_malformed_supabase_body_503(supabase, response):
