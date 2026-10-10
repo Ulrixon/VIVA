@@ -37,6 +37,8 @@ Sprint 1 task 1.3: PR #5 is merged and `viva-dev-api` is manually deployed with 
 
 The user chose GitHub Actions **Direct Upload** for Cloudflare Pages. Cloudflare account ID is `9e218d6992d11d516d1047fae094426d`; Supabase organization slug is `yrfrghuietftrkeiodvj`; existing project ref is `mrfgptvywxcdxqyczxwh`; region is `us-east-2`. Pages serves `https://viva-dev.pages.dev`; the API health endpoint is `https://viva-dev-api.cchengshun.workers.dev/health`. The transcription Worker has no code and the Queue has no consumer. Never copy token values into this memory bank.
 
+AssemblyAI (2026-10-10): branch `feat/assemblyai-access` adds an access probe, its tests, and `docs/integrations/assemblyai.md`, which records the shared free-tier key agreement (reported by Rahil Desai). Open: model name (`universal-3-5-pro` vs `universal-3-pro`), terms risk, training opt-out, retention, student-data approval.
+
 ## Recommended next actions
 
 These are recommendations inferred from the current state, not an approved schedule:

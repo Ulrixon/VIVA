@@ -1,0 +1,6 @@
+# Local settings for `uv run pywrangler dev` and backend scripts.
+# Copy to backend/.dev.vars (Git-ignored) and fill in values in your editor.
+# Never commit real values, and never paste keys into chat or issue trackers.
+
+# Team AssemblyAI key (shared by team agreement; see docs/integrations/assemblyai.md).
+ASSEMBLYAI_API_KEY=

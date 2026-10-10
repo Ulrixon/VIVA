@@ -32,6 +32,10 @@ scripts/deploy.sh          # manual deploy; see "Deployment"
 
 `BUILD_VERSION` defaults to `dev`. `scripts/deploy.sh` sets it to the last commit that changed `backend/`, and refuses to deploy uncommitted backend changes. Commits that touch only docs or `memory-bank/` don't change the version, so they don't need a redeploy.
 
+### AssemblyAI probe
+
+`uv run python scripts/assemblyai_probe.py` lists its checks and sends nothing. With `ASSEMBLYAI_API_KEY` in `.dev.vars`, `(set -a; . ./.dev.vars; set +a; uv run python scripts/assemblyai_probe.py --live)` transcribes AssemblyAI's sample audio, deletes the transcripts, and prints a results table. See [docs/integrations/assemblyai.md](../docs/integrations/assemblyai.md).
+
 ## Deployment
 
 Merging a change under `backend/` into `main` deploys it automatically. The [Backend deploy](../.github/workflows/backend-deploy.yml) workflow installs dependencies with `uv sync --locked`, runs pytest, runs `scripts/deploy.sh`, and then checks that `/health` reports the new version. Failing tests stop the deploy. The run's summary page shows the deployed version.

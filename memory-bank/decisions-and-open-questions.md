@@ -126,6 +126,12 @@ Reason: The user explicitly requested Terraform validation CI in the existing cl
 Consequences: Pin Terraform 1.16.4 and action commit SHAs, retain the provider lockfile, grant only `contents: read`, and impose a ten-minute timeout. Do not plan/apply, authenticate live cloud services, deploy applications, upload state, or change branch protection. A path-filtered workflow should not become globally required without an always-triggered gate. The original deployment-job acceptance clause remains incomplete.
 Implementation evidence: Clean temporary checkout formatting, readonly backend-disabled initialization, and validation passed without cloud credentials; YAML/security review passed. Live GitHub check results must be read from PR #4 before claiming a successful hosted run.
 
+2026-10-10 — Shared AssemblyAI key on the free tier
+Decision: The team shares one AssemblyAI API key on the free tier ($50 credit). The current key is on Rahil Desai's account; when the credit runs out, another member's account provides the next key. Each member keeps it only in local `backend/.dev.vars`.
+Source: Team agreement, reported by Rahil Desai on 2026-10-10. Not recorded in a team document before this entry.
+Reason: Not recorded. For scale: AssemblyAI pricing (checked 2026-10-10) is about $0.23 per audio hour with speaker labels, so $50 covers roughly 200 hours.
+Consequences: `docs/integrations/assemblyai.md` and `backend/scripts/assemblyai_probe.py` exist on branch `feat/assemblyai-access`. The deployed Worker has no AssemblyAI key. Terms risk, training opt-out, retention, and student-data approval remain open (see External confirmations).
+
 ## Blocking decisions before implementation
 
 ### 1. Backend framework
@@ -159,6 +165,8 @@ Implementation evidence: Clean temporary checkout formatting, readonly backend-d
 - Exact VT ARC model, credentials, structured-output support, quotas, retention, and availability.
 - Whether transcripts or recordings sent to each vendor satisfy university privacy requirements.
 - AssemblyAI URL-access pattern, file limits, diarization quality expectations, webhook versus polling flow, and retention/deletion settings.
+- AssemblyAI model name (2026-10-10): the API reference lists `universal-3-5-pro`, while the pricing page and `architecture.md` use `universal-3-pro`; `assemblyai_probe.py --live` tests both.
+- AssemblyAI terms (2026-10-10, unverified): whether sharing one key across the team and rotating free accounts fits the "personal, non-transferable" license, and whether the training opt-out applies on the free plan.
 - Cloudflare Python Workers support for the chosen backend dependencies and Supabase client approach.
 - Canvas CSV column contract and a representative import fixture.
 - Service budgets, quotas, rate limits, and expected class/concurrency scale.
