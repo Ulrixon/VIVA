@@ -89,15 +89,24 @@ def test_completed_row():
 def test_error_status_row_still_deletes():
     fake = FakeAssemblyAI(polls=[{"id": "t1", "status": "error", "error": "audio unreachable"}])
     row = probe.probe_model(client_for(fake), "universal-3-5-pro", **NO_SLEEP)
-    assert row.status == "error"
+    assert row.status == "error: audio unreachable"
     assert "DELETE" in fake.methods()
 
 
 def test_submit_400_is_rejected_row():
     fake = FakeAssemblyAI(submit_status=400)
     row = probe.probe_model(client_for(fake), "universal-3-pro", **NO_SLEEP)
-    assert row.status == "rejected HTTP 400"
+    assert row.status == "rejected HTTP 400: bad model"
     assert fake.methods() == ["POST"]
+
+
+def test_rejected_non_json_body_and_long_reason():
+    transport = httpx.MockTransport(lambda request: httpx.Response(502, text="<html>gateway</html>"))
+    client = httpx.Client(base_url=probe.BASE_URL, transport=transport)
+    assert probe.probe_model(client, "universal-3-pro", **NO_SLEEP).status == "rejected HTTP 502"
+    transport = httpx.MockTransport(lambda request: httpx.Response(400, json={"error": "x" * 500}))
+    client = httpx.Client(base_url=probe.BASE_URL, transport=transport)
+    assert probe.probe_model(client, "universal-3-pro", **NO_SLEEP).status == "rejected HTTP 400: " + "x" * 80
 
 
 def test_poll_http_error_is_failed_row(monkeypatch, capsys):

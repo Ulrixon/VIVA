@@ -34,7 +34,7 @@ Checked 2026-10-10. AssemblyAI changes models and terms over time, so recheck be
 
 - With no arguments it lists its checks and sends nothing.
 - With `--live` it reads `ASSEMBLYAI_API_KEY` and, for each of `universal-3-5-pro` and `universal-3-pro`, transcribes AssemblyAI's public sample audio (`https://assembly.ai/wildfires.mp3`) with speaker labels, polls every 3 seconds for up to 5 minutes, and then deletes the transcript.
-- It prints, per model: the model AssemblyAI reports using, the final status, audio length, word count, whether word end times are in milliseconds (every end within the audio length and the last end above one tenth of it in milliseconds), speaker count, the delete request's HTTP status, and elapsed time.
+- It prints, per model: the model AssemblyAI reports using, the final status (with AssemblyAI's error message, cut to 80 characters, when a request is rejected or a transcript fails), audio length, word count, whether word end times are in milliseconds (every end within the audio length and the last end above one tenth of it in milliseconds), speaker count, the delete request's HTTP status, and elapsed time.
 - It never prints the key, request headers, or transcript text, and sends no student data.
 
 ## 3. Live validation

@@ -46,6 +46,11 @@ def timestamps_in_ms(words, audio_duration):
     return in_range and words[-1]["end"] > audio_duration * 100
 
 
+def _with_reason(status, reason):
+    """Append AssemblyAI's error message (never contains the key or transcript text)."""
+    return f"{status}: {str(reason)[:80]}" if reason else status
+
+
 def probe_model(client, model, *, poll_interval=3.0, max_polls=100, sleep=None):
     sleep = sleep or time.sleep
     row = Row(model)
@@ -57,14 +62,18 @@ def probe_model(client, model, *, poll_interval=3.0, max_polls=100, sleep=None):
             json={"audio_url": SAMPLE_AUDIO_URL, "speech_models": [model], "speaker_labels": True},
         )
         if submit.is_error:
-            row.status = f"rejected HTTP {submit.status_code}"
+            try:
+                reason = submit.json().get("error")
+            except ValueError:
+                reason = None
+            row.status = _with_reason(f"rejected HTTP {submit.status_code}", reason)
             return row
         transcript_id = submit.json()["id"]
         row.status = "timeout"
         for _ in range(max_polls):
             result = client.get(f"/transcript/{transcript_id}").raise_for_status().json()
             if result["status"] in ("completed", "error"):
-                row.status = result["status"]
+                row.status = _with_reason(result["status"], result.get("error"))
                 break
             sleep(poll_interval)
         if row.status == "completed":
