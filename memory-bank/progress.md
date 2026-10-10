@@ -2,9 +2,9 @@
 
 Memory status updated: 2026-10-10 (task 4.5 backend auth dependencies; `origin/main` refreshed). Core service access/deployment checks and a native database login were last rerun on 2026-10-01; cost-tier audit remains dated 2026-09-25. See the 2026-10-10 section below for items that supersede older rows.
 
-## Update 2026-10-10 (supersedes older rows where they conflict)
+## Update 2026-10-10
 
-`origin/main` was at `ec8982a`. Now on `main` (merged since the October 1 snapshot): Terraform/cloud infrastructure (PR #4, `7211507`); SQL schema `database/viva_schema.sql` and `docs/Roles and Permissions.pdf` (PR #7, `8df9909`); backend deploy-on-merge workflow, task 1.7 (PR #8, `1e0b79b`); pytest workflow for PRs, task 1.6 (PR #9, `ded6c14`); frontend test/deploy pipeline and deploy-script updates (PRs #12–#14, `1cc3055`, `3894773`, `ec8982a`). Workflows on `main`: backend-deploy, backend-tests, deploy-frontend, frontend-tests, terraform-validation. The "Database schema/migrations: Not present", "no CI", and "PR #4 open" rows below are stale. Whether the hosted runs of these workflows succeeded was not checked.
+`origin/main` was at `ec8982a`. Now on `main` (merged since the October 1 snapshot): Terraform/cloud infrastructure (PR #4, `7211507`); SQL schema `database/viva_schema.sql` and `docs/Roles and Permissions.pdf` (PR #7, `8df9909`); backend deploy-on-merge workflow, task 1.7 (PR #8, `1e0b79b`); pytest workflow for PRs, task 1.6 (PR #9, `ded6c14`); frontend test/deploy pipeline and deploy-script updates (PRs #12–#14, `1cc3055`, `3894773`, `ec8982a`). Workflows on `main`: backend-deploy, backend-tests, deploy-frontend, frontend-tests, terraform-validation. Rows below that say the schema is absent, CI is absent, or PR #4 is open predate these merges. Whether the hosted runs of these workflows succeeded was not checked.
 
 | Item | Status | Evidence |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ Memory status updated: 2026-10-10 (task 4.5 backend auth dependencies; `origin/m
 
 ## Overall status
 
-**Phase: Sprint 1 foundations; development infrastructure provisioned on `feat/cloud-infra`; frontend shell and FastAPI health backend merged into `main` and manually deployed.**
+**Phase: Sprint 1 foundations; infrastructure (PR #4), SQL schema (PR #7), backend deploy-on-merge (PR #8), pytest on PRs (PR #9), and frontend pipeline (PRs #12–#14) merged into `main` (`ec8982a` on 2026-10-10); backend auth dependencies (task 4.5) implemented locally on `feat/auth-middleware`.**
 
 The executable application code is the frontend shell and FastAPI health scaffold. Feature API, database integration, and transcription remain unimplemented. All feature statuses below are based on source and checks, not future-tense statements in the PDFs.
 
