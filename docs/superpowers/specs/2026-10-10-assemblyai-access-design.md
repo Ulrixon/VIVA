@@ -73,4 +73,4 @@ Using `httpx.MockTransport`:
 ## Verification
 
 - `uv run pytest` in `backend/` passes, including the new tests.
-- One live run with the shared key, authorized by the key owner, recorded in the docs page. It spends well under one cent of credit.
+- One live run with the shared key, authorized by the key owner, recorded in the docs page. It spends about $0.04 of credit (two transcriptions of the 282-second sample).

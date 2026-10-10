@@ -143,7 +143,7 @@ git commit -m "Document AssemblyAI access check and shared key arrangement"
 
 ### Task 3: Live run and recorded result
 
-Requires explicit authorization from Rahil Desai (key owner) in chat before running; it spends under one cent of free credit. If not authorized, stop and leave section 3 as "Not yet run."
+Requires explicit authorization from Rahil Desai (key owner) in chat before running; it spends about $0.04 of free credit. If not authorized, stop and leave section 3 as "Not yet run."
 
 **Files:**
 - Modify: `docs/integrations/assemblyai.md` (section 3), `memory-bank/progress.md` (one line), and, only if the result contradicts it, add a dated note in `memory-bank/decisions-and-open-questions.md` about the `universal-3-pro` name in `architecture.md` (do not rewrite `architecture.md`).

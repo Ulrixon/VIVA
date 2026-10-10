@@ -165,7 +165,7 @@ Consequences: `docs/integrations/assemblyai.md` and `backend/scripts/assemblyai_
 - Exact VT ARC model, credentials, structured-output support, quotas, retention, and availability.
 - Whether transcripts or recordings sent to each vendor satisfy university privacy requirements.
 - AssemblyAI URL-access pattern, file limits, diarization quality expectations, webhook versus polling flow, and retention/deletion settings.
-- AssemblyAI model name (2026-10-10): the API reference lists `universal-3-5-pro`, while the pricing page and `architecture.md` use `universal-3-pro`; `assemblyai_probe.py --live` tests both.
+- AssemblyAI model name (2026-10-10): the API reference lists `universal-3-5-pro`, while the pricing page and `architecture.md` use `universal-3-pro`; `assemblyai_probe.py --live` tests both. Live run 2026-10-10: the API accepted both and reported each back unchanged; which one VIVA uses is still open.
 - AssemblyAI terms (2026-10-10, unverified): whether sharing one key across the team and rotating free accounts fits the "personal, non-transferable" license, and whether the training opt-out applies on the free plan.
 - Cloudflare Python Workers support for the chosen backend dependencies and Supabase client approach.
 - Canvas CSV column contract and a representative import fixture.

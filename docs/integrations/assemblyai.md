@@ -1,6 +1,6 @@
 # AssemblyAI: Access, Model, Timestamps, and Shared Key
 
-Confirms that the team's AssemblyAI key works with the transcription settings VIVA plans to use (`memory-bank/architecture.md`, `database/viva_schema.sql`), and records how the key is held. Status: **probe and documentation ready; live validation not yet run.** No transcription worker or client exists yet.
+Confirms that the team's AssemblyAI key works with the transcription settings VIVA plans to use (`memory-bank/architecture.md`, `database/viva_schema.sql`), and records how the key is held. Status: **live validation passed on 2026-10-10.** No transcription worker or client exists yet.
 
 This page separates what AssemblyAI documents (section 1) from what VIVA observed (section 3). Observations show how the service behaved at that time; they are not AssemblyAI policy.
 
@@ -39,7 +39,23 @@ Checked 2026-10-10. AssemblyAI changes models and terms over time, so recheck be
 
 ## 3. Live validation
 
-Not yet run.
+**Run of 2026-10-10, 19:40 EDT**, by Rahil Desai with the team key, from `backend/scripts/assemblyai_probe.py --live`:
+
+| Model requested | Model used | Status | Audio (s) | Words | ms timestamps | Speakers | Delete HTTP | Elapsed (s) |
+| --- | --- | --- | ---: | ---: | --- | ---: | --- | ---: |
+| universal-3-5-pro | universal-3-5-pro | completed | 282 | 870 | True | 2 | 200 | 20.1 |
+| universal-3-pro | universal-3-pro | completed | 282 | 875 | True | 2 | 200 | 19.7 |
+
+What this shows:
+
+- The key works, and the API accepts both model names. Each is reported back unchanged as `speech_model_used`, and the word counts differ slightly (870 and 875), so the two names may not be aliases for one model.
+- Word end times are in milliseconds, matching `database/viva_schema.sql`.
+- Speaker labels returned two speakers for the two-person sample.
+- Deleting a completed transcript returned HTTP 200. Whether the data is gone was not re-checked.
+- AssemblyAI fetched the sample audio URL, which redirects (HTTP 302).
+- The run transcribed about 9.4 minutes of audio, roughly $0.04 of credit at the documented prices.
+
+What it does not show: pre-signed R2 URLs, long recordings, concurrency or rate limits, diarization quality on real exam audio, or behavior with student data.
 
 ## 4. Key arrangement
 
