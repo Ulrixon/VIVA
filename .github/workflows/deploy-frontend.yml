@@ -36,6 +36,7 @@ concurrency:
 
 jobs:
   test:
+    name: Tests before production deploy
     if: github.event_name != 'pull_request'
     uses: ./.github/workflows/frontend-tests.yml
 
