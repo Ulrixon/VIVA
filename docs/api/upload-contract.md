@@ -1,6 +1,6 @@
 # Upload API Contract: `POST /UploadUrl` and `POST /CompleteUpload`
 
-Sprint 1 task 9.2 (owner: Rahil Desai). Status: **proposed contract for team review**. Revised 2026-10-07 to match the team's endpoint decisions, `docs/Roles and Permissions.pdf`, and the merged database schema (`database/viva_schema.sql`). Nothing in this document is implemented yet.
+Sprint 1 task 9.2 (owner: Rahil Desai). Status: **proposed contract for team review**. Revised 2026-10-07 to match the team's endpoint decisions, `docs/Roles and Permissions.pdf`, and the merged database schema (`database/viva_schema.sql`). Revised again 2026-10-10 to match the Sprint 1 work: the schema (PR #7), the private R2 buckets (PR #4), the FastAPI Worker (PR #5), and the task 4.5 auth dependencies (PR #16). The upload endpoints themselves are not implemented yet.
 
 This contract covers how a student gets a short-lived signed URL, uploads a file directly to Cloudflare R2, and tells the backend the upload is finished so the backend can verify it. It does not cover final submission, transcription, playback links, or grading.
 
@@ -8,7 +8,7 @@ The two endpoints are `POST /UploadUrl` (start an upload) and `POST /CompleteUpl
 
 ## 1. Sources and provenance
 
-Sources checked: `docs/VIVA_Design_doc.pdf` (sections 2.3, 2.5, 2.6, 2.7, 2.12; Figure 1 on page 10; Figures 2–7 on pages 11–13, especially Figure 4 "Student Submission Flow" on page 12), `docs/Capstone Project Proposal.pdf` ("Student submission" flow), `docs/VIVA_Project_Plan_Sprint 1.pdf` (task 9.2), `docs/Roles and Permissions.pdf` (sections 2 to 4), and `database/viva_schema.sql` (merged in PR #7).
+Sources checked: `docs/VIVA_Design_doc.pdf` (sections 2.3, 2.5, 2.6, 2.7, 2.12; Figure 1 on page 10; Figures 2–7 on pages 11–13, especially Figure 4 "Student Submission Flow" on page 12), `docs/Capstone Project Proposal.pdf` ("Student submission" flow), the Sprint 1 project plan (task 9.2; shared by the team, not stored in this repository), `docs/Roles and Permissions.pdf` (sections 2 to 4), and `database/viva_schema.sql` (merged in PR #7).
 
 Each behavior in this contract falls into one of these groups:
 
@@ -122,7 +122,7 @@ The client's `PUT` success is never trusted on its own. The backend marks an upl
 
 ### Error envelope (Contract decision)
 
-All non-2xx responses from the backend use one shape:
+All non-2xx responses from these endpoints use one shape, except the step 1 and 2 auth failures in section 5, which keep FastAPI's `{"detail": "..."}` body:
 
 ```json
 {
@@ -142,15 +142,16 @@ All non-2xx responses from the backend use one shape:
 
 ## 5. Authentication and authorization
 
-The checks follow the four-step order in the Roles and Permissions document (Documented, Roles 3) and stop at the first failure. The error codes are a Contract decision. Steps 1 and 2 belong to the backend auth middleware (task 4.5). Steps 3 and 4 are checks inside these endpoints.
+The checks follow the four-step order in the Roles and Permissions document (Documented, Roles 3) and stop at the first failure. Steps 1 and 2 are the task 4.5 auth dependencies in `backend/src/auth.py` (PR #16): `current_user` and `require_account_role("student")`. Steps 3 and 4 are checks inside these endpoints, and their error codes are a Contract decision.
 
 | Step | Check | Failure |
 | --- | --- | --- |
-| 1. Logged in | Bearer token present | `401 unauthenticated` |
-| | Token signature valid, not expired | `401 token_invalid` / `401 token_expired` |
-| | Account is active (`users.is_active`) | `401 account_inactive` |
-| 2. Account role | `app_metadata.role` in the verified token is `student` (empty counts as `student`) | `403 forbidden_role` |
+| 1. Logged in | Bearer token present, and Supabase Auth accepts it (valid, not expired) | `401` |
+| | Account is not banned in Supabase Auth (deactivation bans the account, Roles 6.6) | `401` |
+| | Supabase Auth unreachable, or its response is malformed | `503` |
+| 2. Account role | `app_metadata.role` in the verified token is `student` (empty counts as `student`) | `403` |
 | 3. Exam and roster | The exam exists | `404 exam_not_found` |
+| | The caller's course role (`enrollments.course_role`) in the exam's course is `student` | `403 not_course_student` |
 | | The caller has an `active` row in `exam_assignments` for the exam | `403 not_rostered` |
 | | The exam is published (`is_published`) | `403 exam_not_published` |
 | | The deadline (`due_at`, if set) hasn't passed at the time of this request | `403 exam_closed` |
@@ -159,8 +160,8 @@ The checks follow the four-step order in the Roles and Permissions document (Doc
 
 - The caller's user ID and role come only from the verified token. Any user ID or role in the request body is ignored.
 - 404 is used only when the exam or upload does not exist. An existing record the caller may not use is always 403 (Roles 3).
-- Instructors and admins get `403 forbidden_role`. A TA's account role is `student`, so step 2 lets them through, but they aren't on the roster of an exam they grade, so step 3 returns `403 not_rostered`.
-- Students on an exam roster are also enrolled in its course (schema trigger), so a separate enrollment check isn't needed.
+- Steps 1 and 2 return FastAPI's default error body, `{"detail": "..."}`, not the error envelope in section 4 (PR #16). Clients handle those by HTTP status: 401 means sign in again, 403 means wrong account role, and 503 means try later.
+- Instructors and admins fail step 2. A TA's account role is `student`, so step 2 lets them through. Step 3 then rejects a TA of the exam's course with `403 not_course_student`: the schema's roster trigger leaves an existing TA enrollment unchanged, so a roster row alone doesn't prove the caller is a student in the course (Roles 3, step 3).
 - Both endpoints run all of step 3. `POST /CompleteUpload` checks the deadline again using the time of the completion request, so a URL issued just before the deadline can't be used to complete an upload after it (T4). The Roles matrix lists only "Own" for completion; the extra step 3 checks come from the team's deadline rule and use the same 403 codes.
 - The 403 code names, and treating "published" and "before due date" failures as 403, follow the Roles rule that every permission failure is 403. The code names themselves are a Contract decision.
 
@@ -176,7 +177,7 @@ Handled by the Assignment Service, which gets the signed URL from the Media Serv
 | --- | --- | --- | --- |
 | `examId` | integer | yes | `exams.id`. Exam must exist, be published, have the caller on its roster, and be before its deadline (section 5). |
 | `kind` | enum | yes | `video` or `report` (D5). |
-| `contentType` | string | yes | `video`: `video/webm` or `video/mp4`. `report`: `application/pdf`. |
+| `contentType` | string | yes | `video`: `video/webm` or `video/mp4`. `report`: `application/pdf`. Send the base type without parameters: browser recorders report values like `video/webm;codecs=vp8,opus`, and the client drops everything from `;` on. |
 | `sizeBytes` | integer | yes | From `1` to the kind's maximum (see limits). The real size is checked again at completion. |
 
 There is no question field. The schema stores one video and one report per submission, with no link to a question, so an upload covers the whole exam.
@@ -195,11 +196,11 @@ Content-Type: application/json
 
 1. Run the checks in section 5.
 2. Assignment Service: validate the parameters.
-3. If the exam doesn't allow multiple attempts (`allow_multiple_attempts = FALSE`) and the student already has a submission for it, reject with `409 resubmission_not_allowed`.
+3. If `kind` is `video`, the exam doesn't allow multiple attempts (`allow_multiple_attempts = FALSE`), and the student already has a submission for it, reject with `409 resubmission_not_allowed`. A report can still be attached to that submission.
 4. Media Service: enforce the pending-upload limit (section 9).
 5. Media Service: create pending upload state (T6) with the `uploadId`, the caller (from the token), `examId`, `kind`, the declared `contentType` and `sizeBytes`, the object key, `expiresAt`, and `status = pending`.
 6. Generate the object key server-side. Clients never choose keys. Proposed shape: `uploads/{examId}/{studentUserId}/{uploadId}.{ext}`, using IDs only (no names or emails). The server also picks the bucket from `kind`: `video` goes to the recordings bucket and `report` to the reports bucket (the two private R2 buckets in `infra/terraform`). The client never names a bucket, and the deployed bucket names are backend configuration, not part of this API.
-7. Media Service: presign an R2 `PUT` with `Content-Type` in the signed headers, so R2 rejects a different type.
+7. Media Service: presign an R2 `PUT` with `Content-Type` and `Content-Length` (equal to `sizeBytes`) in the signed headers, so R2 rejects a different type or size. Whether R2 enforces a signed `Content-Length` is part of V1.
 
 Each call creates new pending state, so a client should not repeat it blindly; an unused upload expires on its own (section 9). The response must be `Cache-Control: no-store`.
 
@@ -208,7 +209,6 @@ Each call creates new pending state, so a client should not repeat it blindly; a
 ```json
 {
   "uploadId": "0b8f7a52-2c1e-4c55-9a8e-4f0f6f0a1d2e",
-  "method": "PUT",
   "uploadUrl": "https://<account>.r2.cloudflarestorage.com/<bucket>/uploads/...?X-Amz-Signature=...",
   "requiredHeaders": {
     "Content-Type": "video/webm"
@@ -218,7 +218,7 @@ Each call creates new pending state, so a client should not repeat it blindly; a
 }
 ```
 
-- The client must send exactly `requiredHeaders` with the `PUT`, and no `Authorization` header.
+- The client sends the file with `PUT`, exactly the `requiredHeaders`, and no `Authorization` header. The browser sets `Content-Length` itself, so it isn't in `requiredHeaders`; the file must be exactly `sizeBytes` long.
 - `uploadUrl` is a secret for its lifetime. Do not log it or store it beyond the upload attempt.
 
 ### Errors
@@ -227,12 +227,14 @@ Each call creates new pending state, so a client should not repeat it blindly; a
 | --- | --- | --- | --- |
 | 400 | `invalid_request` | no | Missing or malformed parameter; `details.field` names it. |
 | 400 | `unsupported_content_type` | no | `contentType` not allowed for `kind`. |
-| 401 | `unauthenticated` / `token_invalid` / `token_expired` / `account_inactive` | no | See section 5. |
-| 403 | `forbidden_role` / `not_rostered` / `exam_not_published` / `exam_closed` | no | See section 5. |
+| 401 | none (`detail` body) | no | Section 5, step 1. |
+| 403 | none (`detail` body) | no | Section 5, step 2: not a student account. |
+| 403 | `not_course_student` / `not_rostered` / `exam_not_published` / `exam_closed` | no | See section 5. |
 | 404 | `exam_not_found` | no | No exam with this `examId`. |
-| 409 | `resubmission_not_allowed` | no | The exam allows one attempt and the student already has a submission. |
+| 409 | `resubmission_not_allowed` | no | A video for an exam that allows one attempt, when the student already has a submission. |
 | 413 | `file_too_large` | no | `sizeBytes` is over the kind's limit; `details.maxSizeBytes` is included. |
 | 429 | `too_many_pending_uploads` | yes | Pending-upload limit reached; `Retry-After` header is set. |
+| 503 | none (`detail` body) | yes | Supabase Auth unavailable (section 5, step 1). |
 | 503 | `storage_unavailable` | yes | Presigning or creating the pending state failed. |
 
 ## 7. Direct upload to R2
@@ -297,8 +299,8 @@ The client does not send size, type, or key. The backend reads those from its pe
 
 ### Server verification (T3)
 
-1. Authenticate and authorize the caller before anything else: run steps 1 and 2 of section 5, load the upload state for `uploadId` (`404 upload_not_found` if it doesn't exist, `403 not_owner` if it belongs to another user), and check that the caller is still on the exam's roster (`403 not_rostered`).
-2. If an earlier completion of this upload succeeded and its `verified` state was saved, return that stored result (idempotent; see below). This is the only case allowed after the deadline. An upload that was never verified can't be completed after the deadline (step 4).
+1. Authenticate and authorize the caller before anything else: run steps 1 and 2 of section 5, load the upload state for `uploadId` (`404 upload_not_found` if it doesn't exist, `403 not_owner` if it belongs to another user), and check that the upload's exam still exists (`404 exam_not_found`), that the caller is still a student in its course (`403 not_course_student`), and that the caller is still on its roster (`403 not_rostered`).
+2. If an earlier completion of this upload succeeded (status `verified`, or `superseded` by a newer video), return that stored result (idempotent; see below). This is the only case allowed after the deadline. An upload that was never verified can't be completed after the deadline (step 4).
 3. If it is `failed` or `expired`, reject it (`409` / `410`).
 4. Check that the exam is still published and that the deadline hasn't passed at the time of this request (the rest of step 3 in section 5). If the deadline has passed, return `403 exam_closed`; the upload is not verified or linked, and it is cleaned up when its completion window ends (section 9).
 5. `HEAD` the object in R2, in the bucket for its `kind` and using the stored key, and read its actual metadata:
@@ -307,7 +309,7 @@ The client does not send size, type, or key. The backend reads those from its pe
    - the actual `Content-Type` must equal the expected type, else `422 object_type_mismatch`.
 6. Recommended: read the first bytes (ranged `GET`) and confirm the file signature matches the type (WebM/EBML, MP4 `ftyp`, PDF `%PDF-`). A mismatch is `422 object_type_mismatch`.
 7. For a video, if the exam doesn't allow multiple attempts and the student already has a submission (for example, another of their uploads was verified first), reject with `409 resubmission_not_allowed`.
-8. Record the verification: set `status = verified`, keep the verified size and content type read from R2 (not values from the client), and record `verifiedAt`. Then link the upload to the submission as described above. This is Figure 4's metadata insert.
+8. Record the verification: set `status = verified`, keep the verified size and content type read from R2 (not values from the client), and record `verifiedAt`. Then link the upload to the submission as described above. This is Figure 4's metadata insert. Do all of this in one database transaction that first claims the upload only while it is still `pending` (for example `UPDATE ... WHERE status = 'pending'`, or a row lock). Then deactivating the old submission, inserting the new one, and marking the upload `verified` commit together or not at all. If a concurrent completion of the same upload claimed it first, return that call's stored result instead (idempotent). This needs the pending upload state to live where it can join that transaction (C1).
 9. Do not queue transcription (T5).
 
 Failures in steps 5 (size or type), 6, and 7 are permanent: the upload is marked `failed`, the object is scheduled for deletion, and the student must request a new URL.
@@ -334,22 +336,26 @@ Where the verified size, content type, and `verifiedAt` are stored is open: the 
 
 The completion call is safe to repeat for the same `uploadId`:
 
-- Already `verified`: once the caller passes the authentication and authorization checks (step 1 above), return the same `200` body without re-checking R2, creating another submission row, or changing which submission is active. Knowing an `uploadId` is never enough on its own.
+- Already `verified` or `superseded`: once the caller passes the authentication and authorization checks (step 1 above), return the same `200` body without re-checking R2, creating another submission row, or changing which submission is active. Knowing an `uploadId` is never enough on its own.
+- Two completions of the same upload at once: only one claims it (step 8). The other returns the stored result once the first commits.
 
 ### Errors
 
 | Status | `code` | `retryable` | When |
 | --- | --- | --- | --- |
 | 400 | `invalid_request` | no | Missing or malformed `uploadId`. |
-| 401 | `unauthenticated` / `token_invalid` / `token_expired` / `account_inactive` | no | See section 5. |
-| 403 | `forbidden_role` / `not_rostered` / `exam_not_published` / `exam_closed` / `not_owner` | no | See section 5. `exam_closed` means the deadline passed before completion. `not_owner` means the upload exists but belongs to another user. |
+| 401 | none (`detail` body) | no | Section 5, step 1. |
+| 403 | none (`detail` body) | no | Section 5, step 2: not a student account. |
+| 403 | `not_course_student` / `not_rostered` / `exam_not_published` / `exam_closed` / `not_owner` | no | See section 5. `exam_closed` means the deadline passed before completion. `not_owner` means the upload exists but belongs to another user. |
 | 404 | `upload_not_found` | no | No upload with this ID. |
+| 404 | `exam_not_found` | no | The upload's exam no longer exists. |
 | 409 | `upload_failed` | no | Upload already failed verification; request a new URL. |
 | 409 | `resubmission_not_allowed` | no | The exam allows one attempt and the student already has a submission. |
 | 410 | `upload_expired` | no | Completion window closed; the pending state and object are cleaned up. |
 | 422 | `object_missing` | yes | No object in R2 yet (`PUT` not finished or failed). |
 | 422 | `object_size_mismatch` | no | Empty, too large, or different from the expected size. |
 | 422 | `object_type_mismatch` | no | Actual type or file signature differs from the expected type. |
+| 503 | none (`detail` body) | yes | Supabase Auth unavailable (section 5, step 1). |
 | 503 | `storage_unavailable` | yes | The R2 check failed. |
 
 ## 9. Failed uploads, retries, and expiration (Contract decision)
@@ -365,7 +371,7 @@ These are server settings, not documented requirements. Exact values can change 
 | Signed URL lifetime | 30 minutes | Covers a 500 MB file on a slow (~3 Mbps) connection. R2 checks the signature when the `PUT` starts, so an upload that has already started may finish after expiry. |
 | Completion window | A grace period after `expiresAt`; exact length TBD (for example, 24 hours) | Allows completion after a crash, reload, or lost response. It never allows completion after the exam deadline (section 5). |
 | Cleanup of unverified uploads | After the completion window | Unverified uploads become `expired`, and any stored object is deleted. |
-| Cleanup of failed uploads | Next cleanup run | The object is deleted once verification fails; the upload is kept as `failed`. |
+| Cleanup of failed uploads | Next run of the cleanup job (section 11; not assigned) | The object is deleted once verification fails; the upload is kept as `failed`. |
 | Superseded uploads | Not defined by this contract | The schema keeps older submission rows (`is_active = FALSE`), but that is a database rule, not an R2 retention rule. Whether and when their objects are deleted is part of the storage retention policy (R1). |
 
 Retention of submitted recordings and reports, including superseded ones, is a product and privacy policy decision outside this contract (R1). This contract doesn't delete the active submission's files.
@@ -426,10 +432,11 @@ Why these values:
 | Dependency | Owner / task | What this contract assumes |
 | --- | --- | --- |
 | Backend app on Workers | Wei-Ju Li / 1.3 (merged) | The backend hosts both endpoints. It is FastAPI on Cloudflare Python Workers. Presigning must work in that runtime (boto3 may not; a small SigV4 signer may be needed). Not yet checked (V1). |
-| Private R2 buckets | Cheng-Shun Chuang / 1.11 | The recordings and reports buckets stay private; a CORS rule on each allows `PUT` with `Content-Type` from the Pages origin; S3 API credentials for presigning are stored only as Worker secrets. This contract doesn't configure or verify the CORS rule or credentials. |
+| Private R2 buckets | Cheng-Shun Chuang / 1.11 | The buckets exist and are private (`viva-dev-recordings` and `viva-dev-reports`, merged in PR #4). Still needed before uploads work: a CORS rule on each bucket that allows `PUT` with `Content-Type` from the Pages origin, and S3 API credentials for presigning stored only as Worker secrets. `infra/terraform` lists both as later work. |
 | Roles | Anil Kommineni / 4.2 | Done in `docs/Roles and Permissions.pdf`: account role in `app_metadata.role`, the four-step check order, and the 403/404 rule (section 5). |
 | Exams, rosters, submissions | Anil Kommineni / 3.1, 4.3 | Merged in `database/viva_schema.sql`: `exams`, `exam_assignments`, and `submissions` as used in sections 5, 6, and 8. Two gaps remain (C1, C2). |
-| Auth middleware | Rahil Desai / 4.5 | Handles steps 1 and 2 in section 5 (`401` codes and `403 forbidden_role`). |
+| Auth dependencies | Rahil Desai / 4.5 (PR #16) | `current_user` and `require_account_role("student")` in `backend/src/auth.py` handle steps 1 and 2 in section 5: one `401`, a `403` for the account role, and a `503` when Supabase Auth is unavailable, each with FastAPI's `detail` body. |
+| Cleanup of expired and failed uploads | **Not assigned** | A scheduled job (for example a Worker Cron Trigger) marks unverified uploads `expired` after the completion window and deletes failed and expired objects (section 9). Until it exists, abandoned objects stay in R2. |
 | Submission/finalization and transcription queueing | **Not assigned (G1)** | Decides when a submission is final and queues one transcription job for it. |
 | Transcription queue and worker | Not assigned in Sprint 1 | A queue accepts one job per submission and handles a duplicate delivery without creating a second transcript. |
 | Wider API contracts | Anil Kommineni / 6.1 (Sprint 2) | The error envelope and conventions here should be aligned with, or adopted by, the general contracts. |
@@ -451,23 +458,17 @@ Why these values:
 
 ### Implementation checks
 
-- **V1. R2 presigning in the backend runtime (task 1.3).** Confirm the FastAPI app on Cloudflare Python Workers can presign R2 `PUT` URLs, with boto3 or a small SigV4 signer.
+- **V1. R2 presigning in the backend runtime (task 1.3).** Confirm the FastAPI app on Cloudflare Python Workers can presign R2 `PUT` URLs, with boto3 or a small SigV4 signer, and that R2 rejects a `PUT` whose `Content-Length` differs from the signed value (section 6, step 7).
 - **V2. Limits and timers.** Re-check the proposed defaults in section 9 against the task 5.1 recordings.
 
 ### Resolved
 
+Team decisions T1 to T6 (section 1) are settled. These were settled as well:
+
 | Question | Result | Basis |
 | --- | --- | --- |
-| Method for `/UploadUrl` | `POST` | Team decision T1 (2026-10-07) |
-| Completion endpoint name | `POST /CompleteUpload` | Team decision T2, using the Roles document's name |
-| What completion verifies | Pending upload lookup, R2 `HEAD`, actual size and content type compared with expected values, mismatch rejected, verified metadata recorded, upload linked to the submission | Team decision T3; Figure 4 metadata insert |
-| Resubmission and locking | Students may resubmit before the deadline when `allow_multiple_attempts` is true; completion doesn't lock or finalize | Team decision T4; schema `exams`, `submissions` |
-| Transcription at completion | Not queued by completion | Team decision T5 |
-| Pending upload state | Must persist between the two calls; storage is C1 | Team decision T6 |
 | Recording per exam or per question | One video (and optional report) per submission for the whole exam | Follows from the schema: `submissions` has one video key and no question link. Per-question recordings would need a schema change |
-| Permission failures | 403 for any permission failure, 404 only when the record doesn't exist | Roles 3 |
-| Who may upload | Students with an active `exam_assignments` row for a published exam before its deadline, checked at both endpoints | Roles 4.3; schema; team deadline rule (T4) |
-| Where role comes from | `app_metadata.role` in the verified token; empty means `student` | Roles 2, 6.1 |
+| Who may upload | Student accounts with a `student` course role in the exam's course and an active `exam_assignments` row, for a published exam before its deadline, checked at both endpoints | Roles 3, 4.3; schema; team deadline rule (T4) |
 | ID types | `examId` and `submissionId` are integers (`BIGINT`); `uploadId` is an opaque string | Schema; sending them as JSON integers is a Contract decision |
 | JSON casing | camelCase | Contract decision (section 4); task 6.1 may adopt it API-wide |
 | Version prefix | None | Documented paths have no prefix (section 4); versioning is left to task 6.1 |
