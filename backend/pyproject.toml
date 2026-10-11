@@ -5,7 +5,7 @@ description = "VIVA API on Cloudflare Python Workers"
 requires-python = ">=3.13"
 dependencies = [
     "fastapi",
-    "httpx",
+    "httpx>=0.28.1",
 ]
 
 [dependency-groups]
