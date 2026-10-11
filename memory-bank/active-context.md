@@ -4,9 +4,9 @@ Memory snapshot updated: 2026-10-01 (PR #4 backend synchronization and Terraform
 
 ## Update 2026-10-10 (task 4.1 signup)
 
-- Task 4.1 (Rahil) is implemented on branch `feat/signup-passcode` (from `origin/main` `4bc75ed`, after login PR #15 merged); not pushed, no PR. Spec `docs/superpowers/specs/2026-10-10-signup-passcode-design.md`; process doc `docs/auth/signup-process.md`.
+- Task 4.1 (Rahil) is implemented on branch `feat/signup-passcode` (from `origin/main` `4bc75ed`, after login PR #15 merged); not pushed, no PR. Process doc: `docs/auth/signup-process.md`.
 - Frontend only: `SignupPage` uses `supabase.auth.signUp`, `verifyOtp({ type: 'signup' })`, and `resend`; `App.tsx` switches login/signup; `LoginPage` links to signup. VT-only and student-only rules rely on the existing `users.email` CHECK and `handle_new_user` trigger.
-- Verified 2026-10-10: `npm run lint`, `npm test` (18 tests), `npm run build` passed; full flow checked by hand against local Supabase (CLI 2.120.0, local `config.toml` with confirmations on and a `{{ .Token }}` template), including wrong code, resend, re-signup, and sign-out. Direct API calls showed a non-vt.edu signup rejected by `users_email_check` with no account created, and client-sent `role: instructor` ignored.
+- Verified 2026-10-10: `npm run lint`, `npm test` (25 tests), `npm run build` passed; full flow checked by hand against local Supabase (CLI 2.120.0, local `config.toml` with confirmations on and a `{{ .Token }}` template), including wrong code, resend, re-signup, and sign-out. Direct API calls showed a non-vt.edu signup rejected by `users_email_check` with no account created, and client-sent `role: instructor` ignored.
 - Hosted Supabase (seen in the dashboard by Rahil, 2026-10-10): Confirm email is on; the Confirm signup template cannot be edited without custom SMTP, so hosted signups still get the default link email. Dependency: custom SMTP plus the code template; owner and provider undecided.
 
 ## Current phase
