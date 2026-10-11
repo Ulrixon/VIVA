@@ -1,7 +1,7 @@
 import { useState, type SubmitEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { signupErrorMessage } from '../lib/authErrors'
-import { isVtEmail } from '../lib/signup'
+import { isVtEmail, parseCode } from '../lib/signup'
 
 const inputClass =
   'w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-sky-600 focus:ring-2 focus:ring-sky-600/20 focus:outline-none'
@@ -40,15 +40,18 @@ export default function SignupPage({ onBack }: { onBack: () => void }) {
       return
     }
     setStep('code')
-    setNotice(`We sent a 6-digit code to ${email.trim()}.`)
+    // shortcut: hosted Supabase emails only a link until custom SMTP allows the code template; drop the second sentence then.
+    setNotice(
+      `We sent a 6-digit code to ${email.trim()}. If the email has a link instead, click it, then sign in.`,
+    )
   }
 
   async function handleVerify(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     setNotice(null)
 
-    const token = code.replace(/\s/g, '')
-    if (!/^\d{6}$/.test(token)) {
+    const token = parseCode(code)
+    if (!token) {
       setError('Enter the 6-digit code from your email.')
       return
     }
