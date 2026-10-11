@@ -1,6 +1,6 @@
 # Decisions and Open Questions
 
-Memory updated: 2026-10-01. Source documents reviewed: 2026-09-22.
+Memory updated: 2026-10-10. Source documents reviewed: 2026-09-22 (plus `docs/Roles and Permissions.pdf`, PR #7, cited for task 4.5).
 
 ## Durable product decisions in both documents
 
@@ -132,6 +132,18 @@ Decision: Add configuration-only GitHub Actions validation to `feat/cloud-infra`
 Reason: The user explicitly requested Terraform validation CI in the existing cloud-services PR. No cloud credentials or shared state are needed to validate configuration; avoiding duplicate feature-push runs and canceling superseded runs limits unnecessary Actions usage.
 Consequences: Pin Terraform 1.16.4 and action commit SHAs, retain the provider lockfile, grant only `contents: read`, and impose a ten-minute timeout. Do not plan/apply, authenticate live cloud services, deploy applications, upload state, or change branch protection. A path-filtered workflow should not become globally required without an always-triggered gate. The original deployment-job acceptance clause remains incomplete.
 Implementation evidence: Clean temporary checkout formatting, readonly backend-disabled initialization, and validation passed without cloud credentials; YAML/security review passed. Live GitHub check results must be read from PR #4 before claiming a successful hosted run.
+
+2026-10-10 — Backend auth dependencies (task 4.5)
+Source: `docs/superpowers/specs/2026-10-10-auth-middleware-design.md`; authorization rules from `docs/Roles and Permissions.pdf` (PR #7), §3, §6.1, §6.6, §7.
+Rulings (implementation choices, per the spec): ask Supabase Auth (`GET {SUPABASE_URL}/auth/v1/user`) on each protected request instead of verifying the JWT locally, because local verification alone would let a deactivated user's token work until it expires (PDF §7 case 13), at the cost of one network call per request; FastAPI dependencies instead of global ASGI middleware, so each route declares its role; Supabase unreachable or unexpected response returns 503, not 401; role is read only from `app_metadata.role` (empty means `student`; `user_metadata` is never read); an unrecognized role value passes only a route that lists it; missing configuration fails closed with 500. Status codes: 401 (with `WWW-Authenticate: Bearer`) for missing/invalid/expired/signed-out/banned, 403 wrong role, 503, 500.
+Open decision: should the backend also read `users.is_active` on each request? — rely on the PDF §6.6 ban plus sign-out / add a database lookup once a backend database client exists — rely on §6.6 ban plus sign-out.
+Open decision: should the backend expose `GET /Me`? — add it / keep it proposed per the PDF — not added; no route uses auth yet.
+Dependency: a backend database client for course-role and ownership checks (steps 3–4) and any `users.is_active` read — owner not identified; needs team assignment.
+Verified 2026-10-10: the Supabase project signs access tokens with ES256 (public JWKS fetched; a project member confirmed the dashboard shows ECC P-256 as the current key).
+Unverified: access-token expiry is assumed to be the Supabase default of 3600 s (the PDF's one-hour role-change window, §6.3, relies on it).
+Unverified: the 503 mapping for network errors and the 5 s timeout were exercised only on CPython with httpx `MockTransport`; the local `pywrangler dev` check observed only the 401 path, so error/timeout behavior inside the Workers (Pyodide fetch-based) runtime is unverified until a deployed route exists.
+Consequences: adds public `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to `backend/wrangler.jsonc` `vars` and moves `httpx` to runtime dependencies. Merging to `main` triggers `backend-deploy.yml`, which deploys `viva-dev-api`.
+Implementation evidence: see `progress.md` (2026-10-10 update). Local only; not pushed, no PR, not deployed.
 
 ## Blocking decisions before implementation
 

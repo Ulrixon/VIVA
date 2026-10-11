@@ -184,6 +184,7 @@ cython_debug/
 # VIVA project additions
 # Keep lockfiles, database migrations, Wrangler/Supabase configuration, and
 # example environment files in version control.
+!/frontend/src/lib/
 # -----------------------------------------------------------------------------
 
 # Local environment overrides and secrets

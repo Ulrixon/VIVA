@@ -1,0 +1,101 @@
+# Deploys the frontend to Cloudflare Pages whenever code is merged into main.
+#
+# Pull requests to main get a temporary preview deployment at
+# https://pr-<number>.<project>.pages.dev.
+#
+#
+# One-time setup (repository Settings -> Secrets and variables -> Actions):
+#   Secrets
+#     CLOUDFLARE_PAGES_API_TOKEN  Account API token with only the
+#                             "Cloudflare Pages: Edit" permission.
+#     CLOUDFLARE_ACCOUNT_ID   Cloudflare account ID
+#   Variables (not secret; they end up in the public JavaScript bundle)
+#     CF_PAGES_PROJECT        Name of the Pages project
+#     VITE_SUPABASE_URL       Hosted Supabase API URL
+#     VITE_SUPABASE_ANON_KEY  Hosted Supabase anon key
+#     VITE_API_BASE_URL       Deployed backend Worker URL
+
+
+name: Deploy frontend
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:      # manual re-deploy from the Actions tab
+
+permissions:
+  contents: read
+
+# One production deploy at a time; a newer merge replaces a waiting one.
+# For a pull request, a new push cancels its older preview deploy.
+concurrency:
+  group: deploy-frontend-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Tests before production deploy
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/frontend-tests.yml
+
+  deploy:
+    name: Build and deploy to Cloudflare Pages
+    needs: test
+    # Runs when the tests passed or were skipped (pull requests), but not for forks.
+    if: >-
+      !cancelled() && !failure() &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: ${{ github.event_name == 'pull_request' && 'preview' || 'production' }}
+      url: ${{ steps.deploy.outputs.deployment-url }}
+    env:
+      PAGES_BRANCH: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'main' }}
+      COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build
+        working-directory: frontend
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VITE_BUILD_VERSION: ${{ env.COMMIT_SHA }}
+        run: npm run build
+
+      - name: Deploy to Cloudflare Pages
+        id: deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: >-
+            pages deploy frontend/dist
+            --project-name=${{ vars.CF_PAGES_PROJECT }}
+            --branch=${{ env.PAGES_BRANCH }}
+            --commit-hash=${{ env.COMMIT_SHA }}
+
+      - name: Summary
+        run: |
+          echo "### Frontend deployed (${PAGES_BRANCH})" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Commit: \`${COMMIT_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- URL: ${{ steps.deploy.outputs.deployment-url }}" >> "$GITHUB_STEP_SUMMARY"

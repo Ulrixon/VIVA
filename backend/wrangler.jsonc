@@ -8,7 +8,10 @@
   "workers_dev": true,
   // Overridden at deploy time with the Git commit SHA.
   "vars": {
-    "BUILD_VERSION": "dev"
+    "BUILD_VERSION": "dev",
+    // Both values are public (the key is a publishable key, not a secret).
+    "SUPABASE_URL": "https://mrfgptvywxcdxqyczxwh.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_ABv3FS5YbEflUuIb3AiYeQ_uxgSn1uB"
   },
   // Optional. Enables observability features for the Worker.
   "observability": {
