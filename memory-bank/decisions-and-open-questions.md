@@ -126,6 +126,12 @@ Reason: The user explicitly requested Terraform validation CI in the existing cl
 Consequences: Pin Terraform 1.16.4 and action commit SHAs, retain the provider lockfile, grant only `contents: read`, and impose a ten-minute timeout. Do not plan/apply, authenticate live cloud services, deploy applications, upload state, or change branch protection. A path-filtered workflow should not become globally required without an always-triggered gate. The original deployment-job acceptance clause remains incomplete.
 Implementation evidence: Clean temporary checkout formatting, readonly backend-disabled initialization, and validation passed without cloud credentials; YAML/security review passed. Live GitHub check results must be read from PR #4 before claiming a successful hosted run.
 
+2026-10-10 — Task 4.1 signup with passcode
+Decision: Signup is frontend-only through Supabase Auth (`signUp`, `verifyOtp` type `signup`, `resend`); vt.edu and the student role are enforced by the existing schema CHECK and trigger, with the page's vt.edu check as early feedback only. Source: `docs/Roles and Permissions.pdf` §6.1 and `database/viva_schema.sql` (PR #7); approach approved by Rahil in the task 4.1 design review.
+Reason: The schema already enforces both rules server-side, so no backend endpoint is needed.
+Open decisions: SMTP provider and owner; password rules (currently Supabase's setting); whether to collect full name at signup.
+Dependency: custom SMTP on the hosted project, then a Confirm signup template containing `{{ .Token }}` — Supabase project owner / team.
+
 ## Blocking decisions before implementation
 
 ### 1. Backend framework
