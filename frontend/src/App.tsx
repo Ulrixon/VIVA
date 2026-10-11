@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import AppShell from './components/AppShell'
 import LoginPage from './pages/LoginPage'
+import SignupPage from './pages/SignupPage'
 import { supabase } from './lib/supabase'
 
 export default function App() {
   // undefined: still checking for a saved session. null: signed out.
   const [session, setSession] = useState<Session | null | undefined>(undefined)
+  const [showSignup, setShowSignup] = useState(false)
 
   useEffect(() => {
     // Fires once right away with the saved session (INITIAL_SESSION),
@@ -18,7 +20,13 @@ export default function App() {
   }, [])
 
   if (session === undefined) return null
-  if (!session) return <LoginPage />
+  if (!session) {
+    return showSignup ? (
+      <SignupPage onBack={() => setShowSignup(false)} />
+    ) : (
+      <LoginPage onSignup={() => setShowSignup(true)} />
+    )
+  }
 
   const role = session.user.app_metadata.role ?? 'no role'
 

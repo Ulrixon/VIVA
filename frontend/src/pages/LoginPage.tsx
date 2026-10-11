@@ -2,7 +2,7 @@ import { useState, type SubmitEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { loginErrorMessage } from '../lib/authErrors'
 
-export default function LoginPage() {
+export default function LoginPage({ onSignup }: { onSignup: () => void }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -87,6 +87,13 @@ export default function LoginPage() {
         >
           {submitting ? 'Signing in…' : 'Sign in'}
         </button>
+
+        <p className="text-center text-sm text-slate-500">
+          New to VIVA?{' '}
+          <button type="button" onClick={onSignup} className="font-medium text-sky-700 hover:underline">
+            Create an account
+          </button>
+        </p>
       </form>
     </div>
   )
