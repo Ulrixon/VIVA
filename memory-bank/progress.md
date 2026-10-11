@@ -1,10 +1,18 @@
 # Progress
 
-Memory status updated: 2026-10-01 (PR #4 backend merge update and Terraform validation CI). Core service access/deployment checks and a native database login were rerun on 2026-10-01; cost-tier audit remains dated 2026-09-25.
+Memory status updated: 2026-10-10 (task 4.5 backend auth dependencies; `origin/main` refreshed). Core service access/deployment checks and a native database login were last rerun on 2026-10-01; cost-tier audit remains dated 2026-09-25.
+
+## Update 2026-10-10
+
+`origin/main` was at `ec8982a`. Now on `main` (merged since the October 1 snapshot): Terraform/cloud infrastructure (PR #4, `7211507`); SQL schema `database/viva_schema.sql` and `docs/Roles and Permissions.pdf` (PR #7, `8df9909`); backend deploy-on-merge workflow, task 1.7 (PR #8, `1e0b79b`); pytest workflow for PRs, task 1.6 (PR #9, `ded6c14`); frontend test/deploy pipeline and deploy-script updates (PRs #12–#14, `1cc3055`, `3894773`, `ec8982a`). Workflows on `main`: backend-deploy, backend-tests, deploy-frontend, frontend-tests, terraform-validation. Rows below that say the schema is absent, CI is absent, or PR #4 is open predate these merges. Whether the hosted runs of these workflows succeeded was not checked.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Backend auth dependencies (task 4.5) | Merged 2026-10-11 via [PR #16](https://github.com/Ulrixon/VIVA/pull/16) as `e722ef8`; backend deploy run succeeded | `backend/src/auth.py` (`current_user`, `require_account_role`), design in `docs/superpowers/specs/2026-10-10-auth-middleware-design.md`. 2026-10-10: `uv run pytest -v` passed 30 tests (28 auth tests). Local `pywrangler dev` with a temporary, uncommitted route: no token gave 401, a fake bearer token gave 401 via the real Supabase call, `/health` gave 200. No route uses the dependencies yet. Step 3 (course role) and step 4 (assignment/ownership) of the spec's request check are not implemented. |
 
 ## Overall status
 
-**Phase: Sprint 1 foundations; development infrastructure provisioned on `feat/cloud-infra`; frontend shell and FastAPI health backend merged into `main` and manually deployed.**
+**Phase: Sprint 1 foundations; infrastructure (PR #4), SQL schema (PR #7), backend deploy-on-merge (PR #8), pytest on PRs (PR #9), and frontend pipeline (PRs #12–#14) merged into `main` (`ec8982a` on 2026-10-10); backend auth dependencies (task 4.5) implemented locally on `feat/auth-middleware`.**
 
 The executable application code is the frontend shell and FastAPI health scaffold. Feature API, database integration, and transcription remain unimplemented. All feature statuses below are based on source and checks, not future-tense statements in the PDFs.
 
@@ -33,15 +41,15 @@ The executable application code is the frontend shell and FastAPI health scaffol
 | Repository-scaffold PR | Merged 2026-09-29 | [PR #1](https://github.com/Ulrixon/VIVA/pull/1) merged as `19edef2` |
 | Frontend-scaffold PR | Merged 2026-09-29 | [PR #2](https://github.com/Ulrixon/VIVA/pull/2) merged as `178146f` |
 | Upload API contract (task 9.2) | Proposed design merged into `main`; not implemented | `docs/api/upload-contract.md`; [PR #3](https://github.com/Ulrixon/VIVA/pull/3) merged as `e1ab973`, verified by fetching `origin/main` on 2026-09-30; preserve its engineering defaults, provisional assumptions A1–A3, and unresolved questions |
-| Cloud-services PR | Open, reviews requested; backend/main synchronized; not merged | [PR #4](https://github.com/Ulrixon/VIVA/pull/4), `feat/cloud-infra` → `main`; October 1 update includes backend PR #5 and verified manual hosting. Existing reviewer requests are for `WeiJuLi`, `rcdesai29`, and `anilkommi`; the deploy-job clause remains incomplete |
-| Authentication integration | Partial | 2026-10-10: login page merged (PR #15, task 4.4). Signup with vt.edu email and passcode (task 4.1) implemented and checked locally on `feat/signup-passcode`; PR #17 open, not merged. Hosted passcode email blocked on custom SMTP. |
+| Cloud-services PR | Merged (2026-10-10) | [PR #4](https://github.com/Ulrixon/VIVA/pull/4), `feat/cloud-infra` → `main`, merged as `7211507`; October 1 update included backend PR #5 and verified manual hosting. Deploy workflows landed later (see CI/CD row) |
+| Authentication integration | Partial | 2026-10-11: login page merged (PR #15, task 4.4). Backend auth dependencies (task 4.5) merged via PR #16 as `e722ef8` and deployed; no route uses them yet. Signup with vt.edu email and passcode (task 4.1) implemented and checked locally on `feat/signup-passcode`; PR #17 open, not merged. Hosted passcode email blocked on custom SMTP. |
 | Transcription integration | Not present | No worker or AssemblyAI client |
 | AI grading integration/citation checker | Not present | No implementation, prompt, schema, or tests |
 | Canvas export | Not present | No export module or example fixture |
-| Automated tests | Backend pytest on `main`; no CI | `backend/tests/test_health.py`: two tests passed again on 2026-10-01 outside the restricted sandbox; Vitest is Sprint 1 task 1.8 (Anil), pytest CI is task 1.6 (Rahil) |
-| Terraform configuration CI | Implemented on `feat/cloud-infra`; clean-checkout checks passed locally | `.github/workflows/terraform-validation.yml`: Terraform 1.16.4 formatting, backend-disabled readonly init, and validation; no cloud credentials/state/plan/apply. Inspect live PR checks for GitHub-run results. |
-| Application test/deployment CI/CD | Not present | No application test/deploy workflows; Terraform validation does not satisfy the deploy-job clause |
-| Application deployment | Pages shell and API health scaffold manually deployed | On 2026-10-01 Pages production returned 200 and API `/health` returned 200 with `2e842aa`. Transcription handler remains undeployed; no Actions deploy jobs exist. |
+| Automated tests | Backend pytest on `main`; pytest runs on PRs via PR #9 (`ded6c14`) | `backend/tests/test_health.py`: two tests passed again on 2026-10-01 outside the restricted sandbox; Vitest is Sprint 1 task 1.8 (Anil); pytest CI (task 1.6, Rahil) merged via PR #9. Hosted run results not checked |
+| Terraform configuration CI | On `main` via PR #4 (`7211507`); clean-checkout checks passed locally on 2026-10-01 | `.github/workflows/terraform-validation.yml`: Terraform 1.16.4 formatting, backend-disabled readonly init, and validation; no cloud credentials/state/plan/apply. Inspect live PR checks for GitHub-run results. |
+| Application test/deployment CI/CD | On `main` as of 2026-10-10 (workflows exist; hosted run results not checked) | Backend pytest on PRs via PR #9 (`ded6c14`); backend deploy-on-merge via PR #8 (`1e0b79b`); frontend-tests and deploy-frontend workflows via PRs #12–#14. No CI or deploy success is claimed here |
+| Application deployment | Pages shell and API health scaffold manually deployed | On 2026-10-01 Pages production returned 200 and API `/health` returned 200 with `2e842aa`. Transcription handler remains undeployed. As of 2026-10-10, Actions deploy workflows exist on `main` (PRs #8, #12–#14); their hosted run results were not checked. |
 | AI memory bank | Current for this snapshot | `memory-bank/` is AI-only continuity context; `AGENTS.md` instructs future AI sessions to maintain it |
 
 ## Feature status

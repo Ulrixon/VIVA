@@ -2,13 +2,14 @@
 
 This folder holds the VIVA API: a FastAPI app running on Cloudflare Python Workers. It will own authorization checks, exam and submission workflows, upload finalization, and grading/audit validation.
 
-Status: scaffold. The only route is `GET /health`, which returns `{"status": "ok", "version": "<build version>"}`. Unknown routes return FastAPI's JSON 404.
+Status: scaffold. The only route is `GET /health`, which returns `{"status": "ok", "version": "<build version>"}`. Unknown routes return FastAPI's JSON 404. `src/auth.py` provides the auth dependencies (`current_user`, `require_account_role`), but no route uses them yet.
 
 The proposed upload contract (`/UploadUrl`, recommended as `POST` pending team confirmation, and upload completion under the working name `POST /UploadMedia`) is in [docs/api/upload-contract.md](../docs/api/upload-contract.md).
 
 ## Layout
 
 - `src/app.py` – the FastAPI app. It has no Workers imports, so tests can load it with plain Python.
+- `src/auth.py` – FastAPI dependencies that check the Supabase access token and the account role.
 - `src/entry.py` – the Workers entry point that wraps the app as an ASGI handler.
 - `wrangler.jsonc` – Worker configuration. It deploys to the existing `viva-dev-api` Worker.
 - `tests/` – pytest tests.
@@ -30,7 +31,7 @@ uv run pywrangler dev      # local Worker on http://localhost:8787
 scripts/deploy.sh          # manual deploy; see "Deployment"
 ```
 
-`BUILD_VERSION` defaults to `dev`. `scripts/deploy.sh` sets it to the last commit that changed `backend/`, and refuses to deploy uncommitted backend changes. Commits that touch only docs or `memory-bank/` don't change the version, so they don't need a redeploy.
+`SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are public values in `wrangler.jsonc` `vars`; the auth dependencies read them. `BUILD_VERSION` defaults to `dev`. `scripts/deploy.sh` sets it to the last commit that changed `backend/`, and refuses to deploy uncommitted backend changes. Commits that touch only docs or `memory-bank/` don't change the version, so they don't need a redeploy.
 
 ## Deployment
 
