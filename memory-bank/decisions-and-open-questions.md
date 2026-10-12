@@ -149,6 +149,8 @@ Decision: Publish the task branch as a reviewed PR, with tests and incomplete ac
 Reason: Cloud-readiness inspection found no privileged database runtime secret even though health/CI could pass; the user then explicitly authorized access setup.
 Consequences: The secret uses service_role privileges and bypasses RLS, so backend course/profile authorization is mandatory. Keep values out of Git, logs, frontend, memory, and Terraform state. Secret-name read-back and zero-row Data API read succeeded; health/build remained unchanged. This does not authorize merging, upload-code deployment, account/exam creation, or an actual hosted PDF write. Builder and live acceptance remain pending. A Pages preview alone is not upload proof; the component is unmounted and preview CORS is not enabled.
 
+Confirmed storage placement (2026-10-12): `SUPABASE_SECRET_KEY` is a **built-in per-Worker Worker Secret**, API type `secret_text`, on `viva-dev-api`; it is not an account-level Cloudflare Secrets Store binding. Name/type metadata was rechecked without retrieving the value. The source key remains managed by Supabase under `viva_dev_api`; no migration to another secret manager was requested or performed. GitHub deploy tokens remain GitHub Actions secrets, and local Management tokens remain separate Git-ignored credentials; do not claim all project credentials were moved into Cloudflare.
+
 ## Blocking decisions before implementation
 
 ### 1. Backend framework

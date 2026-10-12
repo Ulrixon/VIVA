@@ -1,29 +1,26 @@
 # Progress
 
-Memory status updated: 2026-10-12 (task 6.3 implementation). October 12 scoped cloud checks concern only R2 reports configuration and exam-table presence. Other cloud/native database and cost snapshots retain their original dates.
+Memory status updated: 2026-10-12 (task 6.3 implementation, PR/CI/preview, and secret setup). Scoped bucket/schema/Auth/secret metadata checks and user-authorized secret-only cloud configuration are recorded below. Other cloud/native database and cost snapshots retain their original dates.
 
 ## Update 2026-10-12 — supersedes older implementation status
 
-Publication snapshot: [PR #19](https://github.com/Ulrixon/VIVA/pull/19) is open/mergeable to `main`, with `anilkommi` and `rcdesai29` review requests. Initial hosted checks at `13968b3` passed: [backend pytest](https://github.com/Ulrixon/VIVA/actions/runs/38313539466), [frontend tests](https://github.com/Ulrixon/VIVA/actions/runs/38313539432), and [Pages preview](https://github.com/Ulrixon/VIVA/actions/runs/38313539993). Preview URL `https://pr-19.viva-dev.pages.dev` returned 200 and Cloudflare commit metadata matched. Public Auth key was verified as legacy anon and Auth settings returned 200. This does not prove a hosted attachment or render the unmounted control. Runtime DB secret setup is complete; upload-code deployment, Builder integration, and an approved real exam/instructor fixture remain pending. Earlier not-pushed/no-PR statements below are historical.
-
-Later October 12: the user requested PR publication and cloud-readiness review, then authorized hosted Worker Supabase access setup. A dedicated `viva_dev_api` Supabase secret key with service_role template is installed as `SUPABASE_SECRET_KEY` on `viva-dev-api`; zero-row Data API access and secret-name read-back succeeded, and health remains 200/build `9f1f1a5` unchanged. Values never entered Git/chat/local files. This was a secret-only cloud configuration change, not an upload-code deployment or test-account/schema/object mutation. The earlier missing-secret requirement is satisfied.
-
-Final pre-PR regression review: uncertain database gateway/server statuses retain R2 objects; **175 backend tests** now pass, plus **44 frontend tests**, lint/build, lock check, and Worker deployment dry-run. Pages PR previews deploy the existing app only: upload control is unmounted, backend deployment waits for main, and preview-origin CORS is not enabled. Actual R2/Postgres attachment acceptance remains unverified. Read PR/GitHub checks before asserting publication or hosted CI results.
-
-Latest main `e722ef8` was pulled before creating local `feat/exam-document-upload`. Auth PR #16 and frontend login are merged on main; the older local-only/absent statements below are historical. Main also retains infrastructure, schema, and automatic frontend/backend CI/CD. The task branch is not pushed or deployed.
+The task branch `feat/exam-document-upload` was based on pulled main `e722ef8`, implemented as `66cb928`, hardened as `13968b3`, and pushed. [PR #19](https://github.com/Ulrixon/VIVA/pull/19) is open/unmerged and was mergeable on read-back, with Anil/Rahil review requests. Auth PR #16, login, schema, and automatic CI/CD are on its main base. Older local-only/absent statements are historical.
 
 | Task 6.3 item | Status | Evidence |
 | --- | --- | --- |
-| Instructor attachment UI | Reusable control implemented, not mounted | `ExamDocumentUpload.tsx` plus client helper/tests; user chose Builder integration pending because no published Builder exists |
+| Instructor attachment UI | Implemented in PR #19; not mounted | `ExamDocumentUpload.tsx`, client helper/tests; user explicitly chose reusable delivery with Builder integration pending |
 | Authenticated PDF route/storage helper | Implemented on task branch | `/exams/{exam_id}/documents`; existing auth dependency, active profile, course instructor enrollment, strict PDF/actual-size checks, private R2 binding, existing attachment table |
 | Storage/schema dependency | Read-only verified 2026-10-12 | Standard `viva-dev-reports` exists with managed public domain disabled; hosted `exams`, `exam_documents`, `enrollments` tables exist; no new infrastructure/schema needed |
-| Local tests | Passed | Backend 155; frontend 44; frontend lint/build; backend lock check. One existing Starlette warning. Existing frontend Vitest audit advisories: two critical, one moderate; no framework upgrade |
+| Local tests / packaging | Passed | Backend 175; frontend 44; lint/build; lock check; Worker deployment dry-run. One existing Starlette warning; existing Vitest audit advisories (two critical, one moderate) left for separate review |
+| Hosted PR CI | Passed on verified head `89eb05e` | [Backend pytest](https://github.com/Ulrixon/VIVA/actions/runs/38314056278), [frontend tests](https://github.com/Ulrixon/VIVA/actions/runs/38314056133), [Pages preview build/deploy](https://github.com/Ulrixon/VIVA/actions/runs/38314056482). Production-only reused tests skipped intentionally; independent frontend tests passed. Recheck after memory-only pushes |
+| Pages preview | Published; frontend-only | `https://pr-19.viva-dev.pages.dev` returned 200; Cloudflare commit metadata matched; public legacy anon key/Auth settings verified. Existing login/dashboard only, no mounted upload control or backend PR deployment; preview CORS not enabled |
+| Backend Supabase runtime access | Configured and checked | Dedicated project key `viva_dev_api` installed as `SUPABASE_SECRET_KEY` on `viva-dev-api`; built-in Worker Secrets type `secret_text`, not account Secrets Store. Zero-row Data API 200, name/type read-back, health 200/build `9f1f1a5` unchanged; values not recorded anywhere local/Git/chat |
 | Python Worker/R2 compatibility | Local verified with synthetic Auth/database | Production local Worker health 200/unauthenticated upload 401; scratch Worker uses production upload/storage code, real local R2 PDF put/get bytes match, reject cases no new objects/fixture rows, confirmed DB failure compensates new object |
-| Hosted completion criterion | **Pending** | No shared deployment, actual Postgres attachment write, hosted synthetic account/exam, or cloud object upload was performed. DB secret + approved saved-exam/instructor fixture and owners' integration are needed |
+| Hosted completion criterion | **Pending** | DB secret is configured, but task upload code/R2 binding are unreleased. No actual Postgres attachment write, hosted fixture/account creation, or cloud PDF upload occurred. Reviewed release + approved saved exam/instructor and Builder integration remain needed |
 
-The user expressly approved delivering the reusable control/backend route before Anil's Builder is available; that does not waive the final R2-object/exam-row acceptance check. Known failures trigger new-object cleanup. An uncertain DB write can already have committed, so the object is retained with a 409 and reconciliation guidance; do not assert every non-2xx means no attachment exists. PDF validation is not antivirus, and R2/Postgres are not atomic. Human-facing instructions are in `docs/api/exam-document-upload.md`; memory is AI-only. No cloud mutations, GitHub comments, push, or PR occurred.
+The user approved reusable delivery before the Builder exists; the final R2/exam-row gate still applies. Validation rejects write nothing. Explicit DB 4xx failures except 408 compensate the new object; transport/5xx/408/unexpected status or success-body outcomes preserve it with 409 for reconciliation. R2/Postgres are not atomic; there is no retry/reconciliation job/quota/antivirus. The key uses service_role privileges (RLS bypass), so active-profile/course-instructor checks stay mandatory. Live mutation was secret-only Worker configuration, not an upload-code release or data/schema change. No Terraform apply, paid-tier change, or PR merge occurred. Human-facing instructions are in `docs/api/exam-document-upload.md`; memory contains only metadata and remains AI-only.
 
-## Update 2026-10-10
+## Historical update 2026-10-10 — superseded by current task snapshot
 
 `origin/main` was at `ec8982a`. Now on `main` (merged since the October 1 snapshot): Terraform/cloud infrastructure (PR #4, `7211507`); SQL schema `database/viva_schema.sql` and `docs/Roles and Permissions.pdf` (PR #7, `8df9909`); backend deploy-on-merge workflow, task 1.7 (PR #8, `1e0b79b`); pytest workflow for PRs, task 1.6 (PR #9, `ded6c14`); frontend test/deploy pipeline and deploy-script updates (PRs #12–#14, `1cc3055`, `3894773`, `ec8982a`). Workflows on `main`: backend-deploy, backend-tests, deploy-frontend, frontend-tests, terraform-validation. Rows below that say the schema is absent, CI is absent, or PR #4 is open predate these merges. Whether the hosted runs of these workflows succeeded was not checked.
 
@@ -31,13 +28,13 @@ The user expressly approved delivering the reusable control/backend route before
 | --- | --- | --- |
 | Backend auth dependencies (task 4.5) | Implemented on local branch `feat/auth-middleware`; not pushed, no PR, not deployed | `backend/src/auth.py` (`current_user`, `require_account_role`), design in `docs/superpowers/specs/2026-10-10-auth-middleware-design.md`. 2026-10-10: `uv run pytest -v` passed 30 tests (28 auth tests). Local `pywrangler dev` with a temporary, uncommitted route: no token gave 401, a fake bearer token gave 401 via the real Supabase call, `/health` gave 200. No route uses the dependencies yet. Step 3 (course role) and step 4 (assignment/ownership) of the spec's request check are not implemented. |
 
-## Overall status
+## Historical overall status (2026-10-10)
 
 **Phase: Sprint 1 foundations; infrastructure (PR #4), SQL schema (PR #7), backend deploy-on-merge (PR #8), pytest on PRs (PR #9), and frontend pipeline (PRs #12–#14) merged into `main` (`ec8982a` on 2026-10-10); backend auth dependencies (task 4.5) implemented locally on `feat/auth-middleware`.**
 
 The executable application code is the frontend shell and FastAPI health scaffold. Feature API, database integration, and transcription remain unimplemented. All feature statuses below are based on source and checks, not future-tense statements in the PDFs.
 
-## Artifact status
+## Historical artifact status (2026-10-10 and earlier)
 
 | Artifact | Status | Evidence |
 | --- | --- | --- |
@@ -73,7 +70,7 @@ The executable application code is the frontend shell and FastAPI health scaffol
 | Application deployment | Pages shell and API health scaffold manually deployed | On 2026-10-01 Pages production returned 200 and API `/health` returned 200 with `2e842aa`. Transcription handler remains undeployed. As of 2026-10-10, Actions deploy workflows exist on `main` (PRs #8, #12–#14); their hosted run results were not checked. |
 | AI memory bank | Current for this snapshot | `memory-bank/` is AI-only continuity context; `AGENTS.md` instructs future AI sessions to maintain it |
 
-## Feature status
+## Historical feature status (not current task verification)
 
 | Capability | Designed | Implemented | Verified |
 | --- | :---: | :---: | :---: |
@@ -92,7 +89,7 @@ The executable application code is the frontend shell and FastAPI health scaffol
 | Class analytics | Yes | No | No |
 | Canvas CSV export | Yes | No | No |
 
-## Documentation gaps affecting implementation
+## Historical documentation gaps (recheck before relying)
 
 - FastAPI is specified in most sections, while Section 4.1 and Figure 1 specify Flask.
 - The documents define no backend upload-completion endpoint. Figure 4's `POST /UploadVideo` is the browser-to-R2 upload, and `/UploadMedia` appears in no PDF (Figure 1 only has a Media Controller "Upload Media" operation).
@@ -121,7 +118,7 @@ The executable application code is the frontend shell and FastAPI health scaffol
 - On 2026-10-01, backend [PR #5](https://github.com/Ulrixon/VIVA/pull/5) was merged into `main` as `f98f06f`. The user requested syncing those backend changes into PR #4 and documenting manual cloud deployment. Live checks confirmed Pages/API responses, healthy Supabase, the existing native database login, private R2/anonymous 401, idle Queues, and enabled alerts. Terraform originally proposed resetting API routing/logs; after excluding only Wrangler-owned `subdomain`/`observability` on the API record, a normal plan reported no changes and validation/format checks passed. No live apply, deployment, or DB-role change was run for this update.
 - Later on 2026-10-01, the user requested Terraform validation CI in the same PR. The workflow uses SHA-pinned actions, Terraform 1.16.4, read-only repository permissions, relevant PR/main path filters, a timeout, and canceled superseded runs. A clean temporary checkout initialized the locked Cloudflare 5.24.0 and Supabase 1.11.0 providers without cloud credentials or state, and formatting/validation passed. Workflow syntax/security review passed. No plan/apply, deployment, state migration, secret setup, or branch-protection change was performed.
 
-## Final infrastructure job gates (user confirmed 2026-09-29)
+## Historical infrastructure job gates (September requirements, October 1 evidence)
 
 | Job | Current evidence | Gate status |
 | --- | --- | --- |
