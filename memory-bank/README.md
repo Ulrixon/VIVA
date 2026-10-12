@@ -2,7 +2,7 @@
 
 This folder exists **only to preserve context for future AI assistant sessions** working on VIVA. It is a dated memory of product intent, decisions, verified status, risks, and next steps. It is not human-facing project documentation or a source of truth for current implementation or cloud state.
 
-Last memory sync: 2026-10-12. Latest focus is task 6.7 draft [PR #20](https://github.com/Ulrixon/VIVA/pull/20) with a mock-only visual preview on `feat/exam-settings-panel`, based on main `e722ef8`; hosted preview verification is pending. See the newest active-context/progress blocks. Older cloud snapshots are historical, not current proof. Source PDFs were reviewed on 2026-09-22; minimum-cost tier audit remains dated 2026-09-25.
+Last memory sync: 2026-10-12. Latest focus is task 6.7 draft [PR #20](https://github.com/Ulrixon/VIVA/pull/20) with a verified mock-only [visual preview](https://pr-20.viva-dev.pages.dev/previews/exam-settings/) on `feat/exam-settings-panel`, based on main `e722ef8`. Backend/database deployment and full Builder acceptance remain pending. See the newest active-context/progress blocks. Older cloud snapshots are historical, not current proof. Source PDFs were reviewed on 2026-09-22; minimum-cost tier audit remains dated 2026-09-25.
 
 ## AI session startup
 
