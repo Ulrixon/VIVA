@@ -1,6 +1,6 @@
 # Active Context
 
-Memory snapshot updated: 2026-10-12 (local task 6.7 on `feat/exam-settings-panel`). This is AI-session memory only. The latest block supersedes conflicting older snapshots below; live services were not checked or changed during task 6.7.
+Memory snapshot updated: 2026-10-12 (task 6.7 draft PR #20 on `feat/exam-settings-panel`). This is AI-session memory only. The latest follow-up supersedes older local-only snapshots; no backend/database release was performed. Hosted mock Pages preview verification is pending.
 
 ## Follow-up 2026-10-12 — Visual review preview
 
@@ -9,7 +9,7 @@ Memory snapshot updated: 2026-10-12 (local task 6.7 on `feat/exam-settings-panel
 - Node-only `VIVA_EXAM_SETTINGS_PREVIEW=true` enables a conditional Vite multi-page build and screenshot assets. Pages workflow sets it only for PR builds, matches the reviewed head SHA, and checks preview inclusion/production exclusion before upload. Normal production build excludes demo HTML/code/images. A reviewer preview is publicly reachable mock data only, not a protected application screen.
 - Figma high-fidelity node `10:149`/screenshot rechecked. Geometry/colors/type sizes/button/badge follow the source; this is not pixel-identical or a whole Builder. Native controls, saved/unsaved guidance, timezone/failure states are added; source question-count/additional-settings/student-preview controls are outside task scope. Inter falls back to system sans-serif. Human-facing comparison and synthetic captures: `docs/previews/exam-settings.md`.
 - Verified locally: 89 backend + 84 frontend + 29 SQL tests passed; lint, normal/preview builds and artifact guards passed. Dev and compiled preview browser checks at 1280/375/320 px passed; success/failure, stale/unavailable roster retention, multi-grader/date edits and refresh reset worked, with zero external requests/page errors. Screenshot captures contain synthetic preview data only.
-- Draft review PR publication/hosted Pages run must be confirmed from GitHub before claiming the live preview exists; no backend release, RPC migration application, or hosted settings acceptance is authorized/performed. Builder integration and team API agreement remain pending.
+- Draft [PR #20](https://github.com/Ulrixon/VIVA/pull/20) opened to main after pushing the task branch. Expected reviewer URL is `https://pr-20.viva-dev.pages.dev/previews/exam-settings/`, pending the hosted Pages run and verification. PR body includes that link and hosted screenshot paths. No backend release, RPC migration application, or hosted settings acceptance is authorized/performed. Builder integration and team API agreement remain pending.
 
 ## Update 2026-10-12 — Task 6.7
 

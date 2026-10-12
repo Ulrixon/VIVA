@@ -1,12 +1,12 @@
 # Progress
 
-Memory status updated: 2026-10-12 (task 6.7 on local `feat/exam-settings-panel`, based on main `e722ef8`). This file is AI-session context only. Latest facts below supersede the older dated snapshots; no live service status was verified for this task.
+Memory status updated: 2026-10-12 (task 6.7 draft PR #20 on `feat/exam-settings-panel`, based on main `e722ef8`). This file is AI-session context only. Latest follow-up supersedes older local-only snapshots; no backend/database release was performed. Hosted mock preview verification is pending.
 
 ## Follow-up 2026-10-12 — PR visual preview
 
 User requested publishing a PR with a reviewable UI preview. Added source-controlled mock-only HTML/component/state/tests and desktop/mobile/save-failure PNG evidence; the actual panel is reused, not duplicated. Scoped Vite multi-page build + PR-only Pages flag + artifact guard include the demo/synthetic captures in reviewer builds and exclude them from normal production. No API/database/storage calls or persistent mock data.
 
-Rechecked Figma `10:149` with the mandatory skill and actual screenshot: task-scoped functional adaptation, not pixel-perfect. Comparison, Inter fallback, extra functional guidance, omitted out-of-scope controls, and manual preview instructions are documented. Local checks: 89 pytest, 84 Vitest, 29 SQL tests; lint/typecheck; production exclusion/preview inclusion; desktop/375/320px dev/compiled browser interactions; zero external requests/page errors. Pending: draft PR/hosted preview publication verification. This does not complete Builder integration, Anil agreement, reviewed SQL rollout, backend release, or hosted save/reload/permission acceptance.
+Rechecked Figma `10:149` with the mandatory skill and actual screenshot: task-scoped functional adaptation, not pixel-perfect. Comparison, Inter fallback, extra functional guidance, omitted out-of-scope controls, and manual preview instructions are documented. Local checks: 89 pytest, 84 Vitest, 29 SQL tests; lint/typecheck; production exclusion/preview inclusion; desktop/375/320px dev/compiled browser interactions; zero external requests/page errors. Draft [PR #20](https://github.com/Ulrixon/VIVA/pull/20) is open after branch push; expected Pages preview `/previews/exam-settings/` and screenshot paths are linked in its body. Hosted CI/deployment verification is pending. This does not complete Builder integration, Anil agreement, reviewed SQL rollout, backend release, or hosted save/reload/permission acceptance.
 
 ## Update 2026-10-12 — Task 6.7
 
