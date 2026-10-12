@@ -4,7 +4,7 @@
 
 VIVA is a proposed web platform for creating, taking, and grading recorded oral examinations. It is designed to reduce the time instructors spend replaying recordings while keeping every rubric decision traceable to evidence from the student's response.
 
-> **Repository status (2026-10-12):** `main` contains the cloud foundation, SQL schema, frontend login/shell, backend health/auth dependencies, and application test/deployment workflows. This branch, `feat/exam-settings-panel`, adds reusable task-6.7 settings UI and a proposed saved-exam settings API with atomic database saves. Builder integration, team API agreement, migration application, deployment, and hosted acceptance are pending. No cloud release was performed for this task. See the [settings handoff](docs/api/exam-settings-contract.md) and [infrastructure guide](infra/terraform/README.md). Cloudflare alerts warn but do not cap charges.
+> **Repository status (2026-10-12):** `main` contains the cloud foundation, SQL schema, frontend login/shell, backend health/auth dependencies, and application test/deployment workflows. [PR #20](https://github.com/Ulrixon/VIVA/pull/20) adds reusable task-6.7 settings UI and a proposed saved-exam settings API with atomic database saves; its [mock-only review preview](https://pr-20.viva-dev.pages.dev/previews/exam-settings/) is deployed. Real Builder integration, team API agreement, migration application, backend rollout, and hosted full-task acceptance remain pending. Merging the PR auto-deploys backend code but does not apply SQL. See the [settings handoff](docs/api/exam-settings-contract.md) and [infrastructure guide](infra/terraform/README.md). Cloudflare alerts warn but do not cap charges.
 
 ## Why VIVA?
 

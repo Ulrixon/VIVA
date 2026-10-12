@@ -1,14 +1,32 @@
 # Progress
 
-Memory status updated: 2026-10-12 (task 6.7 draft PR #20 on `feat/exam-settings-panel`, based on main `e722ef8`, hosted mock preview verified). This file is AI-session context only. Latest follow-up supersedes older local-only snapshots; no backend/database release was performed.
+Memory status updated: 2026-10-12 (task 6.7 PR #20 update for merge review). This file is AI-session context only. Latest block supersedes earlier draft/local-only snapshots. No merge, hosted migration, or backend release was performed.
 
-## Follow-up 2026-10-12 — PR visual preview
+## Follow-up 2026-10-12 — Complete task-6.7 handoff
+
+User requested complete AI-memory preservation followed by a PR update for merge review. Implementation and visual-preview scope are complete; full task 6.7 application/hosted acceptance is not.
+
+| Area | Preserved state |
+| --- | --- |
+| Frontend | Actual controlled settings panel, scoped Figma-derived CSS, timezone/DST-safe helpers, grader selection/revision payload helpers, parent-owned authenticated saved-exam API adapter; not mounted in App/real Builder |
+| Backend | Five authenticated saved-exam settings/eligible-grader/visible detail/list routes, strict validation, server-only HTTP RPC repository, sanitized errors, Pages/local CORS |
+| Database | Five service-role-only invoker RPCs reuse `exams`/`exam_graders`; active course authorization, coherent reads, all-or-nothing settings/assignment save, revision checks, filtered student/assigned-TA visibility; local migration remains unapplied to hosted Supabase |
+| SQL tooling | PGlite 0.5.9 DEV-only locked package, PG18.6/WASM synthetic integration tests and failure propagation; single-connection/different-target-version limits explicit; credential-free path-filtered database CI |
+| Review preview | Dedicated HTML + separate DOM mount, real component with mock-only scenario/roster/failure/save/payload controls, reset on refresh, no Auth/API/R2/browser-storage calls; synthetic desktop/mobile/error PNGs and Figma comparison |
+| Build/deploy | PR-only Node flag enables multi-page entry and PNGs; normal builds exclude them; artifact guard before Pages upload; PR head checkout and preview URL summary; backend CD unchanged and auto-runs only after backend changes reach main |
+| Docs/memory | Root/frontend/backend/database READMEs, proposed settings contract, manual preview/design comparison; AI-only README/active context/progress/architecture/dated decisions, with no secrets/student data |
+
+Evidence before this docs-only update: head `447189b` has green hosted Backend tests `38320731143`, Frontend tests `38320731014`, Database tests `38320731028`, Deploy frontend `38320731477`. Local totals: 89 pytest, 84 Vitest, 29 real SQL tests; lint/typecheck, normal/preview builds and guards passed. Dev/compiled/hosted browser controls, failure recovery, multi-grader/date payload, reset and 1280/375/320px layout passed with zero external requests/page errors. Live mock preview HTTP 200 rechecked during this turn. New head CI must be verified after push.
+
+PR #20 is conflict-free against main `e722ef8`; transition from draft to ready-for-review and requests to Anil/Wei-Ju follow this handoff. One teammate approval is still required by main protection; no approval is fabricated. Merge is not performed. Merge would auto-deploy backend code without SQL installation, so reviewers must agree rollout sequencing and handle the missing backend pre-PR/hosted acceptance report. Remaining full-task gates are unchanged: real Builder/shared transaction, agreed API contract, reviewed migration/deploy, hosted reload and student/TA visibility/access checks.
+
+## Earlier 2026-10-12 — Draft visual-review snapshot
 
 User requested publishing a PR with a reviewable UI preview. Added source-controlled mock-only HTML/component/state/tests and desktop/mobile/save-failure PNG evidence; the actual panel is reused, not duplicated. Scoped Vite multi-page build + PR-only Pages flag + artifact guard include the demo/synthetic captures in reviewer builds and exclude them from normal production. No API/database/storage calls or persistent mock data.
 
 Rechecked Figma `10:149` with the mandatory skill and actual screenshot: task-scoped functional adaptation, not pixel-perfect. Comparison, Inter fallback, extra functional guidance, omitted out-of-scope controls, and manual preview instructions are documented. Local checks: 89 pytest, 84 Vitest, 29 SQL tests; lint/typecheck; production exclusion/preview inclusion; desktop/375/320px dev/compiled browser interactions; zero external requests/page errors. Draft [PR #20](https://github.com/Ulrixon/VIVA/pull/20) is open. Hosted mock [preview](https://pr-20.viva-dev.pages.dev/previews/exam-settings/) returned 200 and passed the same Chromium interactions with zero external requests/errors; desktop/mobile/failure PNGs all returned 200 with valid image/png data. All four workflows passed on `db69994`: Backend tests `38320478613`, Frontend tests `38320478559`, Database tests `38320478452`, Deploy frontend `38320478855`. Check any newer head's runs before relying on this dated record. This does not complete Builder integration, Anil agreement, reviewed SQL rollout, backend release, or hosted save/reload/permission acceptance.
 
-## Update 2026-10-12 — Task 6.7
+## Earlier 2026-10-12 — Local implementation before publishing
 
 Implemented locally: controlled `frontend/src/components/ExamSettingsPanel.tsx`, scoped Figma-derived CSS, date/grader/payload helpers, proposed settings API adapter, authenticated FastAPI routes, server-only PostgREST repository, and reviewed local SQL RPC migration. Shared Builder integration and Anil API agreement remain pending by explicit user choice. No feature deployment or hosted migration was performed; no PR/push for this task.
 

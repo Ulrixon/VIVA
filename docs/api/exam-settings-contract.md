@@ -4,6 +4,8 @@ Status (2026-10-12): implemented on `feat/exam-settings-panel` as a reusable con
 
 The user subsequently requested a visual review PR. A tracked [mock component preview, design comparison, and screenshots](../previews/exam-settings.md) is included for that review. Its frontend-only PR deployment does not call the API or change the database/backend, and does not constitute hosted settings acceptance.
 
+The user then requested PR #20 be updated for merging the reusable scope. It is moving to teammate review, not being merged by the assistant. **Merging changes under `backend/` automatically deploys Worker code; neither that deployment nor a green health check installs the RPC migration.** Settings routes return 503 until required configuration/RPCs exist. Reviewers must agree the database rollout and handle the pending backend pre-PR/hosted acceptance report before merging; Builder integration and full task 6.7 acceptance remain separate pending gates.
+
 ## Team handoff
 
 - Wei-Ju: mount `frontend/src/components/ExamSettingsPanel.tsx` inside the existing Builder. Keep its `value` in the same parent form state as questions, rubric, and other exam fields; do not introduce an independently saving form.

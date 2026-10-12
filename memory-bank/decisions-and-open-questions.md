@@ -1,5 +1,11 @@
 # Decisions and Open Questions
 
+## 2026-10-12 — Preserve all work and update PR for merge review
+
+Confirmed user request: store all changes in the AI-only memory bank, then update the PR for merging. Implementation decision: push the verified handoff, mark PR #20 ready for review of the reusable scope, and request `anilkommi` / `WeiJuLi`, while retaining unresolved full-task/release gates. Reason: user now wants the PR moved beyond draft visual review; this supersedes the earlier keep-draft decision, not the need for teammate approval or the factual pending Builder/API/migration work.
+
+No authority inferred to merge, enable auto-merge, waive the backend pre-PR report, weaken branch protection, apply SQL, or independently deploy backend code. Merge itself will invoke existing backend CD because the PR changes backend files; SQL is not installed by CD. Reviewers must acknowledge/deal with that sequence before approving a merge. Readiness for review does not mean the application feature is fully complete or live.
+
 ## 2026-10-12 — Review-only mock preview in task 6.7 PR
 
 Confirmed user request: include the manual UI preview in the PR to visualize the result and explain Figma fidelity. Implementation decision: publish a draft review PR, because real Builder/API agreement/migration/hosted task acceptance remain pending. This supersedes only the earlier local-only/no-PR restriction, not the boundary against unreviewed database/backend deployment.

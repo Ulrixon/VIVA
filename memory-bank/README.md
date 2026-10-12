@@ -2,7 +2,7 @@
 
 This folder exists **only to preserve context for future AI assistant sessions** working on VIVA. It is a dated memory of product intent, decisions, verified status, risks, and next steps. It is not human-facing project documentation or a source of truth for current implementation or cloud state.
 
-Last memory sync: 2026-10-12. Latest focus is task 6.7 draft [PR #20](https://github.com/Ulrixon/VIVA/pull/20) with a verified mock-only [visual preview](https://pr-20.viva-dev.pages.dev/previews/exam-settings/) on `feat/exam-settings-panel`, based on main `e722ef8`. Backend/database deployment and full Builder acceptance remain pending. See the newest active-context/progress blocks. Older cloud snapshots are historical, not current proof. Source PDFs were reviewed on 2026-09-22; minimum-cost tier audit remains dated 2026-09-25.
+Last memory sync: 2026-10-12. Latest focus is task 6.7 [PR #20](https://github.com/Ulrixon/VIVA/pull/20), being updated for teammate merge review at the user's request, with a verified mock-only [visual preview](https://pr-20.viva-dev.pages.dev/previews/exam-settings/). Branch `feat/exam-settings-panel` is based on current main `e722ef8`. All implementation/preview/test/build/rollout changes are recorded in the newest active-context, progress, architecture, and decision blocks. Backend/database deployment and full Builder acceptance remain pending; readiness for review is not permission to merge or claim the whole task done. Older cloud snapshots are historical, not current proof.
 
 ## AI session startup
 
@@ -28,7 +28,7 @@ Last memory sync: 2026-10-12. Latest focus is task 6.7 draft [PR #20](https://gi
 - Never store API tokens, passwords, `.env` contents, Terraform state, or student data here.
 - Keep human-facing setup and contribution instructions in the root or component READMEs. This folder is for AI memory preservation only.
 
-## Latest preserved state
+## Historical preserved state (through 2026-10-10)
 
 [PR #1](https://github.com/Ulrixon/VIVA/pull/1) merged repository foundations, [PR #2](https://github.com/Ulrixon/VIVA/pull/2) the frontend shell, [PR #3](https://github.com/Ulrixon/VIVA/pull/3) the proposed upload contract, and [PR #5](https://github.com/Ulrixon/VIVA/pull/5) the FastAPI health backend. As of 2026-10-10, `origin/main` is `ec8982a` and PR #4 (cloud foundation, `7211507`) is merged, along with PRs #7–#9 and #12–#14 (schema, backend deploy-on-merge, pytest on PRs, frontend pipeline); task 4.5 auth dependencies are on local `feat/auth-middleware`. The October 1 snapshot follows. The cloud foundation was provisioned and Pages and the API manually deployed. On 2026-10-01 Pages returned 200, API `/health` returned 200 with `2e842aa`, native Postgres login succeeded over TLS 1.3, private R2 denied anonymous access with 401, both Queues had no producers/consumers, and all three budget alerts were enabled. The transcription Worker was undeployed at that time; backend-deploy and deploy-frontend workflows now exist on `main` (hosted runs not checked). Credential-free Terraform validation CI was added to PR #4, with fresh-checkout formatting, backend-disabled readonly initialization, and validation passing locally. The API record now leaves endpoint/preview/log settings to Wrangler so Terraform will not disable them; repeat plan reported no changes. PR #4 has since merged; that is not a claim that all acceptance clauses are complete. Recheck live state before relying on this snapshot.
 
