@@ -4,6 +4,10 @@ Memory status updated: 2026-10-12 (task 6.3 implementation). October 12 scoped c
 
 ## Update 2026-10-12 — supersedes older implementation status
 
+Later October 12: the user requested PR publication and cloud-readiness review, then authorized hosted Worker Supabase access setup. A dedicated `viva_dev_api` Supabase secret key with service_role template is installed as `SUPABASE_SECRET_KEY` on `viva-dev-api`; zero-row Data API access and secret-name read-back succeeded, and health remains 200/build `9f1f1a5` unchanged. Values never entered Git/chat/local files. This was a secret-only cloud configuration change, not an upload-code deployment or test-account/schema/object mutation. The earlier missing-secret requirement is satisfied.
+
+Final pre-PR regression review: uncertain database gateway/server statuses retain R2 objects; **175 backend tests** now pass, plus **44 frontend tests**, lint/build, lock check, and Worker deployment dry-run. Pages PR previews deploy the existing app only: upload control is unmounted, backend deployment waits for main, and preview-origin CORS is not enabled. Actual R2/Postgres attachment acceptance remains unverified. Read PR/GitHub checks before asserting publication or hosted CI results.
+
 Latest main `e722ef8` was pulled before creating local `feat/exam-document-upload`. Auth PR #16 and frontend login are merged on main; the older local-only/absent statements below are historical. Main also retains infrastructure, schema, and automatic frontend/backend CI/CD. The task branch is not pushed or deployed.
 
 | Task 6.3 item | Status | Evidence |

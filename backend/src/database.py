@@ -131,6 +131,12 @@ class ExamDocumentRepository:
             # deleted PDF; explicit reconciliation is required in this case.
             raise AttachmentWriteUncertain("Upload outcome could not be confirmed") from None
         if response.status_code not in (200, 201):
+            # Gateway/server errors (including a timeout status) can arrive
+            # after Postgres committed. Unexpected success/redirect statuses
+            # are also not proof of rejection. Only explicit other 4xx replies
+            # justify deleting the newly uploaded object.
+            if not 400 <= response.status_code < 500 or response.status_code == 408:
+                raise AttachmentWriteUncertain("Upload outcome could not be confirmed")
             raise DatabaseUnavailable("Attachment was not saved")
         try:
             rows = response.json()

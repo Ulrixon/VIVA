@@ -306,7 +306,7 @@ def test_exam_moving_courses_during_upload_prevents_insert(postgrest):
     assert all(request.method == "GET" for request in postgrest.requests)
 
 
-@pytest.mark.parametrize("status", [400, 401, 403, 409, 413, 500])
+@pytest.mark.parametrize("status", [400, 401, 403, 404, 409, 413, 422, 429])
 def test_explicit_insert_rejection_is_confirmed_failure(postgrest, status):
     postgrest.write_response = httpx.Response(status, json={"message": "fake private details"})
     with pytest.raises(DatabaseUnavailable) as error:
@@ -314,6 +314,20 @@ def test_explicit_insert_rejection_is_confirmed_failure(postgrest, status):
     # The route can delete the new object for a confirmed rejected INSERT.
     assert not isinstance(error.value, AttachmentWriteUncertain)
     assert str(error.value) == "Attachment was not saved"
+    assert len([r for r in postgrest.requests if r.method == "POST"]) == 1
+
+
+@pytest.mark.parametrize("status", [500, 502, 503, 504, 408, 202, 204, 302, 307])
+def test_unconfirmed_insert_http_status_preserves_object(postgrest, status):
+    postgrest.write_response = httpx.Response(
+        status, json={"message": "fake private response details"}
+    )
+    with pytest.raises(AttachmentWriteUncertain) as error:
+        attach()
+    # A timeout/gateway error, redirect or unexpected success cannot establish
+    # whether PostgREST committed; the route must retain the uploaded object.
+    assert str(error.value) == "Upload outcome could not be confirmed"
+    assert error.value.__cause__ is None
     assert len([r for r in postgrest.requests if r.method == "POST"]) == 1
 
 

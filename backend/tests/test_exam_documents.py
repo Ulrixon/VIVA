@@ -89,6 +89,7 @@ def harness(monkeypatch):
         insert_status=201,
         insert_error=None,
         insert_response=None,
+        commit_before_error=False,
         auth_status=200,
         auth_calls=[],
     )
@@ -126,8 +127,8 @@ def harness(monkeypatch):
         if request.method == "POST" and path == "/rest/v1/exam_documents":
             payload = json.loads(request.content)
             state.insert_payloads.append(payload)
-            if state.insert_status in (200, 201):
-                # A transport error can happen even though this row committed.
+            if state.insert_status in (200, 201) or state.commit_before_error:
+                # A lost response or gateway failure can follow a committed row.
                 row = payload | {"id": 55}
                 state.rows.append(row)
             if state.insert_error:
@@ -363,6 +364,20 @@ def test_ambiguous_db_write_returns_conflict_and_keeps_possibly_committed_file(h
     key = harness.rows[0]["r2_object_key"]
     assert harness.storage.objects[key] == pdf
     assert harness.storage.deletes == []
+
+
+@pytest.mark.parametrize("status", [500, 502, 503, 504, 408, 202, 204, 302, 307])
+def test_uncertain_http_status_keeps_file_referenced_by_committed_attachment(harness, pdf, status):
+    harness.insert_status = status
+    harness.commit_before_error = True
+    response = upload(harness, pdf)
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Upload status uncertain; check the exam before retrying"
+    assert len(harness.rows) == 1
+    key = harness.rows[0]["r2_object_key"]
+    assert harness.storage.objects[key] == pdf
+    assert harness.storage.deletes == []
+    assert harness.storage.objects["existing.pdf"] == b"existing attachment"
 
 
 def test_failed_compensation_reports_operator_attention(harness, pdf):

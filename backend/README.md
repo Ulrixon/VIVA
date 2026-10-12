@@ -38,6 +38,8 @@ scripts/deploy.sh          # manual deploy; see "Deployment"
 
 Task 6.3 also requires the backend-only `SUPABASE_SECRET_KEY` or legacy `SUPABASE_SERVICE_ROLE_KEY`; use Git-ignored `.dev.vars` for local development and a Worker secret for hosted releases. Never use the root `.env` Management PAT or the connection-probe login as this credential. `EXAM_DOCUMENTS_BUCKET` binds the existing private `viva-dev-reports` bucket; local `pywrangler dev` uses local emulated R2, not the hosted bucket. The [handoff](../docs/api/exam-document-upload.md) explains permission checks, partial-write recovery, limits, and required live acceptance.
 
+On 2026-10-12, the user-authorized setup installed `SUPABASE_SECRET_KEY` on `viva-dev-api` using a dedicated Supabase key named `viva_dev_api`. A zero-row Data API read and secret-name read-back succeeded; the existing health/build version remained unchanged. No key value is stored here or in Git. The upload route/R2 binding still require a reviewed code deployment and a real synthetic exam/instructor acceptance check.
+
 ## Deployment
 
 Merging a change under `backend/` into `main` deploys it automatically. The [Backend deploy](../.github/workflows/backend-deploy.yml) workflow installs dependencies with `uv sync --locked`, runs pytest, runs `scripts/deploy.sh`, and then checks that `/health` reports the new version. Failing tests stop the deploy. The run's summary page shows the deployed version.

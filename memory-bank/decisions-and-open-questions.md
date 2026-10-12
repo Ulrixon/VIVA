@@ -144,6 +144,11 @@ Reason: The user requested task 6.3 and selected this scope after inspection fou
 Consequences: Keep upload/storage helpers under existing backend source. Reuse existing `exam_documents` schema and private reports bucket; do not invent a full Builder, exam CRUD, duplicate schema, hosted fixtures, or teammate sign-off. Coordinate API/UI with Anil and binding/prefix with Rahil through the handoff. Hosted acceptance is still required before the task is called complete.
 Implementation choices, not product decisions: raw application/pdf POST with an encoded filename; decimal-string BIGINT responses; 10 MiB/1000-page limits; trusted service-key PostgREST writes because attachments have deny-all RLS; validation before writes, compensating cleanup on known failures, and 409/preserve-object for an uncertain DB outcome. Follow the Roles PDF's course instructor permission, not exam-created-by ownership or blanket admin access. No live deployment/account/schema/storage write was performed.
 
+2026-10-12 — Task 6.3 PR and Worker Supabase credential
+Decision: Publish the task branch as a reviewed PR, with tests and incomplete acceptance gates explicit. At the user's subsequent request, configure the existing `viva-dev-api` Worker with a dedicated Supabase secret key (`viva_dev_api`) under `SUPABASE_SECRET_KEY`.
+Reason: Cloud-readiness inspection found no privileged database runtime secret even though health/CI could pass; the user then explicitly authorized access setup.
+Consequences: The secret uses service_role privileges and bypasses RLS, so backend course/profile authorization is mandatory. Keep values out of Git, logs, frontend, memory, and Terraform state. Secret-name read-back and zero-row Data API read succeeded; health/build remained unchanged. This does not authorize merging, upload-code deployment, account/exam creation, or an actual hosted PDF write. Builder and live acceptance remain pending. A Pages preview alone is not upload proof; the component is unmounted and preview CORS is not enabled.
+
 ## Blocking decisions before implementation
 
 ### 1. Backend framework
