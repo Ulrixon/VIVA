@@ -2,6 +2,8 @@
 
 Status (2026-10-12): implemented on `feat/exam-settings-panel` as a reusable controlled component and a proposed API for **existing saved exams**. The user chose this scope because Wei-Ju's Exam Builder and Anil's exam save/reload contract are not available on the fetched `main` (`e722ef8`). This is **not an agreed team contract or a complete Builder integration**, and no hosted migration or application deployment was performed.
 
+The user subsequently requested a visual review PR. A tracked [mock component preview, design comparison, and screenshots](../previews/exam-settings.md) is included for that review. Its frontend-only PR deployment does not call the API or change the database/backend, and does not constitute hosted settings acceptance.
+
 ## Team handoff
 
 - Wei-Ju: mount `frontend/src/components/ExamSettingsPanel.tsx` inside the existing Builder. Keep its `value` in the same parent form state as questions, rubric, and other exam fields; do not introduce an independently saving form.

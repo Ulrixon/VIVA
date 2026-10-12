@@ -1,5 +1,11 @@
 # Decisions and Open Questions
 
+## 2026-10-12 — Review-only mock preview in task 6.7 PR
+
+Confirmed user request: include the manual UI preview in the PR to visualize the result and explain Figma fidelity. Implementation decision: publish a draft review PR, because real Builder/API agreement/migration/hosted task acceptance remain pending. This supersedes only the earlier local-only/no-PR restriction, not the boundary against unreviewed database/backend deployment.
+
+Use the actual reusable panel in a clearly labelled synthetic React-memory demo, with no Auth/API/storage calls. Ship its extra HTML/code/screenshots only in PR artifacts, not ordinary main builds. Figma fidelity is a task-scoped functional adaptation with the source geometry/tokens/type sizes; Inter fallback/native controls and omitted out-of-scope controls are explicit, not a pixel-perfect/whole-Builder claim. Reason: reviewers need reproducible interaction and visual evidence without confusing it with production integration or hosted persistence.
+
 ## 2026-10-12 — Task 6.7 reusable settings scope
 
 Confirmed user decision: create a separate task-6.7 branch and, because the real Builder/API contract is unavailable, **build reusable panel/API; integration pending**. Branch `feat/exam-settings-panel` starts from main `e722ef8`, not the unmerged task-6.3 upload branch. Reason: avoid fabricating Wei-Ju's Builder or pretending Anil agreed to unpublished API fields.

@@ -2,6 +2,12 @@
 
 Memory status updated: 2026-10-12 (task 6.7 on local `feat/exam-settings-panel`, based on main `e722ef8`). This file is AI-session context only. Latest facts below supersede the older dated snapshots; no live service status was verified for this task.
 
+## Follow-up 2026-10-12 — PR visual preview
+
+User requested publishing a PR with a reviewable UI preview. Added source-controlled mock-only HTML/component/state/tests and desktop/mobile/save-failure PNG evidence; the actual panel is reused, not duplicated. Scoped Vite multi-page build + PR-only Pages flag + artifact guard include the demo/synthetic captures in reviewer builds and exclude them from normal production. No API/database/storage calls or persistent mock data.
+
+Rechecked Figma `10:149` with the mandatory skill and actual screenshot: task-scoped functional adaptation, not pixel-perfect. Comparison, Inter fallback, extra functional guidance, omitted out-of-scope controls, and manual preview instructions are documented. Local checks: 89 pytest, 84 Vitest, 29 SQL tests; lint/typecheck; production exclusion/preview inclusion; desktop/375/320px dev/compiled browser interactions; zero external requests/page errors. Pending: draft PR/hosted preview publication verification. This does not complete Builder integration, Anil agreement, reviewed SQL rollout, backend release, or hosted save/reload/permission acceptance.
+
 ## Update 2026-10-12 — Task 6.7
 
 Implemented locally: controlled `frontend/src/components/ExamSettingsPanel.tsx`, scoped Figma-derived CSS, date/grader/payload helpers, proposed settings API adapter, authenticated FastAPI routes, server-only PostgREST repository, and reviewed local SQL RPC migration. Shared Builder integration and Anil API agreement remain pending by explicit user choice. No feature deployment or hosted migration was performed; no PR/push for this task.

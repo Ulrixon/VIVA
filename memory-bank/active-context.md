@@ -2,6 +2,15 @@
 
 Memory snapshot updated: 2026-10-12 (local task 6.7 on `feat/exam-settings-panel`). This is AI-session memory only. The latest block supersedes conflicting older snapshots below; live services were not checked or changed during task 6.7.
 
+## Follow-up 2026-10-12 — Visual review preview
+
+- User requested that the task-6.7 PR include a manual preview and asked whether the UI follows Figma. The initial local-only scope below is historical; this follow-up authorizes publishing the feature branch/PR and its normal frontend-only Pages PR preview, not a backend/database release.
+- Tracked `frontend/previews/exam-settings/index.html` and `src/preview/` mount the actual reusable panel. Synthetic fixtures, scenarios, roster states, mock save/failure, and proposed payload/revision display use React memory only; refresh resets them. Separate DOM entry; no Supabase/Auth/API/R2 or browser-storage calls. Main App remains unchanged.
+- Node-only `VIVA_EXAM_SETTINGS_PREVIEW=true` enables a conditional Vite multi-page build and screenshot assets. Pages workflow sets it only for PR builds, matches the reviewed head SHA, and checks preview inclusion/production exclusion before upload. Normal production build excludes demo HTML/code/images. A reviewer preview is publicly reachable mock data only, not a protected application screen.
+- Figma high-fidelity node `10:149`/screenshot rechecked. Geometry/colors/type sizes/button/badge follow the source; this is not pixel-identical or a whole Builder. Native controls, saved/unsaved guidance, timezone/failure states are added; source question-count/additional-settings/student-preview controls are outside task scope. Inter falls back to system sans-serif. Human-facing comparison and synthetic captures: `docs/previews/exam-settings.md`.
+- Verified locally: 89 backend + 84 frontend + 29 SQL tests passed; lint, normal/preview builds and artifact guards passed. Dev and compiled preview browser checks at 1280/375/320 px passed; success/failure, stale/unavailable roster retention, multi-grader/date edits and refresh reset worked, with zero external requests/page errors. Screenshot captures contain synthetic preview data only.
+- Draft review PR publication/hosted Pages run must be confirmed from GitHub before claiming the live preview exists; no backend release, RPC migration application, or hosted settings acceptance is authorized/performed. Builder integration and team API agreement remain pending.
+
 ## Update 2026-10-12 — Task 6.7
 
 - Fetched GitHub, fast-forward pulled `main`, and created `feat/exam-settings-panel` from `origin/main` `e722ef8`. Main includes login PR #15, auth PR #16, SQL schema, cloud foundation, and test/deploy workflows. Task 6.3 remains separate on `feat/exam-document-upload` / PR #19; its upload implementation is not included here.
