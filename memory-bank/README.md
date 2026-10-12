@@ -2,7 +2,7 @@
 
 This folder exists **only to preserve context for future AI assistant sessions** working on VIVA. It is a dated memory of product intent, decisions, verified status, risks, and next steps. It is not human-facing project documentation or a source of truth for current implementation or cloud state.
 
-Last memory sync: 2026-10-10. Source PDFs were reviewed on 2026-09-22; core service deployments/access and native database connectivity were checked on 2026-10-01. Minimum-cost tier audit remains dated 2026-09-25.
+Last memory sync: 2026-10-12 (task 6.3 implementation). Source PDFs were reviewed on 2026-09-22, plus the Roles and Permissions PDF for the current authorization rules. Scoped R2 reports-bucket and hosted exam-table presence checks were performed on 2026-10-12; the broader cloud/native DB snapshot and minimum-cost audit remain dated separately below.
 
 ## AI session startup
 
@@ -29,6 +29,8 @@ Last memory sync: 2026-10-10. Source PDFs were reviewed on 2026-09-22; core serv
 - Keep human-facing setup and contribution instructions in the root or component READMEs. This folder is for AI memory preservation only.
 
 ## Latest preserved state
+
+The latest task-6.3 snapshot is in the October 12 blocks of `active-context.md` and `progress.md`, superseding older statements that auth is local-only, the attachment route is absent, or only manual deployment workflows exist. Local branch `feat/exam-document-upload` is based on pulled `main` `e722ef8`; reusable upload control/backend code is implemented and locally verified, but not pushed/deployed and not hosted-acceptance complete. The user explicitly left missing Exam Builder integration pending. No credentials or student data are preserved here.
 
 [PR #1](https://github.com/Ulrixon/VIVA/pull/1) merged repository foundations, [PR #2](https://github.com/Ulrixon/VIVA/pull/2) the frontend shell, [PR #3](https://github.com/Ulrixon/VIVA/pull/3) the proposed upload contract, and [PR #5](https://github.com/Ulrixon/VIVA/pull/5) the FastAPI health backend. As of 2026-10-10, `origin/main` is `ec8982a` and PR #4 (cloud foundation, `7211507`) is merged, along with PRs #7–#9 and #12–#14 (schema, backend deploy-on-merge, pytest on PRs, frontend pipeline); task 4.5 auth dependencies are on local `feat/auth-middleware`. The October 1 snapshot follows. The cloud foundation was provisioned and Pages and the API manually deployed. On 2026-10-01 Pages returned 200, API `/health` returned 200 with `2e842aa`, native Postgres login succeeded over TLS 1.3, private R2 denied anonymous access with 401, both Queues had no producers/consumers, and all three budget alerts were enabled. The transcription Worker was undeployed at that time; backend-deploy and deploy-frontend workflows now exist on `main` (hosted runs not checked). Credential-free Terraform validation CI was added to PR #4, with fresh-checkout formatting, backend-disabled readonly initialization, and validation passing locally. The API record now leaves endpoint/preview/log settings to Wrangler so Terraform will not disable them; repeat plan reported no changes. PR #4 has since merged; that is not a claim that all acceptance clauses are complete. Recheck live state before relying on this snapshot.
 

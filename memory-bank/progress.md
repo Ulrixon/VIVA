@@ -1,6 +1,21 @@
 # Progress
 
-Memory status updated: 2026-10-10 (task 4.5 backend auth dependencies; `origin/main` refreshed). Core service access/deployment checks and a native database login were last rerun on 2026-10-01; cost-tier audit remains dated 2026-09-25.
+Memory status updated: 2026-10-12 (task 6.3 implementation). October 12 scoped cloud checks concern only R2 reports configuration and exam-table presence. Other cloud/native database and cost snapshots retain their original dates.
+
+## Update 2026-10-12 — supersedes older implementation status
+
+Latest main `e722ef8` was pulled before creating local `feat/exam-document-upload`. Auth PR #16 and frontend login are merged on main; the older local-only/absent statements below are historical. Main also retains infrastructure, schema, and automatic frontend/backend CI/CD. The task branch is not pushed or deployed.
+
+| Task 6.3 item | Status | Evidence |
+| --- | --- | --- |
+| Instructor attachment UI | Reusable control implemented, not mounted | `ExamDocumentUpload.tsx` plus client helper/tests; user chose Builder integration pending because no published Builder exists |
+| Authenticated PDF route/storage helper | Implemented on task branch | `/exams/{exam_id}/documents`; existing auth dependency, active profile, course instructor enrollment, strict PDF/actual-size checks, private R2 binding, existing attachment table |
+| Storage/schema dependency | Read-only verified 2026-10-12 | Standard `viva-dev-reports` exists with managed public domain disabled; hosted `exams`, `exam_documents`, `enrollments` tables exist; no new infrastructure/schema needed |
+| Local tests | Passed | Backend 155; frontend 44; frontend lint/build; backend lock check. One existing Starlette warning. Existing frontend Vitest audit advisories: two critical, one moderate; no framework upgrade |
+| Python Worker/R2 compatibility | Local verified with synthetic Auth/database | Production local Worker health 200/unauthenticated upload 401; scratch Worker uses production upload/storage code, real local R2 PDF put/get bytes match, reject cases no new objects/fixture rows, confirmed DB failure compensates new object |
+| Hosted completion criterion | **Pending** | No shared deployment, actual Postgres attachment write, hosted synthetic account/exam, or cloud object upload was performed. DB secret + approved saved-exam/instructor fixture and owners' integration are needed |
+
+The user expressly approved delivering the reusable control/backend route before Anil's Builder is available; that does not waive the final R2-object/exam-row acceptance check. Known failures trigger new-object cleanup. An uncertain DB write can already have committed, so the object is retained with a 409 and reconciliation guidance; do not assert every non-2xx means no attachment exists. PDF validation is not antivirus, and R2/Postgres are not atomic. Human-facing instructions are in `docs/api/exam-document-upload.md`; memory is AI-only. No cloud mutations, GitHub comments, push, or PR occurred.
 
 ## Update 2026-10-10
 

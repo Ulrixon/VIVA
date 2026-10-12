@@ -1,0 +1,6 @@
+# Backend-only database access for instructor exam attachments. Copy to
+# .dev.vars for local Worker development and fill securely; never commit it.
+# Hosted workers use Wrangler secrets, not the repository-root Management PAT.
+SUPABASE_SECRET_KEY=replace-with-project-secret-key
+# Legacy alternative supported by existing seed tooling:
+# SUPABASE_SERVICE_ROLE_KEY=replace-with-project-service-role-key

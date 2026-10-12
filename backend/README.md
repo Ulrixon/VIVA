@@ -2,7 +2,7 @@
 
 This folder holds the VIVA API: a FastAPI app running on Cloudflare Python Workers. It will own authorization checks, exam and submission workflows, upload finalization, and grading/audit validation.
 
-Status: scaffold. The only route is `GET /health`, which returns `{"status": "ok", "version": "<build version>"}`. Unknown routes return FastAPI's JSON 404. `src/auth.py` provides the auth dependencies (`current_user`, `require_account_role`), but no route uses them yet.
+Status on this branch: health scaffold plus task 6.3's authenticated `POST /exams/{exam_id}/documents`. `GET /health` remains public and returns `{"status": "ok", "version": "<build version>"}`. The attachment route validates course-instructor permission and a bounded PDF, stores it through a private R2 binding, and saves its key against an existing exam. Builder integration and hosted acceptance remain pending; see the [task 6.3 handoff](../docs/api/exam-document-upload.md).
 
 The proposed upload contract (`/UploadUrl`, recommended as `POST` pending team confirmation, and upload completion under the working name `POST /UploadMedia`) is in [docs/api/upload-contract.md](../docs/api/upload-contract.md).
 
@@ -10,6 +10,9 @@ The proposed upload contract (`/UploadUrl`, recommended as `POST` pending team c
 
 - `src/app.py` – the FastAPI app. It has no Workers imports, so tests can load it with plain Python.
 - `src/auth.py` – FastAPI dependencies that check the Supabase access token and the account role.
+- `src/exam_documents.py` – authenticated instructor PDF route and bounded PDF validation.
+- `src/database.py` – trusted PostgREST adapter with active-profile/course-instructor checks and attachment metadata writes.
+- `src/storage.py` – private R2 binding `put`/`delete` helper with binary-safe Workers conversion.
 - `src/entry.py` – the Workers entry point that wraps the app as an ASGI handler.
 - `wrangler.jsonc` – Worker configuration. It deploys to the existing `viva-dev-api` Worker.
 - `tests/` – pytest tests.
@@ -32,6 +35,8 @@ scripts/deploy.sh          # manual deploy; see "Deployment"
 ```
 
 `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are public values in `wrangler.jsonc` `vars`; the auth dependencies read them. `BUILD_VERSION` defaults to `dev`. `scripts/deploy.sh` sets it to the last commit that changed `backend/`, and refuses to deploy uncommitted backend changes. Commits that touch only docs or `memory-bank/` don't change the version, so they don't need a redeploy.
+
+Task 6.3 also requires the backend-only `SUPABASE_SECRET_KEY` or legacy `SUPABASE_SERVICE_ROLE_KEY`; use Git-ignored `.dev.vars` for local development and a Worker secret for hosted releases. Never use the root `.env` Management PAT or the connection-probe login as this credential. `EXAM_DOCUMENTS_BUCKET` binds the existing private `viva-dev-reports` bucket; local `pywrangler dev` uses local emulated R2, not the hosted bucket. The [handoff](../docs/api/exam-document-upload.md) explains permission checks, partial-write recovery, limits, and required live acceptance.
 
 ## Deployment
 

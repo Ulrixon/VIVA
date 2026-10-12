@@ -1,6 +1,6 @@
 # Decisions and Open Questions
 
-Memory updated: 2026-10-10. Source documents reviewed: 2026-09-22 (plus `docs/Roles and Permissions.pdf`, PR #7, cited for task 4.5).
+Memory updated: 2026-10-12. Source documents reviewed: 2026-09-22 (plus `docs/Roles and Permissions.pdf`, PR #7, cited for tasks 4.5 and 6.3).
 
 ## Durable product decisions in both documents
 
@@ -137,6 +137,12 @@ Unverified: access-token expiry is assumed to be the Supabase default of 3600 s 
 Unverified: the 503 mapping for network errors and the 5 s timeout were exercised only on CPython with httpx `MockTransport`; the local `pywrangler dev` check observed only the 401 path, so error/timeout behavior inside the Workers (Pyodide fetch-based) runtime is unverified until a deployed route exists.
 Consequences: adds public `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to `backend/wrangler.jsonc` `vars` and moves `httpx` to runtime dependencies. Merging to `main` triggers `backend-deploy.yml`, which deploys `viva-dev-api`.
 Implementation evidence: see `progress.md` (2026-10-10 update). Local only; not pushed, no PR, not deployed.
+
+2026-10-12 — Task 6.3 reusable delivery while Exam Builder is unavailable
+Decision: Pull latest main and create `feat/exam-document-upload`; deliver a reusable React attachment control and authenticated backend route for already saved exams, with Builder integration explicitly pending.
+Reason: The user requested task 6.3 and selected this scope after inspection found no published Exam Builder/exam API on main or in open dependency PRs.
+Consequences: Keep upload/storage helpers under existing backend source. Reuse existing `exam_documents` schema and private reports bucket; do not invent a full Builder, exam CRUD, duplicate schema, hosted fixtures, or teammate sign-off. Coordinate API/UI with Anil and binding/prefix with Rahil through the handoff. Hosted acceptance is still required before the task is called complete.
+Implementation choices, not product decisions: raw application/pdf POST with an encoded filename; decimal-string BIGINT responses; 10 MiB/1000-page limits; trusted service-key PostgREST writes because attachments have deny-all RLS; validation before writes, compensating cleanup on known failures, and 409/preserve-object for an uncertain DB outcome. Follow the Roles PDF's course instructor permission, not exam-created-by ownership or blanket admin access. No live deployment/account/schema/storage write was performed.
 
 ## Blocking decisions before implementation
 
