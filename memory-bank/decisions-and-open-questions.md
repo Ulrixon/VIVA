@@ -1,5 +1,13 @@
 # Decisions and Open Questions
 
+## 2026-10-12 — Task 6.7 reusable settings scope
+
+Confirmed user decision: create a separate task-6.7 branch and, because the real Builder/API contract is unavailable, **build reusable panel/API; integration pending**. Branch `feat/exam-settings-panel` starts from main `e722ef8`, not the unmerged task-6.3 upload branch. Reason: avoid fabricating Wei-Ju's Builder or pretending Anil agreed to unpublished API fields.
+
+Implementation choices, not team-agreed contract: parent-controlled `{dueAtLocal,isPublished,graderIds}`; proposed API fields `due_at`, `is_published`, `grader_ids`, and required update revision `expected_updated_at`; server-only service-role RPCs reuse existing schema and atomically save settings plus assignments. No mandatory future deadline or minimum grader count. Backend checks active profile/current course roles; account-level admin does not override; TA read access requires assignment. The shared whole-Builder transaction must be agreed with Anil before integration.
+
+Scope boundary: local code/tests/docs only. Database owner must review/apply the migration; merge/deploy workflows do not apply it automatically. No hosted records, cloud release, PR/push, or teammate messages were authorized/performed by this task. Figma additional settings, previews, voice input, results, and broader walkthrough remain outside this change. Human-facing handoff: `docs/api/exam-settings-contract.md`.
+
 Memory updated: 2026-10-10. Source documents reviewed: 2026-09-22 (plus `docs/Roles and Permissions.pdf`, PR #7, cited for task 4.5).
 
 ## Durable product decisions in both documents

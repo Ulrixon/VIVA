@@ -1,6 +1,18 @@
 # Active Context
 
-Memory snapshot updated: 2026-10-10 (task 4.5 backend auth dependencies on `feat/auth-middleware`; `origin/main` facts refreshed). Live Pages/API/R2/Queues/Supabase, native database connection, and billing alerts were last checked 2026-10-01 and not rechecked on 2026-10-10.
+Memory snapshot updated: 2026-10-12 (local task 6.7 on `feat/exam-settings-panel`). This is AI-session memory only. The latest block supersedes conflicting older snapshots below; live services were not checked or changed during task 6.7.
+
+## Update 2026-10-12 — Task 6.7
+
+- Fetched GitHub, fast-forward pulled `main`, and created `feat/exam-settings-panel` from `origin/main` `e722ef8`. Main includes login PR #15, auth PR #16, SQL schema, cloud foundation, and test/deploy workflows. Task 6.3 remains separate on `feat/exam-document-upload` / PR #19; its upload implementation is not included here.
+- No Wei-Ju Exam Builder or Anil exam CRUD/save/reload contract was found on fetched main/published branches/open PRs. User explicitly chose **build reusable panel/API; integration pending**. Do not invent a Builder or label this proposed API as team-agreed.
+- Figma design-to-code skill read; actual high-fidelity design/screenshot inspected at file `VhO818H7Uo0Enp1FOXlbXi`, node `10:149` (settings panel within `4:2`). Implemented only requested due-date/publication/grader controls, preserving panel dimensions/colors and using accessible native controls. No static assets were required. Inter font falls back to the system sans-serif; no new font/library dependency. FigJam supplied URL is a creation link, not a readable saved-board URL.
+- Controlled `ExamSettingsPanel.tsx` plus pure payload/date helpers and parent-owned API adapter. The parent owns shared form state, loading/saving, canonical saved snapshot, errors, and dirty state. Publication badge reflects saved state, not an unsaved toggle; failed grader loading retains assignments and disables save; failed save retains edits.
+- Proposed backend: GET/PUT `/exams/{exam_id}/settings`, GET `/exams/{exam_id}/graders`, visible GET `/exams/{exam_id}` and GET `/exams?course_id=...`. Uses verified auth identity, server-only PostgREST RPCs with `SUPABASE_SECRET_KEY`, positive BIGINT string IDs, offset-aware deadlines, unique same-course active TA/instructor UUIDs, and required `expected_updated_at`. Course instructors/co-instructors may save; account admin is not an override. Null deadline/empty grader list allowed.
+- Reviewed local migration adds five service-role-only `SECURITY INVOKER` functions, without new columns or broadening browser RLS. Settings and `exam_graders` replacements happen in one transaction, with row/profile/enrollment locks and stale-write rejection. SQL filters unpublished/unrostered student exams and requires TA exam assignment for the new backend read path. Future scoring still needs submission-specific checks.
+- Handoff/source of proposed contract: `docs/api/exam-settings-contract.md`; component/root READMEs updated. Remaining: Wei-Ju integration, Anil agreement/shared whole-Builder transaction, database-owner migration review/application, deployment, hosted role-specific reload/visibility/grader acceptance. Current deploy workflow does NOT apply SQL migrations. Do not call task 6.7 fully done or imply cloud behavior was verified.
+- Verified locally: 89 backend, 72 frontend, and 29 real SQL/PGlite tests passed; frontend lint/typecheck/build, Worker dry-run packaging and local startup/auth rejection, desktop/mobile component interactions passed. SQL engine is PG18.6 versus schema target PG15, with one connection; no hosted/concurrent acceptance claim. Added locked DEV-only SQL test package and credential-free path-filtered CI. Local preview/Worker processes were stopped after verification.
+- No hosted migration, test-account/exam creation, cloud release, teammate message, PR opening, or push was performed for task 6.7. The prior task-6.3 session configured a dedicated Supabase service-role secret API key in the built-in Worker Secret binding `SUPABASE_SECRET_KEY`; this was not rechecked here. Never copy key values into memory.
 
 ## Update 2026-10-10
 
@@ -9,11 +21,11 @@ Memory snapshot updated: 2026-10-10 (task 4.5 backend auth dependencies on `feat
 - Verified 2026-10-10: the Supabase project signs access tokens with ES256 (public JWKS fetched; a project member confirmed the dashboard shows ECC P-256 as the current key). Not verified: access-token expiry; 3600 s (the Supabase default) is assumed.
 - Task 4.5 adds `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (both public) to `backend/wrangler.jsonc` `vars` and moves `httpx` to runtime dependencies. Merging it to `main` will deploy `viva-dev-api`.
 
-## Current phase
+## Historical phase (2026-10-10)
 
 VIVA is in **Sprint 1 foundations; the development infrastructure (PR #4, `7211507`), SQL schema (PR #7), backend deploy-on-merge (PR #8), pytest on PRs (PR #9), and frontend test/deploy pipeline (PRs #12–#14) are merged into `main` (`ec8982a` on 2026-10-10)**. Sprint 1 runs from 2026-09-28 to 2026-10-11. Earlier merges: [PR #1](https://github.com/Ulrixon/VIVA/pull/1) repository scaffolds, [PR #2](https://github.com/Ulrixon/VIVA/pull/2) the frontend shell, [PR #3](https://github.com/Ulrixon/VIVA/pull/3) the proposed upload contract, and [PR #5](https://github.com/Ulrixon/VIVA/pull/5) the FastAPI health scaffold (`f98f06f`). Local Terraform state is Git-ignored and must be preserved; it has not been migrated to a shared backend as far as this memory knows.
 
-## Verified repository state
+## Historical verified repository state
 
 - As of 2026-10-10, Terraform is on `main` (PR #4, `7211507`). The older tracked `infra/terraform` scaffold was removed from `main` by PR #1 without deleting local, Git-ignored state. Older history: the 2026-09-30 decision to open the cloud-services PR before the Worker/deploy-job criterion was complete.
 - `main` (2026-10-10) contains the frontend React/Vite app shell, a FastAPI Python Worker with `/health`, pytest tests, Wrangler configuration, manual deploy and pre-PR check scripts, `database/viva_schema.sql`, and five workflows: backend-deploy (deploys `viva-dev-api` on merges changing `backend/**`, PR #8), backend-tests (pytest on PRs, PR #9), deploy-frontend and frontend-tests (PRs #12–#14), and terraform-validation. `worker/` is still README-only. The PR template includes a backend check-report section. Hosted run results of these workflows were not checked.
@@ -34,7 +46,7 @@ VIVA is in **Sprint 1 foundations; the development infrastructure (PR #4, `72115
 
 Run `git status --short` before relying on the working-tree details above; they are a dated snapshot.
 
-## Current focus
+## Historical focus
 
 [PR #4](https://github.com/Ulrixon/VIVA/pull/4) was open on 2026-10-01 and is now merged (`7211507`); its October 1 updates integrate backend PR #5, document verified manual provisioning/deployments, and add Terraform validation CI. Existing review requests are for `WeiJuLi`, `rcdesai29`, and `anilkommi`. The development cloud foundation is provisioned; Pages and the reviewed task-1.3 API are manually deployed. Do not describe the undeployed transcription Worker as released, or claim the full endpoint-used-by-deploy-jobs criterion passes: backend-deploy (PR #8) and deploy-frontend workflows exist on `main` as of 2026-10-10, but their hosted run results were not checked, and the transcription Worker has no deploy job. No cloud mutations were needed for these updates. Keep the Queue consumer disabled and migrate private local Terraform state before team/CI plan/apply; backend-disabled configuration validation needs no shared state.
 

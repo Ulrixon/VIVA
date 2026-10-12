@@ -1,6 +1,18 @@
 # Progress
 
-Memory status updated: 2026-10-10 (task 4.5 backend auth dependencies; `origin/main` refreshed). Core service access/deployment checks and a native database login were last rerun on 2026-10-01; cost-tier audit remains dated 2026-09-25.
+Memory status updated: 2026-10-12 (task 6.7 on local `feat/exam-settings-panel`, based on main `e722ef8`). This file is AI-session context only. Latest facts below supersede the older dated snapshots; no live service status was verified for this task.
+
+## Update 2026-10-12 — Task 6.7
+
+Implemented locally: controlled `frontend/src/components/ExamSettingsPanel.tsx`, scoped Figma-derived CSS, date/grader/payload helpers, proposed settings API adapter, authenticated FastAPI routes, server-only PostgREST repository, and reviewed local SQL RPC migration. Shared Builder integration and Anil API agreement remain pending by explicit user choice. No feature deployment or hosted migration was performed; no PR/push for this task.
+
+Confirmed local evidence: browser checks at 1280/375/320 px passed without overflow or page errors; due-date and grader interactions worked, unsaved publication did not alter the saved badge, and synthetic save/grader failures retained edits and blocked inappropriate saving. Local Worker started; `/health` returned 200/dev and protected settings returned 401 with absent or synthetic-invalid bearer tokens. Worker packaging dry-run passed (~9.7 MiB modules; no deployment).
+
+Final checks on 2026-10-12: 89 backend pytest tests, 72 frontend Vitest tests, and 29 SQL integration tests passed; frontend lint/typecheck/production build passed. Database `npm ci --ignore-scripts` and `npm test` passed using the locked DEV-only PGlite dependency; the runner's intentional negative assertion returned nonzero in a temporary copy. New workflow YAML parses, grants only `contents: read`, contains no cloud credentials, and uses pinned checkout/setup-node action commits. One existing Starlette/httpx deprecation warning remains. Hosted GitHub CI was not run for this local branch.
+
+The SQL test suite loads the original schema plus migration with synthetic accounts/courses/exams in real PostgreSQL/WASM (PGlite), using a non-superuser BYPASSRLS service role. It checks save/reload, atomic rejection/rollback, optimistic revisions, staff eligibility, unpublished student filtering, TA assignments, and direct browser RPC EXECUTE denial. It is not hosted Supabase acceptance, concurrent multi-session timing, or exact PostgreSQL-15 environment parity. A credential-free path-scoped database test workflow is included; hosted GitHub runs were not triggered/checked.
+
+Remaining acceptance: reviewed/agreed payload and whole-Builder save transaction; actual Builder mounting; reviewed migration applied by database owner; deploy and hosted reload/visibility/grader checks. Existing direct-browser staff metadata RLS is unchanged and is not grading authorization. Task 6.3 / PR #19 remains separate and unmerged as last observed; no upload code is included on this branch.
 
 ## Update 2026-10-10
 
@@ -10,13 +22,13 @@ Memory status updated: 2026-10-10 (task 4.5 backend auth dependencies; `origin/m
 | --- | --- | --- |
 | Backend auth dependencies (task 4.5) | Implemented on local branch `feat/auth-middleware`; not pushed, no PR, not deployed | `backend/src/auth.py` (`current_user`, `require_account_role`), design in `docs/superpowers/specs/2026-10-10-auth-middleware-design.md`. 2026-10-10: `uv run pytest -v` passed 30 tests (28 auth tests). Local `pywrangler dev` with a temporary, uncommitted route: no token gave 401, a fake bearer token gave 401 via the real Supabase call, `/health` gave 200. No route uses the dependencies yet. Step 3 (course role) and step 4 (assignment/ownership) of the spec's request check are not implemented. |
 
-## Overall status
+## Historical overall status (2026-10-10)
 
 **Phase: Sprint 1 foundations; infrastructure (PR #4), SQL schema (PR #7), backend deploy-on-merge (PR #8), pytest on PRs (PR #9), and frontend pipeline (PRs #12–#14) merged into `main` (`ec8982a` on 2026-10-10); backend auth dependencies (task 4.5) implemented locally on `feat/auth-middleware`.**
 
 The executable application code is the frontend shell and FastAPI health scaffold. Feature API, database integration, and transcription remain unimplemented. All feature statuses below are based on source and checks, not future-tense statements in the PDFs.
 
-## Artifact status
+## Historical artifact status
 
 | Artifact | Status | Evidence |
 | --- | --- | --- |
@@ -52,7 +64,7 @@ The executable application code is the frontend shell and FastAPI health scaffol
 | Application deployment | Pages shell and API health scaffold manually deployed | On 2026-10-01 Pages production returned 200 and API `/health` returned 200 with `2e842aa`. Transcription handler remains undeployed. As of 2026-10-10, Actions deploy workflows exist on `main` (PRs #8, #12–#14); their hosted run results were not checked. |
 | AI memory bank | Current for this snapshot | `memory-bank/` is AI-only continuity context; `AGENTS.md` instructs future AI sessions to maintain it |
 
-## Feature status
+## Historical feature status
 
 | Capability | Designed | Implemented | Verified |
 | --- | :---: | :---: | :---: |

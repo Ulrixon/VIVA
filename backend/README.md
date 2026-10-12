@@ -2,7 +2,7 @@
 
 This folder holds the VIVA API: a FastAPI app running on Cloudflare Python Workers. It will own authorization checks, exam and submission workflows, upload finalization, and grading/audit validation.
 
-Status: scaffold. The only route is `GET /health`, which returns `{"status": "ok", "version": "<build version>"}`. Unknown routes return FastAPI's JSON 404. `src/auth.py` provides the auth dependencies (`current_user`, `require_account_role`), but no route uses them yet.
+Status on `feat/exam-settings-panel` (2026-10-12): health/auth foundations plus the proposed task-6.7 saved-exam settings API. It is not deployed or connected to the real Exam Builder. Review/apply the SQL RPC migration before deploying these routes; an absent secret or RPC fails closed. See the [settings contract and release gates](../docs/api/exam-settings-contract.md).
 
 The proposed upload contract (`/UploadUrl`, recommended as `POST` pending team confirmation, and upload completion under the working name `POST /UploadMedia`) is in [docs/api/upload-contract.md](../docs/api/upload-contract.md).
 
@@ -10,6 +10,8 @@ The proposed upload contract (`/UploadUrl`, recommended as `POST` pending team c
 
 - `src/app.py` – the FastAPI app. It has no Workers imports, so tests can load it with plain Python.
 - `src/auth.py` – FastAPI dependencies that check the Supabase access token and the account role.
+- `src/exam_settings.py` – authenticated settings, eligible graders, and visibility-filtered exam routes.
+- `src/exam_settings_repository.py` – server-only HTTP/PostgREST RPC calls; permission checks and atomic saves live in the reviewed SQL migration.
 - `src/entry.py` – the Workers entry point that wraps the app as an ASGI handler.
 - `wrangler.jsonc` – Worker configuration. It deploys to the existing `viva-dev-api` Worker.
 - `tests/` – pytest tests.
@@ -32,6 +34,10 @@ scripts/deploy.sh          # manual deploy; see "Deployment"
 ```
 
 `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are public values in `wrangler.jsonc` `vars`; the auth dependencies read them. `BUILD_VERSION` defaults to `dev`. `scripts/deploy.sh` sets it to the last commit that changed `backend/`, and refuses to deploy uncommitted backend changes. Commits that touch only docs or `memory-bank/` don't change the version, so they don't need a redeploy.
+
+Task 6.7 additionally requires a backend-only `SUPABASE_SECRET_KEY` with service-role access. Set it interactively with `uv run pywrangler secret put SUPABASE_SECRET_KEY` for an authorized deployment, or use a local Git-ignored `.dev.vars` for local testing. Never use a Supabase Management PAT, the native connection-check login, or a frontend `VITE_*` variable for this. Worker Secrets are encrypted configuration bindings, not Terraform-managed credentials. Do not run the secret command merely to execute the unit tests; they use synthetic HTTP responses. No secret values belong in Git or the memory bank.
+
+The migration is `database/migrations/20261012_exam_settings.sql`; review it with Anil and the database owner. Existing `exams` and `exam_graders` columns are reused. No migration is automatically applied by the current backend deployment workflow, so merging code alone does not activate working database routes. The proposed endpoint names, shared Builder transaction, and hosted acceptance remain pending.
 
 ## Deployment
 
