@@ -6,6 +6,14 @@
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["python_workers"],
   "workers_dev": true,
+  // Task 6.3: private instructor PDFs, isolated from student report prefixes.
+  // The bucket already exists; local dev uses Wrangler's local R2 emulator.
+  "r2_buckets": [
+    {
+      "binding": "EXAM_DOCUMENTS_BUCKET",
+      "bucket_name": "viva-dev-reports"
+    }
+  ],
   // Overridden at deploy time with the Git commit SHA.
   "vars": {
     "BUILD_VERSION": "dev",

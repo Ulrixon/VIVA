@@ -2,6 +2,10 @@
 
 This file summarizes the architecture proposed in the documents. Nothing here should be treated as implemented unless `progress.md` confirms it.
 
+## Combined branch update — 2026-10-13
+
+Main `a73bffd` now contains merged PR #19. The PR #20 conflict resolution incorporates its unchanged upload modules, dependency lockfile, private R2 Wrangler binding and client helper while preserving the settings modules/RPC migration and mock preview. `app.py` registers both routers with one CORS union (GET/PUT/POST; Authorization/Content-Type/X-Filename; approved production/local/numbered-PR origins; no credential cookies). The two server-only repositories remain separate, with their own authorization/error semantics. Both frontend controls are unmounted; settings RPCs are unapplied. This integration is a feature-branch update, not a PR merge, release, or hosted upload/settings acceptance. Dated implementation snapshots below retain the earlier cloud/secret verification facts.
+
 ## Verified branch architecture — 2026-10-12, task 6.7 / PR #20
 
 This dated section describes executable code on `feat/exam-settings-panel`, not a finalized team contract or hosted feature. The original architecture below is historical product intent.
@@ -13,6 +17,13 @@ This dated section describes executable code on `feat/exam-settings-panel`, not 
 - CI: backend pytest, frontend Vitest, real local PostgreSQL/WASM tests, PR-only Pages upload. SQL test package is pinned DEV-only PGlite 0.5.9 (PG18.6); schema's PG15 target is not a verified hosted engine version. Single-connection tests do not prove concurrent lock timing. Current backend CD deploys code/health after merging backend changes to main but does not discover/apply `database/migrations`; `init_db.sh` also reads `supabase/migrations`, not this new directory.
 - Runtime dependency: the backend needs a backend-only Worker Secret plus an approved installed RPC migration; absent credentials/RPCs fail closed with 503. No migration/backend release occurred for task 6.7. Built-in Worker Secret setup was verified in the separate earlier upload session; key values remain outside Git/memory. PR #19 upload code is not included on this branch.
 - Human-facing instructions: root/component/database READMEs, `docs/api/exam-settings-contract.md`, `docs/previews/exam-settings.md`. Figma-derived geometry/tokens/type sizes are verified, with explicit native-control/system-font/out-of-scope differences. Synthetic browser screenshots are evidence, never an implementation substitute or student data.
+
+## Verified implementation distinctions (2026-10-12)
+
+- Main base `e722ef8` includes the React/TypeScript login, FastAPI Python Workers health/auth helpers, SQL schema, and automated test/deploy workflows. It is not the complete oral-exam application.
+- Task 6.3 code is in open/unmerged PR #19: a reusable, unmounted attachment control POSTs a bounded raw PDF to `/exams/{exam_id}/documents`. Backend verifies Auth, active profile, and course instructor enrollment, validates the actual PDF, puts a new private R2 object, and records its key/details/uploader in `exam_documents` through server-only PostgREST access. This instructor flow is not the proposed direct student-video/report flow below.
+- Wrangler declares `EXAM_DOCUMENTS_BUCKET` for `viva-dev-reports`; the task binding/code has not been deployed. Supabase key `viva_dev_api` is already configured separately as built-in per-Worker secret `SUPABASE_SECRET_KEY` (`secret_text`). It is encrypted Worker secret management, not account-level Cloudflare Secrets Store, public vars, frontend configuration, Terraform state, or a PostgreSQL password. Only names/placement are remembered, never values. Privileged service_role access bypasses RLS; backend authorization is mandatory.
+- R2/Postgres writes are not one atomic transaction. Validate before writes; compensate confirmed failures; preserve the object and return 409 on uncertain DB outcomes. Local R2 tests and green CI are not a hosted attachment test. Builder integration, preview CORS, and a reviewed live synthetic fixture test are pending. Remaining recording/transcription/grading flows below are plans, not implemented by task 6.3.
 
 ## System components
 
@@ -67,7 +78,7 @@ The design document also names pytest 8, Vitest 3, Playwright 1, Docker, Postman
 - Scores and annotations: final decision, acceptance/override state, comments, and marked intervals
 - Audit log: actor, action, target, timestamp, and grading duration
 
-Relationships, constraints, row-level security policies, migrations, retention rules, and deletion behavior are not yet designed in repository artifacts.
+`database/viva_schema.sql` now defines relationships, constraints, deletion rules, profile creation, and RLS. IDs are BIGINT except Auth/user UUIDs; `exam_documents` stores private object keys and metadata. Many tables, including attachments, have RLS enabled without client policies; the task backend uses a privileged Data API key and explicit checks. This schema is not proof of implemented application workflows. Further migration strategy, retention, and workload-specific policies remain separate work.
 
 ## Proposed endpoint inventory
 
@@ -87,7 +98,7 @@ These names are proposals, not an implemented or finalized API contract.
 
 ## Non-negotiable design constraints
 
-- Large files travel directly between the browser and R2 using expiring URLs.
+- Proposed large student media travels directly between browser and R2 using expiring URLs. Task 6.3 specifically sends bounded instructor PDFs through the authenticated backend and its R2 binding, as requested; it does not implement student presigning or submission finalization.
 - Long-running transcription happens asynchronously and exposes processing/error state.
 - Cloudflare Python Workers cannot rely on native media-processing binaries; the design sends accessible media URLs to the transcription service.
 - All protected API operations require server-side authorization; client-side route guards are not sufficient.

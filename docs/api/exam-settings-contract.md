@@ -13,7 +13,7 @@ The user then requested PR #20 be updated for merging the reusable scope. It is 
 - Database owner: review and apply `database/migrations/20261012_exam_settings.sql` after the existing `database/viva_schema.sql`. Applying it is a separate release prerequisite. It adds RPC functions, not exam columns or test accounts.
 - Release owner: verify the backend-only `SUPABASE_SECRET_KEY` Worker Secret, deploy the reviewed backend, then test with authorized synthetic accounts/exams. Never put this key in a frontend variable, CI log, Terraform state, or browser request.
 
-Task 6.3 / PR #19 remains separate; this branch does not import its PDF-upload code. When integrating the branches, preserve both router registrations and combine their CORS methods/origins instead of replacing either configuration. Additional settings, question count, student preview, voice input, results/feedback, and the remaining design walkthrough are not implemented here.
+Task 6.3 / PR #19 merged into main on 2026-10-13 and is preserved by this branch's main integration. Both routers share one CORS configuration, retaining settings GET/PUT and PDF-upload POST/filename headers. Upload and settings repositories keep their separate permission/failure semantics; neither real Builder integration is complete. Additional settings, question count, student preview, voice input, results/feedback, and the remaining design walkthrough are not implemented here.
 
 ## Proposed endpoints
 
@@ -85,7 +85,7 @@ Student detail reads deny unpublished exams and inactive/removed rosters; list r
 
 Responses: 401 missing/invalid session or inactive profile; 403 permission failure; 404 nonexistent exam; 409 stale save; 422 invalid body or ineligible grader; 503 unconfigured/unreachable database service or missing RPC migration. Database diagnostics and credentials are not returned. SQL custom status codes follow [PostgREST error handling](https://postgrest.org/en/v12/references/errors.html).
 
-CORS permits the current Pages origin, `pr-N.viva-dev.pages.dev` previews, and localhost/127.0.0.1 port 5173, with GET/PUT and Authorization/Content-Type. Other future frontend origins require an explicit allowlist change; CORS is not authorization.
+CORS permits the current Pages origin, `pr-N.viva-dev.pages.dev` previews, and localhost/127.0.0.1 port 5173, with GET/PUT/POST and Authorization/Content-Type/X-Filename. POST and the filename header preserve task 6.3's upload flow; cookie credentials are disabled. Other future frontend origins require an explicit allowlist change; CORS is not authorization.
 
 ## Acceptance and remaining release work
 

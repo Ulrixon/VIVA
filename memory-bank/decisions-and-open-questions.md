@@ -1,5 +1,9 @@
 # Decisions and Open Questions
 
+## 2026-10-13 — Resolve PR #20 against main without merging it
+
+Confirmed target: the user answered yes when asked whether "6.9 task branch" meant task 6.7 / PR #20. Main now includes PR #19 upload code (`a73bffd`). Decision: merge latest main into `feat/exam-settings-panel`, preserve both feature histories/code/docs, use a single combined CORS middleware, test the combined branch, and push the conflict resolution. Do not merge PR #20 into main, apply SQL, enable auto-merge, bypass approval, or independently deploy backend code. Existing approvals may be dismissed by the new push; respect stale/last-push approval requirements and request fresh review if needed. Full Builder/API/RPC/hosted gates remain unchanged.
+
 ## 2026-10-12 — Preserve all work and update PR for merge review
 
 Confirmed user request: store all changes in the AI-only memory bank, then update the PR for merging. Implementation decision: push the verified handoff, mark PR #20 ready for review of the reusable scope, and request `anilkommi` / `WeiJuLi`, while retaining unresolved full-task/release gates. Reason: user now wants the PR moved beyond draft visual review; this supersedes the earlier keep-draft decision, not the need for teammate approval or the factual pending Builder/API/migration work.
@@ -20,7 +24,7 @@ Implementation choices, not team-agreed contract: parent-controlled `{dueAtLocal
 
 Scope boundary: local code/tests/docs only. Database owner must review/apply the migration; merge/deploy workflows do not apply it automatically. No hosted records, cloud release, PR/push, or teammate messages were authorized/performed by this task. Figma additional settings, previews, voice input, results, and broader walkthrough remain outside this change. Human-facing handoff: `docs/api/exam-settings-contract.md`.
 
-Memory updated: 2026-10-10. Source documents reviewed: 2026-09-22 (plus `docs/Roles and Permissions.pdf`, PR #7, cited for task 4.5).
+Memory updated: 2026-10-13. Source documents reviewed: 2026-09-22 (plus `docs/Roles and Permissions.pdf`, PR #7, cited for tasks 4.5, 6.3 and 6.7). Earlier local-only/draft/open-PR decisions are dated snapshots superseded by the latest confirmed scope/status.
 
 ## Durable product decisions in both documents
 
@@ -157,6 +161,19 @@ Unverified: access-token expiry is assumed to be the Supabase default of 3600 s 
 Unverified: the 503 mapping for network errors and the 5 s timeout were exercised only on CPython with httpx `MockTransport`; the local `pywrangler dev` check observed only the 401 path, so error/timeout behavior inside the Workers (Pyodide fetch-based) runtime is unverified until a deployed route exists.
 Consequences: adds public `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to `backend/wrangler.jsonc` `vars` and moves `httpx` to runtime dependencies. Merging to `main` triggers `backend-deploy.yml`, which deploys `viva-dev-api`.
 Implementation evidence: see `progress.md` (2026-10-10 update). Local only; not pushed, no PR, not deployed.
+
+2026-10-12 — Task 6.3 reusable delivery while Exam Builder is unavailable
+Decision: Pull latest main and create `feat/exam-document-upload`; deliver a reusable React attachment control and authenticated backend route for already saved exams, with Builder integration explicitly pending.
+Reason: The user requested task 6.3 and selected this scope after inspection found no published Exam Builder/exam API on main or in open dependency PRs.
+Consequences: Keep upload/storage helpers under existing backend source. Reuse existing `exam_documents` schema and private reports bucket; do not invent a full Builder, exam CRUD, duplicate schema, hosted fixtures, or teammate sign-off. Coordinate API/UI with Anil and binding/prefix with Rahil through the handoff. Hosted acceptance is still required before the task is called complete.
+Implementation choices, not product decisions: raw application/pdf POST with an encoded filename; decimal-string BIGINT responses; 10 MiB/1000-page limits; trusted service-key PostgREST writes because attachments have deny-all RLS; validation before writes, compensating cleanup on known failures, and 409/preserve-object for an uncertain DB outcome. Follow the Roles PDF's course instructor permission, not exam-created-by ownership or blanket admin access. No live deployment/account/schema/storage write was performed.
+
+2026-10-12 — Task 6.3 PR and Worker Supabase credential
+Decision: Publish the task branch as a reviewed PR, with tests and incomplete acceptance gates explicit. At the user's subsequent request, configure the existing `viva-dev-api` Worker with a dedicated Supabase secret key (`viva_dev_api`) under `SUPABASE_SECRET_KEY`.
+Reason: Cloud-readiness inspection found no privileged database runtime secret even though health/CI could pass; the user then explicitly authorized access setup.
+Consequences: The secret uses service_role privileges and bypasses RLS, so backend course/profile authorization is mandatory. Keep values out of Git, logs, frontend, memory, and Terraform state. Secret-name read-back and zero-row Data API read succeeded; health/build remained unchanged. This does not authorize merging, upload-code deployment, account/exam creation, or an actual hosted PDF write. Builder and live acceptance remain pending. A Pages preview alone is not upload proof; the component is unmounted and preview CORS is not enabled.
+
+Confirmed storage placement (2026-10-12): `SUPABASE_SECRET_KEY` is a **built-in per-Worker Worker Secret**, API type `secret_text`, on `viva-dev-api`; it is not an account-level Cloudflare Secrets Store binding. Name/type metadata was rechecked without retrieving the value. The source key remains managed by Supabase under `viva_dev_api`; no migration to another secret manager was requested or performed. GitHub deploy tokens remain GitHub Actions secrets, and local Management tokens remain separate Git-ignored credentials; do not claim all project credentials were moved into Cloudflare.
 
 ## Blocking decisions before implementation
 
