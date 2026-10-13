@@ -2,7 +2,7 @@
 
 The VIVA web application: React 19, TypeScript, Vite, and Tailwind CSS v4. Reviewed `main` pushes are built and uploaded to [viva-dev.pages.dev](https://viva-dev.pages.dev) by the committed [Pages deployment workflow](../.github/workflows/deploy-frontend.yml). See the [infrastructure handoff](../infra/terraform/README.md#deployment-and-cicd-handoff) for deployment details.
 
-Status on this branch: app shell and Supabase email/password login, plus task 6.3's reusable PDF attachment control. Signed-out users see the login page; signed-in users see their email, role, and Sign out. Exam Builder integration remains pending. Vitest and deployment workflows exist; signup, password reset, role-based navigation, and exam CRUD are not implemented on this branch.
+Status on this branch: app shell, Supabase email/password login, role-based routes (task 4.6), and task 6.3's reusable PDF attachment control. Signed-out users see the login page at any URL; signed-in users are sent to their role's home page, which is still a placeholder. Exam Builder integration remains pending. Vitest and deployment workflows exist; signup, password reset, and exam CRUD are not implemented on this branch.
 
 ## Prerequisites
 
@@ -46,15 +46,34 @@ Then open the local URL Vite prints (by default http://localhost:5173).
 
 ## Layout
 
-- `src/main.tsx` — entry point
-- `src/App.tsx` — root component
+- `src/main.tsx` — entry point; wraps the app in React Router's `BrowserRouter`
+- `src/App.tsx` — root component: session handling and the route table
 - `src/components/AppShell.tsx` — shared dashboard layout
+- `src/components/RequireRole.tsx` — route guard that shows its nested routes only to one role
+- `src/lib/roles.ts` — account roles and each role's home path
+- `src/pages/StudentHome.tsx`, `InstructorHome.tsx`, `AdminHome.tsx` — placeholder home pages
 - `src/components/ExamDocumentUpload.tsx` — task 6.3's reusable, authenticated PDF attachment control for an already saved exam; not mounted until Exam Builder integration is available
 - `src/lib/examDocuments.ts` — safe PDF upload requests and client validation; no R2 or backend database credentials
 - `src/pages/LoginPage.tsx` — email and password sign-in form
 - `src/lib/supabase.ts` — the shared Supabase client, configured from `.env.local`
 - `src/lib/authErrors.ts` — maps Supabase Auth errors to user-facing messages
 - `src/index.css` — Tailwind entry (`@import "tailwindcss"`)
+
+## Role-based routes (task 4.6)
+
+Each account role has its own section, and only that role can open it:
+
+| Role (`app_metadata.role`) | Home | Can open |
+| --- | --- | --- |
+| `student`, or no role set | `/student` | `/student` |
+| `instructor` | `/instructor` | `/instructor` |
+| `admin` | `/admin` | `/admin` |
+
+Opening another role's URL, or an unknown URL, redirects to your own home. For example, a student who opens `/instructor` lands on `/student`. An account with an unrecognized role value is signed out, and the login page explains why. A missing role counts as `student`, the same as the backend, because new signups get their role only in `public.users`. TA is a per-course role, not an account role, so TAs use the student routes.
+
+These guards only decide what the browser shows. The backend checks the role on every API request and is what actually protects data.
+
+To add a page for a role, nest its `<Route>` inside that role's `RequireRole` route in `App.tsx`.
 
 ## Exam document attachment control (task 6.3)
 
