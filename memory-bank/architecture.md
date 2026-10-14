@@ -2,7 +2,11 @@
 
 This file summarizes the architecture proposed in the documents. Nothing here should be treated as implemented unless `progress.md` confirms it.
 
-## Combined branch update — 2026-10-13
+## Combined branch update — 2026-10-14
+
+Main `d8c8186` incorporates role-route guards PR #21 and revised student upload contract PR #10. PR #20's second conflict resolution retains those sources/dependency resolutions/contract changes unchanged, correcting only root frontend engine metadata to Node 22.22+ required by locked react-router 8.4.0 (CI Node 24). The production root now uses BrowserRouter and account-role layout guards; its placeholder homes do not mount either exam control. The separate mock settings HTML/DOM entry does not mount App, BrowserRouter or Auth and remains PR-only. Client navigation cannot replace the existing backend course/assignment checks. Settings backend/SQL, shared CORS and private R2 binding are unchanged from the first resolution below; no hosted migration or independent backend release occurs here.
+
+## Earlier combined branch update — 2026-10-13
 
 Main `a73bffd` now contains merged PR #19. The PR #20 conflict resolution incorporates its unchanged upload modules, dependency lockfile, private R2 Wrangler binding and client helper while preserving the settings modules/RPC migration and mock preview. `app.py` registers both routers with one CORS union (GET/PUT/POST; Authorization/Content-Type/X-Filename; approved production/local/numbered-PR origins; no credential cookies). The two server-only repositories remain separate, with their own authorization/error semantics. Both frontend controls are unmounted; settings RPCs are unapplied. This integration is a feature-branch update, not a PR merge, release, or hosted upload/settings acceptance. Dated implementation snapshots below retain the earlier cloud/secret verification facts.
 
@@ -56,7 +60,7 @@ The design document also names pytest 8, Vitest 3, Playwright 1, Docker, Postman
 1. The frontend authenticates the user and sends a session token with API requests.
 2. The backend checks identity, role, input, and ownership.
 3. The browser receives a short-lived upload URL and sends a recording directly to R2.
-4. The backend stores submission metadata and enqueues transcription. (Task 9.2 MVP assumption: enqueue one job right after the student's Submit, not at each upload.)
+4. The backend verifies the uploaded object in R2 and stores submission metadata; a later submission/finalization step enqueues transcription. (Task 9.2, 2026-10-07: upload completion does not enqueue transcription; students may resubmit before the deadline; the finalization step has no owner yet.)
 5. A queue worker sends the recording URL to AssemblyAI, stores numbered transcript segments, and updates processing status.
 6. On grader request, the backend sends transcript segments, rubric criteria, and sample answers to the ARC LLM.
 7. The citation checker verifies that returned segment IDs exist and belong to the current submission.
@@ -87,8 +91,9 @@ The documents use these conceptual endpoints:
 - `POST /Login`
 - `POST /UploadAssignment`
 - `GET /Exams`
-- `GET /UploadUrl` (task 9.2 recommends `POST`, pending team confirmation)
-- `POST /UploadVideo` (Figure 4 and proposal: the browser's upload to R2 through the signed URL, not a backend endpoint; the documents define no backend completion endpoint, and `/UploadMedia` is only the task 9.2 contract's working name)
+- `/UploadUrl` (design shows GET; team decided `POST /UploadUrl` for task 9.2 on 2026-10-07)
+- `POST /UploadVideo` (Figure 4 and proposal: the browser's upload to R2 through the signed URL, not a backend endpoint)
+- `POST /CompleteUpload` (named in the Roles document; task 9.2 completion endpoint that verifies the R2 object)
 - `GET /ClassSubmissions`
 - `GET /IndividualSubmission`
 - `POST /SubmitScore`

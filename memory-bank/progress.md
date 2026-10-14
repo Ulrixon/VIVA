@@ -1,6 +1,14 @@
 # Progress
 
-Memory status updated: 2026-10-13 (PR #20 conflict resolution after task-6.3 PR #19 merged into main). This is AI-session memory only; the newest block supersedes earlier draft/local-only/open-PR snapshots. No PR merge into main, hosted migration, or independent backend release is performed by this work.
+Memory status updated: 2026-10-14 (repeat PR #20 conflict resolution against main `d8c8186`). This is AI-session memory only; the newest block supersedes earlier draft/local-only/open-PR snapshots. No PR merge into main, hosted migration, or independent backend release is performed by this work.
+
+## Update 2026-10-14 — Second main-to-feature integration
+
+PR #20 at `38ebc8e` became conflicting after main merged task 4.6 role-route guards (PR #21) and revised task 9.2 upload contract (PR #10), reaching `d8c8186`. User requested resolving again. Four doc/memory conflicts retain both task histories; executable frontend additions auto-merge unchanged from main. Preserve the existing independent mock settings preview, both reusable controls, shared backend CORS/auth regressions and settings SQL/CI. No real Builder mounting, agreed whole-form contract, hosted migration or full-task acceptance is claimed.
+
+Verified locally October 14: **264 backend + 149 frontend + 29 SQL = 442 tests passed**, lint/typecheck, normal build/preview exclusion, flagged build/preview inclusion, and compiled mock browser interactions at 1280/375/320px without external requests or page errors. Backend/SQL/preview source is unchanged; new route sources and student upload contract match main. Narrow compatibility fix aligns root frontend package/lock engines and README to Node 22.22+ required by locked react-router 8.4.0; CI uses Node 24. Existing Starlette warning and npm audit findings (two critical/one moderate) remain, not upgraded in a conflict-resolution task.
+
+Commit/push a normal merge commit, then recheck current-head GitHub tests/deploy preview and conflict-free state; old green runs do not prove the new head. Keep main untouched and reviewer protection in force. No cloud/data/schema writes or independent backend deployment occur in this resolution.
 
 ## Update 2026-10-13 — Combined branch conflict resolution
 
@@ -45,9 +53,21 @@ Final checks on 2026-10-12: 89 backend pytest tests, 72 frontend Vitest tests, a
 The SQL test suite loads the original schema plus migration with synthetic accounts/courses/exams in real PostgreSQL/WASM (PGlite), using a non-superuser BYPASSRLS service role. It checks save/reload, atomic rejection/rollback, optimistic revisions, staff eligibility, unpublished student filtering, TA assignments, and direct browser RPC EXECUTE denial. It is not hosted Supabase acceptance, concurrent multi-session timing, or exact PostgreSQL-15 environment parity. A credential-free path-scoped database test workflow is included; hosted GitHub runs were not triggered/checked.
 
 Remaining acceptance: reviewed/agreed payload and whole-Builder save transaction; actual Builder mounting; reviewed migration applied by database owner; deploy and hosted reload/visibility/grader checks. Existing direct-browser staff metadata RLS is unchanged and is not grading authorization. Task 6.3 / PR #19 remains separate and unmerged as last observed; no upload code is included on this branch.
-## Earlier 2026-10-12 — Task 6.3 implementation and secret setup
+## Historical 2026-10-13 — Task 4.6 local implementation before PR #21 merged
 
-The task branch `feat/exam-document-upload` was based on pulled main `e722ef8`, implemented as `66cb928`, hardened as `13968b3`, and pushed. [PR #19](https://github.com/Ulrixon/VIVA/pull/19) is open/unmerged and was mergeable on read-back, with Anil/Rahil review requests. Auth PR #16, login, schema, and automatic CI/CD are on its main base. Older local-only/absent statements are historical.
+Branch `feat/role-route-guards` from `origin/main` `a73bffd`; local, uncommitted, no PR.
+
+| Task 4.6 item | Status | Evidence |
+| --- | --- | --- |
+| Client-side routing | Implemented locally | `react-router` 8.4.0; `BrowserRouter` in `main.tsx`; `/student`, `/instructor`, `/admin` with placeholder pages; `*` redirects to the caller's home |
+| Role guard | Implemented locally | `components/RequireRole.tsx`, `lib/roles.ts`; wrong-role URL redirects with `replace`; admin limited to `/admin`; missing role = student, unknown role = sign-out + login notice |
+| Automated tests | Passed 2026-10-13 | `npm test` 66 passed (21 new); `tsc -b`, lint, build passed. Guard-breaking check made 6 redirect tests fail |
+| Manual acceptance ("open an instructor URL as a student and show the redirect") | **Pending** | Needs a browser run with a seeded student account |
+| Unknown-role sign-out | Not automatically tested | Lives in `App.tsx` auth listener; manual check needs an account with an unrecognized `app_metadata.role` |
+
+## Update 2026-10-12 — task 6.3 (PR #19 merged into main on 2026-10-13, `a73bffd`)
+
+The task branch `feat/exam-document-upload` was based on pulled main `e722ef8`, implemented as `66cb928`, hardened as `13968b3`, and pushed. [PR #19](https://github.com/Ulrixon/VIVA/pull/19) was open/unmerged at this snapshot and was mergeable on read-back, with Anil/Rahil review requests. Auth PR #16, login, schema, and automatic CI/CD are on its main base. Older local-only/absent statements are historical.
 
 | Task 6.3 item | Status | Evidence |
 | --- | --- | --- |
@@ -101,7 +121,7 @@ The executable application code is the frontend shell and FastAPI health scaffol
 | `main` branch protection | Live and verified on 2026-09-29 | GitHub API returned one approval, stale-review dismissal, last-push approval, admin enforcement, and no force pushes/deletion; direct push rejected with `GH006` |
 | Repository-scaffold PR | Merged 2026-09-29 | [PR #1](https://github.com/Ulrixon/VIVA/pull/1) merged as `19edef2` |
 | Frontend-scaffold PR | Merged 2026-09-29 | [PR #2](https://github.com/Ulrixon/VIVA/pull/2) merged as `178146f` |
-| Upload API contract (task 9.2) | Proposed design merged into `main`; not implemented | `docs/api/upload-contract.md`; [PR #3](https://github.com/Ulrixon/VIVA/pull/3) merged as `e1ab973`, verified by fetching `origin/main` on 2026-09-30; preserve its engineering defaults, provisional assumptions A1–A3, and unresolved questions |
+| Upload API contract (task 9.2) | Proposed design merged into `main`; not implemented | `docs/api/upload-contract.md`; [PR #3](https://github.com/Ulrixon/VIVA/pull/3) merged as `e1ab973`, verified by fetching `origin/main` on 2026-09-30. Revised 2026-10-07 and 2026-10-10 in [PR #10](https://github.com/Ulrixon/VIVA/pull/10) (open): `POST /UploadUrl` and `POST /CompleteUpload`, Roles-document auth, schema ID types, resubmission before deadline (re-checked at completion); A1–A3 removed. Open: C1, C2, G1, R1, V1, V2, cleanup-job owner |
 | Cloud-services PR | Merged (2026-10-10) | [PR #4](https://github.com/Ulrixon/VIVA/pull/4), `feat/cloud-infra` → `main`, merged as `7211507`; October 1 update included backend PR #5 and verified manual hosting. Deploy workflows landed later (see CI/CD row) |
 | Authentication integration | Partial; backend dependencies only | 2026-10-10: task 4.5 auth dependencies (`current_user`, `require_account_role`) are implemented on local `feat/auth-middleware`, not pushed or deployed, and no route uses them yet. Signup (4.1) and login (4.4) are not covered by this work. |
 | Transcription integration | Not present | No worker or AssemblyAI client |
@@ -135,7 +155,7 @@ The executable application code is the frontend shell and FastAPI health scaffol
 ## Historical documentation gaps (recheck before relying)
 
 - FastAPI is specified in most sections, while Section 4.1 and Figure 1 specify Flask.
-- The documents define no backend upload-completion endpoint. Figure 4's `POST /UploadVideo` is the browser-to-R2 upload, and `/UploadMedia` appears in no PDF (Figure 1 only has a Media Controller "Upload Media" operation).
+- The design PDFs define no backend upload-completion endpoint; Figure 4's `POST /UploadVideo` is the browser-to-R2 upload. The Roles document names completion `POST /CompleteUpload`, which the team adopted for task 9.2 on 2026-10-07. The Roles document still shows the GET method for `/UploadUrl`; the team chose `POST`.
 - The ARC LLM model is explicitly marked “to confirm.”
 - The architecture figure has a placeholder caption and a broken `Figure ??` reference.
 - The exact development laptops and recording setup are placeholders.

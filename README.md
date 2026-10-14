@@ -4,7 +4,7 @@
 
 VIVA is a proposed web platform for creating, taking, and grading recorded oral examinations. It is designed to reduce the time instructors spend replaying recordings while keeping every rubric decision traceable to evidence from the student's response.
 
-> **Repository status (2026-10-13):** `main` now includes task 6.3's reusable PDF attachment control and authenticated upload route through merged [PR #19](https://github.com/Ulrixon/VIVA/pull/19), alongside the cloud foundation, SQL schema, login/auth, and test/deploy workflows. This branch preserves that upload work while resolving [PR #20](https://github.com/Ulrixon/VIVA/pull/20), which adds reusable task-6.7 settings UI, a proposed atomic settings API, and a [mock-only review preview](https://pr-20.viva-dev.pages.dev/previews/exam-settings/). Real Builder integration, team API agreement, settings RPC rollout, and hosted full-task acceptance remain pending. Merging PR #20 auto-deploys backend code but does not apply SQL. See the [upload handoff](docs/api/exam-document-upload.md), [settings handoff](docs/api/exam-settings-contract.md), and [infrastructure guide](infra/terraform/README.md). Cloudflare alerts warn but do not cap charges.
+> **Repository status (2026-10-14):** `main` now includes task 6.3's reusable PDF attachment control and authenticated upload route through merged [PR #19](https://github.com/Ulrixon/VIVA/pull/19), role-based frontend routes through [PR #21](https://github.com/Ulrixon/VIVA/pull/21), and the revised student upload contract through [PR #10](https://github.com/Ulrixon/VIVA/pull/10), alongside the cloud foundation, SQL schema, login/auth, and test/deploy workflows. This branch preserves those changes while resolving [PR #20](https://github.com/Ulrixon/VIVA/pull/20), which adds reusable task-6.7 settings UI, a proposed atomic settings API, and a [mock-only review preview](https://pr-20.viva-dev.pages.dev/previews/exam-settings/). Role home pages are placeholders; real Builder integration, team settings API agreement, settings RPC rollout, and hosted full-task acceptance remain pending. Merging PR #20 auto-deploys backend code but does not apply SQL. See the [upload handoff](docs/api/exam-document-upload.md), [settings handoff](docs/api/exam-settings-contract.md), and [infrastructure guide](infra/terraform/README.md). Cloudflare alerts warn but do not cap charges.
 
 ## Why VIVA?
 
@@ -85,7 +85,7 @@ VIVA/
 - [Capstone Project Proposal](docs/Capstone%20Project%20Proposal.pdf)
 - [VIVA Design Document](docs/VIVA_Design_doc.pdf)
 - [Terraform infrastructure](infra/terraform/README.md) — Cloudflare and Supabase resources, prerequisites, security notes, and pre-CI task tracker
-- [Upload API contract](docs/api/upload-contract.md) — proposed `/UploadUrl` and upload-completion contract (Sprint 1 task 9.2), awaiting team review
+- [Upload API contract](docs/api/upload-contract.md) — revised `/UploadUrl` and `/CompleteUpload` contract (Sprint 1 task 9.2, PR #10); student upload endpoints remain unimplemented
 - [Exam settings contract](docs/api/exam-settings-contract.md) — task 6.7 controlled panel, proposed saved-exam API, permission rules, integration handoff, and pending release gates
 - [Instructor exam documents](docs/api/exam-document-upload.md) — task 6.3 control/API, private R2 binding, exam permissions, configuration, tests, and pending acceptance
 

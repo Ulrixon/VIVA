@@ -1,5 +1,9 @@
 # Decisions and Open Questions
 
+## 2026-10-14 — Resolve PR #20 again, preserving new main changes
+
+Confirmed user request: resolve merge conflicts again. Scope remains task 6.7 / PR #20, not an actual merge into main. Main `d8c8186` adds task 4.6 role-route guards and the revised task 9.2 upload contract. Decision: merge main into `feat/exam-settings-panel`, retain its executable additions and contract verbatim, reconcile both doc/memory histories, test and push a normal merge commit. Narrow implementation correction: align package/lock root engines and README to Node 22.22+, because inherited 20.19/22.12 support conflicts with locked react-router 8.4.0's >=22.22.0 requirement; no dependency resolution changes and CI Node 24 remains suitable. Reason: integrate teammates' reviewed work without losing the settings/upload controls or independent PR-only mock preview. Do not loosen backend authorization to mirror client routing, fabricate Builder integration, rewrite history, apply SQL, bypass review, enable auto-merge or independently deploy backend code.
+
 ## 2026-10-13 — Resolve PR #20 against main without merging it
 
 Confirmed target: the user answered yes when asked whether "6.9 task branch" meant task 6.7 / PR #20. Main now includes PR #19 upload code (`a73bffd`). Decision: merge latest main into `feat/exam-settings-panel`, preserve both feature histories/code/docs, use a single combined CORS middleware, test the combined branch, and push the conflict resolution. Do not merge PR #20 into main, apply SQL, enable auto-merge, bypass approval, or independently deploy backend code. Existing approvals may be dismissed by the new push; respect stale/last-push approval requirements and request fresh review if needed. Full Builder/API/RPC/hosted gates remain unchanged.
@@ -24,7 +28,7 @@ Implementation choices, not team-agreed contract: parent-controlled `{dueAtLocal
 
 Scope boundary: local code/tests/docs only. Database owner must review/apply the migration; merge/deploy workflows do not apply it automatically. No hosted records, cloud release, PR/push, or teammate messages were authorized/performed by this task. Figma additional settings, previews, voice input, results, and broader walkthrough remain outside this change. Human-facing handoff: `docs/api/exam-settings-contract.md`.
 
-Memory updated: 2026-10-13. Source documents reviewed: 2026-09-22 (plus `docs/Roles and Permissions.pdf`, PR #7, cited for tasks 4.5, 6.3 and 6.7). Earlier local-only/draft/open-PR decisions are dated snapshots superseded by the latest confirmed scope/status.
+Memory updated: 2026-10-14. Source documents reviewed: 2026-09-22 (plus `docs/Roles and Permissions.pdf`, PR #7, cited for tasks 4.5, 6.3 and 6.7). Task 4.6 route-guard decisions below are preserved from main. Earlier local-only/draft/open-PR decisions are dated snapshots superseded by the latest confirmed scope/status.
 
 ## Durable product decisions in both documents
 
@@ -118,6 +122,13 @@ Decision: For the MVP only, students may re-record before Submit; Submit makes t
 Reason: The user chose the simplest behavior after the team replied that it may "first implement one of them or let the instructor select attempts." The design documents do not say whether Submit locks, whether resubmission is allowed, or what happens at the due date.
 Consequences: A1–A3 are current MVP assumptions, not documented facts or permanent architecture. Configurable/multiple attempts are deferred to the next team meeting and are not designed. The Submit endpoint has no owner.
 Supersedes: The earlier task 9.2 wording that labelled Submit-locks and transcribe-at-Submit as documented.
+Superseded on 2026-10-07: A1 (Submit locks) and A2/A3 (transcription right after Submit, no deadline wait) are withdrawn; see the next entry.
+
+2026-10-07 — Task 9.2 upload endpoints and resubmission (team decision)
+Decision: Use `POST /UploadUrl` to start an upload and `POST /CompleteUpload` for completion; the browser uploads directly to R2 in between. Completion finds the pending upload, inspects the real R2 object, compares actual size and content type with the expected values, rejects a mismatch, records the verified metadata, and links the upload to the student's submission (Figure 4's "insert metadata into Postgres" step). Students may resubmit before the deadline following the merged schema (`exams.allow_multiple_attempts`, `submissions.is_active`); `/CompleteUpload` re-checks the deadline at completion time so a URL issued just before the deadline can't be completed after it (`403 exam_closed`; only an upload whose earlier completion succeeded returns its stored result after the deadline, and only after the auth, ownership, and roster checks). The server picks the R2 bucket from `kind` (recordings or reports); clients never name a bucket. Completion does not lock or finalize and does not queue transcription. Pending upload state must persist between the two calls.
+Reason: The team agreed these behaviors; `/CompleteUpload` adopts the name in `docs/Roles and Permissions.pdf`, and resubmission follows the merged `database/viva_schema.sql`. The contract was also aligned with the Roles document's auth order, `app_metadata.role`, roster checks via `exam_assignments`, and 403-for-permission/404-for-absence rule, and with the schema's ID types.
+Consequences: GET vs POST and the completion name are no longer open. The Roles document still shows the GET method for `/UploadUrl`; it is a teammate's artifact and was not edited. Remaining dependencies: C1 storage for pending upload state and C2 verified metadata/report storage in `submissions` (schema has neither), G1 unowned submission/finalization and transcription queueing, R1 R2 retention of submitted/superseded files (no document defines it; inactive `submissions` rows are not an object-retention rule), V1 presigning on Python Workers, V2 limits. The contract sets no video-before-report rule; report-only storage is part of C2. Per-question recordings are dropped because the schema stores one video per submission (an inference from the schema, not a separate team decision).
+Supersedes: The 2026-09-29 task 9.2 MVP assumptions A1–A3 and the `POST /UploadMedia` working name.
 
 2026-09-30 — Open cloud-services review before final deployment completion
 Decision: Open the `feat/cloud-infra` PR to `main` now and request review from existing teammates. Keep the pending real Worker endpoint and deployment jobs explicit; do not mark all four infrastructure tasks done.
@@ -175,6 +186,13 @@ Consequences: The secret uses service_role privileges and bypasses RLS, so backe
 
 Confirmed storage placement (2026-10-12): `SUPABASE_SECRET_KEY` is a **built-in per-Worker Worker Secret**, API type `secret_text`, on `viva-dev-api`; it is not an account-level Cloudflare Secrets Store binding. Name/type metadata was rechecked without retrieving the value. The source key remains managed by Supabase under `viva_dev_api`; no migration to another secret manager was requested or performed. GitHub deploy tokens remain GitHub Actions secrets, and local Management tokens remain separate Git-ignored credentials; do not claim all project credentials were moved into Cloudflare.
 
+2026-10-13 — Frontend role route guards (task 4.6, Wei-Ju)
+Decision (user, Wei-Ju): each account role sees only its own views: `/student`, `/instructor`, `/admin`. **Admin gets no access to student or instructor views.** Any other path, or a wrong-role path, redirects (with `replace`) to the caller's own home.
+Reason: the task title says "send each role to its own views"; the user first chose admin access to all views, then reversed it the same day. This matches backend #16 and PR #20 (no account-admin override).
+Decision (user): a missing/empty `app_metadata.role` (undefined, null, '') means `student`; an unrecognized non-empty value signs the user out and shows a notice on the login page.
+Reason: the signup trigger `handle_new_user` writes `role = 'student'` only to `public.users`, never to `app_metadata`, and backend `auth.py` treats an empty claim as `student`. Rejecting a missing role would have signed out every self-registered student once signup (PR #17) lands. The seed script sets the claim, so seeded test accounts do not show this.
+Consequences: the guards are UX only; backend authorization remains authoritative. TA is a per-course role, not an account role, so no TA routes exist. Sign-out in `onAuthStateChange` is deferred with `setTimeout` because Supabase warns against calling its methods inside that callback.
+
 ## Blocking decisions before implementation
 
 ### 1. Backend framework
@@ -197,9 +215,11 @@ Confirmed storage placement (2026-10-12): `SUPABASE_SECRET_KEY` is a **built-in 
 
 ### 4. Submission upload contract
 
-**Gap (corrected 2026-09-29 after visual inspection of design Figures 1 and 4):** `POST /UploadVideo` in Figure 4 and in the proposal is the browser's upload to R2 through the signed URL, not a backend endpoint. No project PDF contains the path `/UploadMedia`; Figure 1 only lists a Media Controller operation labeled "Upload Media". The documents define no backend completion endpoint. In Figure 4, R2 notifies the Media Service, which records the submission. The design does not say how the backend safely confirms a direct R2 upload.
+**Gap (corrected 2026-09-29 after visual inspection of design Figures 1 and 4):** `POST /UploadVideo` in Figure 4 and in the proposal is the browser's upload to R2 through the signed URL, not a backend endpoint. Figure 1 only lists a Media Controller operation labeled "Upload Media". The design documents define no backend completion endpoint (the later Roles document names it `POST /CompleteUpload`). In Figure 4, R2 notifies the Media Service, which records the submission. The design does not say how the backend safely confirms a direct R2 upload.
 
 **Decision needed:** Specify create-upload, finalize-upload, object validation, idempotency, size/type limits, expiry, abort/retry, and cleanup behavior.
+
+**Status (2026-10-10):** Revised in [PR #10](https://github.com/Ulrixon/VIVA/pull/10) (open) per the 2026-10-07 team decision above: `POST /UploadUrl`, direct R2 `PUT`, `POST /CompleteUpload` with server-side R2 verification; Roles-document auth; schema ID types; resubmission before the deadline, re-checked at completion. Open items are now C1 (pending upload state storage), C2 (verified metadata/report storage in `submissions`), G1 (finalization and transcription queueing owner), R1 (R2 file retention policy), V1, V2, and an unassigned cleanup job. On 2026-10-10 the contract was aligned with merged Sprint 1 work and PR #16 (course-role check, auth response shape, atomic completion, signed `Content-Length`). The 2026-09-29 status below is history; its A1–A3, `/UploadMedia` name, and product questions (3) and (1) are superseded.
 
 **Status (2026-09-29, task 9.2, third revision, pushed to PR #3):** `docs/api/upload-contract.md` (branch `feat/upload-url-contract`, PR #3) separates three kinds of statement. *Documented facts:* re-recording is available before final submission (design 5.3, Figure 10); exams have due dates (design 5.2); one transcription job per submission (Table 2); a job is placed "after a video is uploaded" and retried, then error status (design 2.7); one submission row per student submission (design 2.5); role comes from the Supabase token (Table 2); the Sprint 1 plan names FastAPI on Python Workers for task 1.3. The documents do not say whether Submit locks, whether resubmission is allowed, what happens at the due date, or exactly when transcription starts. *Current MVP assumptions, not team decisions:* A1 Submit makes the submission final and locked; A2 transcription starts right after Submit as one job for that submission (follows from A1); A3 no waiting for the due date and no scheduler. The team replied it may "first implement one of them or let the instructor select attempts"; configurable/multiple attempts are deferred to next week's meeting and are not designed. *Task 9.2 engineering defaults:* browser-called completion with server-side R2 verification; `POST /UploadMedia` as a working name (not a design path); camelCase JSON; no `/v1`; one flow for video and PDF via `kind`; proposed configurable limits (500 MB webm/mp4, 25 MB PDF) and cleanup timers with exact periods TBD; final-recording retention is out of scope. *Product/design questions for the team:* (1) recording per exam vs per question; (2) configurable/multiple attempts (deferred); (3) confirm `GET` -> `POST /UploadUrl` (recommended; the design and task title say `GET`). *Coordination item:* how task 3.1 stores upload-attempt state (persistent state required, separate table not mandated). *Ownership gap:* no task owns the Submit endpoint that finalizes the submission and enqueues transcription. *Implementation checks:* R2 presigning in FastAPI on Python Workers (task 1.3); re-check limits and timers against task 5.1 recordings.
 
@@ -214,9 +234,9 @@ Confirmed storage placement (2026-10-12): `SUPABASE_SECRET_KEY` is a **built-in 
 
 ## Product and data questions
 
-- Is an exam one recording per question or one recording for the entire exam?
+- Is an exam one recording per question or one recording for the entire exam? (The merged schema stores one video per submission with no question link, so the task 9.2 contract uses one recording per exam; per-question recordings would need a schema change.)
 - Are written reports optional per exam, per question, or always optional?
-- Can a student pause, resume, or replace a submission after upload? (Task 9.2 MVP assumption: re-record before Submit; Submit locks. Attempts are deferred to team discussion.)
+- Can a student pause, resume, or replace a submission after upload? (Task 9.2, 2026-10-07: students may resubmit before the deadline when `exams.allow_multiple_attempts` is true; upload completion does not lock. Pause/resume is not designed.)
 - What states make up the submission/transcription/grading lifecycle?
 - What score types and rubric scales are supported?
 - Does the instructor alone finalize grades, or can a TA do so?
