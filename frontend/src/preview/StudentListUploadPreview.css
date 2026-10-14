@@ -1,0 +1,19 @@
+.student-list-preview { padding: 32px; min-height: 100vh; background: #f2f6fb; color: #101a35; font: 14px/1.55 ui-sans-serif, system-ui, sans-serif; }
+.student-list-preview > * { max-width: 1080px; margin: 0 auto; }
+.student-list-preview header { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+.student-list-preview h1 { margin: 0; font-size: 28px; line-height: 1.25; font-weight: 650; }
+.student-list-preview p { margin: 0; }
+.student-list-preview__banner { align-self: flex-start; padding: 6px 10px; border-radius: 6px; background: #e7efff; color: #005acb; font-weight: 600; }
+.student-list-preview__controls { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; padding: 16px; margin-bottom: 24px; border: 1px solid #d9e3ef; border-radius: 8px; background: white; }
+.student-list-preview__controls label { display: flex; flex: 1 1 220px; flex-direction: column; gap: 6px; min-width: 0; font-weight: 600; }
+.student-list-preview select, .student-list-preview__controls button { width: 100%; min-width: 0; padding: 9px; border: 1px solid #d9e3ef; border-radius: 6px; background: white; color: #101a35; font: inherit; }
+.student-list-preview__controls button { width: auto; cursor: pointer; }
+.student-list-preview__controls .student-list-preview__checkbox { flex-direction: row; align-items: center; font-size: 13px; }
+.student-list-preview__checkbox input { accent-color: #0069eb; }
+.student-list-preview__notes { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; padding: 24px; border: 1px solid #d9e3ef; border-radius: 8px; background: white; }
+.student-list-preview__notes h2 { margin: 0; font-size: 17px; font-weight: 600; }
+.student-list-preview__notes pre { overflow: auto; max-height: 320px; padding: 12px; background: #f2f6fb; font-size: 12px; border-radius: 6px; }
+.student-list-preview__samples { display: flex; gap: 16px; flex-wrap: wrap; }
+.student-list-preview__samples a { color: #005acb; text-decoration: underline; }
+.student-list-preview :focus-visible { outline: 2px solid #0069eb; outline-offset: 3px; }
+@media (max-width: 600px) { .student-list-preview { padding: 16px; } .student-list-preview h1 { font-size: 23px; } .student-list-preview__controls label { flex-basis: 100%; } .student-list-preview__notes { padding: 16px; } }

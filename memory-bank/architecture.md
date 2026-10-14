@@ -2,6 +2,12 @@
 
 This file summarizes the architecture proposed in the documents. Nothing here should be treated as implemented unless `progress.md` confirms it.
 
+## Task 7.5 mock branch architecture — 2026-10-14
+
+Local `feat/student-list-upload` starts from pulled main `e208e85` (settings PR #20 now merged). The user authorized provisional mocks. `StudentListUpload.tsx` is a reusable section with parent-owned saved roster/API/success boundary and keyed per-exam draft/read/upload session. Isolated CSV/types module supports a bounded provisional format; adapter revalidates and serializes one authenticated POST, sanitizes rejection/unknown errors and validates canonical responses. A separate helper guards the latest saved roster before parent updates; no optimistic deletes/metadata replacement. Reconciliation must persist outside the component in the future real Builder; outer remount alone cannot prove reload/rollback.
+
+`previews/student-list/` + separate DOM entry mounts the actual component with synthetic per-exam fixtures and injected in-memory fetch responses, never real Auth/HTTP/storage. Sample CSVs and mock code are included only by `VIVA_STUDENT_LIST_PREVIEW=true`; PR Pages workflow enables it with the existing settings flag and checks both artifact guards. Normal App/role guards/backend/schema/dependencies stay unchanged; no mock surface is mounted in production. Rahil format/POST+PUT contract, real screen/backend persistence and hosted acceptance remain separate gates. Human instructions: `docs/api/student-list-upload.md` and frontend README; memory is AI-only continuity, not contract authority.
+
 ## Combined branch update — 2026-10-14
 
 Main `d8c8186` incorporates role-route guards PR #21 and revised student upload contract PR #10. PR #20's second conflict resolution retains those sources/dependency resolutions/contract changes unchanged, correcting only root frontend engine metadata to Node 22.22+ required by locked react-router 8.4.0 (CI Node 24). The production root now uses BrowserRouter and account-role layout guards; its placeholder homes do not mount either exam control. The separate mock settings HTML/DOM entry does not mount App, BrowserRouter or Auth and remains PR-only. Client navigation cannot replace the existing backend course/assignment checks. Settings backend/SQL, shared CORS and private R2 binding are unchanged from the first resolution below; no hosted migration or independent backend release occurs here.

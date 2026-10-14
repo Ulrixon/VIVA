@@ -2,9 +2,9 @@
 
 The VIVA web application: React 19, TypeScript, Vite, and Tailwind CSS v4. Reviewed `main` pushes are built and uploaded to [viva-dev.pages.dev](https://viva-dev.pages.dev) by the committed [Pages deployment workflow](../.github/workflows/deploy-frontend.yml). See the [infrastructure handoff](../infra/terraform/README.md#deployment-and-cicd-handoff) for deployment details.
 
-Repository status (2026-10-14): app shell, Supabase email/password login, role-based routes (task 4.6), and test/deployment workflows on `main`. This branch includes current main `d8c8186`, including [PR #19](https://github.com/Ulrixon/VIVA/pull/19)'s reusable PDF attachment control and [PR #21](https://github.com/Ulrixon/VIVA/pull/21)'s role-route guards. Signed-out users see the login page at any URL; signed-in users are sent to their role's placeholder home page, with their email, role, and Sign out. Signup, password reset, and a full exam CRUD/Builder workflow are not implemented here.
+Repository status (2026-10-14): app shell, Supabase email/password login, role-based routes (task 4.6), and test/deployment workflows on `main`. This branch starts from pulled main `e208e85`, including [PR #19](https://github.com/Ulrixon/VIVA/pull/19)'s PDF attachment control, [PR #20](https://github.com/Ulrixon/VIVA/pull/20)'s settings work and [PR #21](https://github.com/Ulrixon/VIVA/pull/21)'s role-route guards. Signed-out users see the login page at any URL; signed-in users are sent to their role's placeholder home page, with their email, role, and Sign out. Signup, password reset, and a full exam CRUD/Builder workflow are not implemented here.
 
-Open [PR #20](https://github.com/Ulrixon/VIVA/pull/20), `feat/exam-settings-panel`, adds task 6.7's controlled settings panel, proposed saved-exam API adapter, and mock-only manual review preview. **Neither the upload control nor settings panel is mounted in the application shell**: Wei-Ju's Exam Builder and Anil's shared save contract remain pending. The review preview is not a deployed Builder or proof of hosted settings/upload acceptance. See the [settings integration handoff](../docs/api/exam-settings-contract.md) and [upload integration handoff](../docs/api/exam-document-upload.md).
+Merged [PR #20](https://github.com/Ulrixon/VIVA/pull/20) adds task 6.7's controlled settings panel, proposed saved-exam API adapter, and mock-only manual review preview. This task-7.5 branch starts from pulled main `e208e85` and adds `StudentListUpload.tsx`, a provisional CSV parser/API adapter and mock-only review entry. **None of these controls is mounted in the real application setup screen**: the Exam Builder and shared API contracts remain pending. Mock previews do not prove hosted persistence or teammate agreement. See the [student-list handoff](../docs/api/student-list-upload.md), [settings integration handoff](../docs/api/exam-settings-contract.md) and [PDF upload handoff](../docs/api/exam-document-upload.md).
 
 ## Prerequisites
 
@@ -35,6 +35,23 @@ To sign in, use one of the test accounts created by `database/seed_dev_data.py` 
 
 Then open the local URL Vite prints (by default http://localhost:5173).
 
+## Task 7.5 student-list mock preview
+
+Run `npm run dev` and open **http://localhost:5173/previews/student-list/**. No `.env`, login or backend is required for this independent entry. Download the synthetic valid/invalid CSV samples, select a file, inspect row-level errors, then Confirm. Existing saved roster rows are always visible. Test success, 403, 422, network interruption, malformed success and loading/unsaved contexts using the mock controls. Only confirmed complete results update the mock roster; unknown outcomes lock retry until a roster reload. Refresh/Reset clears synthetic memory, not real records.
+
+Provisional format: UTF-8 `.csv`, required `email`, optional `full_name` / `sis_user_id`, up to 1 MiB and 1,000 students. No partial imports or automatic removals. The user authorized mocks; Rahil has **not** agreed to this format/payload. The typed adapter targets `POST /UploadStudentList` but the preview intercepts it in memory, never sending HTTP or accessing Supabase. Real `PUT /UpdateStudentList` add/remove behavior and Builder integration remain separate gates.
+
+Built mock review artifact:
+
+```sh
+VIVA_EXAM_SETTINGS_PREVIEW=true VIVA_STUDENT_LIST_PREVIEW=true npm run build
+node scripts/check-settings-preview-build.mjs preview
+node scripts/check-student-list-preview-build.mjs preview
+npm run preview
+```
+
+Open **http://localhost:4173/previews/student-list/**. Ordinary production builds exclude both review demos/sample data. Pages CI enables them for PR artifacts only; no task-7.5 branch/PR deployment has been published yet. See the [full contract and manual test handoff](../docs/api/student-list-upload.md).
+
 ## Task 6.7 manual review preview
 
 On this branch, run `npm ci` then `npm run dev` and open **http://localhost:5173/previews/exam-settings/**. This entry needs no login, `.env`, or backend: it mounts the actual reusable panel using synthetic in-memory settings and graders. Change due date, publication, and grader selections; try the draft/published/new scenarios, roster loading/error/empty/unavailable states, and simulated save failure. Successful mock saves update the badge and displayed payload; failure retains your edits. Refresh resets the demo; it never calls Supabase, R2, or the application API.
@@ -59,7 +76,7 @@ The panel is a task-scoped functional adaptation of [Figma node 10:149](https://
 | `npm run build` | Type-check (`tsc -b`) and build to `dist/` |
 | `npm run preview` | Serve the production build locally |
 | `npm run lint` | Lint with oxlint |
-| `npm test` | Run Vitest, including role guards, PDF upload, settings dates, controlled state, API adapter, and mock preview tests |
+| `npm test` | Run Vitest, including role guards, PDF upload, settings, student CSV/API mocks, roster preservation and preview tests |
 | `scripts/check-deploy-config.sh [--deploy]` | Check the Cloudflare token, Pages project, API and Supabase values used by the deploy workflow; `--deploy` also uploads a preview to branch `pipeline-test` |
 
 ## Layout
@@ -69,6 +86,9 @@ The panel is a task-scoped functional adaptation of [Figma node 10:149](https://
 - `src/components/AppShell.tsx` — shared dashboard layout
 - `src/components/RequireRole.tsx` — route guard that shows its nested routes only to one role
 - `src/lib/roles.ts` — account roles and each role's home path
+- `src/components/StudentListUpload.tsx` — reusable student CSV selection/preview/confirmation section; current roster stays parent-owned, provisional mock contract
+- `src/lib/studentListCsv.ts`, `studentListApi.ts`, `studentListTypes.ts`, `studentListUploadState.ts` — bounded provisional parsing, authenticated/injectable POST adapter, types and defensive roster-preservation checks
+- `previews/student-list/` and `src/preview/StudentListUploadPreview.tsx` — synthetic CSV samples and mock-only setup review entry; excluded from normal production
 - `src/pages/StudentHome.tsx`, `InstructorHome.tsx`, `AdminHome.tsx` — placeholder home pages
 - `src/components/ExamDocumentUpload.tsx` — task 6.3's reusable, authenticated PDF attachment control for an already saved exam; not mounted until Exam Builder integration is available
 - `src/lib/examDocuments.ts` — safe PDF upload requests and client validation; no R2 or backend database credentials
