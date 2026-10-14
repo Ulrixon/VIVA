@@ -1,0 +1,14 @@
+{
+  "name": "viva-database-tests",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.22.3"
+  },
+  "scripts": {
+    "test": "node --test --experimental-test-isolation=none --test-force-exit tests/exam_settings.integration.test.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.9"
+  }
+}
