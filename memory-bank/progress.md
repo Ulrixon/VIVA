@@ -1,8 +1,59 @@
 # Progress
 
-Memory status updated: 2026-10-13 (task 4.6 route guards, local). Previous: 2026-10-12 (task 6.3 implementation, PR/CI/preview, and secret setup). Scoped bucket/schema/Auth/secret metadata checks and user-authorized secret-only cloud configuration are recorded below. Other cloud/native database and cost snapshots retain their original dates.
+Memory status updated: 2026-10-14 (repeat PR #20 conflict resolution against main `d8c8186`). This is AI-session memory only; the newest block supersedes earlier draft/local-only/open-PR snapshots. No PR merge into main, hosted migration, or independent backend release is performed by this work.
 
-## Update 2026-10-13 — task 4.6 route guards
+## Update 2026-10-14 — Second main-to-feature integration
+
+PR #20 at `38ebc8e` became conflicting after main merged task 4.6 role-route guards (PR #21) and revised task 9.2 upload contract (PR #10), reaching `d8c8186`. User requested resolving again. Four doc/memory conflicts retain both task histories; executable frontend additions auto-merge unchanged from main. Preserve the existing independent mock settings preview, both reusable controls, shared backend CORS/auth regressions and settings SQL/CI. No real Builder mounting, agreed whole-form contract, hosted migration or full-task acceptance is claimed.
+
+Verified locally October 14: **264 backend + 149 frontend + 29 SQL = 442 tests passed**, lint/typecheck, normal build/preview exclusion, flagged build/preview inclusion, and compiled mock browser interactions at 1280/375/320px without external requests or page errors. Backend/SQL/preview source is unchanged; new route sources and student upload contract match main. Narrow compatibility fix aligns root frontend package/lock engines and README to Node 22.22+ required by locked react-router 8.4.0; CI uses Node 24. Existing Starlette warning and npm audit findings (two critical/one moderate) remain, not upgraded in a conflict-resolution task.
+
+Commit/push a normal merge commit, then recheck current-head GitHub tests/deploy preview and conflict-free state; old green runs do not prove the new head. Keep main untouched and reviewer protection in force. No cloud/data/schema writes or independent backend deployment occur in this resolution.
+
+## Update 2026-10-13 — Combined branch conflict resolution
+
+User confirmed task 6.7 / PR #20 as the intended target after initially saying 6.9. Current main `a73bffd` merges PR #19 upload implementation; PR #20 was `CONFLICTING` at `4674394`. Merge main into the feature branch, preserving upload+settings modules, dependencies, R2 binding, both frontend controls, mock preview and all dated AI-memory facts. Resolve nine conflicting app/doc/memory files explicitly. Critical semantic fix: keep one CORS middleware for both routers, with GET/PUT/POST and Authorization/Content-Type/X-Filename on production/local/numbered-PR origins, credential cookies disabled. Combined regression tests/CI must pass before pushing the resolution.
+
+PR #20 is non-draft; before the update GitHub showed an approval and Anil pending. A new push can dismiss approval; fresh teammate approval/last-push review remains required. This does not merge the PR into main or install settings RPCs. Full Builder integration/API agreement and hosted acceptance are still pending. Historical task-6.3 checks below remain valid dated records, not fresh October 13 cloud checks.
+
+Verified locally October 13 after resolution: **264 backend tests**, including **31** new merged-router/CORS/auth regressions; **127 frontend tests**; **29 SQL integration tests**. Frontend lint/typecheck, ordinary production build/preview exclusion, flagged preview build/inclusion, and Python Worker dry-run packaging (~11.4 MiB modules, both features/R2 binding present) passed. Compiled mock preview interactions at 1280/375/320px passed with zero external requests/errors. One existing Starlette/httpx deprecation warning remains. Main's upload modules/dependency lockfile/R2 configuration are unchanged; feature's App/panel/migration/preview config are unchanged. Git marker/whitespace scan passed; hosted current-head CI/mergeability must be verified after the resolution push. No SQL/objects/accounts/backend release were written by this validation.
+
+## Follow-up 2026-10-12 — Complete task-6.7 handoff
+
+User requested complete AI-memory preservation followed by a PR update for merge review. Implementation and visual-preview scope are complete; full task 6.7 application/hosted acceptance is not.
+
+| Area | Preserved state |
+| --- | --- |
+| Frontend | Actual controlled settings panel, scoped Figma-derived CSS, timezone/DST-safe helpers, grader selection/revision payload helpers, parent-owned authenticated saved-exam API adapter; not mounted in App/real Builder |
+| Backend | Five authenticated saved-exam settings/eligible-grader/visible detail/list routes, strict validation, server-only HTTP RPC repository, sanitized errors, Pages/local CORS |
+| Database | Five service-role-only invoker RPCs reuse `exams`/`exam_graders`; active course authorization, coherent reads, all-or-nothing settings/assignment save, revision checks, filtered student/assigned-TA visibility; local migration remains unapplied to hosted Supabase |
+| SQL tooling | PGlite 0.5.9 DEV-only locked package, PG18.6/WASM synthetic integration tests and failure propagation; single-connection/different-target-version limits explicit; credential-free path-filtered database CI |
+| Review preview | Dedicated HTML + separate DOM mount, real component with mock-only scenario/roster/failure/save/payload controls, reset on refresh, no Auth/API/R2/browser-storage calls; synthetic desktop/mobile/error PNGs and Figma comparison |
+| Build/deploy | PR-only Node flag enables multi-page entry and PNGs; normal builds exclude them; artifact guard before Pages upload; PR head checkout and preview URL summary; backend CD unchanged and auto-runs only after backend changes reach main |
+| Docs/memory | Root/frontend/backend/database READMEs, proposed settings contract, manual preview/design comparison; AI-only README/active context/progress/architecture/dated decisions, with no secrets/student data |
+
+Evidence before this docs-only update: head `447189b` has green hosted Backend tests `38320731143`, Frontend tests `38320731014`, Database tests `38320731028`, Deploy frontend `38320731477`. Local totals: 89 pytest, 84 Vitest, 29 real SQL tests; lint/typecheck, normal/preview builds and guards passed. Dev/compiled/hosted browser controls, failure recovery, multi-grader/date payload, reset and 1280/375/320px layout passed with zero external requests/page errors. Live mock preview HTTP 200 rechecked during this turn. New head CI must be verified after push.
+
+PR #20 is conflict-free against main `e722ef8`; transition from draft to ready-for-review and requests to Anil/Wei-Ju follow this handoff. One teammate approval is still required by main protection; no approval is fabricated. Merge is not performed. Merge would auto-deploy backend code without SQL installation, so reviewers must agree rollout sequencing and handle the missing backend pre-PR/hosted acceptance report. Remaining full-task gates are unchanged: real Builder/shared transaction, agreed API contract, reviewed migration/deploy, hosted reload and student/TA visibility/access checks.
+
+## Earlier 2026-10-12 — Draft visual-review snapshot
+
+User requested publishing a PR with a reviewable UI preview. Added source-controlled mock-only HTML/component/state/tests and desktop/mobile/save-failure PNG evidence; the actual panel is reused, not duplicated. Scoped Vite multi-page build + PR-only Pages flag + artifact guard include the demo/synthetic captures in reviewer builds and exclude them from normal production. No API/database/storage calls or persistent mock data.
+
+Rechecked Figma `10:149` with the mandatory skill and actual screenshot: task-scoped functional adaptation, not pixel-perfect. Comparison, Inter fallback, extra functional guidance, omitted out-of-scope controls, and manual preview instructions are documented. Local checks: 89 pytest, 84 Vitest, 29 SQL tests; lint/typecheck; production exclusion/preview inclusion; desktop/375/320px dev/compiled browser interactions; zero external requests/page errors. Draft [PR #20](https://github.com/Ulrixon/VIVA/pull/20) is open. Hosted mock [preview](https://pr-20.viva-dev.pages.dev/previews/exam-settings/) returned 200 and passed the same Chromium interactions with zero external requests/errors; desktop/mobile/failure PNGs all returned 200 with valid image/png data. All four workflows passed on `db69994`: Backend tests `38320478613`, Frontend tests `38320478559`, Database tests `38320478452`, Deploy frontend `38320478855`. Check any newer head's runs before relying on this dated record. This does not complete Builder integration, Anil agreement, reviewed SQL rollout, backend release, or hosted save/reload/permission acceptance.
+
+## Earlier 2026-10-12 — Local implementation before publishing
+
+Implemented locally: controlled `frontend/src/components/ExamSettingsPanel.tsx`, scoped Figma-derived CSS, date/grader/payload helpers, proposed settings API adapter, authenticated FastAPI routes, server-only PostgREST repository, and reviewed local SQL RPC migration. Shared Builder integration and Anil API agreement remain pending by explicit user choice. No feature deployment or hosted migration was performed; no PR/push for this task.
+
+Confirmed local evidence: browser checks at 1280/375/320 px passed without overflow or page errors; due-date and grader interactions worked, unsaved publication did not alter the saved badge, and synthetic save/grader failures retained edits and blocked inappropriate saving. Local Worker started; `/health` returned 200/dev and protected settings returned 401 with absent or synthetic-invalid bearer tokens. Worker packaging dry-run passed (~9.7 MiB modules; no deployment).
+
+Final checks on 2026-10-12: 89 backend pytest tests, 72 frontend Vitest tests, and 29 SQL integration tests passed; frontend lint/typecheck/production build passed. Database `npm ci --ignore-scripts` and `npm test` passed using the locked DEV-only PGlite dependency; the runner's intentional negative assertion returned nonzero in a temporary copy. New workflow YAML parses, grants only `contents: read`, contains no cloud credentials, and uses pinned checkout/setup-node action commits. One existing Starlette/httpx deprecation warning remains. Hosted GitHub CI was not run for this local branch.
+
+The SQL test suite loads the original schema plus migration with synthetic accounts/courses/exams in real PostgreSQL/WASM (PGlite), using a non-superuser BYPASSRLS service role. It checks save/reload, atomic rejection/rollback, optimistic revisions, staff eligibility, unpublished student filtering, TA assignments, and direct browser RPC EXECUTE denial. It is not hosted Supabase acceptance, concurrent multi-session timing, or exact PostgreSQL-15 environment parity. A credential-free path-scoped database test workflow is included; hosted GitHub runs were not triggered/checked.
+
+Remaining acceptance: reviewed/agreed payload and whole-Builder save transaction; actual Builder mounting; reviewed migration applied by database owner; deploy and hosted reload/visibility/grader checks. Existing direct-browser staff metadata RLS is unchanged and is not grading authorization. Task 6.3 / PR #19 remains separate and unmerged as last observed; no upload code is included on this branch.
+## Historical 2026-10-13 — Task 4.6 local implementation before PR #21 merged
 
 Branch `feat/role-route-guards` from `origin/main` `a73bffd`; local, uncommitted, no PR.
 
@@ -82,7 +133,7 @@ The executable application code is the frontend shell and FastAPI health scaffol
 | `main` branch protection | Live and verified on 2026-09-29 | GitHub API returned one approval, stale-review dismissal, last-push approval, admin enforcement, and no force pushes/deletion; direct push rejected with `GH006` |
 | Repository-scaffold PR | Merged 2026-09-29 | [PR #1](https://github.com/Ulrixon/VIVA/pull/1) merged as `19edef2` |
 | Frontend-scaffold PR | Merged 2026-09-29 | [PR #2](https://github.com/Ulrixon/VIVA/pull/2) merged as `178146f` |
-| Upload API contract (task 9.2) | Proposed design merged into `main`; not implemented | `docs/api/upload-contract.md`; [PR #3](https://github.com/Ulrixon/VIVA/pull/3) merged as `e1ab973`, verified by fetching `origin/main` on 2026-09-30; preserve its engineering defaults, provisional assumptions A1–A3, and unresolved questions |
+| Upload API contract (task 9.2) | Proposed design merged into `main`; not implemented | `docs/api/upload-contract.md`; [PR #3](https://github.com/Ulrixon/VIVA/pull/3) merged as `e1ab973`, verified by fetching `origin/main` on 2026-09-30. Revised 2026-10-07 and 2026-10-10 in [PR #10](https://github.com/Ulrixon/VIVA/pull/10) (open): `POST /UploadUrl` and `POST /CompleteUpload`, Roles-document auth, schema ID types, resubmission before deadline (re-checked at completion); A1–A3 removed. Open: C1, C2, G1, R1, V1, V2, cleanup-job owner |
 | Cloud-services PR | Merged (2026-10-10) | [PR #4](https://github.com/Ulrixon/VIVA/pull/4), `feat/cloud-infra` → `main`, merged as `7211507`; October 1 update included backend PR #5 and verified manual hosting. Deploy workflows landed later (see CI/CD row) |
 | Authentication integration | Partial; backend dependencies only | 2026-10-10: task 4.5 auth dependencies (`current_user`, `require_account_role`) are implemented on local `feat/auth-middleware`, not pushed or deployed, and no route uses them yet. Signup (4.1) and login (4.4) are not covered by this work. |
 | Transcription integration | Not present | No worker or AssemblyAI client |
@@ -116,7 +167,7 @@ The executable application code is the frontend shell and FastAPI health scaffol
 ## Historical documentation gaps (recheck before relying)
 
 - FastAPI is specified in most sections, while Section 4.1 and Figure 1 specify Flask.
-- The documents define no backend upload-completion endpoint. Figure 4's `POST /UploadVideo` is the browser-to-R2 upload, and `/UploadMedia` appears in no PDF (Figure 1 only has a Media Controller "Upload Media" operation).
+- The design PDFs define no backend upload-completion endpoint; Figure 4's `POST /UploadVideo` is the browser-to-R2 upload. The Roles document names completion `POST /CompleteUpload`, which the team adopted for task 9.2 on 2026-10-07. The Roles document still shows the GET method for `/UploadUrl`; the team chose `POST`.
 - The ARC LLM model is explicitly marked “to confirm.”
 - The architecture figure has a placeholder caption and a broken `Figure ??` reference.
 - The exact development laptops and recording setup are placeholders.

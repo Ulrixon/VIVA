@@ -2,6 +2,26 @@
 
 This file summarizes the architecture proposed in the documents. Nothing here should be treated as implemented unless `progress.md` confirms it.
 
+## Combined branch update — 2026-10-14
+
+Main `d8c8186` incorporates role-route guards PR #21 and revised student upload contract PR #10. PR #20's second conflict resolution retains those sources/dependency resolutions/contract changes unchanged, correcting only root frontend engine metadata to Node 22.22+ required by locked react-router 8.4.0 (CI Node 24). The production root now uses BrowserRouter and account-role layout guards; its placeholder homes do not mount either exam control. The separate mock settings HTML/DOM entry does not mount App, BrowserRouter or Auth and remains PR-only. Client navigation cannot replace the existing backend course/assignment checks. Settings backend/SQL, shared CORS and private R2 binding are unchanged from the first resolution below; no hosted migration or independent backend release occurs here.
+
+## Earlier combined branch update — 2026-10-13
+
+Main `a73bffd` now contains merged PR #19. The PR #20 conflict resolution incorporates its unchanged upload modules, dependency lockfile, private R2 Wrangler binding and client helper while preserving the settings modules/RPC migration and mock preview. `app.py` registers both routers with one CORS union (GET/PUT/POST; Authorization/Content-Type/X-Filename; approved production/local/numbered-PR origins; no credential cookies). The two server-only repositories remain separate, with their own authorization/error semantics. Both frontend controls are unmounted; settings RPCs are unapplied. This integration is a feature-branch update, not a PR merge, release, or hosted upload/settings acceptance. Dated implementation snapshots below retain the earlier cloud/secret verification facts.
+
+## Verified branch architecture — 2026-10-12, task 6.7 / PR #20
+
+This dated section describes executable code on `feat/exam-settings-panel`, not a finalized team contract or hosted feature. The original architecture below is historical product intent.
+
+- UI: `ExamSettingsPanel.tsx` is controlled by parent `{dueAtLocal,isPublished,graderIds}` state and canonical `savedValue`; it owns no network or saved business state. `examSettings.ts` validates calendar/time-zone/DST behavior, preserves unchanged timestamp/revision precision, and proposes snake-case fields. `examSettingsApi.ts` authenticates with the caller session token, validates returned snapshots/options, and does not retry uncertain writes. Real Builder mounting/shared whole-exam transaction remain pending.
+- Backend: `app.py` registers `exam_settings.py`; `current_user` verifies Supabase Auth on each protected request. GET/PUT `/exams/{exam_id}/settings`, GET `/exams/{exam_id}/graders`, GET `/exams/{exam_id}` and GET `/exams?course_id=...` use BIGINT string IDs. `exam_settings_repository.py` sends only the server API key to PostgREST and injects actor ID from verified Auth, never client input; modern secret key is an `apikey` header, not a bearer token. No database-password/native-probe login is used by this feature.
+- SQL: migration `20261012_exam_settings.sql` defines five `SECURITY INVOKER` RPCs with empty search path, qualified tables, and EXECUTE granted only to service_role. Active profile + current course enrollment are checked; co-instructors can write, account admin has no override; graders must be same-course active TAs/instructors. Settings/assignment replacement is atomic, with locks, validated whole selection, required expected revision and monotonic updated_at. Student reads require publication + active exam roster + course membership; TA reads need an exam assignment. Future submission scoring still needs submission-specific authorization.
+- Review-only entry: `previews/exam-settings/index.html` mounts `src/preview/main.tsx` / preview component, directly reusing the real panel with synthetic React-memory fixtures. No Auth/API/storage IO. `VIVA_EXAM_SETTINGS_PREVIEW=true` is Node build configuration, not a browser credential; conditional Vite entry/PNG plugin + artifact guard keep it out of ordinary production builds. Pages workflow enables it only on PRs. Public preview is intentionally mock-only.
+- CI: backend pytest, frontend Vitest, real local PostgreSQL/WASM tests, PR-only Pages upload. SQL test package is pinned DEV-only PGlite 0.5.9 (PG18.6); schema's PG15 target is not a verified hosted engine version. Single-connection tests do not prove concurrent lock timing. Current backend CD deploys code/health after merging backend changes to main but does not discover/apply `database/migrations`; `init_db.sh` also reads `supabase/migrations`, not this new directory.
+- Runtime dependency: the backend needs a backend-only Worker Secret plus an approved installed RPC migration; absent credentials/RPCs fail closed with 503. No migration/backend release occurred for task 6.7. Built-in Worker Secret setup was verified in the separate earlier upload session; key values remain outside Git/memory. PR #19 upload code is not included on this branch.
+- Human-facing instructions: root/component/database READMEs, `docs/api/exam-settings-contract.md`, `docs/previews/exam-settings.md`. Figma-derived geometry/tokens/type sizes are verified, with explicit native-control/system-font/out-of-scope differences. Synthetic browser screenshots are evidence, never an implementation substitute or student data.
+
 ## Verified implementation distinctions (2026-10-12)
 
 - Main base `e722ef8` includes the React/TypeScript login, FastAPI Python Workers health/auth helpers, SQL schema, and automated test/deploy workflows. It is not the complete oral-exam application.
@@ -40,7 +60,7 @@ The design document also names pytest 8, Vitest 3, Playwright 1, Docker, Postman
 1. The frontend authenticates the user and sends a session token with API requests.
 2. The backend checks identity, role, input, and ownership.
 3. The browser receives a short-lived upload URL and sends a recording directly to R2.
-4. The backend stores submission metadata and enqueues transcription. (Task 9.2 MVP assumption: enqueue one job right after the student's Submit, not at each upload.)
+4. The backend verifies the uploaded object in R2 and stores submission metadata; a later submission/finalization step enqueues transcription. (Task 9.2, 2026-10-07: upload completion does not enqueue transcription; students may resubmit before the deadline; the finalization step has no owner yet.)
 5. A queue worker sends the recording URL to AssemblyAI, stores numbered transcript segments, and updates processing status.
 6. On grader request, the backend sends transcript segments, rubric criteria, and sample answers to the ARC LLM.
 7. The citation checker verifies that returned segment IDs exist and belong to the current submission.
@@ -71,8 +91,9 @@ The documents use these conceptual endpoints:
 - `POST /Login`
 - `POST /UploadAssignment`
 - `GET /Exams`
-- `GET /UploadUrl` (task 9.2 recommends `POST`, pending team confirmation)
-- `POST /UploadVideo` (Figure 4 and proposal: the browser's upload to R2 through the signed URL, not a backend endpoint; the documents define no backend completion endpoint, and `/UploadMedia` is only the task 9.2 contract's working name)
+- `/UploadUrl` (design shows GET; team decided `POST /UploadUrl` for task 9.2 on 2026-10-07)
+- `POST /UploadVideo` (Figure 4 and proposal: the browser's upload to R2 through the signed URL, not a backend endpoint)
+- `POST /CompleteUpload` (named in the Roles document; task 9.2 completion endpoint that verifies the R2 object)
 - `GET /ClassSubmissions`
 - `GET /IndividualSubmission`
 - `POST /SubmitScore`
