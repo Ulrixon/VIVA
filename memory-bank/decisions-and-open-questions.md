@@ -1,6 +1,34 @@
 # Decisions and Open Questions
 
-Memory updated: 2026-10-13 (task 4.6 route-guard decisions). Source documents reviewed: 2026-09-22 (plus `docs/Roles and Permissions.pdf`, PR #7, cited for tasks 4.5 and 6.3).
+## 2026-10-14 — Resolve PR #20 again, preserving new main changes
+
+Confirmed user request: resolve merge conflicts again. Scope remains task 6.7 / PR #20, not an actual merge into main. Main `d8c8186` adds task 4.6 role-route guards and the revised task 9.2 upload contract. Decision: merge main into `feat/exam-settings-panel`, retain its executable additions and contract verbatim, reconcile both doc/memory histories, test and push a normal merge commit. Narrow implementation correction: align package/lock root engines and README to Node 22.22+, because inherited 20.19/22.12 support conflicts with locked react-router 8.4.0's >=22.22.0 requirement; no dependency resolution changes and CI Node 24 remains suitable. Reason: integrate teammates' reviewed work without losing the settings/upload controls or independent PR-only mock preview. Do not loosen backend authorization to mirror client routing, fabricate Builder integration, rewrite history, apply SQL, bypass review, enable auto-merge or independently deploy backend code.
+
+## 2026-10-13 — Resolve PR #20 against main without merging it
+
+Confirmed target: the user answered yes when asked whether "6.9 task branch" meant task 6.7 / PR #20. Main now includes PR #19 upload code (`a73bffd`). Decision: merge latest main into `feat/exam-settings-panel`, preserve both feature histories/code/docs, use a single combined CORS middleware, test the combined branch, and push the conflict resolution. Do not merge PR #20 into main, apply SQL, enable auto-merge, bypass approval, or independently deploy backend code. Existing approvals may be dismissed by the new push; respect stale/last-push approval requirements and request fresh review if needed. Full Builder/API/RPC/hosted gates remain unchanged.
+
+## 2026-10-12 — Preserve all work and update PR for merge review
+
+Confirmed user request: store all changes in the AI-only memory bank, then update the PR for merging. Implementation decision: push the verified handoff, mark PR #20 ready for review of the reusable scope, and request `anilkommi` / `WeiJuLi`, while retaining unresolved full-task/release gates. Reason: user now wants the PR moved beyond draft visual review; this supersedes the earlier keep-draft decision, not the need for teammate approval or the factual pending Builder/API/migration work.
+
+No authority inferred to merge, enable auto-merge, waive the backend pre-PR report, weaken branch protection, apply SQL, or independently deploy backend code. Merge itself will invoke existing backend CD because the PR changes backend files; SQL is not installed by CD. Reviewers must acknowledge/deal with that sequence before approving a merge. Readiness for review does not mean the application feature is fully complete or live.
+
+## 2026-10-12 — Review-only mock preview in task 6.7 PR
+
+Confirmed user request: include the manual UI preview in the PR to visualize the result and explain Figma fidelity. Implementation decision: publish a draft review PR, because real Builder/API agreement/migration/hosted task acceptance remain pending. This supersedes only the earlier local-only/no-PR restriction, not the boundary against unreviewed database/backend deployment.
+
+Use the actual reusable panel in a clearly labelled synthetic React-memory demo, with no Auth/API/storage calls. Ship its extra HTML/code/screenshots only in PR artifacts, not ordinary main builds. Figma fidelity is a task-scoped functional adaptation with the source geometry/tokens/type sizes; Inter fallback/native controls and omitted out-of-scope controls are explicit, not a pixel-perfect/whole-Builder claim. Reason: reviewers need reproducible interaction and visual evidence without confusing it with production integration or hosted persistence.
+
+## 2026-10-12 — Task 6.7 reusable settings scope
+
+Confirmed user decision: create a separate task-6.7 branch and, because the real Builder/API contract is unavailable, **build reusable panel/API; integration pending**. Branch `feat/exam-settings-panel` starts from main `e722ef8`, not the unmerged task-6.3 upload branch. Reason: avoid fabricating Wei-Ju's Builder or pretending Anil agreed to unpublished API fields.
+
+Implementation choices, not team-agreed contract: parent-controlled `{dueAtLocal,isPublished,graderIds}`; proposed API fields `due_at`, `is_published`, `grader_ids`, and required update revision `expected_updated_at`; server-only service-role RPCs reuse existing schema and atomically save settings plus assignments. No mandatory future deadline or minimum grader count. Backend checks active profile/current course roles; account-level admin does not override; TA read access requires assignment. The shared whole-Builder transaction must be agreed with Anil before integration.
+
+Scope boundary: local code/tests/docs only. Database owner must review/apply the migration; merge/deploy workflows do not apply it automatically. No hosted records, cloud release, PR/push, or teammate messages were authorized/performed by this task. Figma additional settings, previews, voice input, results, and broader walkthrough remain outside this change. Human-facing handoff: `docs/api/exam-settings-contract.md`.
+
+Memory updated: 2026-10-14. Source documents reviewed: 2026-09-22 (plus `docs/Roles and Permissions.pdf`, PR #7, cited for tasks 4.5, 6.3 and 6.7). Task 4.6 route-guard decisions below are preserved from main. Earlier local-only/draft/open-PR decisions are dated snapshots superseded by the latest confirmed scope/status.
 
 ## Durable product decisions in both documents
 

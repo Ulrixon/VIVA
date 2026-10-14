@@ -2,7 +2,7 @@
 
 This folder exists **only to preserve context for future AI assistant sessions** working on VIVA. It is a dated memory of product intent, decisions, verified status, risks, and next steps. It is not human-facing project documentation or a source of truth for current implementation or cloud state.
 
-Last memory sync: 2026-10-12 (task 6.3 implementation, PR/CI/preview, and Worker secret setup). Scoped R2/schema/Auth/secret-metadata checks were performed on October 12. Broader cloud/native DB and cost snapshots retain their earlier dates; no secret value or student data is preserved here.
+Last memory sync: 2026-10-14 (resolve task-6.7 PR #20 again against main `d8c8186`, preserving merged role-route guards PR #21 and upload-contract revision PR #10). This feature branch preserves both PDF-upload and settings implementations, CI/previews, and dated Worker-secret metadata; full Builder/hosted acceptance and settings RPC rollout remain pending. The user confirmed task 6.7/PR #20 after referring to 6.9. Scope is merging main into the feature branch and resolving/testing/pushing conflicts, not merging the PR into main or applying SQL. Older mock-only [preview](https://pr-20.viva-dev.pages.dev/previews/exam-settings/) and cloud/native DB/cost checks retain their dates; verify new-head checks after pushing. No secrets/student data are preserved; this bank is AI memory only, never current implementation/cloud authority.
 
 ## AI session startup
 
@@ -28,7 +28,7 @@ Last memory sync: 2026-10-12 (task 6.3 implementation, PR/CI/preview, and Worker
 - Never store API tokens, passwords, `.env` contents, Terraform state, or student data here.
 - Keep human-facing setup and contribution instructions in the root or component READMEs. This folder is for AI memory preservation only.
 
-## Latest preserved state
+## Historical preserved state (through 2026-10-10)
 
 [PR #19](https://github.com/Ulrixon/VIVA/pull/19) is open/unmerged from `feat/exam-document-upload` (base `e722ef8`) to `main`; Anil and Rahil are requested reviewers. The reusable PDF control, authenticated backend route, private R2 helper, and PostgREST exam linkage are implemented. Backend 175/frontend 44 tests, lint/build, lock check, and Worker dry-run passed; hosted tests and Pages preview passed on verified head `89eb05e`. Preview: `https://pr-19.viva-dev.pages.dev` (existing login/dashboard, not the unmounted upload control). The dedicated Supabase key is stored as `SUPABASE_SECRET_KEY` in Cloudflare's built-in **Worker Secrets** (`secret_text`), not account-level Secrets Store or plaintext vars. Secret-only configuration changed; upload code/R2 binding remain unreleased. Builder integration, preview CORS, and actual hosted R2/Postgres acceptance are pending. Read `active-context.md` and `progress.md`, then recheck the live PR/head before relying on this snapshot.
 

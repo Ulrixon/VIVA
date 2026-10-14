@@ -2,7 +2,7 @@
 
 This folder holds the VIVA API: a FastAPI app running on Cloudflare Python Workers. It will own authorization checks, exam and submission workflows, upload finalization, and grading/audit validation.
 
-Status on this branch: health scaffold plus task 6.3's authenticated `POST /exams/{exam_id}/documents`. `GET /health` remains public and returns `{"status": "ok", "version": "<build version>"}`. The attachment route validates course-instructor permission and a bounded PDF, stores it through a private R2 binding, and saves its key against an existing exam. Builder integration and hosted acceptance remain pending; see the [task 6.3 handoff](../docs/api/exam-document-upload.md).
+Status on `feat/exam-settings-panel` (2026-10-13): main's merged task-6.3 upload implementation and this branch's proposed task-6.7 saved-exam settings API are both registered. `GET /health` remains public. The attachment route validates instructor access and a bounded PDF, stores it through private R2, and saves its key against an existing exam. Settings use atomic SQL RPCs and visibility/grader checks. Both real Builder integrations and full hosted acceptance remain pending; settings RPCs are not installed by this merge resolution. See the [upload handoff](../docs/api/exam-document-upload.md) and [settings contract/release gates](../docs/api/exam-settings-contract.md).
 
 The proposed upload contract (`/UploadUrl`, recommended as `POST` pending team confirmation, and upload completion under the working name `POST /UploadMedia`) is in [docs/api/upload-contract.md](../docs/api/upload-contract.md).
 
@@ -10,6 +10,8 @@ The proposed upload contract (`/UploadUrl`, recommended as `POST` pending team c
 
 - `src/app.py` – the FastAPI app. It has no Workers imports, so tests can load it with plain Python.
 - `src/auth.py` – FastAPI dependencies that check the Supabase access token and the account role.
+- `src/exam_settings.py` – authenticated settings, eligible graders, and visibility-filtered exam routes.
+- `src/exam_settings_repository.py` – server-only HTTP/PostgREST RPC calls; permission checks and atomic saves live in the reviewed SQL migration.
 - `src/exam_documents.py` – authenticated instructor PDF route and bounded PDF validation.
 - `src/database.py` – trusted PostgREST adapter with active-profile/course-instructor checks and attachment metadata writes.
 - `src/storage.py` – private R2 binding `put`/`delete` helper with binary-safe Workers conversion.
@@ -36,9 +38,14 @@ scripts/deploy.sh          # manual deploy; see "Deployment"
 
 `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are public values in `wrangler.jsonc` `vars`; the auth dependencies read them. `BUILD_VERSION` defaults to `dev`. `scripts/deploy.sh` sets it to the last commit that changed `backend/`, and refuses to deploy uncommitted backend changes. Commits that touch only docs or `memory-bank/` don't change the version, so they don't need a redeploy.
 
-Task 6.3 also requires the backend-only `SUPABASE_SECRET_KEY` or legacy `SUPABASE_SERVICE_ROLE_KEY`; use Git-ignored `.dev.vars` for local development and a Worker secret for hosted releases. Never use the root `.env` Management PAT or the connection-probe login as this credential. `EXAM_DOCUMENTS_BUCKET` binds the existing private `viva-dev-reports` bucket; local `pywrangler dev` uses local emulated R2, not the hosted bucket. The [handoff](../docs/api/exam-document-upload.md) explains permission checks, partial-write recovery, limits, and required live acceptance.
+Both features use backend-only `SUPABASE_SECRET_KEY` with service-role access (the upload adapter also accepts legacy `SUPABASE_SERVICE_ROLE_KEY`). Set a Worker Secret interactively for an authorized release, or use Git-ignored `.dev.vars` locally. Never use the root `.env` Management PAT, connection-probe login, or a frontend `VITE_*` variable for this. Worker Secrets are encrypted configuration bindings, not Terraform-managed credentials. Unit tests use synthetic HTTP responses and need no real credentials. No secret values belong in Git or the memory bank.
 
-On 2026-10-12, the user-authorized setup installed `SUPABASE_SECRET_KEY` on `viva-dev-api` using a dedicated Supabase key named `viva_dev_api`. A zero-row Data API read and secret-name read-back succeeded; the existing health/build version remained unchanged. No key value is stored here or in Git. The upload route/R2 binding still require a reviewed code deployment and a real synthetic exam/instructor acceptance check.
+The migration is `database/migrations/20261012_exam_settings.sql`; review it with Anil and the database owner. Existing `exams` and `exam_graders` columns are reused. No migration is automatically applied by the current backend deployment workflow, so merging code alone does not activate working database routes. The proposed endpoint names, shared Builder transaction, and hosted acceptance remain pending.
+`EXAM_DOCUMENTS_BUCKET` binds the existing private `viva-dev-reports` bucket; local `pywrangler dev` uses local emulated R2, not the hosted bucket. The [upload handoff](../docs/api/exam-document-upload.md) explains permission checks, partial-write recovery, limits, and required live acceptance.
+
+On 2026-10-12, the user-authorized setup installed `SUPABASE_SECRET_KEY` on `viva-dev-api` using a dedicated Supabase key named `viva_dev_api`. A zero-row Data API read and secret-name read-back succeeded; the existing health/build version remained unchanged at that time. No key value is stored here or in Git. Task 6.3 subsequently reached main through PR #19; this conflict-resolution work does not independently deploy/upload or verify its hosted acceptance.
+
+One CORS middleware serves both routers: GET/PUT/POST, Authorization/Content-Type/X-Filename, production Pages/local origins and `pr-N.viva-dev.pages.dev`, without cookie credentials. Keep this union when adding routes; two separately restrictive CORS layers can reject an otherwise valid upload or settings preflight.
 
 ## Deployment
 
