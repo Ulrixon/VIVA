@@ -5,9 +5,10 @@ import { loginErrorMessage } from '../lib/authErrors'
 type LoginPageProps = {
   // Shown above the form, e.g. after App signs out an account with no role.
   notice?: string | null
+  onSignup: () => void
 }
 
-export default function LoginPage({ notice = null }: LoginPageProps) {
+export default function LoginPage({ notice = null, onSignup }: LoginPageProps) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -101,6 +102,13 @@ export default function LoginPage({ notice = null }: LoginPageProps) {
         >
           {submitting ? 'Signing in…' : 'Sign in'}
         </button>
+
+        <p className="text-center text-sm text-slate-500">
+          New to VIVA?{' '}
+          <button type="button" onClick={onSignup} className="font-medium text-sky-700 hover:underline">
+            Create an account
+          </button>
+        </p>
       </form>
     </div>
   )

@@ -89,7 +89,7 @@ The user approved reusable delivery before the Builder exists; the final R2/exam
 
 | Item | Status | Evidence |
 | --- | --- | --- |
-| Backend auth dependencies (task 4.5) | Implemented on local branch `feat/auth-middleware`; not pushed, no PR, not deployed | `backend/src/auth.py` (`current_user`, `require_account_role`), design in `docs/superpowers/specs/2026-10-10-auth-middleware-design.md`. 2026-10-10: `uv run pytest -v` passed 30 tests (28 auth tests). Local `pywrangler dev` with a temporary, uncommitted route: no token gave 401, a fake bearer token gave 401 via the real Supabase call, `/health` gave 200. No route uses the dependencies yet. Step 3 (course role) and step 4 (assignment/ownership) of the spec's request check are not implemented. |
+| Backend auth dependencies (task 4.5) | Merged 2026-10-11 via [PR #16](https://github.com/Ulrixon/VIVA/pull/16) as `e722ef8`; backend deploy run succeeded | `backend/src/auth.py` (`current_user`, `require_account_role`), design in `docs/superpowers/specs/2026-10-10-auth-middleware-design.md`. 2026-10-10: `uv run pytest -v` passed 30 tests (28 auth tests). Local `pywrangler dev` with a temporary, uncommitted route: no token gave 401, a fake bearer token gave 401 via the real Supabase call, `/health` gave 200. No route uses the dependencies yet. Step 3 (course role) and step 4 (assignment/ownership) of the spec's request check are not implemented. |
 
 ## Historical overall status (2026-10-10)
 
@@ -123,7 +123,7 @@ The executable application code is the frontend shell and FastAPI health scaffol
 | Frontend-scaffold PR | Merged 2026-09-29 | [PR #2](https://github.com/Ulrixon/VIVA/pull/2) merged as `178146f` |
 | Upload API contract (task 9.2) | Proposed design merged into `main`; not implemented | `docs/api/upload-contract.md`; [PR #3](https://github.com/Ulrixon/VIVA/pull/3) merged as `e1ab973`, verified by fetching `origin/main` on 2026-09-30. Revised 2026-10-07 and 2026-10-10 in [PR #10](https://github.com/Ulrixon/VIVA/pull/10) (open): `POST /UploadUrl` and `POST /CompleteUpload`, Roles-document auth, schema ID types, resubmission before deadline (re-checked at completion); A1–A3 removed. Open: C1, C2, G1, R1, V1, V2, cleanup-job owner |
 | Cloud-services PR | Merged (2026-10-10) | [PR #4](https://github.com/Ulrixon/VIVA/pull/4), `feat/cloud-infra` → `main`, merged as `7211507`; October 1 update included backend PR #5 and verified manual hosting. Deploy workflows landed later (see CI/CD row) |
-| Authentication integration | Partial; backend dependencies only | 2026-10-10: task 4.5 auth dependencies (`current_user`, `require_account_role`) are implemented on local `feat/auth-middleware`, not pushed or deployed, and no route uses them yet. Signup (4.1) and login (4.4) are not covered by this work. |
+| Authentication integration | Partial | 2026-10-11: login page merged (PR #15, task 4.4). Backend auth dependencies (task 4.5) merged via PR #16 as `e722ef8` and deployed; no route uses them yet. Signup with vt.edu email and passcode (task 4.1) implemented and checked locally on `feat/signup-passcode`; PR #17 open, not merged. Hosted passcode email blocked on custom SMTP. |
 | Transcription integration | Not present | No worker or AssemblyAI client |
 | AI grading integration/citation checker | Not present | No implementation, prompt, schema, or tests |
 | Canvas export | Not present | No export module or example fixture |

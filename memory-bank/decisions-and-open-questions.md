@@ -171,7 +171,13 @@ Verified 2026-10-10: the Supabase project signs access tokens with ES256 (public
 Unverified: access-token expiry is assumed to be the Supabase default of 3600 s (the PDF's one-hour role-change window, §6.3, relies on it).
 Unverified: the 503 mapping for network errors and the 5 s timeout were exercised only on CPython with httpx `MockTransport`; the local `pywrangler dev` check observed only the 401 path, so error/timeout behavior inside the Workers (Pyodide fetch-based) runtime is unverified until a deployed route exists.
 Consequences: adds public `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to `backend/wrangler.jsonc` `vars` and moves `httpx` to runtime dependencies. Merging to `main` triggers `backend-deploy.yml`, which deploys `viva-dev-api`.
-Implementation evidence: see `progress.md` (2026-10-10 update). Local only; not pushed, no PR, not deployed.
+Implementation evidence: see `progress.md` (2026-10-10 update). Status: merged on 2026-10-11 via [PR #16](https://github.com/Ulrixon/VIVA/pull/16) as `e722ef8`; its backend deploy run succeeded.
+
+2026-10-10 — Task 4.1 signup with passcode
+Decision: Signup is frontend-only through Supabase Auth (`signUp`, `verifyOtp` type `signup`, `resend`); vt.edu and the student role are enforced by the existing schema CHECK and trigger, with the page's vt.edu check as early feedback only. Source: `docs/Roles and Permissions.pdf` §6.1 and `database/viva_schema.sql` (PR #7); approach approved by Rahil in the task 4.1 design review.
+Reason: The schema already enforces both rules server-side, so no backend endpoint is needed.
+Open decisions: SMTP provider and owner; password rules (currently Supabase's setting); whether to collect full name at signup.
+Dependency: custom SMTP on the hosted project, then a Confirm signup template containing `{{ .Token }}` — Supabase project owner / team.
 
 2026-10-12 — Task 6.3 reusable delivery while Exam Builder is unavailable
 Decision: Pull latest main and create `feat/exam-document-upload`; deliver a reusable React attachment control and authenticated backend route for already saved exams, with Builder integration explicitly pending.
