@@ -50,7 +50,7 @@ node scripts/check-student-list-preview-build.mjs preview
 npm run preview
 ```
 
-Open **http://localhost:4173/previews/student-list/**. Ordinary production builds exclude both review demos/sample data. Pages CI enables them for PR artifacts only; no task-7.5 branch/PR deployment has been published yet. See the [full contract and manual test handoff](../docs/api/student-list-upload.md).
+Open **http://localhost:4173/previews/student-list/**. Hosted [PR #22](https://github.com/Ulrixon/VIVA/pull/22) reviewer preview: **https://pr-22.viva-dev.pages.dev/previews/student-list/** (verified 2026-10-14 with synthetic desktop/mobile browser flows). Ordinary production builds exclude both demos/sample data; Pages CI enables them for PR artifacts only. No login or real backend/database calls in the student-list demo; do not upload real student data. See the [full contract and manual test handoff](../docs/api/student-list-upload.md).
 
 ## Task 6.7 manual review preview
 

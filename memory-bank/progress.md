@@ -1,10 +1,12 @@
 # Progress
 
-Memory status updated: 2026-10-14 (task 7.5 PR publication handoff). This is AI-session memory only; the newest block supersedes earlier draft/local-only/open-PR snapshots. Verify implementation/cloud claims independently.
+Memory status updated: 2026-10-14 (task 7.5 PR/hosted mock preview verified). This is AI-session memory only; the newest block supersedes earlier draft/local-only/open-PR snapshots. Verify implementation/cloud claims independently.
 
 ## Task 7.5 publication handoff — 2026-10-14
 
 User now authorizes branch push/PR and asks for frontend preview. Publish the tested reusable/mock scope with its pending real-task gates explicit; ready for review is not full task completion or permission to merge. Main remains `e208e85`; no existing task PR found. Request Rahil/Wei-Ju and use the normal synthetic-only Pages PR artifact, not an independent backend/database deploy. Existing 687 local tests and browser/build checks are preserved; recheck frontend publication checks and new-head CI/preview after pushing. No production mount, backend/schema/dependency/credential or student-data change.
+
+Publication verified: implementation `0443bbd`, [PR #22](https://github.com/Ulrixon/VIVA/pull/22) open/non-draft/conflict-free, Rahil/Wei-Ju requested, review required/unmerged. Hosted Backend `38642401589`, Frontend `38642401417`, Deploy frontend `38642401503` passed; production-only reused test skipped intentionally, SQL workflow not triggered by unchanged database paths. Reviewer [mock entry](https://pr-22.viva-dev.pages.dev/previews/student-list/) passed full synthetic desktop/375/320 browser flows with zero external requests/page errors; both sample CSVs 200/text-csv. Local 687-suite evidence unchanged, frontend394/lint/preview builds rechecked before push. A docs/memory-only follow-up links PR/preview; verify its newer head's CI separately. No main merge or real hosted roster persistence occurred.
 
 ## Earlier task 7.5 mock implementation — 2026-10-14
 

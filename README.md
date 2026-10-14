@@ -88,7 +88,7 @@ VIVA/
 - [Upload API contract](docs/api/upload-contract.md) — revised `/UploadUrl` and `/CompleteUpload` contract (Sprint 1 task 9.2, PR #10); student upload endpoints remain unimplemented
 - [Exam settings contract](docs/api/exam-settings-contract.md) — task 6.7 controlled panel, proposed saved-exam API, permission rules, integration handoff, and pending release gates
 - [Instructor exam documents](docs/api/exam-document-upload.md) — task 6.3 control/API, private R2 binding, exam permissions, configuration, tests, and pending acceptance
-- [Student-list upload](docs/api/student-list-upload.md) — task 7.5 reusable control, provisional CSV/API mocks, manual preview and Rahil/Builder integration gates
+- [Student-list upload](docs/api/student-list-upload.md) — task 7.5 reusable control and provisional CSV/API mocks; [PR #22](https://github.com/Ulrixon/VIVA/pull/22) and [hosted mock preview](https://pr-22.viva-dev.pages.dev/previews/student-list/); Rahil/Builder integration gates remain
 
 `memory-bank/` preserves context for future AI sessions only; it is not human-facing documentation or a source of truth for current service state. Infrastructure and deployment workflows are on `main`; workflow existence is not proof that a new feature is integrated or live. The transcription folder remains a scaffold without a handler.
 

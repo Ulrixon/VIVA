@@ -1,12 +1,14 @@
 # Active Context
 
-Memory snapshot updated: 2026-10-14 (task 7.5 PR publication handoff). This is AI-session memory only. Latest block supersedes earlier local-only/draft/open-PR snapshots; source/Git/live service checks remain authoritative.
+Memory snapshot updated: 2026-10-14 (task 7.5 PR/hosted mock preview verified). This is AI-session memory only. Latest block supersedes earlier local-only/draft/open-PR snapshots; source/Git/live service checks remain authoritative.
 
 ## Task 7.5 publication — 2026-10-14
 
 - User explicitly requested pushing to GitHub and opening a PR if the current version is good enough, and asked about a frontend preview. The reusable mock scope is ready for teammate review: publish `feat/student-list-upload` to main and use the existing frontend-only Pages PR workflow. This supersedes local-only/no-PR restrictions, not real contract/Builder/backend/hosted-persistence gates or the no-merge boundary.
 - Main re-fetched at `e208e85`, unchanged; no separate task-7.5 PR already exists. Prior local verification: 687 tests, lint/typecheck/build guards, dev/compiled desktop/mobile mock flows; frontend suite/flagged build rechecked before publication. Request Rahil (`rcdesai29`) for format/POST+PUT contract and Wei-Ju (`WeiJuLi`) for future setup integration. Review requests are not approvals.
 - No production App mount, backend/schema/dependency/credential change, actual student roster write or independent cloud deployment. Preview is public synthetic UI only, with CSV samples and intercepted responses; no real Auth/API/storage calls. Check new PR number/head, all current-head checks, build/deploy result, mock reviewer URL and browser flows before claiming publication verification. Do not merge or enable auto-merge.
+- Published implementation `0443bbd`; [PR #22](https://github.com/Ulrixon/VIVA/pull/22) open/non-draft to main, conflict-free, review required, Rahil/Wei-Ju requests read back. Current-head Backend tests `38642401589`, Frontend tests `38642401417`, Pages build/deploy `38642401503` passed. Production-only reused tests skipped intentionally; database CI path-filtered out (unchanged SQL), not a failure. No approval or PR merge is fabricated.
+- Hosted `https://pr-22.viva-dev.pages.dev/previews/student-list/` passed full synthetic browser flows at 1280/375/320px: confirm/reject/uncertain retention, race/context/concurrent/refresh recovery, unsupported/loading/unsaved, refresh reset; zero external requests/page errors. Both sample CSV downloads returned 200/text-csv. Human docs now link it. This follow-up is docs/memory only; after publishing it, recheck the latest head's CI/preview rather than treating `0443bbd` run IDs as proof for newer heads. Full real-task gates remain unchanged.
 
 ## Earlier task 7.5 mock delivery — 2026-10-14
 
