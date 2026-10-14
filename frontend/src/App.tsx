@@ -6,6 +6,7 @@ import RequireRole from './components/RequireRole'
 import AdminHome from './pages/AdminHome'
 import InstructorHome from './pages/InstructorHome'
 import LoginPage from './pages/LoginPage'
+import SignupPage from './pages/SignupPage'
 import StudentHome from './pages/StudentHome'
 import { homePathFor, parseRole } from './lib/roles'
 import { supabase } from './lib/supabase'
@@ -17,6 +18,7 @@ export default function App() {
   // undefined: still checking for a saved session. null: signed out.
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [notice, setNotice] = useState<string | null>(null)
+  const [showSignup, setShowSignup] = useState(false)
 
   useEffect(() => {
     // Fires once right away with the saved session (INITIAL_SESSION),
@@ -38,7 +40,13 @@ export default function App() {
   }, [])
 
   if (session === undefined) return null
-  if (!session) return <LoginPage notice={notice} />
+  if (!session) {
+    return showSignup ? (
+      <SignupPage onBack={() => setShowSignup(false)} />
+    ) : (
+      <LoginPage notice={notice} onSignup={() => setShowSignup(true)} />
+    )
+  }
 
   const role = parseRole(session.user.app_metadata.role)
   // The auth listener never stores a session with an unknown role.
