@@ -41,8 +41,9 @@ export default function SignupPage({ onBack }: { onBack: () => void }) {
     }
     setStep('code')
     // shortcut: hosted Supabase emails only a link until custom SMTP allows the code template; drop the second sentence then.
+    // Supabase also answers success without sending anything for an already-verified email, so it doesn't reveal which emails exist.
     setNotice(
-      `We sent a 6-digit code to ${email.trim()}. If the email has a link instead, click it, then sign in.`,
+      `We sent a 6-digit code to ${email.trim()}. If the email has a link instead, click it, then sign in. Already have an account? Sign in instead.`,
     )
   }
 
@@ -186,7 +187,7 @@ export default function SignupPage({ onBack }: { onBack: () => void }) {
               : 'Verify'}
         </button>
 
-        <div className="flex justify-between">
+        <div className="flex flex-wrap justify-between gap-2">
           {step === 'account' ? (
             <button type="button" onClick={onBack} className={linkClass}>
               Back to sign in
@@ -198,6 +199,9 @@ export default function SignupPage({ onBack }: { onBack: () => void }) {
               </button>
               <button type="button" onClick={handleResend} disabled={submitting} className={linkClass}>
                 Resend code
+              </button>
+              <button type="button" onClick={onBack} disabled={submitting} className={linkClass}>
+                Back to sign in
               </button>
             </>
           )}
