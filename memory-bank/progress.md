@@ -32,6 +32,18 @@ The task branch `feat/exam-document-upload` was based on pulled main `e722ef8`, 
 
 The user approved reusable delivery before the Builder exists; the final R2/exam-row gate still applies. Validation rejects write nothing. Explicit DB 4xx failures except 408 compensate the new object; transport/5xx/408/unexpected status or success-body outcomes preserve it with 409 for reconciliation. R2/Postgres are not atomic; there is no retry/reconciliation job/quota/antivirus. The key uses service_role privileges (RLS bypass), so active-profile/course-instructor checks stay mandatory. Live mutation was secret-only Worker configuration, not an upload-code release or data/schema change. No Terraform apply, paid-tier change, or PR merge occurred. Human-facing instructions are in `docs/api/exam-document-upload.md`; memory contains only metadata and remains AI-only.
 
+## Historical update 2026-10-11 — Sprint 1 close (superseded by newer updates above)
+
+`origin/main` is at `e722ef8`. Verified 2026-10-11 with `gh` and live requests.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Merged to `main` | PRs #1, #2, #3, #4, #5, #7, #8, #9, #12, #13, #14, #15, #16 | Merge commits: #1 `19edef2`, #2 `178146f`, #3 `e1ab973`, #4 `7211507` (2026-10-04), #5 `f98f06f`, #7 `8df9909`, #8 `1e0b79b`, #9 `ded6c14`, #12 `1cc3055`, #13 `3894773`, #14 `ec8982a`, #15 `4bc75ed`, #16 `e722ef8` |
+| Open PRs | #10 (task 9.2 contract revision), #11 (task 5.3 ARC client), #17 (task 4.1 signup) | Review required on all three; CI passed on each current head (`16ae24b`, `35c003a`, `18f7914`) |
+| Deployed backend | `viva-dev-api` version `9f1f1a5` | Backend deploy run for `e722ef8` succeeded; live `/health` returned `{"status":"ok","version":"9f1f1a5"}` |
+| Deployed frontend | `viva-dev.pages.dev` | Deploy frontend run for `e722ef8` succeeded; site returned 200 |
+| Not in code | Upload endpoints, transcription, AI grading, Canvas export | No implementation on `main` |
+
 ## Historical update 2026-10-10 — superseded by current task snapshot
 
 `origin/main` was at `ec8982a`. Now on `main` (merged since the October 1 snapshot): Terraform/cloud infrastructure (PR #4, `7211507`); SQL schema `database/viva_schema.sql` and `docs/Roles and Permissions.pdf` (PR #7, `8df9909`); backend deploy-on-merge workflow, task 1.7 (PR #8, `1e0b79b`); pytest workflow for PRs, task 1.6 (PR #9, `ded6c14`); frontend test/deploy pipeline and deploy-script updates (PRs #12–#14, `1cc3055`, `3894773`, `ec8982a`). Workflows on `main`: backend-deploy, backend-tests, deploy-frontend, frontend-tests, terraform-validation. Rows below that say the schema is absent, CI is absent, or PR #4 is open predate these merges. Whether the hosted runs of these workflows succeeded was not checked.
