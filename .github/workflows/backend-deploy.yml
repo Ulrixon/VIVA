@@ -58,6 +58,19 @@ jobs:
       - name: Run tests
         run: uv run pytest
 
+      - name: Sync ARC_API_KEY to the Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
+          ARC_API_KEY: ${{ secrets.ARC_API_KEY }}
+        # Skip when the secret is unset so the Worker never gets a blank key.
+        # stdin keeps the key out of the command line and logs.
+        run: |
+          if [ -z "$ARC_API_KEY" ]; then
+            echo "::warning::ARC_API_KEY secret not set; skipping"
+            exit 0
+          fi
+          printf '%s' "$ARC_API_KEY" | uv run pywrangler secret put ARC_API_KEY
+
       - name: Deploy to Cloudflare
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
