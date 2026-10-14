@@ -1,10 +1,22 @@
 # Progress
 
-Memory status updated: 2026-10-12 (task 6.3 implementation, PR/CI/preview, and secret setup). Scoped bucket/schema/Auth/secret metadata checks and user-authorized secret-only cloud configuration are recorded below. Other cloud/native database and cost snapshots retain their original dates.
+Memory status updated: 2026-10-13 (task 4.6 route guards, local). Previous: 2026-10-12 (task 6.3 implementation, PR/CI/preview, and secret setup). Scoped bucket/schema/Auth/secret metadata checks and user-authorized secret-only cloud configuration are recorded below. Other cloud/native database and cost snapshots retain their original dates.
 
-## Update 2026-10-12 — supersedes older implementation status
+## Update 2026-10-13 — task 4.6 route guards
 
-The task branch `feat/exam-document-upload` was based on pulled main `e722ef8`, implemented as `66cb928`, hardened as `13968b3`, and pushed. [PR #19](https://github.com/Ulrixon/VIVA/pull/19) is open/unmerged and was mergeable on read-back, with Anil/Rahil review requests. Auth PR #16, login, schema, and automatic CI/CD are on its main base. Older local-only/absent statements are historical.
+Branch `feat/role-route-guards` from `origin/main` `a73bffd`; local, uncommitted, no PR.
+
+| Task 4.6 item | Status | Evidence |
+| --- | --- | --- |
+| Client-side routing | Implemented locally | `react-router` 8.4.0; `BrowserRouter` in `main.tsx`; `/student`, `/instructor`, `/admin` with placeholder pages; `*` redirects to the caller's home |
+| Role guard | Implemented locally | `components/RequireRole.tsx`, `lib/roles.ts`; wrong-role URL redirects with `replace`; admin limited to `/admin`; missing role = student, unknown role = sign-out + login notice |
+| Automated tests | Passed 2026-10-13 | `npm test` 66 passed (21 new); `tsc -b`, lint, build passed. Guard-breaking check made 6 redirect tests fail |
+| Manual acceptance ("open an instructor URL as a student and show the redirect") | **Pending** | Needs a browser run with a seeded student account |
+| Unknown-role sign-out | Not automatically tested | Lives in `App.tsx` auth listener; manual check needs an account with an unrecognized `app_metadata.role` |
+
+## Update 2026-10-12 — task 6.3 (PR #19 merged into main on 2026-10-13, `a73bffd`)
+
+The task branch `feat/exam-document-upload` was based on pulled main `e722ef8`, implemented as `66cb928`, hardened as `13968b3`, and pushed. [PR #19](https://github.com/Ulrixon/VIVA/pull/19) was open/unmerged at this snapshot and was mergeable on read-back, with Anil/Rahil review requests. Auth PR #16, login, schema, and automatic CI/CD are on its main base. Older local-only/absent statements are historical.
 
 | Task 6.3 item | Status | Evidence |
 | --- | --- | --- |

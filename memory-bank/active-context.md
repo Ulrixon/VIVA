@@ -1,8 +1,15 @@
 # Active Context
 
-Memory snapshot updated: 2026-10-12 (task 6.3 PR/CI/preview and Worker Supabase access). The only live cloud mutation was user-authorized secret setup; upload code, R2 binding, and hosted PDF/DB attachment writes were not released. Older full-cloud/cost/native-DB snapshots below were not revalidated.
+Memory snapshot updated: 2026-10-13 (task 4.6 frontend route guards, local branch only). Previous: 2026-10-12 (task 6.3 PR/CI/preview and Worker Supabase access). The only live cloud mutation was user-authorized secret setup; upload code, R2 binding, and hosted PDF/DB attachment writes were not released. Older full-cloud/cost/native-DB snapshots below were not revalidated.
 
-## Update 2026-10-12 — current task 6.3
+## Update 2026-10-13 — current task 4.6 (Wei-Ju, Sprint 2)
+
+- Git: `origin/main` is `a73bffd` (PR #19, task 6.3, merged 2026-10-13 18:27 UTC). Branch `feat/role-route-guards` was created from it; not yet committed, pushed, or opened as a PR. Open PRs that may touch the same area: #17 (signup, likely a new public route), #20 (exam settings; also edits `backend/src/app.py` CORS and `frontend/vite.config.ts`), #18 (memory-bank only).
+- Frontend: added `react-router` 8.4.0. `main.tsx` wraps `App` in `BrowserRouter`. `lib/roles.ts` (`Role`, `parseRole`, `homePathFor`), `components/RequireRole.tsx` (layout-route guard rendering `<Outlet />` or `<Navigate replace>` to the caller's home), and placeholder `pages/StudentHome`, `InstructorHome`, `AdminHome`. `App.tsx` keeps the session listener; signed-out users still see `LoginPage` at any URL (no `/login` route, no return-to-intended-URL). `LoginPage` gained an optional `notice` prop.
+- Rules (see decisions file, 2026-10-13): each role only its own path, admin included; missing role → student; unknown role → sign out with a notice. The user is learning React Router and asked for step-by-step teaching; keep explanations in Traditional Chinese.
+- Verification 2026-10-13: `npm test` 66 passed (new `roles.test.ts`, `RequireRole.test.tsx`), `tsc -b`, `npm run lint`, `npm run build` passed. `RequireRole` tests use `renderToStaticMarkup` + `MemoryRouter` with `Navigate` mocked to a marker (no jsdom/Testing Library in the repo); breaking the guard made 6 redirect tests fail. Not covered automatically: the unknown-role sign-out in `App.tsx`. Manual browser check of the student → `/instructor` redirect is pending.
+
+## Update 2026-10-12 — task 6.3 (merged as PR #19 on 2026-10-13)
 
 - Git: pulled `main` `e722ef8` (auth PR #16 already merged), created and pushed `feat/exam-document-upload`. Implementation commit `66cb928`; gateway-outcome hardening/credential documentation `13968b3`; initial PR-memory update `89eb05e`. [PR #19](https://github.com/Ulrixon/VIVA/pull/19) is open/unmerged and was mergeable on read-back, with `anilkommi` and `rcdesai29` review requests. Review requests are not approvals. Further memory-only commits can change the head; check GitHub before claiming its latest CI state.
 - User-approved scope: **reusable control and backend route; Builder integration pending**. No published Builder/exam CRUD dependency was found. Anil must integrate the saved-exam component and review API conventions; Rahil must review R2 binding/prefix ownership. Do not fabricate a Builder, hosted exam/account, or teammate sign-off.
