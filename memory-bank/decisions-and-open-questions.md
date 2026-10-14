@@ -1,8 +1,16 @@
 # Decisions and Open Questions
 
+## 2026-10-14 — Open decision: real people's transcripts and ARC
+
+Per Rahil Desai (2026-10-14), VIVA uses only mock data for now, but real people will probably test it later. AI grading sends transcript segments, rubric criteria, and sample answers to VT ARC (`architecture.md`), and ARC logs all interactions.
+
+Open decision: may transcripts of real people be sent to ARC? — options: (a) only mock or synthetic content; (b) volunteer testers answering mock exams, who agreed to their answers being sent to ARC and logged there; (c) real coursework, which needs the instructor plus VT privacy approval — interim behavior: (a) only; no sessions with real testers until the instructor approves (b).
+
+Pending: Rahil is asking the instructor whether volunteer testers' answers may go to ARC, whether testers need written consent, and whether VT privacy review is needed. On the answer, record a dated decision here and update the interim behavior. This entry covers ARC only; testers' recordings also go to AssemblyAI for transcription, which is not cleared by it.
+
 ## 2026-10-14 — Shared ARC key for the viva-dev-api demo deployment
 
-Reported by Rahil Desai: the course instructor and VT ARC approved using Rahil's ARC key for the `viva-dev-api` demo deployment. Rahil stored it as the `ARC_API_KEY` GitHub Actions secret; in PR #11 (task 5.3), `backend-deploy.yml` copies it to the Worker before each deploy from `main`. Reason: let the team exercise ARC through the shared dev backend without each member configuring the Worker. Still open: whether Cloudflare can reach ARC from outside the VT network (untested until the first deploy after merge) and whether student transcripts may be sent to ARC. Other uses still need personal keys.
+Reported by Rahil Desai: the course instructor and VT ARC approved using Rahil's ARC key for the `viva-dev-api` demo deployment. Rahil stored it as the `ARC_API_KEY` GitHub Actions secret; in PR #11 (task 5.3), `backend-deploy.yml` copies it to the Worker before each deploy from `main`. Reason: let the team exercise ARC through the shared dev backend without each member configuring the Worker. Still open: whether Cloudflare can reach ARC from outside the VT network (untested until the first deploy after merge) and whether real people's transcripts may be sent to ARC (open decision above). Other uses still need personal keys.
 
 ## 2026-10-14 — Resolve PR #20 again, preserving new main changes
 
