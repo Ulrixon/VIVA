@@ -4,7 +4,7 @@
 
 VIVA is a proposed web platform for creating, taking, and grading recorded oral examinations. It is designed to reduce the time instructors spend replaying recordings while keeping every rubric decision traceable to evidence from the student's response.
 
-> **Current status (2026-10-01):** Sprint 1 foundations. The development cloud foundation is provisioned, and the [React frontend shell](https://viva-dev.pages.dev) plus [FastAPI health backend](https://viva-dev-api.cchengshun.workers.dev/health) are manually deployed. Backend [PR #5](https://github.com/Ulrixon/VIVA/pull/5) is merged into `main`; `/health` returns build version `2e842aa`. Native PostgreSQL connectivity is verified through Supabase's session pooler. The exam application, transcription handler, and GitHub Actions deployments are not implemented. Infrastructure remains under review in [PR #4](https://github.com/Ulrixon/VIVA/pull/4). Cloudflare $1/$5/$10 alerts warn but do not cap charges. See the [infrastructure status and cost controls](infra/terraform/README.md).
+> **Current status (2026-10-12):** Foundations on `main` include the merged cloud configuration, Supabase schema, email/password login, backend auth helpers, and automatic frontend/backend deployment workflows. This task branch, `feat/exam-document-upload`, adds a reusable instructor PDF attachment control and authenticated backend upload route. Exam Builder integration and hosted upload acceptance are pending; the full exam application and transcription handler are not complete. Cloudflare $1/$5/$10 alerts warn but do not cap charges. See the [task 6.3 handoff](docs/api/exam-document-upload.md) and [infrastructure cost controls](infra/terraform/README.md).
 
 ## Why VIVA?
 
@@ -85,12 +85,13 @@ VIVA/
 - [VIVA Design Document](docs/VIVA_Design_doc.pdf)
 - [Terraform infrastructure](infra/terraform/README.md) — Cloudflare and Supabase resources, prerequisites, security notes, and pre-CI task tracker
 - [Upload API contract](docs/api/upload-contract.md) — proposed `/UploadUrl` and upload-completion contract (Sprint 1 task 9.2), awaiting team review
+- [Instructor exam documents](docs/api/exam-document-upload.md) — task 6.3 control/API, private R2 binding, exam permissions, configuration, tests, and pending acceptance
 
-`memory-bank/` preserves context for future AI sessions only; it is not human-facing documentation or a source of truth for current service state. This infrastructure guide currently exists on `feat/cloud-infra`, under review in PR #4. The frontend and reviewed backend are manually deployed, but no GitHub Actions deploy jobs exist; the agreed endpoint-used-by-deploy-jobs clause remains incomplete. The transcription Worker record is provisioned but undeployed.
+`memory-bank/` preserves context for future AI sessions only; it is not human-facing documentation or a source of truth for current service state. Infrastructure PR #4 has merged, and the frontend/backend have deployment workflows on `main`; the infrastructure guide's earlier live snapshots retain their dates. Task 6.3 has not been deployed or linked into a Builder by this branch. The transcription handler remains unimplemented.
 
 ## Getting started
 
-The runnable components are the frontend app shell and backend health scaffold; see [frontend/README.md](frontend/README.md) and [backend/README.md](backend/README.md) for setup, tests, and manual deployment. `worker/` remains an ownership scaffold without a handler. Before implementing feature routes, contributors should review the proposal, design, and upload contract and resolve the remaining data/authorization decisions. Make changes on a feature branch and open a pull request to `main`; use the PR template to record verification and risks.
+See [frontend/README.md](frontend/README.md) and [backend/README.md](backend/README.md) for setup, tests, deployment, and the branch's task 6.3 prerequisites. `worker/` remains an ownership scaffold without a handler. Before implementing further feature routes, contributors should review the proposal, design, upload contracts, and Roles and Permissions specification. Make changes on a feature branch and open a pull request to `main`; use the PR template to record verification and risks.
 
 The [Terraform configuration](infra/terraform/README.md) manages provisioned development services; Wrangler owns application releases and the API's endpoint/log settings. The infrastructure README documents manual Pages/API releases and the future CI/CD handoff. [Terraform validation CI](.github/workflows/terraform-validation.yml) checks formatting and configuration on relevant PRs and `main` pushes, without cloud credentials or state access. Terraform state is local and Git-ignored; do not plan or apply from a fresh clone until a shared state backend is configured or all resources are imported. Backend-disabled configuration validation is safe from a fresh clone.
 
