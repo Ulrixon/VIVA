@@ -1,5 +1,9 @@
 # Decisions and Open Questions
 
+## 2026-10-14 — Shared ARC key for the viva-dev-api demo deployment
+
+Reported by Rahil Desai: the course instructor and VT ARC approved using Rahil's ARC key for the `viva-dev-api` demo deployment. Rahil stored it as the `ARC_API_KEY` GitHub Actions secret; in PR #11 (task 5.3), `backend-deploy.yml` copies it to the Worker before each deploy from `main`. Reason: let the team exercise ARC through the shared dev backend without each member configuring the Worker. Still open: whether Cloudflare can reach ARC from outside the VT network (untested until the first deploy after merge) and whether student transcripts may be sent to ARC. Other uses still need personal keys.
+
 ## 2026-10-14 — Resolve PR #20 again, preserving new main changes
 
 Confirmed user request: resolve merge conflicts again. Scope remains task 6.7 / PR #20, not an actual merge into main. Main `d8c8186` adds task 4.6 role-route guards and the revised task 9.2 upload contract. Decision: merge main into `feat/exam-settings-panel`, retain its executable additions and contract verbatim, reconcile both doc/memory histories, test and push a normal merge commit. Narrow implementation correction: align package/lock root engines and README to Node 22.22+, because inherited 20.19/22.12 support conflicts with locked react-router 8.4.0's >=22.22.0 requirement; no dependency resolution changes and CI Node 24 remains suitable. Reason: integrate teammates' reviewed work without losing the settings/upload controls or independent PR-only mock preview. Do not loosen backend authorization to mirror client routing, fabricate Builder integration, rewrite history, apply SQL, bypass review, enable auto-merge or independently deploy backend code.
@@ -225,7 +229,7 @@ Consequences: the guards are UX only; backend authorization remains authoritativ
 
 ## External confirmations needed
 
-- VT ARC: credentials for a shared deployment (ARC prohibits sharing personal keys), whether off-VT-network access is allowed (requests returned 403 off the VPN on 2026-10-07; not documented by ARC), and retention (ARC logs all interactions). Models, documented limits, and `json_object`/`json_schema` acceptance were confirmed for task 5.3 on 2026-10-07; see `docs/integrations/arc-llm.md`.
+- VT ARC: whether off-VT-network access is allowed (requests returned 403 off the VPN on 2026-10-07; not documented by ARC), and retention (ARC logs all interactions). Models, documented limits, and `json_object`/`json_schema` acceptance were confirmed for task 5.3 on 2026-10-07; see `docs/integrations/arc-llm.md`.
 - Whether transcripts or recordings sent to each vendor satisfy university privacy requirements.
 - AssemblyAI URL-access pattern, file limits, diarization quality expectations, webhook versus polling flow, and retention/deletion settings.
 - Cloudflare Python Workers support for the chosen backend dependencies and Supabase client approach.
