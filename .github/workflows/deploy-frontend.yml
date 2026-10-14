@@ -60,6 +60,8 @@ jobs:
     steps:
       - name: Check out code
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -79,7 +81,13 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
           VITE_BUILD_VERSION: ${{ env.COMMIT_SHA }}
+          # Include mock-only component demos in PR previews, not main releases.
+          VIVA_EXAM_SETTINGS_PREVIEW: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
         run: npm run build
+
+      - name: Check preview entry is restricted to PR artifacts
+        working-directory: frontend
+        run: node scripts/check-settings-preview-build.mjs ${{ github.event_name == 'pull_request' && 'preview' || 'production' }}
 
       - name: Deploy to Cloudflare Pages
         id: deploy
@@ -94,8 +102,13 @@ jobs:
             --commit-hash=${{ env.COMMIT_SHA }}
 
       - name: Summary
+        env:
+          DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment-url }}
         run: |
           echo "### Frontend deployed (${PAGES_BRANCH})" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "- Commit: \`${COMMIT_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- URL: ${{ steps.deploy.outputs.deployment-url }}" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ -n "$DEPLOYMENT_URL" ]; then
+            echo "- Task 6.7 mock settings preview: ${DEPLOYMENT_URL%/}/previews/exam-settings/" >> "$GITHUB_STEP_SUMMARY"
+          fi

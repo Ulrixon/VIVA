@@ -1,0 +1,47 @@
+name: Database tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "database/**"
+      - "backend/src/exam_settings*.py"
+      - ".github/workflows/database-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "database/**"
+      - "backend/src/exam_settings*.py"
+      - ".github/workflows/database-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  exam-settings-sql:
+    name: Exam settings SQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: database
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: database/package-lock.json
+      - name: Install locked test dependencies
+        run: npm ci --ignore-scripts
+      - name: Test schema and transactional RPCs with synthetic data
+        run: npm test
