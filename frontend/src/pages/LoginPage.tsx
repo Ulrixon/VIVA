@@ -2,7 +2,13 @@ import { useState, type SubmitEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { loginErrorMessage } from '../lib/authErrors'
 
-export default function LoginPage({ onSignup }: { onSignup: () => void }) {
+type LoginPageProps = {
+  // Shown above the form, e.g. after App signs out an account with no role.
+  notice?: string | null
+  onSignup: () => void
+}
+
+export default function LoginPage({ notice = null, onSignup }: LoginPageProps) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -42,6 +48,15 @@ export default function LoginPage({ onSignup }: { onSignup: () => void }) {
           <h1 className="text-2xl font-semibold tracking-tight text-sky-700">VIVA</h1>
           <p className="mt-1 text-sm text-slate-500">Sign in to continue</p>
         </div>
+
+        {notice && !error && (
+          <p
+            role="status"
+            className="rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-800"
+          >
+            {notice}
+          </p>
+        )}
 
         {error && (
           <p

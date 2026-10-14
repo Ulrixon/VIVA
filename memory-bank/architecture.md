@@ -2,6 +2,13 @@
 
 This file summarizes the architecture proposed in the documents. Nothing here should be treated as implemented unless `progress.md` confirms it.
 
+## Verified implementation distinctions (2026-10-12)
+
+- Main base `e722ef8` includes the React/TypeScript login, FastAPI Python Workers health/auth helpers, SQL schema, and automated test/deploy workflows. It is not the complete oral-exam application.
+- Task 6.3 code is in open/unmerged PR #19: a reusable, unmounted attachment control POSTs a bounded raw PDF to `/exams/{exam_id}/documents`. Backend verifies Auth, active profile, and course instructor enrollment, validates the actual PDF, puts a new private R2 object, and records its key/details/uploader in `exam_documents` through server-only PostgREST access. This instructor flow is not the proposed direct student-video/report flow below.
+- Wrangler declares `EXAM_DOCUMENTS_BUCKET` for `viva-dev-reports`; the task binding/code has not been deployed. Supabase key `viva_dev_api` is already configured separately as built-in per-Worker secret `SUPABASE_SECRET_KEY` (`secret_text`). It is encrypted Worker secret management, not account-level Cloudflare Secrets Store, public vars, frontend configuration, Terraform state, or a PostgreSQL password. Only names/placement are remembered, never values. Privileged service_role access bypasses RLS; backend authorization is mandatory.
+- R2/Postgres writes are not one atomic transaction. Validate before writes; compensate confirmed failures; preserve the object and return 409 on uncertain DB outcomes. Local R2 tests and green CI are not a hosted attachment test. Builder integration, preview CORS, and a reviewed live synthetic fixture test are pending. Remaining recording/transcription/grading flows below are plans, not implemented by task 6.3.
+
 ## System components
 
 | Area | Documented technology | Responsibility |
@@ -55,7 +62,7 @@ The design document also names pytest 8, Vitest 3, Playwright 1, Docker, Postman
 - Scores and annotations: final decision, acceptance/override state, comments, and marked intervals
 - Audit log: actor, action, target, timestamp, and grading duration
 
-Relationships, constraints, row-level security policies, migrations, retention rules, and deletion behavior are not yet designed in repository artifacts.
+`database/viva_schema.sql` now defines relationships, constraints, deletion rules, profile creation, and RLS. IDs are BIGINT except Auth/user UUIDs; `exam_documents` stores private object keys and metadata. Many tables, including attachments, have RLS enabled without client policies; the task backend uses a privileged Data API key and explicit checks. This schema is not proof of implemented application workflows. Further migration strategy, retention, and workload-specific policies remain separate work.
 
 ## Proposed endpoint inventory
 
@@ -75,7 +82,7 @@ These names are proposals, not an implemented or finalized API contract.
 
 ## Non-negotiable design constraints
 
-- Large files travel directly between the browser and R2 using expiring URLs.
+- Proposed large student media travels directly between browser and R2 using expiring URLs. Task 6.3 specifically sends bounded instructor PDFs through the authenticated backend and its R2 binding, as requested; it does not implement student presigning or submission finalization.
 - Long-running transcription happens asynchronously and exposes processing/error state.
 - Cloudflare Python Workers cannot rely on native media-processing binaries; the design sends accessible media URLs to the transcription service.
 - All protected API operations require server-side authorization; client-side route guards are not sufficient.

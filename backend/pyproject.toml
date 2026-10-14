@@ -6,6 +6,7 @@ requires-python = ">=3.13"
 dependencies = [
     "fastapi",
     "httpx>=0.28.1",
+    "pypdf>=6.20.1,<7",
 ]
 
 [dependency-groups]

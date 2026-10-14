@@ -2,7 +2,7 @@
 
 This folder exists **only to preserve context for future AI assistant sessions** working on VIVA. It is a dated memory of product intent, decisions, verified status, risks, and next steps. It is not human-facing project documentation or a source of truth for current implementation or cloud state.
 
-Last memory sync: 2026-10-10. Source PDFs were reviewed on 2026-09-22; core service deployments/access and native database connectivity were checked on 2026-10-01. Minimum-cost tier audit remains dated 2026-09-25.
+Last memory sync: 2026-10-12 (task 6.3 implementation, PR/CI/preview, and Worker secret setup). Scoped R2/schema/Auth/secret-metadata checks were performed on October 12. Broader cloud/native DB and cost snapshots retain their earlier dates; no secret value or student data is preserved here.
 
 ## AI session startup
 
@@ -29,6 +29,12 @@ Last memory sync: 2026-10-10. Source PDFs were reviewed on 2026-09-22; core serv
 - Keep human-facing setup and contribution instructions in the root or component READMEs. This folder is for AI memory preservation only.
 
 ## Latest preserved state
+
+[PR #19](https://github.com/Ulrixon/VIVA/pull/19) is open/unmerged from `feat/exam-document-upload` (base `e722ef8`) to `main`; Anil and Rahil are requested reviewers. The reusable PDF control, authenticated backend route, private R2 helper, and PostgREST exam linkage are implemented. Backend 175/frontend 44 tests, lint/build, lock check, and Worker dry-run passed; hosted tests and Pages preview passed on verified head `89eb05e`. Preview: `https://pr-19.viva-dev.pages.dev` (existing login/dashboard, not the unmounted upload control). The dedicated Supabase key is stored as `SUPABASE_SECRET_KEY` in Cloudflare's built-in **Worker Secrets** (`secret_text`), not account-level Secrets Store or plaintext vars. Secret-only configuration changed; upload code/R2 binding remain unreleased. Builder integration, preview CORS, and actual hosted R2/Postgres acceptance are pending. Read `active-context.md` and `progress.md`, then recheck the live PR/head before relying on this snapshot.
+
+## Historical snapshots
+
+The following summaries retain their original dates and are not current deployment/implementation status.
 
 [PR #1](https://github.com/Ulrixon/VIVA/pull/1) merged repository foundations, [PR #2](https://github.com/Ulrixon/VIVA/pull/2) the frontend shell, [PR #3](https://github.com/Ulrixon/VIVA/pull/3) the proposed upload contract, and [PR #5](https://github.com/Ulrixon/VIVA/pull/5) the FastAPI health backend. As of 2026-10-10, `origin/main` is `ec8982a` and PR #4 (cloud foundation, `7211507`) is merged, along with PRs #7–#9 and #12–#14 (schema, backend deploy-on-merge, pytest on PRs, frontend pipeline); task 4.5 auth dependencies were merged on 2026-10-11 via PR #16 (`e722ef8`). The October 1 snapshot follows. The cloud foundation was provisioned and Pages and the API manually deployed. On 2026-10-01 Pages returned 200, API `/health` returned 200 with `2e842aa`, native Postgres login succeeded over TLS 1.3, private R2 denied anonymous access with 401, both Queues had no producers/consumers, and all three budget alerts were enabled. The transcription Worker was undeployed at that time; backend-deploy and deploy-frontend workflows now exist on `main` (hosted runs not checked). Credential-free Terraform validation CI was added to PR #4, with fresh-checkout formatting, backend-disabled readonly initialization, and validation passing locally. The API record now leaves endpoint/preview/log settings to Wrangler so Terraform will not disable them; repeat plan reported no changes. PR #4 has since merged; that is not a claim that all acceptance clauses are complete. Recheck live state before relying on this snapshot.
 

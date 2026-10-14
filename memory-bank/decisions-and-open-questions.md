@@ -1,6 +1,6 @@
 # Decisions and Open Questions
 
-Memory updated: 2026-10-10. Source documents reviewed: 2026-09-22 (plus `docs/Roles and Permissions.pdf`, PR #7, cited for task 4.5).
+Memory updated: 2026-10-13 (task 4.6 route-guard decisions). Source documents reviewed: 2026-09-22 (plus `docs/Roles and Permissions.pdf`, PR #7, cited for tasks 4.5 and 6.3).
 
 ## Durable product decisions in both documents
 
@@ -143,6 +143,26 @@ Decision: Signup is frontend-only through Supabase Auth (`signUp`, `verifyOtp` t
 Reason: The schema already enforces both rules server-side, so no backend endpoint is needed.
 Open decisions: SMTP provider and owner; password rules (currently Supabase's setting); whether to collect full name at signup.
 Dependency: custom SMTP on the hosted project, then a Confirm signup template containing `{{ .Token }}` — Supabase project owner / team.
+
+2026-10-12 — Task 6.3 reusable delivery while Exam Builder is unavailable
+Decision: Pull latest main and create `feat/exam-document-upload`; deliver a reusable React attachment control and authenticated backend route for already saved exams, with Builder integration explicitly pending.
+Reason: The user requested task 6.3 and selected this scope after inspection found no published Exam Builder/exam API on main or in open dependency PRs.
+Consequences: Keep upload/storage helpers under existing backend source. Reuse existing `exam_documents` schema and private reports bucket; do not invent a full Builder, exam CRUD, duplicate schema, hosted fixtures, or teammate sign-off. Coordinate API/UI with Anil and binding/prefix with Rahil through the handoff. Hosted acceptance is still required before the task is called complete.
+Implementation choices, not product decisions: raw application/pdf POST with an encoded filename; decimal-string BIGINT responses; 10 MiB/1000-page limits; trusted service-key PostgREST writes because attachments have deny-all RLS; validation before writes, compensating cleanup on known failures, and 409/preserve-object for an uncertain DB outcome. Follow the Roles PDF's course instructor permission, not exam-created-by ownership or blanket admin access. No live deployment/account/schema/storage write was performed.
+
+2026-10-12 — Task 6.3 PR and Worker Supabase credential
+Decision: Publish the task branch as a reviewed PR, with tests and incomplete acceptance gates explicit. At the user's subsequent request, configure the existing `viva-dev-api` Worker with a dedicated Supabase secret key (`viva_dev_api`) under `SUPABASE_SECRET_KEY`.
+Reason: Cloud-readiness inspection found no privileged database runtime secret even though health/CI could pass; the user then explicitly authorized access setup.
+Consequences: The secret uses service_role privileges and bypasses RLS, so backend course/profile authorization is mandatory. Keep values out of Git, logs, frontend, memory, and Terraform state. Secret-name read-back and zero-row Data API read succeeded; health/build remained unchanged. This does not authorize merging, upload-code deployment, account/exam creation, or an actual hosted PDF write. Builder and live acceptance remain pending. A Pages preview alone is not upload proof; the component is unmounted and preview CORS is not enabled.
+
+Confirmed storage placement (2026-10-12): `SUPABASE_SECRET_KEY` is a **built-in per-Worker Worker Secret**, API type `secret_text`, on `viva-dev-api`; it is not an account-level Cloudflare Secrets Store binding. Name/type metadata was rechecked without retrieving the value. The source key remains managed by Supabase under `viva_dev_api`; no migration to another secret manager was requested or performed. GitHub deploy tokens remain GitHub Actions secrets, and local Management tokens remain separate Git-ignored credentials; do not claim all project credentials were moved into Cloudflare.
+
+2026-10-13 — Frontend role route guards (task 4.6, Wei-Ju)
+Decision (user, Wei-Ju): each account role sees only its own views: `/student`, `/instructor`, `/admin`. **Admin gets no access to student or instructor views.** Any other path, or a wrong-role path, redirects (with `replace`) to the caller's own home.
+Reason: the task title says "send each role to its own views"; the user first chose admin access to all views, then reversed it the same day. This matches backend #16 and PR #20 (no account-admin override).
+Decision (user): a missing/empty `app_metadata.role` (undefined, null, '') means `student`; an unrecognized non-empty value signs the user out and shows a notice on the login page.
+Reason: the signup trigger `handle_new_user` writes `role = 'student'` only to `public.users`, never to `app_metadata`, and backend `auth.py` treats an empty claim as `student`. Rejecting a missing role would have signed out every self-registered student once signup (PR #17) lands. The seed script sets the claim, so seeded test accounts do not show this.
+Consequences: the guards are UX only; backend authorization remains authoritative. TA is a per-course role, not an account role, so no TA routes exist. Sign-out in `onAuthStateChange` is deferred with `setTimeout` because Supabase warns against calling its methods inside that callback.
 
 ## Blocking decisions before implementation
 
