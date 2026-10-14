@@ -6,7 +6,7 @@ Per Rahil Desai (2026-10-14), VIVA uses only mock data for now, but real people 
 
 Open decision: may transcripts of real people be sent to ARC? — options: (a) only mock or synthetic content; (b) volunteer testers answering mock exams, who agreed to their answers being sent to ARC and logged there; (c) real coursework, which needs the instructor plus VT privacy approval — interim behavior: (a) only; no sessions with real testers until the instructor approves (b).
 
-Pending: Rahil is asking the instructor whether volunteer testers' answers may go to ARC, whether testers need written consent, and whether VT privacy review is needed. On the answer, record a dated decision here and update the interim behavior. This entry covers ARC only; testers' recordings also go to AssemblyAI for transcription, which is not cleared by it.
+Pending: Rahil is asking the instructor whether volunteer testers' answers may go to ARC, whether testers need written consent, and whether VT privacy review is needed. On the answer, record a dated decision here and update the interim behavior. This entry covers ARC only; testers' recordings also go to AssemblyAI for transcription, which is not cleared by it, so tester sessions also wait for AssemblyAI clearance.
 
 ## 2026-10-14 — Shared ARC key for the viva-dev-api demo deployment
 
