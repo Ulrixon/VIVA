@@ -4,7 +4,7 @@
 
 VIVA is a proposed web platform for creating, taking, and grading recorded oral examinations. It is designed to reduce the time instructors spend replaying recordings while keeping every rubric decision traceable to evidence from the student's response.
 
-> **Repository status (2026-10-14):** `main` now includes task 6.3's reusable PDF attachment control and authenticated upload route through merged [PR #19](https://github.com/Ulrixon/VIVA/pull/19), role-based frontend routes through [PR #21](https://github.com/Ulrixon/VIVA/pull/21), and the revised student upload contract through [PR #10](https://github.com/Ulrixon/VIVA/pull/10), alongside the cloud foundation, SQL schema, login/auth, and test/deploy workflows. This branch preserves those changes while resolving [PR #20](https://github.com/Ulrixon/VIVA/pull/20), which adds reusable task-6.7 settings UI, a proposed atomic settings API, and a [mock-only review preview](https://pr-20.viva-dev.pages.dev/previews/exam-settings/). Role home pages are placeholders; real Builder integration, team settings API agreement, settings RPC rollout, and hosted full-task acceptance remain pending. Merging PR #20 auto-deploys backend code but does not apply SQL. See the [upload handoff](docs/api/exam-document-upload.md), [settings handoff](docs/api/exam-settings-contract.md), and [infrastructure guide](infra/terraform/README.md). Cloudflare alerts warn but do not cap charges.
+> **Repository status (2026-10-14):** pulled `main` `e208e85` includes reusable PDF upload ([PR #19](https://github.com/Ulrixon/VIVA/pull/19)), proposed saved-exam settings UI/API ([PR #20](https://github.com/Ulrixon/VIVA/pull/20)), role routes ([PR #21](https://github.com/Ulrixon/VIVA/pull/21)), and the revised student upload contract ([PR #10](https://github.com/Ulrixon/VIVA/pull/10)), alongside the cloud foundation, schema, login/auth and test/deploy workflows. This task-7.5 branch adds a reusable student-list upload form and **mock-only CSV/API preview**, with Rahil's real contract and exam-screen integration pending. Role homes remain placeholders; Builder integration, settings API agreement/RPC rollout and hosted full-task acceptance are not complete. Code deployment does not apply SQL. See the [student-list mock handoff](docs/api/student-list-upload.md), [PDF handoff](docs/api/exam-document-upload.md), [settings handoff](docs/api/exam-settings-contract.md), and [infrastructure guide](infra/terraform/README.md). Cloudflare alerts warn but do not cap charges.
 
 ## Why VIVA?
 
@@ -72,7 +72,7 @@ VIVA/
 │   └── VIVA_Design_doc.pdf
 ├── infra/
 │   └── terraform/         # provisioned development infrastructure
-├── frontend/            # React login/shell and reusable upload/settings controls
+├── frontend/            # React login/role routes; PDF/settings/student-list controls
 ├── memory-bank/         # AI-session context preservation only
 ├── worker/              # transcription handler scaffold
 ├── AGENTS.md            # AI assistant memory-handling instructions
@@ -88,12 +88,13 @@ VIVA/
 - [Upload API contract](docs/api/upload-contract.md) — revised `/UploadUrl` and `/CompleteUpload` contract (Sprint 1 task 9.2, PR #10); student upload endpoints remain unimplemented
 - [Exam settings contract](docs/api/exam-settings-contract.md) — task 6.7 controlled panel, proposed saved-exam API, permission rules, integration handoff, and pending release gates
 - [Instructor exam documents](docs/api/exam-document-upload.md) — task 6.3 control/API, private R2 binding, exam permissions, configuration, tests, and pending acceptance
+- [Student-list upload](docs/api/student-list-upload.md) — task 7.5 reusable control and provisional CSV/API mocks; [PR #22](https://github.com/Ulrixon/VIVA/pull/22) and [hosted mock preview](https://pr-22.viva-dev.pages.dev/previews/student-list/); Rahil/Builder integration gates remain
 
 `memory-bank/` preserves context for future AI sessions only; it is not human-facing documentation or a source of truth for current service state. Infrastructure and deployment workflows are on `main`; workflow existence is not proof that a new feature is integrated or live. The transcription folder remains a scaffold without a handler.
 
 ## Getting started
 
-See [frontend/README.md](frontend/README.md), [backend/README.md](backend/README.md), and [database/README.md](database/README.md) for setup and tests. Both controls are reusable, not mounted in an Exam Builder; the settings API requires a separately reviewed/applied RPC migration, while PDF uploads require backend credentials and the private R2 binding. `worker/` remains an ownership scaffold without a handler. Before integrating feature routes, review the proposal, design, API contracts, and Roles and Permissions specification. Make changes on a feature branch and open a pull request to `main`; use the PR template to record verification and risks.
+See [frontend/README.md](frontend/README.md), [backend/README.md](backend/README.md), and [database/README.md](database/README.md) for setup and tests. PDF, settings and student-list controls are reusable, not mounted in an Exam Builder; student-list parsing/API remain provisional mocks, settings require a reviewed/applied RPC migration, and PDF uploads require backend credentials/private R2 binding. `worker/` remains an ownership scaffold without a handler. Before integrating feature routes, review the proposal, design, API contracts, and Roles and Permissions specification. Make changes on a feature branch and open a pull request to `main`; use the PR template to record verification and risks.
 
 The [Terraform configuration](infra/terraform/README.md) manages provisioned development services; Wrangler owns application releases and the API's endpoint/log settings. The infrastructure README documents manual Pages/API releases and the future CI/CD handoff. [Terraform validation CI](.github/workflows/terraform-validation.yml) checks formatting and configuration on relevant PRs and `main` pushes, without cloud credentials or state access. Terraform state is local and Git-ignored; do not plan or apply from a fresh clone until a shared state backend is configured or all resources are imported. Backend-disabled configuration validation is safe from a fresh clone.
 

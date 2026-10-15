@@ -1,0 +1,4 @@
+email,full_name,sis_user_id
+synthetic.existing@vt.edu,Synthetic existing student,MOCK-001
+synthetic.new@vt.edu,"Synthetic Student, Two",MOCK-002
+synthetic.invited@vt.edu,Synthetic Student Three,

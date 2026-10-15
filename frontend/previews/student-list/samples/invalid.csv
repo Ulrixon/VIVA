@@ -1,0 +1,6 @@
+email,full_name,sis_user_id
+synthetic.duplicate@vt.edu,Synthetic duplicate one,MOCK-004
+SYNTHETIC.DUPLICATE@vt.edu,Synthetic duplicate two,MOCK-005
+not-an-email,Synthetic invalid email,MOCK-006
+synthetic.external@example.invalid,Synthetic wrong domain,MOCK-007
+,Synthetic missing email,MOCK-008
