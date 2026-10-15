@@ -11,6 +11,23 @@ Pending: Rahil is asking the instructor whether volunteer testers' answers may g
 ## 2026-10-14 — Shared ARC key for the viva-dev-api demo deployment
 
 Reported by Rahil Desai: the course instructor and VT ARC approved using Rahil's ARC key for the `viva-dev-api` demo deployment. Rahil stored it as the `ARC_API_KEY` GitHub Actions secret; in PR #11 (task 5.3), `backend-deploy.yml` copies it to the Worker before each deploy from `main`. Reason: let the team exercise ARC through the shared dev backend without each member configuring the Worker. Still open: whether Cloudflare can reach ARC from outside the VT network (untested until the first deploy after merge) and whether real people's transcripts may be sent to ARC (open decision above). Other uses still need personal keys.
+## 2026-10-14 — Publish task 7.5 for mock-scope review
+
+Confirmed user request: push to GitHub and open a PR if good enough, and provide the frontend preview. Decision: publish the thoroughly tested reusable/mock scope as a ready-for-review PR to main, request Rahil's contract review and Wei-Ju's setup integration review, and verify its normal frontend-only Pages PR preview. Reason: the approved provisional UI and safety boundaries are reviewable while actual format/API/Builder contracts are pending. This supersedes only the earlier local-only/no-PR restriction. Do not claim team agreement/hosted persistence, merge or enable auto-merge, install a backend/migration, change paid plans/secrets or use real student data.
+
+## 2026-10-14 — User authorizes provisional mocks for task 7.5
+
+Confirmed user follow-up: "just mock them for now and do as much as you can." This supersedes the earlier stop-before-parser gate for this **mock-only** local scope. Build reusable StudentListUpload selection/preview/row validation/confirmation and an isolated manual setup demo without claiming the real Builder exists or Rahil approved an API. No real backend/schema/roster/cloud changes, PR/push or teammate approval are inferred.
+
+Mock implementation choices, not team agreement: UTF-8 CSV with exact trimmed email required and full_name/sis_user_id optional, 1 MiB/1000 rows; duplicate/invalid files block the whole import; POST `/UploadStudentList` JSON `{exam_id,students}` with canonical full roster/counters; add-only existing-row retention/skipping and pending invites for synthetic unknown accounts. PUT `/UpdateStudentList` replacement/removal/reactivation and actual API concurrency/row-error formats remain open. Isolate parser/types/adapter for replacement after agreement; no new dependency or production App mount.
+
+Recovery decision: never optimistically clear/replace the parent roster, silently drop existing metadata or retry uncertain writes. Use confirmed complete results only, guard latest parent snapshot and stale contexts, mark sent abort/network/unexpected success unknown and require authoritative roster reload. Local lock persists through inner exam switches, but outer remount resets it; real setup owner must preserve reconciliation state across lifecycles. Reason: client mocks cannot prove a server transaction rolled back or substitute for backend authorization/atomicity.
+
+## 2026-10-14 — Task 7.5 student-list upload and parser coordination gate
+
+Confirmed user request: pull main, create a separate task-7.5 branch, implement a StudentListUpload section with preview/row feedback/confirmation and mocked API tests while preserving the existing roster on failure. Confirmed prerequisite: agree supported file format and required columns with Rahil before building the parser; coordinate POST `/UploadStudentList` add/import semantics with PUT `/UpdateStudentList` removal behavior. Main `e208e85` includes merged task-6.7 PR #20; local task branch is `feat/student-list-upload`.
+
+Open, not decisions: actual format/columns/request and response shapes; append vs replace, duplicate/reactivation and pending-invite behavior; exam setup/Builder branch or approval for reusable/mock-preview delivery. The repo schema and endpoint names do not settle these. Ask for the agreement/branch and stop before inventing a parser/API contract or roster replacement. Mocking API responses is authorized for testing, not authority to create hosted student records, deploy a fabricated backend or claim live persistence.
 
 ## 2026-10-14 — Resolve PR #20 again, preserving new main changes
 

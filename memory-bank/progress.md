@@ -1,6 +1,26 @@
 # Progress
 
-Memory status updated: 2026-10-14 (repeat PR #20 conflict resolution against main `d8c8186`). This is AI-session memory only; the newest block supersedes earlier draft/local-only/open-PR snapshots. No PR merge into main, hosted migration, or independent backend release is performed by this work.
+Memory status updated: 2026-10-14 (task 7.5 PR/hosted mock preview verified). This is AI-session memory only; the newest block supersedes earlier draft/local-only/open-PR snapshots. Verify implementation/cloud claims independently.
+
+## Task 7.5 publication handoff — 2026-10-14
+
+User now authorizes branch push/PR and asks for frontend preview. Publish the tested reusable/mock scope with its pending real-task gates explicit; ready for review is not full task completion or permission to merge. Main remains `e208e85`; no existing task PR found. Request Rahil/Wei-Ju and use the normal synthetic-only Pages PR artifact, not an independent backend/database deploy. Existing 687 local tests and browser/build checks are preserved; recheck frontend publication checks and new-head CI/preview after pushing. No production mount, backend/schema/dependency/credential or student-data change.
+
+Publication verified: implementation `0443bbd`, [PR #22](https://github.com/Ulrixon/VIVA/pull/22) open/non-draft/conflict-free, Rahil/Wei-Ju requested, review required/unmerged. Hosted Backend `38642401589`, Frontend `38642401417`, Deploy frontend `38642401503` passed; production-only reused test skipped intentionally, SQL workflow not triggered by unchanged database paths. Reviewer [mock entry](https://pr-22.viva-dev.pages.dev/previews/student-list/) passed full synthetic desktop/375/320 browser flows with zero external requests/page errors; both sample CSVs 200/text-csv. Local 687-suite evidence unchanged, frontend394/lint/preview builds rechecked before push. A docs/memory-only follow-up links PR/preview; verify its newer head's CI separately. No main merge or real hosted roster persistence occurred.
+
+## Earlier task 7.5 mock implementation — 2026-10-14
+
+User explicitly authorized proceeding with mocks after unavailable format/API/Builder dependencies were raised. Implemented locally on `feat/student-list-upload`: reusable file/preview/row-feedback/Confirm section/CSS; isolated bounded provisional CSV parser/types; injectable authenticated POST adapter; canonical/latest-parent-roster preservation helpers; synthetic per-exam manual preview/sample files/failure/concurrency controls; PR-only build flag/Pages artifact guards; human docs and AI memory. No backend/schema/credential/dependency changes, real student data, branch push/PR or hosted roster write.
+
+Verified: **394 frontend (245 new) + 264 backend + 29 local SQL = 687 tests passed**; lint/typecheck, normal build/preview exclusion and flagged build/preview inclusion passed. Browser checks at 1280/375/320px pass with no external requests/errors: valid and invalid selection, physical-line/duplicate feedback, explicit confirmation, old roster+draft retained on failures, one submit/repeated skips, 403/422/unknown outcomes, unsaved/loading, unsupported files, stale read/exam switch isolation, cancelled-write retry lock, concurrent additions and failed parent refresh, memory reset. Existing Starlette warning remains; prior npm audit findings were not upgraded. Browser tests use a temporary existing Playwright runtime, not added project dependencies or CI.
+
+Mock assumptions remain clearly labelled: UTF-8 CSV email required plus optional full_name/sis_user_id, 1 MiB/1000 rows, add-only import/no removal, proposed JSON envelopes, all unknown mock accounts become pending invites. Rahil contract agreement is not fabricated. Real Builder/API/reload/reconciliation registry outside component, backend transactional authorization and hosted persistence/reload/rejection acceptance remain pending. Source/docs/memory are local uncommitted work; no cloud acceptance is claimed.
+
+## Earlier task 7.5 preparation — 2026-10-14
+
+Pulled main `e208e85` and created local `feat/student-list-upload`. GitHub confirms task-6.7 PR #20 merged into main at that commit (17:51:25 UTC), superseding earlier open-PR notes. Task 7.5 requests selection/preview/row validation/Confirm to `/UploadStudentList`, retained existing roster on failure, coordination with `/UpdateStudentList`, and mocked API response tests.
+
+Current main has only an instructor-home placeholder and no roster upload/update implementation or agreed parser format/payload. The explicit Rahil format/column-agreement prerequisite and missing exam setup branch were raised with the user. No parser/UI implementation, task tests, PR/push, accounts/schema/roster writes or independent cloud release have occurred. Preparation is not completion. Existing schema distinguishes active/removed assignments and pending invites; do not reject emails solely because no account exists or interpret upload as destructive replacement without agreement.
 
 ## Update 2026-10-14 — Second main-to-feature integration
 
