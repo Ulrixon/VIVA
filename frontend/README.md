@@ -2,9 +2,9 @@
 
 The VIVA web application: React 19, TypeScript, Vite, and Tailwind CSS v4. Reviewed `main` pushes are built and uploaded to [viva-dev.pages.dev](https://viva-dev.pages.dev) by the committed [Pages deployment workflow](../.github/workflows/deploy-frontend.yml). See the [infrastructure handoff](../infra/terraform/README.md#deployment-and-cicd-handoff) for deployment details.
 
-Repository status (2026-10-14): app shell, Supabase email/password login, role-based routes (task 4.6), and test/deployment workflows on `main`. This branch includes current main `d8c8186`, including [PR #19](https://github.com/Ulrixon/VIVA/pull/19)'s reusable PDF attachment control and [PR #21](https://github.com/Ulrixon/VIVA/pull/21)'s role-route guards. Signed-out users see the login page at any URL; signed-in users are sent to their role's placeholder home page, with their email, role, and Sign out. Signup, password reset, and a full exam CRUD/Builder workflow are not implemented here.
+Repository status (2026-10-14): this task-8.4 branch starts from pulled main `31af578`, including merged signup PR #17, PDF upload PR #19, settings PR #20 and role guards PR #21. The student's `/student` home now mounts **My Exams**; instructor/admin homes are still placeholders. Signed-out users see login/signup; signed-in users keep their own role route and Sign out. Password reset and the real exam CRUD/Builder remain unavailable. My Exams is wired to the existing Supabase session and authenticated `GET /Exams`; the real endpoint/contract and hosted two-student acceptance are pending.
 
-Open [PR #20](https://github.com/Ulrixon/VIVA/pull/20), `feat/exam-settings-panel`, adds task 6.7's controlled settings panel, proposed saved-exam API adapter, and mock-only manual review preview. **Neither the upload control nor settings panel is mounted in the application shell**: Wei-Ju's Exam Builder and Anil's shared save contract remain pending. The review preview is not a deployed Builder or proof of hosted settings/upload acceptance. See the [settings integration handoff](../docs/api/exam-settings-contract.md) and [upload integration handoff](../docs/api/exam-document-upload.md).
+Merged [PR #20](https://github.com/Ulrixon/VIVA/pull/20) adds task 6.7's controlled settings panel/proposed API and review preview. Neither instructor control is mounted in a real Builder. Student-list mock work remains separate in [PR #22](https://github.com/Ulrixon/VIVA/pull/22), not copied into this main-based branch. Review previews do not prove hosted persistence or team API agreement. See the [student exams handoff](../docs/api/student-exams.md), [settings handoff](../docs/api/exam-settings-contract.md) and [PDF handoff](../docs/api/exam-document-upload.md).
 
 ## Prerequisites
 
@@ -35,6 +35,21 @@ To sign in, use one of the test accounts created by `database/seed_dev_data.py` 
 
 Then open the local URL Vite prints (by default http://localhost:5173).
 
+## Task 8.4 My Exams and sample preview
+
+Signed-in student route: **`/student`**. Configure `VITE_API_BASE_URL` and public Supabase settings as usual; requests obtain the current session token each time. The page never falls back to sample data if configuration/auth/the endpoint fails. Current hosted `/Exams` returned 404 to an unauthenticated routing probe; Rahil/Anil must agree the contract and implement it before real eligibility can be verified.
+
+For local review, run `npm run dev` and open **http://localhost:5173/previews/student-exams/**. This independent entry needs no `.env`/login. Choose two synthetic students (different eligible lists/own submission states), the empty account, slow loading, failure/retry, wrong-account or unpublished responses. Sample requests are intercepted in memory, with no real Auth/API/database/browser-storage calls. The actual page is reused; this is not proof of real student-account isolation.
+
+```sh
+VIVA_EXAM_SETTINGS_PREVIEW=true VIVA_STUDENT_EXAMS_PREVIEW=true npm run build
+node scripts/check-settings-preview-build.mjs preview
+node scripts/check-student-exams-preview-build.mjs preview
+npm run preview
+```
+
+Built sample URL: **http://localhost:4173/previews/student-exams/**. Normal production includes the real My Exams page but excludes sample providers/accounts. The normal-app artifact check needs configured public Supabase/API build values (or explicit synthetic values for an isolated local check), as the preexisting auth client throws if those values are absent. Pages CI includes sample entries only on PRs. No task-8.4 PR/hosted preview has been published yet. See the [response proposal, sources and acceptance checklist](../docs/api/student-exams.md).
+
 ## Task 6.7 manual review preview
 
 On this branch, run `npm ci` then `npm run dev` and open **http://localhost:5173/previews/exam-settings/**. This entry needs no login, `.env`, or backend: it mounts the actual reusable panel using synthetic in-memory settings and graders. Change due date, publication, and grader selections; try the draft/published/new scenarios, roster loading/error/empty/unavailable states, and simulated save failure. Successful mock saves update the badge and displayed payload; failure retains your edits. Refresh resets the demo; it never calls Supabase, R2, or the application API.
@@ -59,17 +74,21 @@ The panel is a task-scoped functional adaptation of [Figma node 10:149](https://
 | `npm run build` | Type-check (`tsc -b`) and build to `dist/` |
 | `npm run preview` | Serve the production build locally |
 | `npm run lint` | Lint with oxlint |
-| `npm test` | Run Vitest, including role guards, PDF upload, settings dates, controlled state, API adapter, and mock preview tests |
+| `npm test` | Run Vitest, including auth/role guards, My Exams/client/response/sample cases, PDF upload and settings tests |
 | `scripts/check-deploy-config.sh [--deploy]` | Check the Cloudflare token, Pages project, API and Supabase values used by the deploy workflow; `--deploy` also uploads a preview to branch `pipeline-test` |
 
 ## Layout
 
 - `src/main.tsx` — entry point; wraps the app in React Router's `BrowserRouter`
 - `src/App.tsx` — root component: session handling and the route table
+- `src/pages/StudentHome.tsx` — real existing-session/API wiring for the signed-in student identity
+- `src/pages/StudentExamsPage.tsx` — My Exams cards with loading/empty/error/retry/refresh; previous account lists cleared on identity changes
+- `src/lib/authenticatedApiClient.ts`, `studentExamsApi.ts`, `studentExamsTypes.ts` — read-only authenticated GET transport and proposed identity/publication-bound response validator
+- `previews/student-exams/` and `src/preview/studentExams*` — review-only sample entry/eligible fixture model; no production sample fallback
 - `src/components/AppShell.tsx` — shared dashboard layout
 - `src/components/RequireRole.tsx` — route guard that shows its nested routes only to one role
 - `src/lib/roles.ts` — account roles and each role's home path
-- `src/pages/StudentHome.tsx`, `InstructorHome.tsx`, `AdminHome.tsx` — placeholder home pages
+- `src/pages/InstructorHome.tsx`, `AdminHome.tsx` — remaining placeholder home pages
 - `src/components/ExamDocumentUpload.tsx` — task 6.3's reusable, authenticated PDF attachment control for an already saved exam; not mounted until Exam Builder integration is available
 - `src/lib/examDocuments.ts` — safe PDF upload requests and client validation; no R2 or backend database credentials
 - `src/components/ExamSettingsPanel.tsx` — controlled due-date, publish, and multi-grader fields for the Builder; parent owns all loading/saving/state

@@ -1,6 +1,16 @@
 # Progress
 
-Memory status updated: 2026-10-14 (repeat PR #20 conflict resolution against main `d8c8186`). This is AI-session memory only; the newest block supersedes earlier draft/local-only/open-PR snapshots. No PR merge into main, hosted migration, or independent backend release is performed by this work.
+Memory status updated: 2026-10-14 (task 8.4 student exam list on `feat/student-exam-list`, from main `31af578`). This is AI-session memory only; newest evidence supersedes earlier feature-branch snapshots, not the remaining hosted task gates.
+
+## Update 2026-10-14 — My Exams frontend and explicit backend dependency
+
+Implemented locally on the new branch, not pushed/opened as a PR: actual `StudentExamsPage.tsx` mounted at `/student`, read-only authenticated transport using existing Supabase sessions, proposed DTO decoder, title/deadline/submission presentation, loading/empty/error/retry/refresh, immediate old-account removal and stale/canceled response protection. No backend/database/infra/package/lockfile changes. Latest pulled main `31af578` includes merged signup PR #17, settings PR #20, PDF PR #19 and role guards PR #21; unmerged task-7.5 implementation is not included.
+
+Independent synthetic sample entry covers A/B own eligible lists and active states, an empty account, loading, service/permission errors, retry, wrong identity/unpublished response rejection and refresh reset. Separate Vite flags permit both settings and student preview builds; Pages enables sample UI only for PR artifacts. Normal production contains the real My Exams page/GET adapter and excludes sample HTML/provider/accounts. Human instructions/provenance/contract/coordination are in `docs/api/student-exams.md` and READMEs, not this AI memory.
+
+Verified October 14: **465 Vitest + 264 pytest + 29 SQL = 758 local tests passed** (292 new frontend tests). Lint/typecheck, configured ordinary build/production guards, combined preview build/guards and independent settings-only/student-only flags passed. Compiled My Exams and existing settings previews passed Chromium interactions at 1280/375/320px without overflow/external requests/page errors. Actual App `/student` route passed with three synthetic Supabase sessions and intercepted exact bearer-authenticated `GET /Exams`; A/B separation and successful empty observed. These are local synthetic integration checks, not real Supabase Auth or hosted eligibility proof. Existing Starlette warning persists; SQL tests remain PGlite PG18.6/single-connection, not hosted version/concurrency checks.
+
+**Full task 8.4 remains pending:** no agreed Rahil/Anil JSON found; uppercase route absent in repo and live unauthenticated routing probe returned HTTP 404. Lowercase task-6.7 per-course `/exams` is not substituted. Proposed fields, row cap and state labels need team review; backend must enforce active profile, present course-student membership, active roster and publication, with only caller's active attempt. The schema has no enrollment-active flag. Two hosted student accounts and a no-exams account still need real endpoint verification. No cloud release, real accounts/student data, SQL/schema, secrets, infrastructure apply or PR merge was performed.
 
 ## Update 2026-10-14 — Second main-to-feature integration
 

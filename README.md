@@ -4,7 +4,7 @@
 
 VIVA is a proposed web platform for creating, taking, and grading recorded oral examinations. It is designed to reduce the time instructors spend replaying recordings while keeping every rubric decision traceable to evidence from the student's response.
 
-> **Repository status (2026-10-14):** `main` now includes task 6.3's reusable PDF attachment control and authenticated upload route through merged [PR #19](https://github.com/Ulrixon/VIVA/pull/19), role-based frontend routes through [PR #21](https://github.com/Ulrixon/VIVA/pull/21), and the revised student upload contract through [PR #10](https://github.com/Ulrixon/VIVA/pull/10), alongside the cloud foundation, SQL schema, login/auth, and test/deploy workflows. This branch preserves those changes while resolving [PR #20](https://github.com/Ulrixon/VIVA/pull/20), which adds reusable task-6.7 settings UI, a proposed atomic settings API, and a [mock-only review preview](https://pr-20.viva-dev.pages.dev/previews/exam-settings/). Role home pages are placeholders; real Builder integration, team settings API agreement, settings RPC rollout, and hosted full-task acceptance remain pending. Merging PR #20 auto-deploys backend code but does not apply SQL. See the [upload handoff](docs/api/exam-document-upload.md), [settings handoff](docs/api/exam-settings-contract.md), and [infrastructure guide](infra/terraform/README.md). Cloudflare alerts warn but do not cap charges.
+> **Repository status (2026-10-14):** pulled `main` `31af578` includes signup ([PR #17](https://github.com/Ulrixon/VIVA/pull/17)), reusable PDF upload ([PR #19](https://github.com/Ulrixon/VIVA/pull/19)), proposed saved-exam settings ([PR #20](https://github.com/Ulrixon/VIVA/pull/20)), role routes, cloud foundation, schema and test/deploy workflows. This task-8.4 branch mounts **My Exams at `/student`**, with authenticated `GET /Exams`, titles/deadlines/submission states and loading/empty/retry UI. The uppercase endpoint/response contract remains pending with Anil/Rahil (live routing probe returned 404); the separate sample preview is not hosted two-account acceptance. Instructor/admin homes and the real Builder remain placeholders. See the [student exams handoff](docs/api/student-exams.md), [PDF handoff](docs/api/exam-document-upload.md), [settings handoff](docs/api/exam-settings-contract.md), and [infrastructure guide](infra/terraform/README.md). Backend deployment does not apply SQL; billing alerts do not cap charges.
 
 ## Why VIVA?
 
@@ -72,7 +72,7 @@ VIVA/
 │   └── VIVA_Design_doc.pdf
 ├── infra/
 │   └── terraform/         # provisioned development infrastructure
-├── frontend/            # React login/shell and reusable upload/settings controls
+├── frontend/            # React auth/role routes, My Exams and reusable instructor controls
 ├── memory-bank/         # AI-session context preservation only
 ├── worker/              # transcription handler scaffold
 ├── AGENTS.md            # AI assistant memory-handling instructions
@@ -88,6 +88,7 @@ VIVA/
 - [Upload API contract](docs/api/upload-contract.md) — revised `/UploadUrl` and `/CompleteUpload` contract (Sprint 1 task 9.2, PR #10); student upload endpoints remain unimplemented
 - [Exam settings contract](docs/api/exam-settings-contract.md) — task 6.7 controlled panel, proposed saved-exam API, permission rules, integration handoff, and pending release gates
 - [Instructor exam documents](docs/api/exam-document-upload.md) — task 6.3 control/API, private R2 binding, exam permissions, configuration, tests, and pending acceptance
+- [Student My Exams](docs/api/student-exams.md) — task 8.4 page, authenticated GET, provisional response/samples and pending real endpoint/account checks
 
 `memory-bank/` preserves context for future AI sessions only; it is not human-facing documentation or a source of truth for current service state. Infrastructure and deployment workflows are on `main`; workflow existence is not proof that a new feature is integrated or live. The transcription folder remains a scaffold without a handler.
 

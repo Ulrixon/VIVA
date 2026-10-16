@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 
 const includeSettingsPreview = process.env.VIVA_EXAM_SETTINGS_PREVIEW === 'true'
+const includeStudentExamsPreview = process.env.VIVA_STUDENT_EXAMS_PREVIEW === 'true'
 const reviewScreenshotPlugin: Plugin = {
   name: 'exam-settings-review-screenshots',
   apply: 'build',
@@ -24,12 +25,13 @@ const reviewScreenshotPlugin: Plugin = {
 export default defineConfig({
   plugins: [react(), tailwindcss(), ...(includeSettingsPreview ? [reviewScreenshotPlugin] : [])],
   build: {
-    // Review/demo entry only. Normal production builds keep the login/app
-    // entry unchanged and never emit the mock settings preview or its chunks.
+    // Independent review entries. Normal production builds include only the
+    // authenticated app, never synthetic preview pages or their providers.
     rolldownOptions: {
-      input: includeSettingsPreview ? {
+      input: includeSettingsPreview || includeStudentExamsPreview ? {
         app: fileURLToPath(new URL('./index.html', import.meta.url)),
-        examSettings: fileURLToPath(new URL('./previews/exam-settings/index.html', import.meta.url)),
+        ...(includeSettingsPreview ? { examSettings: fileURLToPath(new URL('./previews/exam-settings/index.html', import.meta.url)) } : {}),
+        ...(includeStudentExamsPreview ? { studentExams: fileURLToPath(new URL('./previews/student-exams/index.html', import.meta.url)) } : {}),
       } : undefined,
     },
   },

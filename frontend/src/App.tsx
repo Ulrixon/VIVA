@@ -68,7 +68,7 @@ export default function App() {
       </div>
       <Routes>
         <Route element={<RequireRole allow="student" role={role} />}>
-          <Route path="/student" element={<StudentHome />} />
+          <Route path="/student" element={<StudentHome key={session.user.id} studentId={session.user.id} />} />
         </Route>
         <Route element={<RequireRole allow="instructor" role={role} />}>
           <Route path="/instructor" element={<InstructorHome />} />
