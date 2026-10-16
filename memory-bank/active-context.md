@@ -98,6 +98,13 @@ Implementation inventory for the next AI session: controlled panel/CSS/tests; pu
 - Preview: `https://pr-19.viva-dev.pages.dev` returned 200, with matching Cloudflare commit metadata. Its public key is legacy `anon`, not a privileged key; read-only Auth settings returned 200. No sign-in/upload acceptance is claimed. Preview shows existing login/dashboard only; control is unmounted, backend PRs do not deploy, and preview-origin CORS is not enabled.
 - Remaining gate: reviewed code deployment plus an approved saved exam/instructor fixture, exact private R2 bytes/matching Postgres row, and no-side-effect rejection checks; Builder integration remains separately pending by agreement. CI/health success is not hosted attachment proof. Test-framework audit advisories (two critical/one moderate) were observed but not upgraded. Human instructions remain in `docs/api/exam-document-upload.md` and component READMEs; preserve ignored state/credentials and do not merge/deploy merely to manufacture a report.
 
+## Historical update 2026-10-11 — Sprint 1 close (superseded by newer updates above)
+
+- `origin/main` is at `e722ef8` (PR #16 merge). Verified 2026-10-11: the Backend deploy and Deploy frontend runs for `e722ef8` succeeded; live `GET https://viva-dev-api.cchengshun.workers.dev/health` returned `{"status":"ok","version":"9f1f1a5"}` (the last commit touching `backend/`), and `https://viva-dev.pages.dev` returned 200.
+- Open PRs, all waiting on review (CI passed on each current head on 2026-10-11): [PR #10](https://github.com/Ulrixon/VIVA/pull/10) task 9.2 upload contract revision (`16ae24b`); [PR #11](https://github.com/Ulrixon/VIVA/pull/11) task 5.3 ARC LLM client (`35c003a`; its approval was dismissed when `main` was merged in to resolve conflicts); [PR #17](https://github.com/Ulrixon/VIVA/pull/17) task 4.1 signup with passcode (`18f7914`). PR #11 changes `backend/**`, so merging it deploys `viva-dev-api`.
+- Not started in code: upload endpoints (`/UploadUrl`, `/CompleteUpload`), transcription worker and queue consumer, AI grading, Canvas export. No route uses the task 4.5 auth dependencies yet.
+- Open dependencies carried into Sprint 2: custom SMTP for hosted signup passcode email (PR #17); upload contract items C1, C2, G1, R1, V1, V2 and an unassigned cleanup job (PR #10); R2 CORS and presigning credentials; a backend database client for course-role and ownership checks (task 4.5 steps 3 and 4); an ARC credential for shared deployments (PR #11).
+
 ## Historical update 2026-10-10 — superseded by current task snapshot
 
 - `origin/main` was at `ec8982a` on 2026-10-10. PR #7 added `docs/Roles and Permissions.pdf`, the current authentication and authorization specification.
