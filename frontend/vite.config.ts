@@ -6,6 +6,7 @@ import { defineConfig, type Plugin } from 'vite'
 
 const includeSettingsPreview = process.env.VIVA_EXAM_SETTINGS_PREVIEW === 'true'
 const includeStudentExamsPreview = process.env.VIVA_STUDENT_EXAMS_PREVIEW === 'true'
+const includeStudentListPreview = process.env.VIVA_STUDENT_LIST_PREVIEW === 'true'
 const reviewScreenshotPlugin: Plugin = {
   name: 'exam-settings-review-screenshots',
   apply: 'build',
@@ -20,18 +21,46 @@ const reviewScreenshotPlugin: Plugin = {
     }
   },
 }
+const studentListSamplesPlugin: Plugin = {
+  name: 'student-list-mock-samples',
+  apply: 'build',
+  generateBundle() {
+    for (const name of ['valid', 'invalid']) {
+      this.emitFile({
+        type: 'asset', fileName: `previews/student-list/samples/${name}.csv`,
+        source: readFileSync(new URL(`./previews/student-list/samples/${name}.csv`, import.meta.url)),
+      })
+    }
+  },
+}
+const studentExamsScreenshotPlugin: Plugin = {
+  name: 'student-exams-review-screenshots',
+  apply: 'build',
+  generateBundle() {
+    // Synthetic review evidence is opt-in, never copied into main releases.
+    for (const name of ['desktop', 'mobile', 'empty', 'error']) {
+      this.emitFile({
+        type: 'asset', fileName: `previews/student-exams/screenshots/${name}.png`,
+        source: readFileSync(new URL(`../docs/previews/student-exams-${name}.png`, import.meta.url)),
+      })
+    }
+  },
+}
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), ...(includeSettingsPreview ? [reviewScreenshotPlugin] : [])],
+  plugins: [react(), tailwindcss(), ...(includeSettingsPreview ? [reviewScreenshotPlugin] : []),
+    ...(includeStudentListPreview ? [studentListSamplesPlugin] : []),
+    ...(includeStudentExamsPreview ? [studentExamsScreenshotPlugin] : [])],
   build: {
     // Independent review entries. Normal production builds include only the
     // authenticated app, never synthetic preview pages or their providers.
     rolldownOptions: {
-      input: includeSettingsPreview || includeStudentExamsPreview ? {
+      input: includeSettingsPreview || includeStudentExamsPreview || includeStudentListPreview ? {
         app: fileURLToPath(new URL('./index.html', import.meta.url)),
         ...(includeSettingsPreview ? { examSettings: fileURLToPath(new URL('./previews/exam-settings/index.html', import.meta.url)) } : {}),
         ...(includeStudentExamsPreview ? { studentExams: fileURLToPath(new URL('./previews/student-exams/index.html', import.meta.url)) } : {}),
+        ...(includeStudentListPreview ? { studentList: fileURLToPath(new URL('./previews/student-list/index.html', import.meta.url)) } : {}),
       } : undefined,
     },
   },

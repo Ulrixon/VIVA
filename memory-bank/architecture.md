@@ -2,6 +2,10 @@
 
 This file summarizes the architecture proposed in the documents. Nothing here should be treated as implemented unless `progress.md` confirms it.
 
+## Combined branch preparation — 2026-10-15
+
+Integrating main `b6a9f14` into `feat/student-exam-list` preserves merged task-7.5 code alongside the actual `/student` My Exams page. Settings, roster-upload and exam-list sample entries must retain independent Node flags/plugins/guards; sample-only images remain outside `public/` and are emitted only with the student-exams flag. Production continues to use existing Supabase sessions/exact authenticated GET, without mock fallback. No backend/schema/infra/dependency change or real `/Exams` endpoint is added. Synthetic preview publication cannot prove server eligibility or settle Rahil/Anil's DTO agreement.
+
 ## Verified local branch structure — 2026-10-14, task 8.4
 
 `feat/student-exam-list` starts from main `31af578` (signup/settings/upload/role guards merged). App's student route mounts `StudentHome` keyed by session user ID, then `StudentExamsPage`; instructor/admin and existing controls are unchanged. New read-only shared transport uses existing Supabase `getSession()` per request with identity equality, origin/path restriction, bearer header, no cookies/cache/redirects, sanitized failures and cancellation. `studentExamsApi.ts` requests exact uppercase `/Exams` with no client identity/query and validates a proposed identity-bound envelope before displaying rows. This does not implement backend eligibility.
@@ -9,6 +13,12 @@ This file summarizes the architecture proposed in the documents. Nothing here sh
 Proposed `StudentExam` uses positive BIGINT string IDs, title, nullable offset `due_at`, `is_published: true`, and nullable own active submission with existing six processing states. Null becomes UI-only "Not submitted"; processing/approved labels do not unlock final Submit/feedback. Wrong identity/unpublished/malformed replies are errors, never silent empty lists. DTO exact keys/1,000-row cap remain provisional pending Rahil/Anil; lowercase `/exams?course_id=...` is a separate settings metadata route without submission state. Uppercase endpoint is absent; live anonymous routing probe 404, no authenticated hosted test.
 
 `previews/student-exams/index.html` mounts a separate DOM entry using the real page and adapter with an injected synthetic GET provider. Frozen sample fixtures model active public profile, present student course enrollment, active exam roster and published exams; no nonexistent enrollment active field. Samples are not server authorization. Node-only `VIVA_STUDENT_EXAMS_PREVIEW` is independent of settings flag; conditional entries, PR workflow configuration and artifact guards keep both demos out of normal production. No new dependency or backend/SQL/infra change. Actual SDK/route browser checks use synthetic sessions/intercepted replies; full hosted two-account/empty acceptance remains pending. Human-facing contract/preview/coordination: `docs/api/student-exams.md`.
+
+## Task 7.5 mock branch architecture — 2026-10-14
+
+Local `feat/student-list-upload` starts from pulled main `e208e85` (settings PR #20 now merged). The user authorized provisional mocks. `StudentListUpload.tsx` is a reusable section with parent-owned saved roster/API/success boundary and keyed per-exam draft/read/upload session. Isolated CSV/types module supports a bounded provisional format; adapter revalidates and serializes one authenticated POST, sanitizes rejection/unknown errors and validates canonical responses. A separate helper guards the latest saved roster before parent updates; no optimistic deletes/metadata replacement. Reconciliation must persist outside the component in the future real Builder; outer remount alone cannot prove reload/rollback.
+
+`previews/student-list/` + separate DOM entry mounts the actual component with synthetic per-exam fixtures and injected in-memory fetch responses, never real Auth/HTTP/storage. Sample CSVs and mock code are included only by `VIVA_STUDENT_LIST_PREVIEW=true`; PR Pages workflow enables it with the existing settings flag and checks both artifact guards. Normal App/role guards/backend/schema/dependencies stay unchanged; no mock surface is mounted in production. Rahil format/POST+PUT contract, real screen/backend persistence and hosted acceptance remain separate gates. Human instructions: `docs/api/student-list-upload.md` and frontend README; memory is AI-only continuity, not contract authority.
 
 ## Combined branch update — 2026-10-14
 

@@ -1,5 +1,11 @@
 # Decisions and Open Questions
 
+## 2026-10-15 — Publish task 8.4 draft with images and conflict verification
+
+Confirmed user request: yes to pushing/opening the draft PR; include preview images, check/update the AI memory bank, and check for merge conflicts after creating the PR. Decision: publish the reviewable frontend/sample scope as draft because the agreed DTO/real endpoint/hosted account acceptance remain missing; preserve both prior feature histories by merging latest main `b6a9f14` into this branch, not main into the feature through destructive resets or a force-push. Main now merges student-list PR #22 and Sprint-1 memory PR #18, superseding earlier separate/unmerged snapshots.
+
+Browser-capture only synthetic page data for PR images, commit human review instructions separately from AI memory, and include images only in the PR build. Read back the actual new PR's CI/preview/mergeability before calling those verified. Permission to publish a PR and its normal frontend preview is not permission to merge, enable auto-merge, fabricate teammate approval, deploy backend/SQL, create hosted accounts, change cloud credentials/resources or use real student records.
+
 ## 2026-10-14 — Task 8.4 sample-first student exam list
 
 Confirmed user request: pull newest main, create a new branch for My Exams, use authenticated `GET /Exams`, include title/deadline/submission and loading/empty/failure-retry, coordinate Rahil's contract/Anil's endpoint, and ultimately verify two eligible student accounts plus a no-exams account. Decision: branch `feat/student-exam-list` from pulled main `31af578`; mount the real page at `/student`, use existing Supabase sessions, and provide an isolated sample preview while the scheduled-later endpoint is unavailable. Do not copy unmerged task-7.5 work, invent agreement, silently substitute lowercase metadata `/exams`, or claim full hosted completion.
@@ -9,6 +15,24 @@ Implementation choices (proposed, not team-agreed): exact identity-bound envelop
 Reason: schema/Role PDF establish eligibility intent and enum/storage types but not JSON, ordering or pagination. Main `GET /exams?course_id=...` lacks submission state and differs from the requested API. The live uppercase routing probe returned anonymous 404; it is not an authenticated eligibility test. Sample eligibility follows existing active profile, course-student enrollment, active exam assignment and publication; `enrollments` has no active flag.
 
 Remaining coordination: Rahil approves/adjusts response/labels/pagination; Anil implements authenticated eligibility and own active attempt projection; then adapt frontend and verify hosted approved synthetic accounts. This frontend task performs no cloud deploy, hosted account/data/schema/secret write, infra apply, push/PR or merge. Synthetic sample/SDK browser passes and 758 local tests are evidence only for the implemented local scope. Human-facing handoff stays in `docs/api/student-exams.md`; memory remains AI-only.
+
+## 2026-10-14 — Publish task 7.5 for mock-scope review
+
+Confirmed user request: push to GitHub and open a PR if good enough, and provide the frontend preview. Decision: publish the thoroughly tested reusable/mock scope as a ready-for-review PR to main, request Rahil's contract review and Wei-Ju's setup integration review, and verify its normal frontend-only Pages PR preview. Reason: the approved provisional UI and safety boundaries are reviewable while actual format/API/Builder contracts are pending. This supersedes only the earlier local-only/no-PR restriction. Do not claim team agreement/hosted persistence, merge or enable auto-merge, install a backend/migration, change paid plans/secrets or use real student data.
+
+## 2026-10-14 — User authorizes provisional mocks for task 7.5
+
+Confirmed user follow-up: "just mock them for now and do as much as you can." This supersedes the earlier stop-before-parser gate for this **mock-only** local scope. Build reusable StudentListUpload selection/preview/row validation/confirmation and an isolated manual setup demo without claiming the real Builder exists or Rahil approved an API. No real backend/schema/roster/cloud changes, PR/push or teammate approval are inferred.
+
+Mock implementation choices, not team agreement: UTF-8 CSV with exact trimmed email required and full_name/sis_user_id optional, 1 MiB/1000 rows; duplicate/invalid files block the whole import; POST `/UploadStudentList` JSON `{exam_id,students}` with canonical full roster/counters; add-only existing-row retention/skipping and pending invites for synthetic unknown accounts. PUT `/UpdateStudentList` replacement/removal/reactivation and actual API concurrency/row-error formats remain open. Isolate parser/types/adapter for replacement after agreement; no new dependency or production App mount.
+
+Recovery decision: never optimistically clear/replace the parent roster, silently drop existing metadata or retry uncertain writes. Use confirmed complete results only, guard latest parent snapshot and stale contexts, mark sent abort/network/unexpected success unknown and require authoritative roster reload. Local lock persists through inner exam switches, but outer remount resets it; real setup owner must preserve reconciliation state across lifecycles. Reason: client mocks cannot prove a server transaction rolled back or substitute for backend authorization/atomicity.
+
+## 2026-10-14 — Task 7.5 student-list upload and parser coordination gate
+
+Confirmed user request: pull main, create a separate task-7.5 branch, implement a StudentListUpload section with preview/row feedback/confirmation and mocked API tests while preserving the existing roster on failure. Confirmed prerequisite: agree supported file format and required columns with Rahil before building the parser; coordinate POST `/UploadStudentList` add/import semantics with PUT `/UpdateStudentList` removal behavior. Main `e208e85` includes merged task-6.7 PR #20; local task branch is `feat/student-list-upload`.
+
+Open, not decisions: actual format/columns/request and response shapes; append vs replace, duplicate/reactivation and pending-invite behavior; exam setup/Builder branch or approval for reusable/mock-preview delivery. The repo schema and endpoint names do not settle these. Ask for the agreement/branch and stop before inventing a parser/API contract or roster replacement. Mocking API responses is authorized for testing, not authority to create hosted student records, deploy a fabricated backend or claim live persistence.
 
 ## 2026-10-14 — Resolve PR #20 again, preserving new main changes
 

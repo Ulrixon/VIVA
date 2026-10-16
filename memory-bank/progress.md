@@ -1,5 +1,17 @@
 # Progress
 
+Memory status updated: 2026-10-15 (task 8.4 draft-publication preparation). AI memory only; current implementation/tests/Git/live read-back take precedence.
+
+## Update 2026-10-15 — Integration before publishing
+
+User approved task-8.4 draft PR, browser images and memory preservation, then checking merge conflicts after PR creation. Committed previous implementation as `5f7d9ec`; latest fetched main is `b6a9f14` with merged PR #22 student-list and PR #18 Sprint-1 memory. Resolved the normal main-to-feature merge by preserving both feature sources and histories, all three separately gated previews and their artifact guards. Added the human review guide and four synthetic desktop/mobile/empty/error screenshots, emitted only for the student-exams preview. Actual PR/CI/hosted preview/mergeability still require read-back after creation.
+
+Confirmed local verification: **710 frontend + 264 backend + 29 SQL = 1,003 tests**, lint/typecheck, configured normal build with all three exclusion guards and all-preview build with all three inclusion guards passed. Four PNGs were visually inspected. All three compiled preview browser scripts passed desktop/375/320 interactions with zero external requests/page errors. Actual App `/student` route also passed three synthetic Supabase SDK sessions with intercepted exact bearer-authenticated `/Exams`, not real Auth/accounts or server eligibility. Backend/schema/infra/dependencies match main; one existing Starlette warning remains, and SQL tests use PGlite PG18.6/WASM/single connection.
+
+Full task-8.4 hosted gate is unchanged: proposed DTO, missing uppercase endpoint and no real hosted two-account/empty-account eligibility proof. No backend/schema/infra/dependency/data/secret change or actual main merge is performed by this publication scope.
+
+## Historical local snapshot — October 14
+
 Memory status updated: 2026-10-14 (task 8.4 student exam list on `feat/student-exam-list`, from main `31af578`). This is AI-session memory only; newest evidence supersedes earlier feature-branch snapshots, not the remaining hosted task gates.
 
 ## Update 2026-10-14 — My Exams frontend and explicit backend dependency
@@ -11,6 +23,30 @@ Independent synthetic sample entry covers A/B own eligible lists and active stat
 Verified October 14: **465 Vitest + 264 pytest + 29 SQL = 758 local tests passed** (292 new frontend tests). Lint/typecheck, configured ordinary build/production guards, combined preview build/guards and independent settings-only/student-only flags passed. Compiled My Exams and existing settings previews passed Chromium interactions at 1280/375/320px without overflow/external requests/page errors. Actual App `/student` route passed with three synthetic Supabase sessions and intercepted exact bearer-authenticated `GET /Exams`; A/B separation and successful empty observed. These are local synthetic integration checks, not real Supabase Auth or hosted eligibility proof. Existing Starlette warning persists; SQL tests remain PGlite PG18.6/single-connection, not hosted version/concurrency checks.
 
 **Full task 8.4 remains pending:** no agreed Rahil/Anil JSON found; uppercase route absent in repo and live unauthenticated routing probe returned HTTP 404. Lowercase task-6.7 per-course `/exams` is not substituted. Proposed fields, row cap and state labels need team review; backend must enforce active profile, present course-student membership, active roster and publication, with only caller's active attempt. The schema has no enrollment-active flag. Two hosted student accounts and a no-exams account still need real endpoint verification. No cloud release, real accounts/student data, SQL/schema, secrets, infrastructure apply or PR merge was performed.
+
+## Historical task-7.5 snapshot imported from main
+
+Memory status updated: 2026-10-14 (task 7.5 PR/hosted mock preview verified). This is AI-session memory only; the newest block supersedes earlier draft/local-only/open-PR snapshots. Verify implementation/cloud claims independently.
+
+## Task 7.5 publication handoff — 2026-10-14
+
+User now authorizes branch push/PR and asks for frontend preview. Publish the tested reusable/mock scope with its pending real-task gates explicit; ready for review is not full task completion or permission to merge. Main remains `e208e85`; no existing task PR found. Request Rahil/Wei-Ju and use the normal synthetic-only Pages PR artifact, not an independent backend/database deploy. Existing 687 local tests and browser/build checks are preserved; recheck frontend publication checks and new-head CI/preview after pushing. No production mount, backend/schema/dependency/credential or student-data change.
+
+Publication verified: implementation `0443bbd`, [PR #22](https://github.com/Ulrixon/VIVA/pull/22) open/non-draft/conflict-free, Rahil/Wei-Ju requested, review required/unmerged. Hosted Backend `38642401589`, Frontend `38642401417`, Deploy frontend `38642401503` passed; production-only reused test skipped intentionally, SQL workflow not triggered by unchanged database paths. Reviewer [mock entry](https://pr-22.viva-dev.pages.dev/previews/student-list/) passed full synthetic desktop/375/320 browser flows with zero external requests/page errors; both sample CSVs 200/text-csv. Local 687-suite evidence unchanged, frontend394/lint/preview builds rechecked before push. A docs/memory-only follow-up links PR/preview; verify its newer head's CI separately. No main merge or real hosted roster persistence occurred.
+
+## Earlier task 7.5 mock implementation — 2026-10-14
+
+User explicitly authorized proceeding with mocks after unavailable format/API/Builder dependencies were raised. Implemented locally on `feat/student-list-upload`: reusable file/preview/row-feedback/Confirm section/CSS; isolated bounded provisional CSV parser/types; injectable authenticated POST adapter; canonical/latest-parent-roster preservation helpers; synthetic per-exam manual preview/sample files/failure/concurrency controls; PR-only build flag/Pages artifact guards; human docs and AI memory. No backend/schema/credential/dependency changes, real student data, branch push/PR or hosted roster write.
+
+Verified: **394 frontend (245 new) + 264 backend + 29 local SQL = 687 tests passed**; lint/typecheck, normal build/preview exclusion and flagged build/preview inclusion passed. Browser checks at 1280/375/320px pass with no external requests/errors: valid and invalid selection, physical-line/duplicate feedback, explicit confirmation, old roster+draft retained on failures, one submit/repeated skips, 403/422/unknown outcomes, unsaved/loading, unsupported files, stale read/exam switch isolation, cancelled-write retry lock, concurrent additions and failed parent refresh, memory reset. Existing Starlette warning remains; prior npm audit findings were not upgraded. Browser tests use a temporary existing Playwright runtime, not added project dependencies or CI.
+
+Mock assumptions remain clearly labelled: UTF-8 CSV email required plus optional full_name/sis_user_id, 1 MiB/1000 rows, add-only import/no removal, proposed JSON envelopes, all unknown mock accounts become pending invites. Rahil contract agreement is not fabricated. Real Builder/API/reload/reconciliation registry outside component, backend transactional authorization and hosted persistence/reload/rejection acceptance remain pending. Source/docs/memory are local uncommitted work; no cloud acceptance is claimed.
+
+## Earlier task 7.5 preparation — 2026-10-14
+
+Pulled main `e208e85` and created local `feat/student-list-upload`. GitHub confirms task-6.7 PR #20 merged into main at that commit (17:51:25 UTC), superseding earlier open-PR notes. Task 7.5 requests selection/preview/row validation/Confirm to `/UploadStudentList`, retained existing roster on failure, coordination with `/UpdateStudentList`, and mocked API response tests.
+
+Current main has only an instructor-home placeholder and no roster upload/update implementation or agreed parser format/payload. The explicit Rahil format/column-agreement prerequisite and missing exam setup branch were raised with the user. No parser/UI implementation, task tests, PR/push, accounts/schema/roster writes or independent cloud release have occurred. Preparation is not completion. Existing schema distinguishes active/removed assignments and pending invites; do not reject emails solely because no account exists or interpret upload as destructive replacement without agreement.
 
 ## Update 2026-10-14 — Second main-to-feature integration
 
@@ -92,6 +128,18 @@ The task branch `feat/exam-document-upload` was based on pulled main `e722ef8`, 
 | Hosted completion criterion | **Pending** | DB secret is configured, but task upload code/R2 binding are unreleased. No actual Postgres attachment write, hosted fixture/account creation, or cloud PDF upload occurred. Reviewed release + approved saved exam/instructor and Builder integration remain needed |
 
 The user approved reusable delivery before the Builder exists; the final R2/exam-row gate still applies. Validation rejects write nothing. Explicit DB 4xx failures except 408 compensate the new object; transport/5xx/408/unexpected status or success-body outcomes preserve it with 409 for reconciliation. R2/Postgres are not atomic; there is no retry/reconciliation job/quota/antivirus. The key uses service_role privileges (RLS bypass), so active-profile/course-instructor checks stay mandatory. Live mutation was secret-only Worker configuration, not an upload-code release or data/schema change. No Terraform apply, paid-tier change, or PR merge occurred. Human-facing instructions are in `docs/api/exam-document-upload.md`; memory contains only metadata and remains AI-only.
+
+## Historical update 2026-10-11 — Sprint 1 close (superseded by newer updates above)
+
+`origin/main` is at `e722ef8`. Verified 2026-10-11 with `gh` and live requests.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Merged to `main` | PRs #1, #2, #3, #4, #5, #7, #8, #9, #12, #13, #14, #15, #16 | Merge commits: #1 `19edef2`, #2 `178146f`, #3 `e1ab973`, #4 `7211507` (2026-10-04), #5 `f98f06f`, #7 `8df9909`, #8 `1e0b79b`, #9 `ded6c14`, #12 `1cc3055`, #13 `3894773`, #14 `ec8982a`, #15 `4bc75ed`, #16 `e722ef8` |
+| Open PRs | #10 (task 9.2 contract revision), #11 (task 5.3 ARC client), #17 (task 4.1 signup) | Review required on all three; CI passed on each current head (`16ae24b`, `35c003a`, `18f7914`) |
+| Deployed backend | `viva-dev-api` version `9f1f1a5` | Backend deploy run for `e722ef8` succeeded; live `/health` returned `{"status":"ok","version":"9f1f1a5"}` |
+| Deployed frontend | `viva-dev.pages.dev` | Deploy frontend run for `e722ef8` succeeded; site returned 200 |
+| Not in code | Upload endpoints, transcription, AI grading, Canvas export | No implementation on `main` |
 
 ## Historical update 2026-10-10 — superseded by current task snapshot
 

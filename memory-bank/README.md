@@ -2,7 +2,15 @@
 
 This folder exists **only to preserve context for future AI assistant sessions** working on VIVA. It is a dated memory of product intent, decisions, verified status, risks, and next steps. It is not human-facing project documentation or a source of truth for current implementation or cloud state.
 
+Last memory sync: 2026-10-15 — user authorized publishing task 8.4 as a draft PR with browser screenshots and AI-memory updates, then checking merge conflicts against current main. Feature implementation checkpoint is `5f7d9ec`; latest fetched main `b6a9f14` merges task-7.5 PR #22 and Sprint-1 memory PR #18. Integrate both histories and all three independent preview entries before publishing. PR number, hosted preview, current-head CI and mergeability must be verified after creation; they are not yet confirmed by this preparation. Real `/Exams` contract/endpoint and hosted student isolation remain pending. No merge into main, backend/SQL release, infrastructure or secret/data mutation is authorized.
+
+## Historical local task-8.4 snapshot — October 14
+
 Last memory sync: 2026-10-14 (task 8.4 on new local `feat/student-exam-list`, based on pulled main `31af578`, including merged signup PR #17 and settings PR #20). My Exams is mounted at `/student` with authenticated `GET /Exams`, defensive response validation and loading/empty/error/retry states. The JSON is explicitly proposed: Rahil/Anil's agreed contract was not found, the live uppercase route returned 404 to an unauthenticated routing probe, and hosted student-account eligibility remains pending. Local checks passed: 465 frontend + 264 backend + 29 SQL tests, lint/build/artifact guards, compiled responsive sample checks and actual-route tests with synthetic Supabase sessions/intercepted API responses. No task-8.4 push, PR, cloud deployment or data/schema/secret change occurred. Older task/cloud/preview snapshots retain their dates; never use this AI-only bank as current implementation or cloud authority. No secrets or student data are preserved.
+
+## Historical task-7.5 publication snapshot — October 14
+
+Last memory sync: 2026-10-14 (task 7.5 published). [PR #22](https://github.com/Ulrixon/VIVA/pull/22) is open/non-draft to main from `feat/student-list-upload`, implementation `0443bbd`, Rahil/Wei-Ju requested. Hosted [mock preview](https://pr-22.viva-dev.pages.dev/previews/student-list/) passed synthetic desktop/mobile flows, no external requests/errors; tests/Pages CI passed on that implementation head. Local totals remain 394 frontend + 264 backend + 29 SQL. Documentation-only follow-up heads must have their own CI rechecked. Main remains `e208e85`, PR unmerged. Actual Rahil/Builder/backend/recovery/hosted-persistence gates remain pending. No backend/schema/credential/real-student mutation. This bank is AI-only continuity, not current implementation/cloud authority.
 
 ## AI session startup
 

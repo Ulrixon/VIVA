@@ -1,6 +1,6 @@
 # My Exams — task 8.4 frontend handoff
 
-Status (2026-10-14): `feat/student-exam-list` starts from pulled main `31af578` (signup PR #17 merged). `StudentExamsPage.tsx` replaces the student's placeholder via `StudentHome` at **`/student`**. It calls **`GET /Exams`**, displays titles/deadlines/current submission states, and supports loading, successful empty, failure and explicit retry/refresh.
+Status (2026-10-15): `feat/student-exam-list` started from pulled main `31af578` and now integrates main `b6a9f14`, including merged student-list PR #22 and Sprint 1 documentation PR #18 alongside signup/settings/upload work. `StudentExamsPage.tsx` replaces the student's placeholder via `StudentHome` at **`/student`**. It calls **`GET /Exams`**, displays titles/deadlines/current submission states, and supports loading, successful empty, failure and explicit retry/refresh. A draft PR with [four synthetic screenshot captures](../previews/student-exams.md) is being prepared; its PR number and hosted preview URL are not yet claimed.
 
 **No agreed Rahil/Anil `/Exams` JSON contract or implemented uppercase endpoint was found.** Sample responses and the typed adapter below are proposed, not team-approved. The live documented Worker returned HTTP 404 to an unauthenticated routing probe on October 14; no real student-account eligibility test occurred. The existing lowercase `GET /exams?course_id=...` is task 6.7's per-course metadata API without submission state, not a substitute. This task does not implement or independently deploy Anil's backend endpoint/migration.
 
@@ -71,7 +71,7 @@ Run `npm ci` and `npm run dev` in `frontend/` (Node 22.22+), then open:
 
 No `.env`/login is needed for the independent sample entry. It reuses the actual page and authenticated response adapter, but injects a synthetic GET provider; it never calls real Auth/HTTP/database/storage. Choose Student A, Student B or the no-exams account. Shared exams have different own active submission states; unpublished, removed/unrostered, missing course membership and nonstudent course-role fixtures are excluded by the sample server model. This is **not** a production authorization implementation.
 
-Try slow loading, failure-once/retry, 503, 403, wrong-account or unpublished responses; switch accounts while a request is pending. Refresh resets sample memory. Node-only `VIVA_STUDENT_EXAMS_PREVIEW=true` includes this entry in a compiled review artifact; normal builds exclude sample accounts/provider. PR Pages CI enables it with the existing settings preview and validates both artifacts. No task-8.4 branch push/PR/cloud release has been performed merely to test locally.
+Try slow loading, failure-once/retry, 503, 403, wrong-account or unpublished responses; switch accounts while a request is pending. Refresh resets sample memory. Node-only `VIVA_STUDENT_EXAMS_PREVIEW=true` includes this entry and its four synthetic screenshots in a compiled review artifact; normal builds exclude sample accounts/provider/screenshots. PR Pages CI enables the settings, student-list and student-exams previews and validates each artifact separately. The October 14 checks were local only; October 15 draft publication is pending combined verification and GitHub/preview read-back. Publishing a frontend review preview does not implement or release the real backend.
 
 ```sh
 npm test
@@ -79,9 +79,11 @@ npm run lint
 # Normal production requires the usual public Supabase/API build configuration.
 npm run build
 node scripts/check-settings-preview-build.mjs production
+node scripts/check-student-list-preview-build.mjs production
 node scripts/check-student-exams-preview-build.mjs production
-VIVA_EXAM_SETTINGS_PREVIEW=true VIVA_STUDENT_EXAMS_PREVIEW=true npm run build
+VIVA_EXAM_SETTINGS_PREVIEW=true VIVA_STUDENT_LIST_PREVIEW=true VIVA_STUDENT_EXAMS_PREVIEW=true npm run build
 node scripts/check-settings-preview-build.mjs preview
+node scripts/check-student-list-preview-build.mjs preview
 node scripts/check-student-exams-preview-build.mjs preview
 npm run preview
 ```
@@ -91,6 +93,12 @@ Built sample entry is **http://localhost:4173/previews/student-exams/**. If vali
 ### Verified local evidence (2026-10-14)
 
 465 frontend tests (292 new), 264 backend tests and 29 local SQL tests passed: **758 total**, plus lint/typecheck, configured production build/sample exclusion, combined preview build/inclusion guards and independent settings-only/student-only preview flags. Compiled student and existing settings previews passed desktop/375/320px browser interactions with no overflow, external requests or page errors. The actual `/student` route also passed through the existing Supabase SDK with three synthetic sessions and intercepted authenticated `/Exams` responses: two distinct lists and a successful empty list. These checks do **not** prove real Auth, server eligibility or hosted database behavior; SQL tests use single-connection PGlite/PG18.6 rather than the hosted environment.
+
+Those totals predate the October 15 main integration and are not current combined-source evidence. The merged student-list mock remains a separate reusable control, not a real roster endpoint or Builder. See its [handoff](student-list-upload.md) and the [My Exams screenshot/review guide](../previews/student-exams.md).
+
+### Post-integration verification (2026-10-15)
+
+After integrating main `b6a9f14`, fresh runs passed **710 frontend tests across 24 files + 264 backend tests + 29 local SQL tests = 1,003 tests**, plus lint/typecheck, normal-production/all-preview builds and all three artifact guards. All three compiled previews passed desktop/375/320px browser interactions without external requests/page errors. The actual `/student` route passed three synthetic Supabase SDK sessions and intercepted authenticated responses. Four synthetic screenshots were captured and visually inspected. Record the draft PR's own CI/preview read-back before claiming publication verified. Local tests, synthetic screenshots and a frontend preview do not establish the missing backend contract, hosted endpoint or real student-account eligibility.
 
 ## Coordination and remaining real acceptance
 
