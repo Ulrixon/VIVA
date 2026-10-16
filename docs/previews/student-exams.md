@@ -4,7 +4,7 @@ This preview reuses the real `StudentExamsPage.tsx` with **synthetic, in-memory 
 
 ## Open and try it
 
-The draft PR description links its hosted `/previews/student-exams/` entry after the **Deploy frontend** run succeeds. Locally, run `npm ci` and `npm run dev` in `frontend/`, then open `http://localhost:5173/previews/student-exams/`; that independent entry needs no `.env` or login.
+Open the verified [hosted My Exams sample preview](https://pr-23.viva-dev.pages.dev/previews/student-exams/) in draft [PR #23](https://github.com/Ulrixon/VIVA/pull/23). No login is needed. Locally, run `npm ci` and `npm run dev` in `frontend/`, then open `http://localhost:5173/previews/student-exams/`; that independent entry needs no `.env` or login.
 
 Choose Student A or B to see different eligible lists and their own active submission state for the shared exam. Choose the no-exams account for a successful empty response. Try slow loading, fail-once/retry, unavailable/forbidden and invalid wrong-account/unpublished responses. Switching accounts while loading must not display the previous student's exams. Refresh resets the synthetic state. No real Auth, external API, database or browser-storage calls occur in this entry.
 
@@ -13,6 +13,8 @@ The actual signed-in page lives at `/student` and uses the existing Supabase ses
 ## Browser captures
 
 Captured October 15, 2026 from the actual local sample entry using Chromium, `en-US` and `America/New_York`: desktop at 1280px, mobile at 375px. The preview is also interaction-tested at 320px. All displayed accounts/exams are explicitly synthetic. These are browser screenshots, not generated artwork or a claim of Figma fidelity.
+
+On integration head `09e5ea5`, Backend/Frontend/Pages CI passed, the hosted sample passed full account/empty/loading/retry/invalid/stale/mobile browser checks, and all four hosted PNGs returned 200/image/png with bytes matching these captures. Documentation-only follow-up heads need their own CI checked. These checks do not prove real hosted student eligibility. GitHub reports no conflicts against main `b6a9f14`; draft/protection still blocks merging.
 
 ![My Exams desktop sample with titles, deadlines and submission states](student-exams-desktop.png)
 

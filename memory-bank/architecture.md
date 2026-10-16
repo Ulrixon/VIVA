@@ -2,9 +2,9 @@
 
 This file summarizes the architecture proposed in the documents. Nothing here should be treated as implemented unless `progress.md` confirms it.
 
-## Combined branch preparation — 2026-10-15
+## Verified combined review architecture — 2026-10-15
 
-Integrating main `b6a9f14` into `feat/student-exam-list` preserves merged task-7.5 code alongside the actual `/student` My Exams page. Settings, roster-upload and exam-list sample entries must retain independent Node flags/plugins/guards; sample-only images remain outside `public/` and are emitted only with the student-exams flag. Production continues to use existing Supabase sessions/exact authenticated GET, without mock fallback. No backend/schema/infra/dependency change or real `/Exams` endpoint is added. Synthetic preview publication cannot prove server eligibility or settle Rahil/Anil's DTO agreement.
+Integration `09e5ea5` includes main `b6a9f14` in `feat/student-exam-list`, preserving merged task-7.5 code alongside the actual `/student` My Exams page. Draft PR #23 publishes only frontend review artifacts. Settings, roster-upload and exam-list sample entries retain independently tested Node flags/plugins/guards; four sample-only PNGs remain outside `public/` and are emitted only with the student-exams flag. Per-provider exclusion markers avoid false failures from other enabled previews sharing a fake hostname. Production continues to use existing Supabase sessions/exact authenticated GET, without mock fallback. No backend/schema/infra/dependency change or real `/Exams` endpoint is added. Public synthetic Pages screenshot URLs work for PR rendering from the private repo; no real data/credentials appear. Synthetic preview publication cannot prove server eligibility or settle Rahil/Anil's DTO agreement.
 
 ## Verified local branch structure — 2026-10-14, task 8.4
 
