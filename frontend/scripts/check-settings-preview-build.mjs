@@ -17,7 +17,7 @@ if (mode === 'preview') {
     assert(existsSync(resolve(dist, `previews/exam-settings/screenshots/${name}.png`)), 'PR screenshot evidence must be included')
   }
 } else {
-  assert(!existsSync(resolve(dist, 'previews/exam-settings')), 'Build must not ship the mock settings page without its flag')
+  assert(!existsSync(resolve(dist, 'previews/exam-settings')), 'Build must not ship the settings preview without its flag')
   for (const name of readdirSync(resolve(dist, 'assets'))) {
     if (!name.endsWith('.js')) continue
     const code = readFileSync(resolve(dist, 'assets', name), 'utf8')

@@ -17,7 +17,7 @@ if (mode === 'preview') {
   for (const name of readdirSync(resolve(dist, 'assets'))) {
     if (!name.endsWith('.js')) continue
     const code = readFileSync(resolve(dist, 'assets', name), 'utf8')
-    assert(!code.includes('mock.viva.invalid'), 'Production must exclude the mock API fixture')
+    assert(!code.includes('Only the mock student-list POST is allowed.'), 'Build must exclude the student-list mock provider without its flag')
     assert(!code.includes('Task 7.5 · mock-only'), 'Production must exclude demo UI')
     assert(!code.includes('synthetic.existing@vt.edu'), 'Production must exclude synthetic roster fixtures')
   }
