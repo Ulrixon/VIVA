@@ -2,7 +2,7 @@
 
 The VIVA web application: React 19, TypeScript, Vite, and Tailwind CSS v4. Reviewed `main` pushes are built and uploaded to [viva-dev.pages.dev](https://viva-dev.pages.dev) by the committed [Pages deployment workflow](../.github/workflows/deploy-frontend.yml). See the [infrastructure handoff](../infra/terraform/README.md#deployment-and-cicd-handoff) for deployment details.
 
-Repository status (2026-10-19): task-14.1 branch `feat/task-14-1-push-to-talk` starts from updated main `f21cee1`, preserving signup/login, role routes, **My Exams** at `/student`, PDF/settings controls, student-list mocks and test/deploy workflows. It adds reusable speech capture and a local grader-input preview with typed fallback. Instructor/admin homes, the real Builder and grader remain unavailable; microphone/provider acceptance and grader integration are pending. Signed-out users see login/signup; signed-in users keep their role route and Sign out. The current backend response handoff is [GET /Exams](../docs/api/exams-contract.md); sample-only checks do not establish hosted student-account eligibility.
+Repository status (2026-10-19): task-14.1 branch `feat/task-14-1-push-to-talk` integrates main `23590a4`, preserving signup/login, role routes, **My Exams** at `/student`, PDF/settings controls, student-list mocks and test/deploy workflows. The instructor's `/instructor` page now mounts the **Exam Builder** from PR #28, with scoped course loading and a proposed create-exam API; the admin home remains a placeholder. This branch adds reusable speech capture and a PR-only/local grader-input preview with typed fallback. A production grader is still unavailable, so grader integration and real microphone/provider acceptance remain pending. Signed-out users see login/signup; signed-in users keep their role route and Sign out. Backend contracts/hosted eligibility and exam creation require separate verification; sample previews do not establish them.
 
 The PDF, settings and `StudentListUpload.tsx` controls remain reusable and unmounted in the real setup screen. Student-list CSV/API details are provisional mocks; settings use a proposed saved-exam API. Review previews do not prove hosted persistence or team agreement. See the [speech capture guide](../docs/frontend/speech-capture.md), [student exams handoff](../docs/api/student-exams.md), [student-list handoff](../docs/api/student-list-upload.md), [settings handoff](../docs/api/exam-settings-contract.md) and [PDF handoff](../docs/api/exam-document-upload.md).
 
@@ -34,6 +34,20 @@ The publishable key is safe in browser code; Row Level Security protects the dat
 To sign in, use one of the test accounts created by `database/seed_dev_data.py` (for example `viva.student1@vt.edu`). Ask the database owner for the password; don't commit it.
 
 Then open the local URL Vite prints (by default http://localhost:5173).
+
+## Task 6.5 Exam Builder form and mock preview
+
+Signed-in instructor route: **`/instructor`**. The form follows the "01 Exam Builder" design: Exam Title, Course, Instructions and a list of questions (add, remove). The Course menu lists the courses where you are enrolled as instructor, read directly from Supabase under RLS. **Create Exam** validates the form, then sends `POST /UploadAssignment` through `VITE_API_BASE_URL`. That endpoint is Anil's task 6.4 and does not exist yet, so a real submit currently shows "This API endpoint is not ready". The proposed request and response are in the [Exam Builder contract](../docs/api/exam-builder-contract.md). Rubrics and per-question sample answers are task 6.6; due date, graders and publishing are the task 6.7 panel, which needs a saved exam.
+
+To try it without a login or backend, run `npm run dev` and open **http://localhost:5173/previews/exam-builder/**. Courses are synthetic and the POST is answered in memory. Choose a course scenario (two courses, loading, load failed, none) and a create response (201, 422, 403, network, malformed 201). The panel at the bottom shows the request body that would be sent.
+
+```bash
+VIVA_EXAM_BUILDER_PREVIEW=true npm run build
+node scripts/check-exam-builder-preview-build.mjs preview
+npm run preview   # http://localhost:4173/previews/exam-builder/
+```
+
+Pages CI sets `VIVA_EXAM_BUILDER_PREVIEW` only for PR builds; production builds exclude the preview, and `check-exam-builder-preview-build.mjs production` checks that.
 
 ## Task 8.4 My Exams and sample preview
 
@@ -119,7 +133,8 @@ The panel is a task-scoped functional adaptation of [Figma node 10:149](https://
 - `src/components/PushToTalkButton.tsx`, `src/lib/pushToTalkHold.ts` — held pointer/keyboard control, visible words/status and single-owner gesture safeguards
 - `previews/speech-capture/`, `src/preview/SpeechCapturePreview.tsx` — PR-only/local browser-speech and typed-grading demonstration, not a real grader or grade API
 - `src/lib/roles.ts` — account roles and each role's home path
-- `src/pages/InstructorHome.tsx`, `AdminHome.tsx` — remaining placeholder home pages
+- `src/pages/InstructorHome.tsx` — account-keyed Exam Builder and instructor-course loading; create-exam backend remains separate
+- `src/pages/AdminHome.tsx` — remaining placeholder home page
 - `src/components/StudentListUpload.tsx` — reusable student CSV selection/preview/confirmation section; current roster stays parent-owned, provisional mock contract
 - `src/lib/studentListCsv.ts`, `studentListApi.ts`, `studentListTypes.ts`, `studentListUploadState.ts` — bounded provisional parsing, authenticated/injectable POST adapter, types and defensive roster-preservation checks
 - `previews/student-list/` and `src/preview/StudentListUploadPreview.tsx` — synthetic CSV samples and mock-only setup review entry; excluded from normal production

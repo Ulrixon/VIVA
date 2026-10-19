@@ -8,6 +8,7 @@ const includeSettingsPreview = process.env.VIVA_EXAM_SETTINGS_PREVIEW === 'true'
 const includeStudentExamsPreview = process.env.VIVA_STUDENT_EXAMS_PREVIEW === 'true'
 const includeStudentListPreview = process.env.VIVA_STUDENT_LIST_PREVIEW === 'true'
 const includeSpeechPreview = process.env.VIVA_SPEECH_CAPTURE_PREVIEW === 'true'
+const includeExamBuilderPreview = process.env.VIVA_EXAM_BUILDER_PREVIEW === 'true'
 const reviewScreenshotPlugin: Plugin = {
   name: 'exam-settings-review-screenshots',
   apply: 'build',
@@ -71,12 +72,13 @@ export default defineConfig({
     // Independent review entries. Normal production builds include only the
     // authenticated app, never synthetic preview pages or their providers.
     rolldownOptions: {
-      input: includeSettingsPreview || includeStudentExamsPreview || includeStudentListPreview || includeSpeechPreview ? {
+      input: includeSettingsPreview || includeStudentExamsPreview || includeStudentListPreview || includeSpeechPreview || includeExamBuilderPreview ? {
         app: fileURLToPath(new URL('./index.html', import.meta.url)),
         ...(includeSettingsPreview ? { examSettings: fileURLToPath(new URL('./previews/exam-settings/index.html', import.meta.url)) } : {}),
         ...(includeStudentExamsPreview ? { studentExams: fileURLToPath(new URL('./previews/student-exams/index.html', import.meta.url)) } : {}),
         ...(includeStudentListPreview ? { studentList: fileURLToPath(new URL('./previews/student-list/index.html', import.meta.url)) } : {}),
         ...(includeSpeechPreview ? { speechCapture: fileURLToPath(new URL('./previews/speech-capture/index.html', import.meta.url)) } : {}),
+        ...(includeExamBuilderPreview ? { examBuilder: fileURLToPath(new URL('./previews/exam-builder/index.html', import.meta.url)) } : {}),
       } : undefined,
     },
   },

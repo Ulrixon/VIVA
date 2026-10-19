@@ -1,5 +1,11 @@
 # Decisions and Open Questions
 
+## 2026-10-19 — Keep speech and newly merged Builder independent
+
+Confirmed user request: update task 14.1 with new main. Decision: merge `origin/main` `23590a4` (Builder PR #28) into the existing speech branch/PR #29, keep all upstream App/course/GET+POST behavior and all five preview configurations, and resolve shared docs/memory explicitly without destructive resets, history rewrite or force-push. Reason: preserve both reviewed features and teammate history while removing PR conflicts.
+
+The new frontend is exam creation, not a grader. Do not mount speech in it or expand backend/API/schema work to manufacture task acceptance; the previously deferred real grader target and real microphone/provider acceptance remain pending. Refresh dated docs/test evidence and verify the merged head's CI/preview/conflicts; earlier green publication runs do not prove the new merge. Updating the PR authorizes its normal Pages preview only, not main merge/auto-merge, backend/SQL release, cloud provisioning/secrets or real audio/student-data writes.
+
 ## 2026-10-19 — Publish the speech review screen with the task PR
 
 Confirmed follow-up: user asks for a preview screen and then memory preservation plus a PR when ready. Decision: reuse the implemented speech screen, enable it only in normal Pages PR artifacts, include actual browser-captured synthetic desktop/mobile/error evidence and request frontend/grader integration review. Reason: teammates can inspect and exercise the real controls without running locally; production must not publish the sample grading screen or screenshots. This supersedes only the previous no-push/no-PR/local-only scope, not no-merge/no-backend-or-data-write boundaries.
@@ -27,6 +33,12 @@ Confirmed follow-up October 15: the user answered "no for now" when asked whethe
 Implementation choices: browser-native standard/prefixed recognition, language default en-US, explicit user hold only, stop on normal release, abort on cancel/late-start/lifecycle loss, one fresh recognizer per hold and no auto-restart. Keep final/interim capture separate from the parent's typed grading draft; only an explicit insertion can copy finalized words into the demo notes. Never interpret voice as commands/score changes or submit a grade automatically. Reason: task 14.1 is capture, not the subsequent grading-command workflow, and speech failure must not make grading inaccessible.
 
 Privacy decision: display vendor-processing notice before use, no permission preflight, no app audio/transcript logging/storage/upload, test only synthetic/approved material. MDN confirms some browser services process audio remotely; this is not guaranteed offline/on-device. Tests may inject deterministic recognizers, but no real microphone/transcription accuracy or production grading acceptance is claimed without a human browser check. No new dependency, backend, schema, secrets, hosted resource/account/data write, branch push, PR or deployment is part of this local request.
+
+## 2026-10-19 — Task 6.5 is frontend-only; follow the "01 Exam Builder" design
+
+Confirmed with the user: task 6.5 builds only the form. Reason: the create-exam endpoint is Anil's task 6.4 (`POST /UploadAssignment`, pydantic validation) and its tests are task 6.8; building them here would collide with his tasks. The user chose a course dropdown limited to the instructor's courses. Decision: read it from Supabase under existing RLS (`enrollments_select_self`, `courses_select_enrolled`) instead of adding an endpoint; the server must still check the course role. The user supplied the design image mid-task; per-question sample answers and rubrics are left to task 6.6, and settings/publish stay with the task 6.7 panel for saved exams.
+
+Open (for Anil, listed in `docs/api/exam-builder-contract.md`): text/question limits, whether the server renumbers questions, and whether the rubric is part of the same POST.
 
 ## 2026-10-15 — Publish task 8.4 draft with images and conflict verification
 

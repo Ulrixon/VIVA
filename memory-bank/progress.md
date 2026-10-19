@@ -1,5 +1,11 @@
 # Progress
 
+## Update 2026-10-19 — Merge new main into the speech task
+
+User requested syncing task 14.1/PR #29 with new main `23590a4`, which merges the task-6.5 Builder. Integrated into the existing feature branch without rewriting history or merging to main. Seven shared config/doc/memory conflicts preserve both speech and Builder histories. App, InstructorHome, course loading, authenticated GET/POST client and exam-list adapter match new main; speech controller/hook/button/hold code is unchanged. All five conditional previews and PR-only workflow flags/guards/links remain independent; YAML parse/structural assertions pass. The Builder is not a grader; no new speech mounting is invented.
+
+Merged local verification: **866 frontend + 264 backend + 29 SQL = 1,159 passes**, lint/typecheck, normal all-five exclusion, speech-only and Builder-only isolation plus all-five inclusion. Compiled speech20, Builder9 and existing settings/roster/My Exams browser checks pass at 1280/375/320 with zero real mic/preflight/external requests/page errors; speech HTML/PNGs returned 200 and byte-matched source. Incoming normal bundle triggers a non-blocking 500 kB Vite warning; existing Starlette/PGlite limitations remain. Recheck pushed-head CI, hosted speech/PNGs and merge conflicts rather than using earlier green runs as evidence. Preserve reviewer requests/protection; no approval or merge is fabricated. Memory remains AI-only; human setup is in READMEs/the guide, without credentials/audio/transcripts/student data.
+
 ## Verified 2026-10-19 — Task 14.1 PR #29 and public review screen
 
 Implementation `3d6c624` is pushed; [PR #29](https://github.com/Ulrixon/VIVA/pull/29) is OPEN/non-draft, MERGEABLE against main `f21cee1`, review required, with Anil/Wei-Ju requested. Backend `39320212308`, Frontend `39320212094` and Pages `39320212077` checks passed on that head. Production-only reused tests skip intentionally on PRs; unchanged SQL CI did not trigger. Local 1,102-test evidence and all build guards remain valid; no production App/backend/SQL/infra/dependency change.
@@ -41,6 +47,12 @@ Human guide: `docs/frontend/speech-capture.md`. AI bank preserves only dated dec
 Final clean dev and compiled browser reruns each passed 20 deterministic assertion steps without mic preflight/external requests/page errors. Compiled test server stopped, local manual dev preview left on loopback5194. Physical microphone/vendor transcription and actual grader integration remain unverified/deferred. Work is local/uncommitted on the new branch, not published.
 
 Memory status updated: 2026-10-15 (task 8.4 draft PR #23/hosted sample preview verified). AI memory only; current implementation/tests/Git/live read-back take precedence.
+
+Memory status updated: 2026-10-19 (task 6.5 Exam Builder form, local). AI memory only; current implementation/tests/Git/live read-back take precedence.
+
+## Update 2026-10-19 — Task 6.5 Exam Builder form
+
+Implemented locally on `feat/exam-builder-form` (from main `f21cee1`), not yet committed. The `/instructor` home now shows the Exam Builder (title, course menu from the instructor's own enrollments, instructions, add/remove questions) with client validation and a `POST /UploadAssignment` adapter. The endpoint does not exist yet (Anil, task 6.4), so a real submit currently fails with "endpoint is not ready". A PR-only mock preview at `/previews/exam-builder/` demonstrates the acceptance flow. 767 frontend tests, typecheck, lint, all four build guards and a Playwright desktop/mobile flow passed on 2026-10-19. Full acceptance (a real exam row with two questions) waits on task 6.4 and a hosted instructor check.
 
 ## Update 2026-10-15 — Integrated and published draft PR #23
 
