@@ -10,7 +10,7 @@ ID_PATTERN = r"^[1-9][0-9]{0,18}$"
 class RosterStudent(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # Normalized and checked in SQL so one 422 lists every invalid entry.
+    # Normalized and checked in SQL so one response lists every invalid entry.
     email: str
     # Accepted and ignored (open decision in the contract).
     full_name: str | None = None
@@ -55,11 +55,22 @@ class Roster(BaseModel):
     roster: list[RosterEntry]
 
 
-class UploadResult(Roster):
+class RowError(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    index: int = Field(ge=0)
+    code: Literal["invalid_email", "duplicate_email", "conflicting_entry", "ineligible_student"]
+
+
+class RosterCounts(Roster):
     added: int = Field(ge=0)
     invited: int = Field(ge=0)
     skipped: int = Field(ge=0)
 
 
-class UpdateResult(UploadResult):
+class UploadResult(RosterCounts):
+    rejected: list[RowError]
+
+
+class UpdateResult(RosterCounts):
     removed: int = Field(ge=0)

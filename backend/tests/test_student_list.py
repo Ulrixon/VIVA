@@ -53,21 +53,34 @@ def test_get_reads_roster_with_verified_actor(client, monkeypatch):
 
 
 def test_post_passes_raw_emails_and_drops_removed(client, monkeypatch):
-    calls = install_rpc(monkeypatch, body=ROSTER | COUNTS)
+    calls = install_rpc(monkeypatch, body=ROSTER | COUNTS | {"rejected": []})
     body = {"exam_id": EXAM, "students": [{"email": " A@VT.EDU ", "full_name": "x", "sis_user_id": "1"}]}
     response = client.post("/UploadStudentList", json=body)
     assert response.status_code == 200
-    assert response.json() == ROSTER | {"added": 0, "invited": 1, "skipped": 0}
+    assert response.json() == ROSTER | {"added": 0, "invited": 1, "skipped": 0, "rejected": []}
     assert response.headers["cache-control"] == "no-store"
     assert calls == [("viva_roster_write", {
         "p_exam_id": EXAM, "p_actor_id": ACTOR, "p_add": [" A@VT.EDU "], "p_remove": [], "p_expected_revision": None,
     })]
 
 
-def test_post_invalid_rows(client, monkeypatch):
+def test_post_returns_rejected_rows(client, monkeypatch):
+    rejected = [{"index": 1, "code": "duplicate_email"}]
+    install_rpc(monkeypatch, body=ROSTER | COUNTS | {"rejected": rejected})
+    response = client.post("/UploadStudentList", json=UPLOAD)
+    assert response.status_code == 200
+    assert response.json() == ROSTER | {"added": 0, "invited": 1, "skipped": 0, "rejected": rejected}
+
+
+def test_post_without_rejected_is_503(client, monkeypatch):
+    install_rpc(monkeypatch, body=ROSTER | COUNTS)
+    assert client.post("/UploadStudentList", json=UPLOAD).status_code == 503
+
+
+def test_put_invalid_rows(client, monkeypatch):
     errors = [{"index": 1, "code": "duplicate_email"}]
     install_rpc(monkeypatch, body={"errors": errors})
-    response = client.post("/UploadStudentList", json=UPLOAD)
+    response = client.put("/UpdateStudentList", json=UPDATE)
     assert response.status_code == 422
     assert response.json() == {"detail": "Some roster entries are invalid", "code": "invalid_rows", "errors": errors}
 
