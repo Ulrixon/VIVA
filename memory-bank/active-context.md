@@ -13,6 +13,11 @@ Memory snapshot updated: 2026-10-19 (task 6.5 Exam Builder form, local and uncom
 - Verified 2026-10-19 locally: 767 frontend tests, tsc, oxlint clean; production builds exclude all four previews, preview builds include them. Playwright (temporary, in session scratchpad) ran the full flow on the built preview at 1280 and 375 px: empty submit → 3 errors, title focused, no request; title + course + instructions + two questions → exact expected payload and created screen; network failure keeps the draft; no horizontal scroll, external requests or page errors. Hosted PostgREST accepted the course select syntax (anonymous 200 `[]`; a bad cast returned 400). The real `/instructor` route was not exercised with a live instructor session.
 - Not done: commit, push, PR (awaiting user). Expect a memory-bank README conflict with PR #25 on the "Last memory sync" line. Real acceptance needs Anil's 6.4 endpoint, then a hosted run as the seeded instructor in `CS 4520`.
 
+## Update 2026-10-19 — Roster API (tasks 7.3, 7.4) on feat/roster-api
+
+- Draft [PR #27](https://github.com/Ulrixon/VIVA/pull/27) (`feat/roster-api`, head `7af2f52`) stacks on PR #24 and implements the PR #26 roster contract: SQL `viva_verified_accounts` / `viva_roster_read` / `viva_roster_write` (`viva_schema.sql` section 12) and `GET /StudentList`, `POST /UploadStudentList`, `PUT /UpdateStudentList`. Local tests: database 59/59, backend 283 passed. CI unverified at PR creation. Not deployed; hosted SQL not applied.
+- Open items: Anil's approval of the GET endpoint, all-or-nothing and the SECURITY DEFINER helper; `claim_roster_invites` race (spec `docs/superpowers/specs/2026-10-19-roster-api-design.md`, Dependencies).
+
 ## Update 2026-10-15 — Publish task 8.4 with images and check conflicts
 
 - User approved pushing/opening a draft PR with preview images and asked to check memory and prevent merge conflicts after PR creation. Do not merge into main or mark full task acceptance complete.
