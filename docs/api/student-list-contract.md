@@ -64,7 +64,7 @@ Adds students to an exam roster.
 - `students` holds 1 to 1000 entries.
 - Emails are trimmed and lowercased before they are checked.
 - Entries may also carry `full_name` and `sis_user_id`. These are accepted and ignored (see open decisions).
-- **All-or-nothing.** If any entry is invalid, nothing is saved, and the response is `422 invalid_rows` listing every invalid entry.
+- **Valid entries are saved.** Invalid entries are skipped and listed in `rejected`; the response is still `200`, even when every entry is rejected. Of two entries with the same email, the first is saved and the later one is rejected.
 
 **Which accounts count:**
 - Accounts are matched on `lower(users.email)`.
@@ -83,16 +83,17 @@ Adds students to an exam roster.
 
 **Repairing a missed invite.** An invite can be missed when an upload and the student's verification happen at the same moment. If a verified account still has a pending invite for this exam, that invite is claimed in the same write. To trigger the repair, upload that email again; repeating an upload is safe. `GET /StudentList` only reads and repairs nothing.
 
-**Success.** A `200` returns the roster object plus `{ "added": n, "invited": n, "skipped": n }`. Retrying is safe: a repeated upload skips every entry and changes nothing.
+**Success.** A `200` returns the roster object plus `{ "added": n, "invited": n, "skipped": n, "rejected": [{ "index": n, "code": "<row code>" }] }`. The counts cover saved entries only, and `rejected` is `[]` when every entry is valid. Retrying is safe: a repeated upload skips the saved entries, rejects the same invalid ones and changes nothing.
 
 ### Worked example
 
-This request has three problems:
-- Entry 0 normalizes to `synthetic.a@vt.edu`.
+In this request:
+- Entry 0 normalizes to `synthetic.a@vt.edu`, a verified account with no assignment.
 - Entry 1 is the same email, so it is `duplicate_email`.
 - Entry 2 is not an email.
+- Entry 3 belongs to an account that signed up but has not verified.
 
-Entry 3 belongs to an account that signed up but has not verified.
+`synthetic.existing@vt.edu` was already on the roster.
 
 ```json
 {
@@ -106,20 +107,7 @@ Entry 3 belongs to an account that signed up but has not verified.
 }
 ```
 
-Response `422`. Nothing is saved:
-
-```json
-{
-  "detail": "Some roster entries are invalid",
-  "code": "invalid_rows",
-  "errors": [
-    { "index": 1, "code": "duplicate_email" },
-    { "index": 2, "code": "invalid_email" }
-  ]
-}
-```
-
-The corrected request sends entries 0 and 3. `synthetic.a@vt.edu` is a verified account with no assignment. `synthetic.existing@vt.edu` was already on the roster. Response `200`:
+Response `200`. Entries 0 and 3 are saved:
 
 ```json
 {
@@ -132,7 +120,11 @@ The corrected request sends entries 0 and 3. `synthetic.a@vt.edu` is a verified 
   ],
   "added": 1,
   "invited": 1,
-  "skipped": 0
+  "skipped": 0,
+  "rejected": [
+    { "index": 1, "code": "duplicate_email" },
+    { "index": 2, "code": "invalid_email" }
+  ]
 }
 ```
 
@@ -149,7 +141,7 @@ Adds or removes roster students.
 }
 ```
 
-- `add` and `remove` together hold 1 to 1000 entries. `add` entries follow the POST rules.
+- `add` and `remove` together hold 1 to 1000 entries. `add` entries follow the POST rules, except that PUT is all-or-nothing: if any entry is invalid, nothing is saved, and the response is `422 invalid_rows` listing every invalid entry.
 - `remove`:
   - An active assignment becomes `removed`.
   - A pending invite becomes `cancelled`.
@@ -171,7 +163,7 @@ Adds or removes roster students.
 | 403 | none | Not the instructor of the exam's course |
 | 404 | `exam_not_found` | No exam with this `exam_id` |
 | 409 | `roster_changed` | PUT only: stale `expected_revision` |
-| 422 | `invalid_rows` | Body includes `errors: [{ "index": 0, "code": "invalid_email" }]` |
+| 422 | `invalid_rows` | PUT only. Body includes `errors: [{ "index": 0, "code": "invalid_email" }]` |
 | 503 | none | Database unavailable |
 
 Row codes:
@@ -182,7 +174,7 @@ Row codes:
 
 `index` is the zero-based position in `students`. For PUT, `add` entries come first, then `remove` entries.
 
-- **Malformed body:** an empty `students` list, empty `add` and `remove` together, more than 1000 entries, or a missing field fails FastAPI's schema check. The response is `422` with a list in `detail` and no `code`. Only problems with individual entries return `422 invalid_rows`.
+- **Malformed body:** an empty `students` list, empty `add` and `remove` together, more than 1000 entries, or a missing field fails FastAPI's schema check. The response is `422` with a list in `detail` and no `code`. On PUT, only problems with individual entries return `422 invalid_rows`; on POST they are listed in `rejected`.
 - **403 vs. 404:** an instructor who asks about an existing exam in a course they do not teach gets 403. A nonexistent `exam_id` gets 404, whoever asks.
 - **Unknown outcome:** a `503` on `POST` or `PUT` means the outcome is unknown. The client reloads with `GET /StudentList` before retrying.
 
@@ -193,7 +185,8 @@ Compared with [student-list-upload.md](student-list-upload.md):
 - `full_name` and `sis_user_id` are accepted but ignored.
 - `full_name` is always present in roster entries. It is `null` for invites and for profiles with no name, whereas the mock leaves it out. The 7.5 adapter (`frontend/src/lib/studentListApi.ts`) currently requires a non-empty string when the field is present, so it must accept `full_name: null`.
 - `revision` and `GET /StudentList` are new. The 7.5 adapter rejects unknown top-level keys, so it must also accept `revision` in the response.
-- The `422 invalid_rows` body also carries `detail` and `code` at the top level, next to `errors`.
+- The mock blocks the whole import when any row is invalid. `POST` instead saves the valid rows and returns `200` with `rejected`, so the 7.5 adapter must accept `rejected` and show those rows.
+- The `422 invalid_rows` body (PUT only) also carries `detail` and `code` at the top level, next to `errors`.
 - Success is `200` only, never `201`.
 
 ## Negative authorization cases
@@ -207,16 +200,20 @@ Each case expects the stated status, and no change for writes. Run each write ca
 | All three | Instructor, unknown `exam_id` | 404 |
 | `POST /UploadStudentList` | Instructor uploads the email of an account that signed up but has not verified | `200`; the email is `invited`, not `active` |
 
+## Decisions
+
+- Decision (2026-10-19, VIVA team): `POST /UploadStudentList` saves the valid entries and returns `200` with the rest in `rejected`, also when every entry is rejected (the literal reading of Roles §6.5). `PUT /UpdateStudentList` stays all-or-nothing, because a PUT is one edit tied to a revision. Replaces the interim all-or-nothing upload.
+
 ## Open decisions
 
-- Open decision: is a roster upload with invalid rows all-or-nothing, or partial? Options: all-or-nothing `422` (matches the 7.5 UI), or save the valid rows and list the rejected ones (literal reading of Roles §6.5). Interim: all-or-nothing. Confirm with Anil, the Roles author.
 - Open decision: does an upload (or `PUT add`) re-add students the instructor removed, and re-invite emails whose invites were cancelled? Options: re-add, or skip them and require a separate explicit restore. Interim: re-add, counted in `added` or `invited`.
 - Open decision: should `full_name` and `sis_user_id` from an uploaded roster be stored? Options: ignore them, or have Anil add invite or profile columns. Interim: accepted and ignored; student profiles are never changed by a roster upload.
 - Open decision: limits. Options: keep or change the defaults. Interim: at most 1000 roster entries per request (matches 7.5) and 15-minute view links, both configurable.
 
 ## Dependencies
 
-- Dependency: approval of `GET /StudentList` and the all-or-nothing interpretation. Anil Kommineni must provide it.
+- Dependency: approval of `GET /StudentList`. Anil Kommineni must provide it.
+- Dependency: the 7.5 adapter (`frontend/src/lib/studentListApi.ts`) must accept `200` with `rejected` from `POST`. Cheng-Shun Chuang must provide it.
 - Dependency: the roster functions need a `SECURITY DEFINER` helper to read `auth.users.email_confirmed_at`. It goes in Anil's schema file, so he must approve it. Checked on 2026-10-18 in a local `supabase/postgres:17.11.0.004` container:
   - Supabase's own init scripts give `service_role` only `USAGE` on schema `auth`.
   - A `SECURITY INVOKER` function called as `service_role` failed with `permission denied for table users`.
