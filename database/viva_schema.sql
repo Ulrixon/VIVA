@@ -1189,5 +1189,91 @@ GRANT EXECUTE ON FUNCTION public.viva_exam_graders_list(bigint, uuid) TO service
 GRANT EXECUTE ON FUNCTION public.viva_exam_read_visible(bigint, uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION public.viva_exam_list_visible(uuid, bigint) TO service_role;
 
+-- ---------------------------------------------------------------------
+-- Exam roster (tasks 7.3, 7.4; docs/api/student-list-contract.md).
+-- Same access rule as the settings functions: course role 'instructor'.
+-- ---------------------------------------------------------------------
+
+-- Which of these lowercase emails belong to accounts that verified their
+-- email. SECURITY DEFINER because service_role cannot read auth.users;
+-- service_role-only so no caller can probe whether an email is verified.
+CREATE OR REPLACE FUNCTION public.viva_verified_accounts(p_emails text[])
+RETURNS TABLE (email text, user_id uuid)
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+    SELECT lower(u.email), u.id
+    FROM public.users AS u
+    JOIN auth.users AS a ON a.id = u.id
+    WHERE lower(u.email) = ANY(p_emails)
+      AND a.email_confirmed_at IS NOT NULL;
+$$;
+
+CREATE OR REPLACE FUNCTION public.viva_roster_read(
+    p_exam_id bigint,
+    p_actor_id uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_exam public.exams%ROWTYPE;
+    v_active boolean;
+    v_roster jsonb;
+    v_revision text;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_exam_id IS NULL OR p_exam_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive exam ID is required';
+    END IF;
+    SELECT e.* INTO v_exam
+    FROM public.exams AS e
+    WHERE e.id = p_exam_id
+    FOR SHARE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Exam not found';
+    END IF;
+    PERFORM 1
+    FROM public.enrollments AS en
+    WHERE en.course_id = v_exam.course_id
+      AND en.user_id = p_actor_id
+      AND en.course_role = 'instructor';
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Instructor access to this course is required';
+    END IF;
+
+    -- The revision covers exactly the listed entries and statuses.
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+               'email', r.email, 'full_name', r.full_name, 'status', r.status
+           ) ORDER BY r.email, r.status), '[]'::jsonb),
+           md5(COALESCE(string_agg(r.email || ':' || r.status, ',' ORDER BY r.email, r.status), ''))
+    INTO v_roster, v_revision
+    FROM (
+        SELECT lower(u.email) AS email, u.full_name, 'active' AS status
+        FROM public.exam_assignments AS a
+        JOIN public.users AS u ON u.id = a.student_id
+        WHERE a.exam_id = p_exam_id AND a.status = 'active'
+        UNION ALL
+        SELECT i.email, NULL, 'invited'
+        FROM public.roster_invites AS i
+        WHERE i.exam_id = p_exam_id AND i.status = 'pending'
+    ) AS r;
+    RETURN jsonb_build_object('exam_id', v_exam.id::text, 'revision', v_revision, 'roster', v_roster);
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.viva_verified_accounts(text[]) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.viva_roster_read(bigint, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_verified_accounts(text[]) TO service_role;
+GRANT EXECUTE ON FUNCTION public.viva_roster_read(bigint, uuid) TO service_role;
+
 -- Make the new function signatures visible to PostgREST after commit.
 NOTIFY pgrst, 'reload schema';
