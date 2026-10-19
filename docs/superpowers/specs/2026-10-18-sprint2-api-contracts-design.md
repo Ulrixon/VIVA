@@ -221,7 +221,12 @@ Each case expects the stated status and, for writes, no change. Run each write c
 - Dependency: approval of `GET /StudentList` and the all-or-nothing interpretation. Anil Kommineni must provide it.
 - Dependency: an implementer for `GET /ClassSubmissions` and `GET /IndividualSubmission`. Not assigned; the team must provide one.
 - Dependency: R2 presigning in the Worker (V1, upload contract) for view links. Comes from the 9.x sub-project.
-- Dependency: the roster SQL functions must read `auth.users.email_confirmed_at`. A `service_role` `SECURITY INVOKER` function may not be allowed to. If it isn't, the lookup needs a `SECURITY DEFINER` helper, as `claim_roster_invites` does. That helper goes in Anil's schema file, so 7.3 confirms this with him.
+- Dependency: the roster functions need a `SECURITY DEFINER` helper to read `auth.users.email_confirmed_at`. It goes in Anil's schema file, so he must approve it. Checked on 2026-10-18 in a local `supabase/postgres:17.11.0.004` container:
+  - Supabase's own init scripts give `service_role` only `USAGE` on schema `auth`.
+  - A `SECURITY INVOKER` function called as `service_role` failed with `permission denied for table users`.
+  - A `SECURITY DEFINER` function owned by `postgres` succeeded.
+  - Supabase's default privileges also let `authenticated` execute a new public function. The helper must therefore `REVOKE EXECUTE ... FROM PUBLIC, anon, authenticated` and grant execute to `service_role` only, as `claim_roster_invites` does. Otherwise any logged-in user could test whether an email is verified.
+  - The hosted project's grants were not read (no Management API token on this machine). The roster functions' 7.3 tests must exercise the helper against hosted dev before release.
 - Dependency: the final backend layout. Implementation follows PR #24 once it merges. The contracts do not depend on it.
 
 ## Verification
