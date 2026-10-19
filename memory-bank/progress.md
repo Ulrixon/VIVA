@@ -1,5 +1,25 @@
 # Progress
 
+## Update 2026-10-21 — Task 5.2 PR #25 rebased
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Rebase `feat/sample-rubrics-roster` onto main `c779524` | Done locally; push pending (user runs it) | Conflicts only in docs/memory files |
+| PR #25 review/merge | Pending | |
+
+## Update 2026-10-18 — Task 5.2 sample rubrics and synthetic roster
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Three sample CS rubrics in `database/seed_data/rubrics.json` | Done | Validated by `validate_rubrics()`; original wording, no copied rubric text |
+| 60-student synthetic roster + deterministic generator | Done | `generate_roster.py --check` passes |
+| Seed validates files before any network call; loads roster and rubrics idempotently | Done | 20 unittest tests pass locally (`python3 -m unittest discover -s database/tests -p "test_*.py"`) |
+| Existing six test accounts left unchanged | Done | Unit test asserts no PUT/PATCH; hosted run printed `kept` for all six |
+| Acceptance 1: 60 students enrolled in test course | **Passed (hosted dev, 2026-10-18)** | SQL Editor: synthetic 60, total students 62 |
+| Acceptance 2: every criterion has ≥ 2 levels | **Passed (hosted dev, 2026-10-18)** | SQL Editor: 11 rows, all ≥ 2, top level = max_points |
+| Local Supabase (`init_db.sh`) run | Not done | User seeded hosted directly; local Docker path untested for this change |
+| Commit / push / PR | Pending | Branch `feat/sample-rubrics-roster` |
+
 ## Current-main state — 2026-10-21, `3cf3f48` / merged PR #30
 
 User asks to refresh main's current state in the memory bank, without merging speech PR #29. Main includes the roster implementation/read-only hosted-verification handoff plus newly merged Exams API. Source confirms `GET /Exams`, create201/update/content routes, new service/repository/strict schema modules and SQL13–16 student visibility/transactional exam-content functions. Existing student My Exams and create-only instructor Builder now have matching backend contracts; older endpoint-missing claims below are superseded, not evidence of present state. Admin remains a placeholder; grader/parser and integrated saved-exam settings/PDF/roster editing UI remain absent. Speech/confirmation stays on PR #29 only, not main.
