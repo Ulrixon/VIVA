@@ -10,9 +10,12 @@ export class ApiClientError extends Error {
 
 export interface AuthenticatedApiClient {
   get(path: string, signal?: AbortSignal): Promise<unknown>
+  post(path: string, body: unknown, signal?: AbortSignal): Promise<unknown>
 }
 
 const UNAVAILABLE = 'The API service is unavailable. Try loading again later.'
+// A write that may have reached the server must not be presented as failed.
+const WRITE_UNKNOWN = 'The save result is unknown. Your form is kept; check whether it was saved before submitting again.'
 
 function apiOrigin(baseUrl: string): string {
   try {
@@ -48,17 +51,20 @@ function checkCancellation(signal?: AbortSignal): void {
   if (signal?.aborted) throw new DOMException('The request was cancelled.', 'AbortError')
 }
 
-function responseMessage(status: number): string {
+function responseMessage(status: number, write: boolean): string {
   switch (status) {
     case 401: return 'Your session has expired or your account is inactive. Sign in again.'
-    case 403: return 'You do not have permission to access this information.'
+    case 403: return write ? 'You do not have permission to make this change.' : 'You do not have permission to access this information.'
     case 404: return 'This API endpoint is not ready. Ask the project maintainer.'
+    case 409: if (write) return 'This change conflicts with newer data. Reload and try again.'; break
+    case 422: if (write) return 'The server rejected some of the submitted fields. Check the form and try again.'; break
     case 429: return 'Too many requests. Wait a moment before loading again.'
-    default: return UNAVAILABLE
   }
+  if (write && status >= 500) return WRITE_UNKNOWN
+  return write ? 'The change was not saved. Try again later.' : UNAVAILABLE
 }
 
-/** Read-only transport: fresh caller-owned tokens, no stored credentials or retries. */
+/** JSON transport: fresh caller-owned tokens, no stored credentials or retries. */
 export function createAuthenticatedApiClient(
   baseUrl: string,
   getAccessToken: () => Promise<string | null>,
@@ -66,46 +72,58 @@ export function createAuthenticatedApiClient(
 ): AuthenticatedApiClient {
   const origin = apiOrigin(baseUrl)
 
-  return {
-    async get(path, signal) {
-      const endpoint = endpointPath(path)
+  async function send(method: 'GET' | 'POST', path: string, body: unknown, signal?: AbortSignal): Promise<unknown> {
+    const write = method === 'POST'
+    const endpoint = endpointPath(path)
+    // Serialize before any token lookup so an unserializable body sends nothing.
+    const payload = write ? JSON.stringify(body) : undefined
+    checkCancellation(signal)
+    let token: string | null
+    try {
+      token = await getAccessToken()
+    } catch {
       checkCancellation(signal)
-      let token: string | null
-      try {
-        token = await getAccessToken()
-      } catch {
-        checkCancellation(signal)
-        throw new ApiClientError(503, 'Your session could not be verified. Try signing in again.')
-      }
-      checkCancellation(signal)
-      // RFC 6750 bearer syntax. Do not trim or accept header/control characters.
-      const bearer = typeof token === 'string' && /^[A-Za-z0-9._~+/-]+=*$/.exec(token)
-      if (!bearer || bearer[0] !== token) {
-        throw new ApiClientError(401, 'Sign in before loading this information.')
-      }
+      throw new ApiClientError(503, 'Your session could not be verified. Try signing in again.')
+    }
+    checkCancellation(signal)
+    // RFC 6750 bearer syntax. Do not trim or accept header/control characters.
+    const bearer = typeof token === 'string' && /^[A-Za-z0-9._~+/-]+=*$/.exec(token)
+    if (!bearer || bearer[0] !== token) {
+      throw new ApiClientError(401, write ? 'Sign in before saving this information.' : 'Sign in before loading this information.')
+    }
 
-      let response: Response
-      try {
-        response = await fetcher(`${origin}${endpoint}`, {
-          method: 'GET', headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-          credentials: 'omit', cache: 'no-store', redirect: 'error', signal,
-        })
-      } catch {
-        checkCancellation(signal)
-        throw new ApiClientError(503, UNAVAILABLE)
-      }
+    let response: Response
+    try {
+      response = await fetcher(`${origin}${endpoint}`, write ? {
+        method, headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: payload, credentials: 'omit', cache: 'no-store', redirect: 'error', signal,
+      } : {
+        method, headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        credentials: 'omit', cache: 'no-store', redirect: 'error', signal,
+      })
+    } catch {
       checkCancellation(signal)
-      // A partial/accepted response is not a completed JSON GET snapshot.
-      if (response.status !== 200) throw new ApiClientError(response.status, responseMessage(response.status))
-      let result: unknown
-      try {
-        result = await response.json()
-      } catch {
-        checkCancellation(signal)
-        throw new ApiClientError(503, 'The API response could not be verified. Try loading again later.')
-      }
+      throw new ApiClientError(503, write ? WRITE_UNKNOWN : UNAVAILABLE)
+    }
+    checkCancellation(signal)
+    // A partial/accepted response is not a completed JSON snapshot; a write
+    // must report 201 Created with the stored record.
+    if (response.status !== (write ? 201 : 200)) {
+      throw new ApiClientError(response.status, responseMessage(response.status, write))
+    }
+    let result: unknown
+    try {
+      result = await response.json()
+    } catch {
       checkCancellation(signal)
-      return result
-    },
+      throw new ApiClientError(503, write ? WRITE_UNKNOWN : 'The API response could not be verified. Try loading again later.')
+    }
+    checkCancellation(signal)
+    return result
+  }
+
+  return {
+    get: (path, signal) => send('GET', path, undefined, signal),
+    post: (path, body, signal) => send('POST', path, body, signal),
   }
 }

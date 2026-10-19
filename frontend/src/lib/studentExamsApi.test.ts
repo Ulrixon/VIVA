@@ -31,7 +31,7 @@ function invalid(value: unknown): void {
 
 function clientReturning(value: unknown) {
   const get = vi.fn(async (_path: string, _signal?: AbortSignal) => value)
-  return { client: { get } satisfies AuthenticatedApiClient, get }
+  return { client: { get } satisfies Pick<AuthenticatedApiClient, 'get'>, get }
 }
 
 describe('proposed student /Exams response boundary', () => {

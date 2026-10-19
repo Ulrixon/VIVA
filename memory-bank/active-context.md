@@ -1,6 +1,17 @@
 # Active Context
 
-Memory snapshot updated: 2026-10-15 (task 8.4 draft PR #23 and hosted synthetic preview verified). AI-session continuity only; newest verified facts supersede historical snapshots below.
+Memory snapshot updated: 2026-10-19 (task 6.5 Exam Builder form, local and uncommitted). AI-session continuity only; newest verified facts supersede historical snapshots below.
+
+## Update 2026-10-19 — Task 6.5 Exam Builder form (local, uncommitted)
+
+- Task 6.5 (owner Wei-Ju Li). Acceptance: create an exam with a title, course, instructions and two questions.
+- Main is `f21cee1`: the user approved and merged Anil's PR #24 backend refactor on 2026-10-19 (Backend deploy, Database tests and Deploy frontend runs on main passed). PR #26 (Rahil's Sprint 2 contracts) and PR #23 (8.4) are merged. PR #25 (task 5.2, with its own memory updates) is still open. Rahil's PR #27 (roster API) is a draft stacked on #24 with no reviewers requested.
+- Branch `feat/exam-builder-form` from `f21cee1`. Frontend only: the endpoint `POST /UploadAssignment` belongs to Anil's task 6.4 (tests 6.8), so building it here would duplicate his task. Rubric and sample-answer UI belong to task 6.6 (also Wei-Ju). Roles PDF §4.2: UploadAssignment = "create an exam with questions and rubric", instructor of own course only.
+- The user supplied the "01 Exam Builder" design image mid-task. Layout follows it: breadcrumb, "Create Oral Exam", Basic Information (title + course side by side, instructions), Questions with "+ Add Question" and numbered rows, a right "Save Exam" card. Rubrics, Sample Answer and Settings & Publish cards are not in 6.5.
+- Files: `frontend/src/lib/examBuilder.ts` (draft, validation, payload), `examBuilderApi.ts` (POST adapter + 201 response check), `instructorCourses.ts` (course menu via Supabase `enrollments` → `course:courses(id::text,...)` under RLS, no new API), `components/ExamBuilderForm.tsx/.css`, `pages/InstructorHome.tsx` mounted at `/instructor` (App passes `instructorId`). `authenticatedApiClient.ts` gained `post()` (201 required; network/5xx/unreadable 201 = "result unknown", never retried); adapters take `Pick<AuthenticatedApiClient, 'get'|'post'>`.
+- PR-only mock preview `/previews/exam-builder/` behind `VIVA_EXAM_BUILDER_PREVIEW`, guard `scripts/check-exam-builder-preview-build.mjs`, wired into `deploy-frontend.yml`. Proposed contract for Anil: `docs/api/exam-builder-contract.md` (limits 10,000/5,000/20 are proposals; open questions listed there).
+- Verified 2026-10-19 locally: 767 frontend tests, tsc, oxlint clean; production builds exclude all four previews, preview builds include them. Playwright (temporary, in session scratchpad) ran the full flow on the built preview at 1280 and 375 px: empty submit → 3 errors, title focused, no request; title + course + instructions + two questions → exact expected payload and created screen; network failure keeps the draft; no horizontal scroll, external requests or page errors. Hosted PostgREST accepted the course select syntax (anonymous 200 `[]`; a bad cast returned 400). The real `/instructor` route was not exercised with a live instructor session.
+- Not done: commit, push, PR (awaiting user). Expect a memory-bank README conflict with PR #25 on the "Last memory sync" line. Real acceptance needs Anil's 6.4 endpoint, then a hosted run as the seeded instructor in `CS 4520`.
 
 ## Update 2026-10-15 — Publish task 8.4 with images and check conflicts
 

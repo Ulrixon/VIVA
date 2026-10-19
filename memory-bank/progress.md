@@ -1,6 +1,10 @@
 # Progress
 
-Memory status updated: 2026-10-15 (task 8.4 draft PR #23/hosted sample preview verified). AI memory only; current implementation/tests/Git/live read-back take precedence.
+Memory status updated: 2026-10-19 (task 6.5 Exam Builder form, local). AI memory only; current implementation/tests/Git/live read-back take precedence.
+
+## Update 2026-10-19 — Task 6.5 Exam Builder form
+
+Implemented locally on `feat/exam-builder-form` (from main `f21cee1`), not yet committed. The `/instructor` home now shows the Exam Builder (title, course menu from the instructor's own enrollments, instructions, add/remove questions) with client validation and a `POST /UploadAssignment` adapter. The endpoint does not exist yet (Anil, task 6.4), so a real submit currently fails with "endpoint is not ready". A PR-only mock preview at `/previews/exam-builder/` demonstrates the acceptance flow. 767 frontend tests, typecheck, lint, all four build guards and a Playwright desktop/mobile flow passed on 2026-10-19. Full acceptance (a real exam row with two questions) waits on task 6.4 and a hosted instructor check.
 
 ## Update 2026-10-15 — Integrated and published draft PR #23
 
