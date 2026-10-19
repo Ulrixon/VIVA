@@ -75,7 +75,7 @@ All three functions use `SET search_path = ''`, `REVOKE EXECUTE ... FROM PUBLIC,
 - **`RosterError(HTTPException)`** carries `code` and extra fields. `app.py` registers one handler rendering `{"detail", "code", ...extra}` and includes the router. CORS already allows GET, POST, PUT.
 - **`controllers/student_list.py`:** the three routes, `postgres_id` guard reused from `controllers.exam_settings`, `Cache-Control: no-store` on success.
 - **Tests:** `backend/tests/test_student_list.py`, repository mocked as in `test_exam_settings.py`: RPC names and arguments, each status and `code`, body shapes, the 1–1000 bounds, no-store header, 401 `WWW-Authenticate`.
-- **CI and acceptance:** `database-tests.yml` path filters add `backend/src/**/student_list.py`. `backend/acceptance/task-7.3.sh` and `task-7.4.sh` follow the README rule; they need local Supabase with `enable_confirmations = true` (documented, `supabase/config.toml` not changed).
+- **CI and acceptance:** `database-tests.yml` path filters add `backend/src/**/student_list.py`. `backend/acceptance/task-7.3.sh` and `task-7.4.sh` follow the README rule. `expect()` in `scripts/pre-pr-check.sh` sends no headers or body, so they check only the unauthenticated 401s against the deployed Worker; authenticated behavior is covered by pytest and the SQL tests.
 
 ## Rollout
 
