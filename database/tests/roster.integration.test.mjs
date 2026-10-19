@@ -302,3 +302,55 @@ describe('roster upload', () => {
     assert.deepEqual(await snapshot(), before)
   })
 })
+
+describe('roster update', () => {
+  it('removes an active student without deleting the row', async () => {
+    const r = await write([], ['synthetic-student@vt.edu'])
+    assert.deepEqual(counts(r), { added: 0, invited: 0, removed: 1, skipped: 0 })
+    assert.equal(r.roster.some(e => e.email === 'synthetic-student@vt.edu'), false)
+    const { rows } = await db.query('SELECT status FROM public.exam_assignments WHERE exam_id = $1::bigint AND student_id = $2::uuid', [exam.roster, actor.student])
+    assert.deepEqual(rows, [{ status: 'removed' }])
+  })
+
+  it('cancels a pending invite', async () => {
+    const r = await write([], ['synthetic-pending@vt.edu'])
+    assert.deepEqual(counts(r), { added: 0, invited: 0, removed: 1, skipped: 0 })
+    const { rows } = await db.query("SELECT status FROM public.roster_invites WHERE email = 'synthetic-pending@vt.edu'")
+    assert.deepEqual(rows, [{ status: 'cancelled' }])
+  })
+
+  it('skips emails not on the roster, including already removed', async () => {
+    const rev = (await read()).revision
+    const r = await write([], ['synthetic-nobody@vt.edu', 'synthetic-removed@vt.edu'])
+    assert.deepEqual([r.removed, r.skipped], [0, 2])
+    assert.equal(r.revision, rev)
+  })
+
+  it('flags an email in both lists on both entries', async () => {
+    assert.deepEqual(await write(['synthetic-verifiednew@vt.edu'], ['SYNTHETIC-VERIFIEDNEW@vt.edu']),
+      { errors: [{ index: 0, code: 'conflicting_entry' }, { index: 1, code: 'conflicting_entry' }] })
+  })
+
+  it('checks remove entries for invalid and duplicate emails', async () => {
+    assert.deepEqual(await write([], ['bad', 'synthetic-student@vt.edu', 'synthetic-student@vt.edu']),
+      { errors: [{ index: 0, code: 'invalid_email' }, { index: 2, code: 'duplicate_email' }] })
+  })
+
+  it('rejects a stale revision with no writes', async () => {
+    const before = await snapshot()
+    await expectSqlState('PT409', () => write(['synthetic-verifiednew@vt.edu'], [], 'stale'))
+    assert.deepEqual(await snapshot(), before)
+  })
+
+  it('accepts the current revision and returns a new one', async () => {
+    const rev = (await read()).revision
+    const r = await write(['synthetic-verifiednew@vt.edu'], [], rev)
+    assert.equal(r.added, 1)
+    assert.notEqual(r.revision, rev)
+  })
+
+  it('keeps the revision when nothing changes', async () => {
+    const rev = (await read()).revision
+    assert.equal((await write(['synthetic-student@vt.edu'], [], rev)).revision, rev)
+  })
+})

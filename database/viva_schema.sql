@@ -1292,7 +1292,9 @@ DECLARE
     v_email text;
     v_user uuid;
     v_n integer;
+    v_m integer;
     v_added integer := 0;
+    v_removed integer := 0;
     v_invited integer := 0;
     v_skipped integer := 0;
 BEGIN
@@ -1323,11 +1325,19 @@ BEGIN
     IF NOT FOUND THEN
         RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Instructor access to this course is required';
     END IF;
+    -- POST passes NULL; PUT must name the roster it was based on.
+    IF p_expected_revision IS NOT NULL
+       AND p_expected_revision IS DISTINCT FROM public.viva_roster_read(p_exam_id, p_actor_id) ->> 'revision' THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Roster changed; reload before saving';
+    END IF;
 
-    -- One code per entry, first match wins; idx is zero-based.
+    -- One code per entry, first match wins; idx is zero-based, add entries first.
     WITH entries AS (
         SELECT t.ord - 1 AS idx, 'add' AS list, lower(btrim(t.e)) AS email
         FROM unnest(COALESCE(p_add, '{}'::text[])) WITH ORDINALITY AS t(e, ord)
+        UNION ALL
+        SELECT cardinality(COALESCE(p_add, '{}'::text[])) + t.ord - 1, 'remove', lower(btrim(t.e))
+        FROM unnest(COALESCE(p_remove, '{}'::text[])) WITH ORDINALITY AS t(e, ord)
     )
     SELECT jsonb_agg(jsonb_build_object('index', c.idx, 'code', c.code) ORDER BY c.idx)
     INTO v_errors
@@ -1337,6 +1347,8 @@ BEGIN
                 THEN 'invalid_email'
             WHEN EXISTS (SELECT 1 FROM entries AS d WHERE d.list = n.list AND d.email = n.email AND d.idx < n.idx)
                 THEN 'duplicate_email'
+            WHEN EXISTS (SELECT 1 FROM entries AS d WHERE d.list <> n.list AND d.email = n.email)
+                THEN 'conflicting_entry'
             WHEN n.list = 'add' AND EXISTS (
                 SELECT 1
                 FROM public.users AS u
@@ -1382,8 +1394,23 @@ BEGIN
         END IF;
     END LOOP;
 
+    -- Rows are kept as removed/cancelled; submissions and grades are untouched.
+    FOR v_email IN SELECT lower(btrim(e)) FROM unnest(COALESCE(p_remove, '{}'::text[])) AS t(e) LOOP
+        UPDATE public.exam_assignments AS a
+        SET status = 'removed'
+        FROM public.users AS u
+        WHERE a.exam_id = p_exam_id AND a.status = 'active'
+          AND a.student_id = u.id AND lower(u.email) = v_email;
+        GET DIAGNOSTICS v_n = ROW_COUNT;
+        UPDATE public.roster_invites
+        SET status = 'cancelled'
+        WHERE exam_id = p_exam_id AND email = v_email AND status = 'pending';
+        GET DIAGNOSTICS v_m = ROW_COUNT;
+        IF v_n + v_m > 0 THEN v_removed := v_removed + 1; ELSE v_skipped := v_skipped + 1; END IF;
+    END LOOP;
+
     RETURN public.viva_roster_read(p_exam_id, p_actor_id)
-        || jsonb_build_object('added', v_added, 'invited', v_invited, 'removed', 0, 'skipped', v_skipped);
+        || jsonb_build_object('added', v_added, 'invited', v_invited, 'removed', v_removed, 'skipped', v_skipped);
 END;
 $$;
 
