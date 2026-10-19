@@ -1,5 +1,12 @@
 # Active Context
 
+## Verified publication 2026-10-19 — PR #29 and hosted speech preview
+
+- Published implementation `3d6c624` on `feat/task-14-1-push-to-talk`; [PR #29](https://github.com/Ulrixon/VIVA/pull/29) is OPEN/non-draft to main `f21cee1`. GitHub read-back: MERGEABLE/no conflicts, `REVIEW_REQUIRED`, with `anilkommi` and `WeiJuLi` requested. `BLOCKED` is review/protection, not a conflict. No approval, merge or auto-merge is fabricated.
+- Current implementation-head hosted checks passed: Backend tests `39320212308`, Frontend tests `39320212094`, Pages build/deploy `39320212077`. Production-only reused tests are intentionally skipped on PRs; unchanged SQL CI is path-filtered out. Local total remains 809 frontend + 264 backend + 29 SQL; lint/typecheck and normal/speech-only/all-four guards passed after preview wiring.
+- `https://pr-29.viva-dev.pages.dev/previews/speech-capture/` returned compiled HTML 200; all three public desktop/mobile/error PNGs returned 200/image/png and byte-matched source captures. Hosted browser verifier passed all 20 deterministic held-input/recognition/fallback/cancellation steps at 1280/375/320px, with no actual microphone/preflight/external requests/page errors. Capture fake provider exists only in temporary test harness; public screen uses native speech only after explicit hold and vendor-processing notice. Screenshots are synthetic UI evidence, not speech-service accuracy proof.
+- Human guide/README and PR now link hosted screen and captures. A docs/memory-only follow-up records this evidence; check that newer head's CI/mergeability before claiming it green. Main still lacks a grader: actual mounting and real supported-browser microphone/provider/physical-stop acceptance remain manual/pending. Publishing this PR deploys only normal frontend review artifacts, not backend/SQL/provisioning/secrets/accounts/student data. No main merge. Compiled temporary server stopped; dev loopback5196 was retained, availability must be rechecked.
+
 ## Update 2026-10-19 — User requests review screen and PR publication
 
 - User asked for a preview screen, then explicitly requested updating this AI memory bank and creating a PR when ready. This supersedes the previous local-only/no-publication boundary for task 14.1, not the no-merge boundary or pending real-microphone/grader integration. Publish the reusable/frontend review scope, not a claim of full task acceptance.

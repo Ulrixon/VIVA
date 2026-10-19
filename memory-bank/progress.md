@@ -1,5 +1,13 @@
 # Progress
 
+## Verified 2026-10-19 — Task 14.1 PR #29 and public review screen
+
+Implementation `3d6c624` is pushed; [PR #29](https://github.com/Ulrixon/VIVA/pull/29) is OPEN/non-draft, MERGEABLE against main `f21cee1`, review required, with Anil/Wei-Ju requested. Backend `39320212308`, Frontend `39320212094` and Pages `39320212077` checks passed on that head. Production-only reused tests skip intentionally on PRs; unchanged SQL CI did not trigger. Local 1,102-test evidence and all build guards remain valid; no production App/backend/SQL/infra/dependency change.
+
+Verified hosted [speech preview](https://pr-29.viva-dev.pages.dev/previews/speech-capture/) passed all 20 deterministic browser steps at desktop/375/320, zero mic/preflight/external requests/page errors. HTML and three synthetic desktop/mobile/error PNGs returned 200; PNGs are image/png and byte-identical to source captures. Public Pages PNG URLs are embedded in the PR because the repository is private. Guide/README and AI memory record this verified implementation snapshot; docs-only follow-up heads need their own CI/merge checks.
+
+Real microphone/provider words/physical release and production grader mounting remain pending, not established by fake events. No teammate approval, merge/auto-merge, backend/SQL deployment, cloud provisioning/secrets or student-data mutation occurred. The only deployment is the requested normal Pages PR review artifact. AI bank remains continuity-only and stores no audio/transcript content, real student records or credentials.
+
 ## Update 2026-10-19 — Task 14.1 review-preview publication preparation
 
 User explicitly requested a preview screen, then updating memory and creating a PR. The existing speech screen is now wired into Pages PR-only builds with a deployment-summary link, separate screenshot plugin and artifact guard. Three committed-intended browser PNGs show only synthetic final words, unsupported-browser mobile keyboard grading and permission-error typed-save recovery; fake recognizers exist only in the temporary harness, never in shipped preview code. Normal main artifacts exclude speech HTML/demo/captures, with existing three review entries preserved. No backend/schema/infra/dependency/secret or production App change.
