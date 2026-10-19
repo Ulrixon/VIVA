@@ -1,5 +1,11 @@
 # Decisions and Open Questions
 
+## 2026-10-19 — Task 6.5 is frontend-only; follow the "01 Exam Builder" design
+
+Confirmed with the user: task 6.5 builds only the form. Reason: the create-exam endpoint is Anil's task 6.4 (`POST /UploadAssignment`, pydantic validation) and its tests are task 6.8; building them here would collide with his tasks. The user chose a course dropdown limited to the instructor's courses. Decision: read it from Supabase under existing RLS (`enrollments_select_self`, `courses_select_enrolled`) instead of adding an endpoint; the server must still check the course role. The user supplied the design image mid-task; per-question sample answers and rubrics are left to task 6.6, and settings/publish stay with the task 6.7 panel for saved exams.
+
+Open (for Anil, listed in `docs/api/exam-builder-contract.md`): text/question limits, whether the server renumbers questions, and whether the rubric is part of the same POST.
+
 ## 2026-10-15 — Publish task 8.4 draft with images and conflict verification
 
 Confirmed user request: yes to pushing/opening the draft PR; include preview images, check/update the AI memory bank, and check for merge conflicts after creating the PR. Decision: publish the reviewable frontend/sample scope as draft because the agreed DTO/real endpoint/hosted account acceptance remain missing; preserve both prior feature histories by merging latest main `b6a9f14` into this branch, not main into the feature through destructive resets or a force-push. Main now merges student-list PR #22 and Sprint-1 memory PR #18, superseding earlier separate/unmerged snapshots.

@@ -98,7 +98,7 @@ export function parseStudentExamsResponse(value: unknown, studentId: string): St
 }
 
 /** Uses the authenticated transport; identity never enters the request URL/body. */
-export function createStudentExamsApi(client: AuthenticatedApiClient): StudentExamsApi {
+export function createStudentExamsApi(client: Pick<AuthenticatedApiClient, 'get'>): StudentExamsApi {
   return {
     async list(studentId: string, signal?: AbortSignal): Promise<StudentExam[]> {
       requireStudentIdentity(studentId)
