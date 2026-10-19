@@ -2,6 +2,10 @@
 
 This file summarizes the architecture proposed in the documents. Nothing here should be treated as implemented unless `progress.md` confirms it.
 
+## Verified current-main speech integration — 2026-10-19
+
+`feat/task-14-1-push-to-talk` is based directly on main `f21cee1`, which now includes My Exams and the backend layer refactor. The earlier speech implementation is ported without changing App/Auth/routes/API/backend/SQL/infra/dependencies/Actions. Vite adds only the fourth speech flag/OR/entry, preserving the three existing independent entries and asset plugins/guards; production excludes all demos and speech remains local-only. Core speech architecture is described in the dated October 15 block below. No production grader exists, so mounting is still deferred. Current 1,102 local tests and compiled synthetic browser checks pass; physical microphone/vendor transcription and real grading integration are not verified. Human handoff: `docs/frontend/speech-capture.md`.
+
 ## Verified local speech architecture — 2026-10-15, task 14.1
 
 `feat/push-to-talk-speech` starts from main `b6a9f14`, not task-8.4 PR #23. No production grader exists; user confirmed reusable/local-preview scope for now. `lib/speechRecognition.ts` owns standard/prefixed browser feature detection, fresh explicit-start sessions, replacing interim/final snapshots, cancellation/stale callbacks and bounded startup/finalization. Structural native types and a subscribable snapshot make lifecycle testable without mic/network dependencies. `hooks/useSpeechRecognition.ts` bridges useSyncExternalStore plus reusable StrictMode-safe focus/page/hidden/unmount cancellation.
@@ -9,8 +13,6 @@ This file summarizes the architecture proposed in the documents. Nothing here sh
 `lib/pushToTalkHold.ts` owns one physical pointer/key gesture and the original session actions. `PushToTalkButton.tsx` receives hook controls rather than owning grading state; primary pointer capture and focused Space/Enter start, matching release stops, cancellation/lifecycle loss aborts. No recognition on click/mount/auto-retry. Privacy/status/errors plus plain final/interim text are visible. Parent keyboard draft/rubric/save remain independent; no command interpretation or score writes.
 
 Separate `/previews/speech-capture/` uses the real hook/control and native browser recognition only after explicit hold. Typed notes/sample score/save are local React demonstration, not production grading or a proposed API. Node-only `VIVA_SPEECH_CAPTURE_PREVIEW` opts into built entry; normal artifacts exclude it, existing Pages workflow unchanged. Fake browser tests inject native-shaped recognizers only in the temporary test harness, not app source. Browser vendors may process audio remotely; synthetic/approved content notice required. No app audio recording/upload/storage, credentials, backend/SQL/cloud mutation or new dependency. Human integration/privacy/checklist: `docs/frontend/speech-capture.md`.
-
-This file summarizes the architecture proposed in the documents. Nothing here should be treated as implemented unless `progress.md` confirms it.
 
 ## Verified combined review architecture — 2026-10-15
 

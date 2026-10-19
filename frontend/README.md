@@ -37,7 +37,7 @@ Then open the local URL Vite prints (by default http://localhost:5173).
 
 ## Task 8.4 My Exams and sample preview
 
-Signed-in student route: **`/student`**. Configure `VITE_API_BASE_URL` and public Supabase settings as usual; requests obtain the current session token each time. The page never falls back to sample data if configuration/auth/the endpoint fails. Current hosted `/Exams` returned 404 to an unauthenticated routing probe; Rahil/Anil must agree the contract and implement it before real eligibility can be verified.
+Signed-in student route: **`/student`**. Configure `VITE_API_BASE_URL` and public Supabase settings as usual; requests obtain the current session token each time. The page never falls back to sample data if configuration/auth/the endpoint fails. An October 14 unauthenticated `/Exams` routing probe returned 404; that is historical, not a current service check. Rahil's [October 18 backend proposal](../docs/api/exams-contract.md) is now available; team review, endpoint implementation and real eligibility verification remain separate from this speech task.
 
 For local review, run `npm run dev` and open **http://localhost:5173/previews/student-exams/**. This independent entry needs no `.env`/login. Choose two synthetic students (different eligible lists/own submission states), the empty account, slow loading, failure/retry, wrong-account or unpublished responses. Sample requests are intercepted in memory, with no real Auth/API/database/browser-storage calls. The actual page is reused; this is not proof of real student-account isolation.
 

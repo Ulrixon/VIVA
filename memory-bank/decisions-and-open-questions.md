@@ -1,5 +1,11 @@
 # Decisions and Open Questions
 
+## 2026-10-19 — Preserve earlier speech work on a fresh main-based branch
+
+Confirmed user request: create a new branch from newly merged main for task 14.1. Decision: checkpoint prior dirty speech work on its original local branch (`71ec4d8`), fast-forward local main to fetched `f21cee1`, then create a distinct `feat/task-14-1-push-to-talk` directly from that base and port only the speech feature. Reason: meet the fresh-base request while preserving uncommitted work and new main's My Exams/backend/SQL/contracts. Resolve shared docs/config/memory conflicts explicitly; do not overwrite upstream feature sources, force-push or merge into main.
+
+Main still has no grader, so retain the previously user-approved reusable/local-preview scope. Verify current-base tests/builds/browser behavior before reusing October 15 claims; current 809 frontend/264 backend/29 SQL and deterministic browser checks pass. Keep the production grader and real microphone/provider acceptance gates explicit. Local preview uses native speech only after explicit hold and vendor-processing notice; synthetic automation must not open a microphone or send content to third parties. No new dependency, cloud/database/secret mutation, external publication, PR or deployment is implied by this branch/build request. Human instructions stay outside this AI-only bank.
+
 ## 2026-10-15 — Task 8.4 ready for frontend/API review, not merge approval
 
 Confirmed user request: make 8.4 ready for review. Decision: remove PR #23's draft state, request Anil/Rahil's relevant endpoint/contract reviews, and update its description to retain full-task/backend/hosted-account and rollout gates. Reason: user now requests teammate review of the implemented frontend/sample scope despite missing integration dependencies. Supersedes only the earlier keep-draft instruction, not task acceptance, approval/protection, no-merge boundary or the need to sequence the real endpoint before production rollout.

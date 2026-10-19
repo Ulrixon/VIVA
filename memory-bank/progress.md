@@ -1,5 +1,13 @@
 # Progress
 
+## Update 2026-10-19 — Task 14.1 on current merged main
+
+Created fresh local `feat/task-14-1-push-to-talk` directly from fetched/pulled main `f21cee1`. Prior local speech work is safely committed on `feat/push-to-talk-speech` at `71ec4d8`; port commit `1b21d76` retains reusable recognition/controller/hook, held pointer/key button, typed-grading local preview and 99 tests. Resolved shared documentation/AI-memory/Vite conflicts without changing new main's real My Exams/auth/routes, three existing previews/plugins/guards, backend refactor, consolidated SQL, workflows or dependencies. Main includes PR #23 and October 18 API proposals; earlier separate/draft/no-contract snapshots below are dated history, not current facts.
+
+Current-base verification passed: **809 Vitest + 264 pytest + 29 SQL = 1,102 local tests**, lint/typecheck and normal/speech-only/all-four-preview build guards. Compiled synthetic browser checks passed 20 speech assertion steps, all three existing preview regression scripts, standard/prefixed/unsupported capture, normal release versus cancel, delayed startup/stale events, permission/service errors and independent typing/save at 1280/375/320px. Zero real mic/preflight/external requests/page errors; temporary synthetic PNGs visually inspected, not committed. SQL remains PGlite PG18.6/WASM/single connection, and one existing Starlette warning persists.
+
+Human guide/READMEs now describe the fresh branch and current verification. AI bank records only status/decisions, never audio/transcripts/student records/secrets. Manual dev preview left on loopback 5196 and HTTP 200 checked; recheck process availability later. No production grader exists: real supported-browser microphone/provider acceptance and actual grader integration remain pending, not proved by fake recognition. No push/PR/deployment or backend/SQL/infra/secret/cloud/data mutation is authorized/performed by this request; the branch is local only.
+
 ## Update 2026-10-15 — Task 8.4 review status only
 
 At user request, PR #23 is marked ready for review (OPEN/non-draft), unchanged source head `589cf72`. GitHub read-back confirms Anil/Rahil requested, MERGEABLE/no conflicts against main `b6a9f14`, review required, and existing Backend/Frontend/Pages checks green. Skipped production-only reused tests remain intentional. Description now removes keep-draft language while preserving real endpoint/DTO/hosted-account gates and backend-before-merge sequencing. No approval or merge is claimed; protection remains in force.
