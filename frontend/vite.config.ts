@@ -47,12 +47,26 @@ const studentExamsScreenshotPlugin: Plugin = {
     }
   },
 }
+const speechScreenshotPlugin: Plugin = {
+  name: 'speech-capture-review-screenshots',
+  apply: 'build',
+  generateBundle() {
+    // Browser-captured synthetic evidence only; never part of main releases.
+    for (const name of ['desktop', 'mobile', 'error']) {
+      this.emitFile({
+        type: 'asset', fileName: `previews/speech-capture/screenshots/${name}.png`,
+        source: readFileSync(new URL(`../docs/previews/speech-capture-${name}.png`, import.meta.url)),
+      })
+    }
+  },
+}
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss(), ...(includeSettingsPreview ? [reviewScreenshotPlugin] : []),
     ...(includeStudentListPreview ? [studentListSamplesPlugin] : []),
-    ...(includeStudentExamsPreview ? [studentExamsScreenshotPlugin] : [])],
+    ...(includeStudentExamsPreview ? [studentExamsScreenshotPlugin] : []),
+    ...(includeSpeechPreview ? [speechScreenshotPlugin] : [])],
   build: {
     // Independent review entries. Normal production builds include only the
     // authenticated app, never synthetic preview pages or their providers.

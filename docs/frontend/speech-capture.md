@@ -1,6 +1,6 @@
 # Task 14.1 — Push-to-talk capture
 
-Local branch `feat/task-14-1-push-to-talk` starts from current main `f21cee1` (October 19), preserving My Exams, existing review previews and the backend refactor. The earlier speech work is preserved on `feat/push-to-talk-speech` at `71ec4d8`. Main still has no production grader screen; the user previously confirmed no integration branch was available. This task supplies a reusable hook/control and a separate local grader-input preview, not a fabricated grading API or production integration.
+Branch `feat/task-14-1-push-to-talk` starts from current main `f21cee1` (October 19), preserving My Exams, existing review previews and the backend refactor. The earlier speech work is preserved on `feat/push-to-talk-speech` at `71ec4d8`. Main still has no production grader screen; the user previously confirmed no integration branch was available. This task supplies a reusable hook/control and a separate grader-input review preview, not a fabricated grading API or production integration.
 
 ## Use it
 
@@ -26,7 +26,7 @@ Normal release calls [`stop()`](https://developer.mozilla.org/en-US/docs/Web/API
 
 ## Local verification
 
-October 19 checks on the updated main base passed: **809 frontend tests (99 speech-specific), 264 backend tests and 29 SQL tests — 1,102 total**, plus lint/typecheck, normal-production exclusion, speech-only inclusion with the other three previews excluded, and all-four-preview inclusion guards. Existing App/auth/My Exams/backend/SQL/infra/dependencies/Actions sources are unchanged from main. SQL tests use single-connection PGlite/PG18.6/WASM, not hosted database or concurrency proof; one preexisting Starlette warning remains. Recognition tests use deterministic native-shaped fakes, not microphone audio or the vendor service. MDN's support, stop/abort and result semantics were rechecked October 19.
+October 19 checks on the updated main base passed: **809 frontend tests (99 speech-specific), 264 backend tests and 29 SQL tests — 1,102 total**, plus lint/typecheck, normal-production exclusion, speech-only inclusion with the other three previews excluded, and all-four-preview inclusion guards. Existing App/auth/My Exams/backend/SQL/infra/dependencies are unchanged from main. Pages adds the speech entry, screenshots, artifact check and summary link only for PR builds. SQL tests use single-connection PGlite/PG18.6/WASM, not hosted database or concurrency proof; one preexisting Starlette warning remains. Recognition tests use deterministic native-shaped fakes, not microphone audio or the vendor service. MDN's support, stop/abort and result semantics were rechecked October 19.
 
 Compiled Chromium checks passed 20 deterministic assertion steps with standard, prefixed and missing recognition APIs: held pointer/keyboard input, interim replacement and late final words, explicit insertion without changing typed notes/scores, errors/permission fallback, repeat/modifier/composition guards, focus/page/capture cancellation, delayed-start and stale callbacks, and 1280/375/320px layouts. Fake speech never opened a microphone or sent external requests; no page errors occurred. Existing settings, roster and My Exams previews passed regression checks too. Synthetic desktop/mobile captures were visually checked. These results do not replace the real-microphone checklist below.
 
@@ -52,4 +52,28 @@ node scripts/check-speech-preview-build.mjs preview
 npm run preview
 ```
 
-Open **http://localhost:4173/previews/speech-capture/**. Normal builds exclude this extra HTML/demo; verify with `node scripts/check-speech-preview-build.mjs production`. Existing settings/student-list/student-exams flags remain independent. The GitHub deployment workflow is unchanged; no hosted task-14.1 preview, push, PR, deployment or backend/data/secret change is performed by this local implementation.
+Open **http://localhost:4173/previews/speech-capture/**. Normal builds exclude this extra HTML/demo and screenshots; verify with `node scripts/check-speech-preview-build.mjs production`. Existing settings/student-list/student-exams flags remain independent.
+
+## Pull-request preview and captures
+
+The Pages workflow enables `VIVA_SPEECH_CAPTURE_PREVIEW=true` only for PR artifacts. After it succeeds, follow the speech link in the PR or Actions deployment summary: `https://pr-<number>.viva-dev.pages.dev/previews/speech-capture/`. The independent entry needs no login. It uses the real reusable hook/button; only explicitly holding the talk control can activate the browser's speech service. The notes/score/sample save remain React memory only, not a grading API or database write.
+
+These October 19 Chromium captures show the actual UI with synthetic example content. A native-shaped recognizer was injected only in the screenshot/test harness to demonstrate words and a permission error; the mobile capture simulates missing browser support. That fake provider is not shipped with the preview. No real microphone, recording, student information or remote recognizer was used for the captures. They demonstrate layout and fallback behavior, not real speech accuracy or physical microphone release.
+
+![Desktop preview with synthetic finalized words and editable keyboard inputs](../previews/speech-capture-desktop.png)
+
+<details>
+<summary>Mobile keyboard fallback without speech support</summary>
+
+![Unsupported-browser mobile view with keyboard-only sample grading](../previews/speech-capture-mobile.png)
+
+</details>
+
+<details>
+<summary>Microphone denial with usable typed feedback and sample save</summary>
+
+![Permission-error preview retaining usable keyboard inputs](../previews/speech-capture-error.png)
+
+</details>
+
+Source PNGs are outside `frontend/public/`. Only the speech flag emits `previews/speech-capture/screenshots/{desktop,mobile,error}.png`; the preview guard requires all three PNGs and the production guard rejects the entire directory and demo-code markers. Publishing the PR preview does not merge it, enable production speech, deploy backend code, write student data or alter cloud credentials/resources. Real microphone/provider verification and production grader integration remain pending.

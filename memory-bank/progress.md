@@ -1,5 +1,11 @@
 # Progress
 
+## Update 2026-10-19 — Task 14.1 review-preview publication preparation
+
+User explicitly requested a preview screen, then updating memory and creating a PR. The existing speech screen is now wired into Pages PR-only builds with a deployment-summary link, separate screenshot plugin and artifact guard. Three committed-intended browser PNGs show only synthetic final words, unsupported-browser mobile keyboard grading and permission-error typed-save recovery; fake recognizers exist only in the temporary harness, never in shipped preview code. Normal main artifacts exclude speech HTML/demo/captures, with existing three review entries preserved. No backend/schema/infra/dependency/secret or production App change.
+
+Rechecked 809 frontend tests, lint/typecheck and normal/speech-only/all-four build guards; fresh dev synthetic browser check passes 21 logged steps including screenshots, with no real mic/external requests/page errors. Earlier unchanged-base backend264/SQL29 passes remain dated evidence. Visual captures were inspected. Publish the reusable/frontend scope with real microphone/provider and actual grader mounting still pending; read back the new PR/head's CI, hosted preview and conflict state before marking publication verified. No merge or production/backend deployment is authorized.
+
 ## Update 2026-10-19 — Task 14.1 on current merged main
 
 Created fresh local `feat/task-14-1-push-to-talk` directly from fetched/pulled main `f21cee1`. Prior local speech work is safely committed on `feat/push-to-talk-speech` at `71ec4d8`; port commit `1b21d76` retains reusable recognition/controller/hook, held pointer/key button, typed-grading local preview and 99 tests. Resolved shared documentation/AI-memory/Vite conflicts without changing new main's real My Exams/auth/routes, three existing previews/plugins/guards, backend refactor, consolidated SQL, workflows or dependencies. Main includes PR #23 and October 18 API proposals; earlier separate/draft/no-contract snapshots below are dated history, not current facts.

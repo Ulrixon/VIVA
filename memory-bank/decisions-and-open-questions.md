@@ -1,5 +1,11 @@
 # Decisions and Open Questions
 
+## 2026-10-19 — Publish the speech review screen with the task PR
+
+Confirmed follow-up: user asks for a preview screen and then memory preservation plus a PR when ready. Decision: reuse the implemented speech screen, enable it only in normal Pages PR artifacts, include actual browser-captured synthetic desktop/mobile/error evidence and request frontend/grader integration review. Reason: teammates can inspect and exercise the real controls without running locally; production must not publish the sample grading screen or screenshots. This supersedes only the previous no-push/no-PR/local-only scope, not no-merge/no-backend-or-data-write boundaries.
+
+Speech is live/native only after explicit hold; automated screenshots/acceptance use a harness-only fake provider and no microphone or third-party speech calls. Keep provider privacy notice, independent typed grading, manual real-microphone gate and missing production-grader integration explicit. Ready for review does not mean full task acceptance, team approval, merge permission or guaranteed browser/provider support. Memory is AI-only continuity and contains no audio/transcript content, credentials or student data; human preview instructions remain in the existing guide/READMEs.
+
 ## 2026-10-19 — Preserve earlier speech work on a fresh main-based branch
 
 Confirmed user request: create a new branch from newly merged main for task 14.1. Decision: checkpoint prior dirty speech work on its original local branch (`71ec4d8`), fast-forward local main to fetched `f21cee1`, then create a distinct `feat/task-14-1-push-to-talk` directly from that base and port only the speech feature. Reason: meet the fresh-base request while preserving uncommitted work and new main's My Exams/backend/SQL/contracts. Resolve shared docs/config/memory conflicts explicitly; do not overwrite upstream feature sources, force-push or merge into main.

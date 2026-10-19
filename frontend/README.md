@@ -57,7 +57,7 @@ Historical October 15 checks on code head `09e5ea5`: 1,003 combined local tests,
 
 Run `npm run dev` and open **http://localhost:5173/previews/speech-capture/**, without `.env` or login. The button uses browser speech recognition only while explicitly held; read its privacy notice and use synthetic audio. Hold with mouse/touch/pen or focused Space/Enter, release to finish, Escape to cancel. Final/interim words and actionable errors are displayed. Notes, sample rubric score and local-only save remain usable without microphone permission or browser speech support. Inserting recognized words is explicit; recognition never changes a score or submits a grade.
 
-The reusable hook is `src/hooks/useSpeechRecognition.ts`; `PushToTalkButton.tsx` accepts the hook result so the real grader owns its session and typed draft. Missing production grader integration and a human real-microphone check remain explicit. See the [integration, privacy, manual checklist and compiled-preview guide](../docs/frontend/speech-capture.md). `VIVA_SPEECH_CAPTURE_PREVIEW=true` opts into a local compiled entry, with `scripts/check-speech-preview-build.mjs` checking inclusion/exclusion; normal builds and the unchanged Pages workflow do not publish it.
+The reusable hook is `src/hooks/useSpeechRecognition.ts`; `PushToTalkButton.tsx` accepts the hook result so the real grader owns its session and typed draft. Missing production grader integration and a human real-microphone check remain explicit. See the [integration guide, browser captures, privacy and manual checklist](../docs/frontend/speech-capture.md). `VIVA_SPEECH_CAPTURE_PREVIEW=true` includes the compiled entry and three synthetic captures; `scripts/check-speech-preview-build.mjs` verifies inclusion/exclusion. Pages enables it only on PRs, with a speech-preview link in the deployment summary; ordinary main builds exclude the demo and captures. The review screen's sample save is local React memory only, never a real grade submission.
 
 ## Task 7.5 student-list mock preview
 
@@ -115,7 +115,7 @@ The panel is a task-scoped functional adaptation of [Figma node 10:149](https://
 - `src/components/RequireRole.tsx` — route guard that shows its nested routes only to one role
 - `src/hooks/useSpeechRecognition.ts`, `src/lib/speechRecognition.ts` — user-started browser recognition and cancel-safe lifecycle; no app audio storage or grading commands
 - `src/components/PushToTalkButton.tsx`, `src/lib/pushToTalkHold.ts` — held pointer/keyboard control, visible words/status and single-owner gesture safeguards
-- `previews/speech-capture/`, `src/preview/SpeechCapturePreview.tsx` — opt-in local browser-speech/typed-grading demonstration, not a real grader or grade API
+- `previews/speech-capture/`, `src/preview/SpeechCapturePreview.tsx` — PR-only/local browser-speech and typed-grading demonstration, not a real grader or grade API
 - `src/lib/roles.ts` — account roles and each role's home path
 - `src/pages/InstructorHome.tsx`, `AdminHome.tsx` — remaining placeholder home pages
 - `src/components/StudentListUpload.tsx` — reusable student CSV selection/preview/confirmation section; current roster stays parent-owned, provisional mock contract

@@ -11,6 +11,11 @@ if (mode === 'preview') {
   const html = readFileSync(resolve(directory, 'index.html'), 'utf8')
   assert(/<script[^>]+src="\/assets\//.test(html), 'Speech review must reference built assets')
   assert(!html.includes('/src/'), 'Speech review must not reference uncompiled source')
+  for (const name of ['desktop', 'mobile', 'error']) {
+    const screenshot = readFileSync(resolve(directory, `screenshots/${name}.png`))
+    assert(screenshot.length > 8 && screenshot.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])),
+      'Speech review must include its browser-captured PNG evidence')
+  }
 } else {
   assert(!existsSync(directory), 'Ordinary builds must not publish the local speech preview')
   const scripts = readdirSync(resolve(dist, 'assets')).filter((name) => name.endsWith('.js'))
@@ -20,4 +25,4 @@ if (mode === 'preview') {
     assert(!code.includes('Sample saved locally for this preview only.'), 'Ordinary builds must exclude sample grading state')
   }
 }
-console.log(`${mode}: local speech review ${mode === 'preview' ? 'included' : 'excluded'}`)
+console.log(`${mode}: speech review ${mode === 'preview' ? 'included' : 'excluded'}`)
