@@ -63,8 +63,11 @@ Team agreement, 2026-10-10:
 
 - The team shares one AssemblyAI API key on the free tier ($50 credit). The current key is on Rahil Desai's account.
 - When the credit runs out, another team member's account provides the next key.
-- The key is stored as the `ASSEMBLYAI_API_KEY` GitHub Actions secret (added 2026-10-14). `.github/workflows/backend-deploy.yml` copies it to the `viva-dev-api` Worker on each backend deploy from `main`. No Worker code reads it yet.
-- For local runs, each member keeps a copy in `backend/.dev.vars` (Git-ignored; see `backend/.dev.vars.example`). Never commit it or paste it into chat, issues, or PRs.
+- Each member keeps the key in their local `backend/.dev.vars` (Git-ignored; see `backend/.dev.vars.example`). Never commit it or paste it into chat, issues, or PRs.
+
+Added in PR #11 (2026-10-18), pending team review there:
+
+- The key is also stored as the `ASSEMBLYAI_API_KEY` GitHub Actions secret (created 2026-10-14). `.github/workflows/backend-deploy.yml` copies it to the `viva-dev-api` Worker on each backend deploy from `main`. No Worker code reads it yet; whoever implements the transcription worker should confirm this arrangement.
 - After rotating a key, update the GitHub secret and run the "Backend deploy" workflow manually so the Worker gets the new value.
 
 ## 5. Open decisions, risks, and dependencies

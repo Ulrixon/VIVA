@@ -248,10 +248,15 @@ Reason: the signup trigger `handle_new_user` writes `role = 'student'` only to `
 Consequences: the guards are UX only; backend authorization remains authoritative. TA is a per-course role, not an account role, so no TA routes exist. Sign-out in `onAuthStateChange` is deferred with `setTimeout` because Supabase warns against calling its methods inside that callback.
 
 2026-10-10 — Shared AssemblyAI key on the free tier
-Decision: The team shares one AssemblyAI API key on the free tier ($50 credit). The current key is on Rahil Desai's account; when the credit runs out, another member's account provides the next key. Each member keeps a copy in local `backend/.dev.vars`; it is also stored as the `ASSEMBLYAI_API_KEY` GitHub Actions secret (2026-10-14), which PR #11 copies to the Worker on deploy.
+Decision: The team shares one AssemblyAI API key on the free tier ($50 credit). The current key is on Rahil Desai's account; when the credit runs out, another member's account provides the next key. Each member keeps it only in local `backend/.dev.vars`.
 Source: Team agreement, 2026-10-10. Not recorded in a team document before this entry.
 Reason: Not recorded. For scale: AssemblyAI pricing (checked 2026-10-10) is about $0.23 per audio hour with speaker labels, so $50 covers roughly 200 hours.
-Consequences: `docs/integrations/assemblyai.md` and `backend/scripts/assemblyai_probe.py` are in PR #11 (merged in from `feat/assemblyai-access` on 2026-10-18). No Worker code reads the key yet. Terms risk, training opt-out, retention, and student-data approval remain open (see External confirmations).
+Consequences: `docs/integrations/assemblyai.md` and `backend/scripts/assemblyai_probe.py` are in PR #11 (merged in from `feat/assemblyai-access` on 2026-10-18). The deployed Worker has no AssemblyAI key. Terms risk, training opt-out, retention, and student-data approval remain open (see External confirmations).
+
+2026-10-18 — AssemblyAI key synced to viva-dev-api (proposed in PR #11)
+Change: the shared key is stored as the `ASSEMBLYAI_API_KEY` GitHub Actions secret (created 2026-10-14). PR #11 makes `backend-deploy.yml` copy it to the `viva-dev-api` Worker on each backend deploy from `main`, alongside `ARC_API_KEY`. Members still keep a local copy in `backend/.dev.vars` for scripts.
+Source: PR #11 (2026-10-18). Supersedes the 2026-10-10 "only in local `.dev.vars`" arrangement once PR #11 merges; team review happens there.
+Consequences: no Worker code reads the key yet; whoever implements the transcription worker can read `env.ASSEMBLYAI_API_KEY` and should confirm this arrangement. Deleting the GitHub secret does not remove the Worker's copy (`wrangler secret delete` does).
 
 ## Blocking decisions before implementation
 
