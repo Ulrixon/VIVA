@@ -322,9 +322,11 @@ describe('roster upload', () => {
   })
 
   it('writes neither side of an email in both lists without a revision', async () => {
-    const r = await write(['synthetic-verifiednew@vt.edu'], ['synthetic-student@vt.edu', 'SYNTHETIC-VERIFIEDNEW@vt.edu'])
-    assert.deepEqual(r.rejected, [{ index: 0, code: 'conflicting_entry' }, { index: 2, code: 'conflicting_entry' }])
-    assert.deepEqual([r.added, r.removed], [0, 1])
+    const before = await snapshot()
+    const r = await write(['synthetic-student@vt.edu'], ['SYNTHETIC-STUDENT@vt.edu'])
+    assert.deepEqual(r.rejected, [{ index: 0, code: 'conflicting_entry' }, { index: 1, code: 'conflicting_entry' }])
+    assert.deepEqual(counts(r), { added: 0, invited: 0, removed: 0, skipped: 0 })
+    assert.deepEqual(await snapshot(), before)
   })
 
   it('rejects unauthorized writers on first and repeated requests', async () => {

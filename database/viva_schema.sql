@@ -1275,7 +1275,8 @@ REVOKE EXECUTE ON FUNCTION public.viva_roster_read(bigint, uuid) FROM PUBLIC, an
 GRANT EXECUTE ON FUNCTION public.viva_roster_read(bigint, uuid) TO service_role;
 
 -- Adds (POST and PUT) and removes (PUT) roster entries in one transaction.
--- Any invalid entry returns {"errors": [...]} and writes nothing.
+-- PUT (revision given): any invalid entry returns {"errors": [...]} and writes nothing.
+-- POST (NULL revision): writes the valid entries and returns the rest in "rejected".
 CREATE OR REPLACE FUNCTION public.viva_roster_write(
     p_exam_id bigint,
     p_actor_id uuid,

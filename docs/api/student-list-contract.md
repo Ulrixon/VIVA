@@ -64,7 +64,7 @@ Adds students to an exam roster.
 - `students` holds 1 to 1000 entries.
 - Emails are trimmed and lowercased before they are checked.
 - Entries may also carry `full_name` and `sis_user_id`. These are accepted and ignored (see open decisions).
-- **Valid entries are saved.** Invalid entries are skipped and listed in `rejected`; the response is still `200`, even when every entry is rejected. Of two entries with the same email, the first is saved and the later one is rejected.
+- **Valid entries are saved.** Invalid entries are skipped and listed in `rejected`; the response is still `200`, even when every entry is rejected. When an email appears twice, the later entry is rejected as `duplicate_email`; the first is saved if it is otherwise valid.
 
 **Which accounts count:**
 - Accounts are matched on `lower(users.email)`.
