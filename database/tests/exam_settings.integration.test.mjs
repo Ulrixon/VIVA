@@ -126,11 +126,13 @@ before(async () => {
     );
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS 'SELECT NULL::uuid';
   `)
-  await db.exec(await readFile(new URL('../viva_schema.sql', import.meta.url), 'utf8'))
-  const migration = await readFile(new URL('../migrations/20261012_exam_settings.sql', import.meta.url), 'utf8')
-  await db.exec(migration)
-  // Migration reruns must remain safe before fixtures are added.
-  await db.exec(migration)
+  const schema = await readFile(new URL('../viva_schema.sql', import.meta.url), 'utf8')
+  await db.exec(schema)
+  // Databases built from an earlier schema apply section 12 on its own, so
+  // rerunning it must remain safe before fixtures are added.
+  const section12 = schema.indexOf('-- 12. SERVER-ONLY EXAM FUNCTIONS')
+  assert.ok(section12 > 0)
+  await db.exec(schema.slice(section12))
   await db.exec(`
     GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
     GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
