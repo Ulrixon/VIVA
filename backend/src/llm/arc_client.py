@@ -211,7 +211,7 @@ class ArcClient:
         if status in (401, 403):
             return ArcAuthError(message, **kwargs), None
         if status == 429:
-            # ARC documents `error.retry_after_s` in the body; use Retry-After if present instead.
+            # ARC documents `error.retry_after_s` in the body; falls back to the Retry-After header.
             delay = retry_after_s if retry_after_s is not None else self._backoff(attempt)
             return ArcRateLimited(message, retry_after_s=retry_after_s, **kwargs), delay
         if status in RETRYABLE_STATUS:

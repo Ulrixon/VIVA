@@ -124,7 +124,7 @@ Header comment: copy to `backend/.dev.vars` (Git-ignored); never commit real val
 
 - [ ] **Step 2: Write `docs/integrations/assemblyai.md`**
 
-Sections, with facts copied from the spec's "What AssemblyAI documents" and "Open decisions and risks": 1. What AssemblyAI documents (with the 2026-10-10 check date and source links); 2. Probe (what it sends, what it prints, what it never prints); 3. Live validation (placeholder sentence "Not yet run." that Task 3 replaces); 4. Key arrangement (team agreement reported by Rahil Desai, 2026-10-10: one shared free-tier key, $50 credit, currently on Rahil Desai's account, rotated to another member's account when used up; stored only in local `backend/.dev.vars`); 5. Open decisions, risks, and dependencies, in the spec's `Open decision:` / `Dependency:` form.
+Sections, with facts copied from the spec's "What AssemblyAI documents" and "Open decisions and risks": 1. What AssemblyAI documents (with the 2026-10-10 check date and source links); 2. Probe (what it sends, what it prints, what it never prints); 3. Live validation (placeholder sentence "Not yet run." that Task 3 replaces); 4. Key arrangement (team agreement, 2026-10-10: one shared free-tier key, $50 credit, currently on Rahil Desai's account, rotated to another member's account when used up; stored only in local `backend/.dev.vars`); 5. Open decisions, risks, and dependencies, in the spec's `Open decision:` / `Dependency:` form.
 
 - [ ] **Step 3: Update `backend/README.md` and the memory bank**
 

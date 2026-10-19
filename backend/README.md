@@ -54,7 +54,7 @@ Settings are read from the Worker `env` or, for scripts, the process environment
 | `ARC_EMBEDDING_MODEL` | `Qwen3-Embedding-4B` |
 | `ARC_TIMEOUT_SECONDS` | `120` |
 
-ARC keys are personal, and ARC prohibits sharing them without approval. For local use, copy `.dev.vars.example` to `.dev.vars` (Git-ignored) and set your own key in an editor. Tests use mocks and need no key. The deploy workflow copies the approved `ARC_API_KEY` GitHub Actions secret to the deployed Worker; see the findings page.
+ARC keys are personal, and ARC prohibits sharing them without approval. For local use, copy `.dev.vars.example` to `.dev.vars` (Git-ignored) and set your own key in an editor. Tests use mocks and need no key. The deploy workflow copies the approved `ARC_API_KEY` and the team `ASSEMBLYAI_API_KEY` GitHub Actions secrets to the deployed Worker; see the findings pages.
 
 In testing on 2026-10-07, requests from outside the VT network returned HTTP 403 and succeeded once connected to the VT VPN. ARC does not document this restriction; see the findings page.
 

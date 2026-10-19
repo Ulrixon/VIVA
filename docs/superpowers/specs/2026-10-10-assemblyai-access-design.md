@@ -16,7 +16,7 @@ Done means:
 
 ## Confirmed requirements and facts
 
-- Team agreement, reported by Rahil Desai on 2026-10-10: the team shares one AssemblyAI API key on the free tier ($50 credit). The current key is on Rahil Desai's account. When the credit runs out, another member's account provides the next key.
+- Team agreement, 2026-10-10: the team shares one AssemblyAI API key on the free tier ($50 credit). The current key is on Rahil Desai's account. When the credit runs out, another member's account provides the next key.
 - `database/viva_schema.sql` stores media times as integer milliseconds "matching AssemblyAI timestamps", plus `assemblyai_id` and `speech_model` per transcript and a `raw_speaker` label.
 - `memory-bank/architecture.md` names `/v2/transcript`, `universal-3-pro`, speaker labels enabled.
 - `httpx` is already a backend dev dependency on `main`; `.gitignore` ignores `.dev.vars` and allows `.dev.vars.example`.

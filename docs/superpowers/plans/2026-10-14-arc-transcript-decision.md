@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Decision text, verbatim: `Open decision: may transcripts of real people be sent to ARC? — options: (a) only mock or synthetic content; (b) volunteer testers answering mock exams, who agreed to their answers being sent to ARC and logged there; (c) real coursework, which needs the instructor plus VT privacy approval — interim behavior: (a) only; no sessions with real testers until the instructor approves (b).`
-- Attribute to sources ("per Rahil Desai, 2026-10-14"); never "the user decided".
+- Attribute to sources (document, PR, or dated team agreement); never "the user decided".
 - Record it as `Open decision:`, never `Ruling:`.
 - No secrets, student data, or personal AI configuration in any changed file.
 
@@ -37,7 +37,7 @@
 **Interfaces:**
 - Produces: decisions-file section titled `## 2026-10-14 — Open decision: real people's transcripts and ARC`, which `arc-llm.md` and `active-context.md` link by name.
 
-- [ ] **Step 1:** Add the dated section to the top of `memory-bank/decisions-and-open-questions.md`: context (mock only now, testers likely later, per Rahil Desai 2026-10-14), the Global Constraints decision text verbatim, the pending instructor question, "AssemblyAI is out of scope of this entry", and "on the instructor's answer, record a dated decision and update the interim behavior".
+- [ ] **Step 1:** Add the dated section to the top of `memory-bank/decisions-and-open-questions.md`: context (mock only now, testers likely later, as of 2026-10-14), the Global Constraints decision text verbatim, the pending instructor question, "AssemblyAI is out of scope of this entry", and "on the instructor's answer, record a dated decision and update the interim behavior".
 - [ ] **Step 2:** Rewrite the `arc-llm.md` **Student data.** bullet: the question now covers real testers, not only students; interim rule (a) only; point to the decisions entry.
 - [ ] **Step 3:** In `active-context.md:114`, replace "approval to send student transcripts to ARC" with "whether real people's transcripts may go to ARC (open decision 2026-10-14; mock data only until the instructor answers)".
 - [ ] **Step 4: Verify (factual and consistency review, not TDD)**
