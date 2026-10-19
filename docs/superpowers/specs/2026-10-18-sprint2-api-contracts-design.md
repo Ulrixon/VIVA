@@ -75,7 +75,7 @@ Not in the Roles matrix. Marked proposed (`*`) until Anil approves it. Returns t
   - A verified account with a `removed` assignment is set back to `active` (`added`). This is interim (see open decisions).
   - A verified account that is already active is left as is (`skipped`).
   - An email with no verified account gets a pending invite, or keeps its existing one (`invited` if new, `skipped` if it already existed). A cancelled invite is followed by a new pending one (interim, see open decisions). The email is never rejected because the student has not signed up or verified (Roles §6.5, §7 case 15).
-  - If a verified account still has a pending invite for this exam, that invite is claimed in the same write. This repairs an invite that was missed when an upload and the student's verification happened at the same moment.
+  - If a verified account still has a pending invite for this exam, that invite is claimed in the same write. This repairs an invite that was missed when an upload and the student's verification happened at the same moment. To trigger the repair, upload that email again; repeating an upload is safe. `GET /StudentList` only reads and repairs nothing.
 - `200` returns the roster object plus `{ "added": n, "invited": n, "skipped": n }`.
 - Retrying is safe: a repeated upload skips every entry and changes nothing.
 
