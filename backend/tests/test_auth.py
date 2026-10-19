@@ -8,8 +8,8 @@ import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 
-import auth
-from auth import CurrentUser, current_user, require_account_role
+from core import auth
+from core.auth import CurrentUser, current_user, require_account_role
 
 ENV = SimpleNamespace(
     SUPABASE_URL="https://example.supabase.co",

@@ -3,8 +3,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import storage
-from storage import ExamDocumentStorage, StorageUnavailable
+import storage.exam_documents as storage
+from storage.exam_documents import ExamDocumentStorage, StorageUnavailable
 
 
 class Bucket:

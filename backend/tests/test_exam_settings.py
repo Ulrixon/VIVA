@@ -4,9 +4,9 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-import exam_settings_repository as module
+import repositories.exam_settings as module
 from app import app
-from auth import CurrentUser, current_user
+from core.auth import CurrentUser, current_user
 
 ACTOR = "11111111-1111-4111-8111-111111111111"
 GRADER = "22222222-2222-4222-8222-222222222222"
@@ -33,7 +33,7 @@ def client():
 def install_transport(monkeypatch, handler, configured=True):
     original = httpx.AsyncClient
     monkeypatch.setattr(module, "AsyncClient", lambda **kw: original(transport=httpx.MockTransport(handler), **kw))
-    from exam_settings_repository import exam_settings_repository
+    from repositories.exam_settings import exam_settings_repository
 
     def repository():
         request = SimpleNamespace(scope={"env": SimpleNamespace(

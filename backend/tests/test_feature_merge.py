@@ -9,9 +9,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.testclient import TestClient
 
 from app import app
-import auth
-import database
-import exam_settings_repository
+from core import auth
+import repositories.exam_documents as database
+import repositories.exam_settings as exam_settings_repository
 
 
 SETTINGS_BODY = {

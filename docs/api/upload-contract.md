@@ -142,7 +142,7 @@ All non-2xx responses from these endpoints use one shape, except the step 1 and 
 
 ## 5. Authentication and authorization
 
-The checks follow the four-step order in the Roles and Permissions document (Documented, Roles 3) and stop at the first failure. Steps 1 and 2 are the task 4.5 auth dependencies in `backend/src/auth.py` (PR #16): `current_user` and `require_account_role("student")`. Steps 3 and 4 are checks inside these endpoints, and their error codes are a Contract decision.
+The checks follow the four-step order in the Roles and Permissions document (Documented, Roles 3) and stop at the first failure. Steps 1 and 2 are the task 4.5 auth dependencies in `backend/src/core/auth.py` (PR #16): `current_user` and `require_account_role("student")`. Steps 3 and 4 are checks inside these endpoints, and their error codes are a Contract decision.
 
 | Step | Check | Failure |
 | --- | --- | --- |
@@ -435,7 +435,7 @@ Why these values:
 | Private R2 buckets | Cheng-Shun Chuang / 1.11 | The buckets exist and are private (`viva-dev-recordings` and `viva-dev-reports`, merged in PR #4). Still needed before uploads work: a CORS rule on each bucket that allows `PUT` with `Content-Type` from the Pages origin, and S3 API credentials for presigning stored only as Worker secrets. `infra/terraform` lists both as later work. |
 | Roles | Anil Kommineni / 4.2 | Done in `docs/Roles and Permissions.pdf`: account role in `app_metadata.role`, the four-step check order, and the 403/404 rule (section 5). |
 | Exams, rosters, submissions | Anil Kommineni / 3.1, 4.3 | Merged in `database/viva_schema.sql`: `exams`, `exam_assignments`, and `submissions` as used in sections 5, 6, and 8. Two gaps remain (C1, C2). |
-| Auth dependencies | Rahil Desai / 4.5 (PR #16) | `current_user` and `require_account_role("student")` in `backend/src/auth.py` handle steps 1 and 2 in section 5: one `401`, a `403` for the account role, and a `503` when Supabase Auth is unavailable, each with FastAPI's `detail` body. |
+| Auth dependencies | Rahil Desai / 4.5 (PR #16) | `current_user` and `require_account_role("student")` in `backend/src/core/auth.py` handle steps 1 and 2 in section 5: one `401`, a `403` for the account role, and a `503` when Supabase Auth is unavailable, each with FastAPI's `detail` body. |
 | Cleanup of expired and failed uploads | **Not assigned** | A scheduled job (for example a Worker Cron Trigger) marks unverified uploads `expired` after the completion window and deletes failed and expired objects (section 9). Until it exists, abandoned objects stay in R2. |
 | Submission/finalization and transcription queueing | **Not assigned (G1)** | Decides when a submission is final and queues one transcription job for it. |
 | Transcription queue and worker | Not assigned in Sprint 1 | A queue accepts one job per submission and handles a duplicate delivery without creating a second transcript. |
