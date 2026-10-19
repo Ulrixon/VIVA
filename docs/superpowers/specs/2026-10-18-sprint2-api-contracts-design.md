@@ -69,12 +69,13 @@ Not in the Roles matrix. Marked proposed (`*`) until Anil approves it. Returns t
 
 - `students` holds 1 to 1000 entries. Emails are trimmed and lowercased before checking.
 - **All-or-nothing.** If any entry is invalid, nothing is saved and the response is `422 invalid_rows` listing every invalid entry.
-- Accounts are matched on `lower(users.email)`. A deactivated account is treated like any other account: it is added, but its requests still get 401.
+- Accounts are matched on `lower(users.email)`. An email only counts as an account once that account has verified its email (`auth.users.email_confirmed_at` is set). The `users` row is created at signup, before verification (`handle_new_user`), so an unverified account is treated as having no account. This keeps Roles §6.5 step 4 and §7 case 16 in place. A deactivated, verified account is treated like any other account: it is added, but its requests still get 401.
 - For each valid email:
-  - An account with no assignment gets a new `active` assignment (`added`). The schema trigger enrolls them in the course.
-  - An account with a `removed` assignment is set back to `active` (`added`).
-  - An account that is already active is left as is (`skipped`).
-  - An email with no account gets a pending invite, or keeps its existing one (`invited` if new, `skipped` if it already existed). It is never rejected because the student has not signed up (Roles §6.5, §7 case 15).
+  - A verified account with no assignment gets a new `active` assignment (`added`). The schema trigger enrolls them in the course.
+  - A verified account with a `removed` assignment is set back to `active` (`added`). This is interim (see open decisions).
+  - A verified account that is already active is left as is (`skipped`).
+  - An email with no verified account gets a pending invite, or keeps its existing one (`invited` if new, `skipped` if it already existed). A cancelled invite is followed by a new pending one (interim, see open decisions). The email is never rejected because the student has not signed up or verified (Roles §6.5, §7 case 15).
+  - If a verified account still has a pending invite for this exam, that invite is claimed in the same write. This repairs an invite that was missed when an upload and the student's verification happened at the same moment.
 - `200` returns the roster object plus `{ "added": n, "invited": n, "skipped": n }`.
 - Retrying is safe: a repeated upload skips every entry and changes nothing.
 
@@ -193,6 +194,7 @@ Each case expects the stated status and, for writes, no change. Run each write c
 | All | No token, expired token, inactive account | 401 |
 | Roster (all three) | Student; TA of the course; instructor of another course; admin not enrolled | 403 |
 | Roster (all three) | Instructor, unknown `exam_id` | 404 |
+| `POST /UploadStudentList` | Instructor uploads the email of an account that signed up but has not verified | `200`; the email is `invited`, not `active` |
 | `GET /Exams` | Instructor or admin account | 403 |
 | `GET /Exams` | Student | Excludes unpublished exams, removed assignments, other courses, and courses where the caller is a TA |
 | `GET /ClassSubmissions` | Student; TA of the course not in `exam_graders`; TA in `exam_graders` whose course role was removed | 403 |
@@ -201,6 +203,7 @@ Each case expects the stated status and, for writes, no change. Run each write c
 ## Open decisions
 
 - Open decision: is a roster upload with invalid rows all-or-nothing, or partial? Options: all-or-nothing `422` (matches the 7.5 UI), or save the valid rows and list the rejected ones (literal reading of Roles §6.5). Interim: all-or-nothing. Confirm with Anil, the Roles author.
+- Open decision: does an upload (or `PUT add`) re-add students the instructor removed, and re-invite emails whose invites were cancelled? Options: re-add, or skip them and require a separate explicit restore. Interim: re-add, counted in `added` or `invited`.
 - Open decision: should `full_name` and `sis_user_id` from an uploaded roster be stored? Options: ignore them, or have Anil add invite or profile columns. Interim: accepted and ignored; student profiles are never changed by a roster upload.
 - Open decision: what does "Assigned" mean for a TA on `GET /IndividualSubmission`? Options: `submission_graders` only, or any exam they grade (`exam_graders`); Roles defines "Assigned" as either. Interim: `submission_graders` only (narrowest).
 - Open decision: may a student removed from a roster open their own past submission? Options: yes, or no (the schema says removal ends access). Interim: no.
@@ -218,6 +221,7 @@ Each case expects the stated status and, for writes, no change. Run each write c
 - Dependency: approval of `GET /StudentList` and the all-or-nothing interpretation. Anil Kommineni must provide it.
 - Dependency: an implementer for `GET /ClassSubmissions` and `GET /IndividualSubmission`. Not assigned; the team must provide one.
 - Dependency: R2 presigning in the Worker (V1, upload contract) for view links. Comes from the 9.x sub-project.
+- Dependency: the roster SQL functions must read `auth.users.email_confirmed_at`. A `service_role` `SECURITY INVOKER` function may not be allowed to. If it isn't, the lookup needs a `SECURITY DEFINER` helper, as `claim_roster_invites` does. That helper goes in Anil's schema file, so 7.3 confirms this with him.
 - Dependency: the final backend layout. Implementation follows PR #24 once it merges. The contracts do not depend on it.
 
 ## Verification
