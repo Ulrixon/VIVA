@@ -1,5 +1,21 @@
 # Decisions and Open Questions
 
+## 2026-10-15 — Task 8.4 ready for frontend/API review, not merge approval
+
+Confirmed user request: make 8.4 ready for review. Decision: remove PR #23's draft state, request Anil/Rahil's relevant endpoint/contract reviews, and update its description to retain full-task/backend/hosted-account and rollout gates. Reason: user now requests teammate review of the implemented frontend/sample scope despite missing integration dependencies. Supersedes only the earlier keep-draft instruction, not task acceptance, approval/protection, no-merge boundary or the need to sequence the real endpoint before production rollout.
+
+Read-back: source `589cf72` unchanged, non-draft, checks green, conflict-free/MERGEABLE, review required, both requests present. Keep local uncommitted task-14.1 code on its existing branch; no switching, source push, merge, auto-merge or cloud/backend/SQL mutation is authorized/performed by this status request. Local AI memory records the new state without mixing speech work into PR #23.
+
+## 2026-10-15 — Task 14.1 held speech capture and independent typing
+
+Confirmed user request: branch from current main and implement reusable held speech capture, visible words, unsupported/permission handling and keyboard fallback. Branch is `feat/push-to-talk-speech` from pulled main `b6a9f14`, not unmerged task-8.4 PR #23. Main lacks a grader target; request its branch if available, but proceed with reusable hook/control and local input preview rather than invent grading APIs or production integration.
+
+Confirmed follow-up October 15: the user answered "no for now" when asked whether a grader branch/PR exists. Continue reusable/local-preview delivery; actual grader mounting is explicitly deferred, not fabricated or a reason to stop the reusable scope.
+
+Implementation choices: browser-native standard/prefixed recognition, language default en-US, explicit user hold only, stop on normal release, abort on cancel/late-start/lifecycle loss, one fresh recognizer per hold and no auto-restart. Keep final/interim capture separate from the parent's typed grading draft; only an explicit insertion can copy finalized words into the demo notes. Never interpret voice as commands/score changes or submit a grade automatically. Reason: task 14.1 is capture, not the subsequent grading-command workflow, and speech failure must not make grading inaccessible.
+
+Privacy decision: display vendor-processing notice before use, no permission preflight, no app audio/transcript logging/storage/upload, test only synthetic/approved material. MDN confirms some browser services process audio remotely; this is not guaranteed offline/on-device. Tests may inject deterministic recognizers, but no real microphone/transcription accuracy or production grading acceptance is claimed without a human browser check. No new dependency, backend, schema, secrets, hosted resource/account/data write, branch push, PR or deployment is part of this local request.
+
 ## 2026-10-15 — Publish task 8.4 draft with images and conflict verification
 
 Confirmed user request: yes to pushing/opening the draft PR; include preview images, check/update the AI memory bank, and check for merge conflicts after creating the PR. Decision: publish the reviewable frontend/sample scope as draft because the agreed DTO/real endpoint/hosted account acceptance remain missing; preserve both prior feature histories by merging latest main `b6a9f14` into this branch, not main into the feature through destructive resets or a force-push. Main now merges student-list PR #22 and Sprint-1 memory PR #18, superseding earlier separate/unmerged snapshots.

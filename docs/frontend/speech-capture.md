@@ -1,0 +1,55 @@
+# Task 14.1 — Push-to-talk capture
+
+Local branch `feat/task-14-1-push-to-talk` starts from current main `f21cee1` (October 19), preserving My Exams, existing review previews and the backend refactor. The earlier speech work is preserved on `feat/push-to-talk-speech` at `71ec4d8`. Main still has no production grader screen; the user previously confirmed no integration branch was available. This task supplies a reusable hook/control and a separate local grader-input preview, not a fabricated grading API or production integration.
+
+## Use it
+
+```tsx
+const speech = useSpeechRecognition({ lang: 'en-US' })
+// Own the typed grading draft in your existing screen, independently of speech.
+return <PushToTalkButton speech={speech} />
+```
+
+Import the hook from `frontend/src/hooks/useSpeechRecognition.ts` and the control from `frontend/src/components/PushToTalkButton.tsx`. Keep normal notes, rubric selectors and save actions available regardless of speech support or errors. Displayed recognition is plain text, never executable grading commands. This task does not interpret scores, persist speech or submit grades.
+
+The control supports a held primary mouse/touch/pen pointer or focused Space/Enter key; releasing requests the end of capture. Escape, lost pointer capture, focus/page loss, hiding the document, disabling the control or unmounting cancels capture. Key repeat and mixed inputs cannot start duplicate sessions. There is no automatic restart. The browser may end a recognition session early; release and press again explicitly.
+
+Final and temporary words are displayed separately. Rebuilt result snapshots prevent repeated interim words from being appended multiple times. Ordinary release preserves finalized output; cancellation discards pending interim output, and stale recognizer callbacks cannot update a newer session. Permission/service denial, microphone failure, unavailable language, no speech and network failures show actionable messages instead of blocking typed grading. The controller guards delayed startup and finalization; these guards are implementation safeguards, not a guarantee about a browser/provider's internal capture behavior.
+
+## Browser support and privacy
+
+Feature detection checks standard `SpeechRecognition` and prefixed `webkitSpeechRecognition`, and declines insecure contexts. Availability does not guarantee microphone permission, service connectivity or language support. Use HTTPS or a browser-trusted localhost origin; no user-agent sniffing or permission preflight is performed.
+
+Speech starts only from the explicit held control, not on page load. Some browser implementations send audio to the browser vendor's recognition service. A privacy notice is visible before use; only use synthetic or institution-approved content. This implementation does not promise offline/on-device recognition, add an app recording/upload endpoint, log transcripts, or store them in browser storage. Institutional review is needed before using identifiable student material with a third-party recognizer. See [MDN SpeechRecognition](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition).
+
+Normal release calls [`stop()`](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition/stop) so a final result can arrive. Cancellation uses [`abort()`](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition/abort); a release while startup/permission is still pending cancels rather than listening later. MDN documents [replaceable interim results](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognitionEvent/results) and [recognition error codes](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognitionErrorEvent/error). No polyfill or alternative speech provider is silently installed.
+
+## Local verification
+
+Historical October 15 checks on the old base passed: **517 frontend tests (99 new), 264 backend tests and 29 SQL tests — 810 total**, plus warning-free lint/typecheck, normal-production preview exclusion, speech-only inclusion and combined settings/student-list/speech preview guards. These are dated results, not verification of the updated main base. Recognition tests use deterministic native-shaped fakes, not microphone audio or the vendor service. SQL tests use single-connection PGlite/PG18.6/WASM, not hosted database or concurrency proof; one preexisting Starlette warning remains.
+
+Dev and compiled Chromium checks each passed 20 deterministic assertion steps with standard, prefixed and missing recognition APIs: held pointer/keyboard input, interim replacement and late final words, explicit insertion without changing typed notes/scores, errors/permission fallback, repeat/modifier/composition guards, focus/page/capture cancellation, delayed-start and stale callbacks, and 1280/375/320px layouts. Fake speech never opened a microphone or sent external requests; no page errors occurred. Existing settings/roster previews passed regression checks too. These results do not replace the real-microphone checklist below.
+
+Controller safeguards bound startup to 15 seconds, finalization to 3 seconds and a hold's results to 1,000 segments/20,000 characters. These are local safety limits, not grading/business API rules; finalized words already received are preserved on error.
+
+## Manual preview
+
+Run `npm ci` and `npm run dev` in `frontend/`, then visit **http://localhost:5173/previews/speech-capture/**. That separate entry needs no `.env`, login, API or real student data. Unlike the synthetic speech events in automated tests, its talk button uses the browser's real speech service if you explicitly hold it.
+
+1. Before allowing the microphone, type notes, enter a 0–5 sample score and save. The sample result must appear even with speech unsupported/disabled. Save is only React memory, not a proposed grade schema/API; refresh clears it.
+2. In a supported browser, hold the talk button and allow microphone access. Speak a synthetic phrase, then release. Check the listening indicator stops and final recognized words appear. Repeat using focused Space/Enter.
+3. Insert finalized words into notes with the explicit button. Earlier typed notes must remain; interim updates/errors must not overwrite notes or change scores. Review/edit the words before saving.
+4. Deny permission, simulate unsupported speech, or disable the speech control. Verify notes, rubric score and sample save still work. No speech error should force a reload or remove the draft.
+5. Test early release during a permission prompt, pointer/touch cancellation, Escape, switching tabs and navigating away. Capture must not restart by itself or insert late words into another screen.
+
+Real microphone/service transcription needs a human test with a supported browser. Deterministic fake-recognizer tests prove lifecycle/UI behavior, not recognition accuracy, physical microphone release, vendor-network behavior or grading integration.
+
+For a compiled local preview:
+
+```sh
+VIVA_SPEECH_CAPTURE_PREVIEW=true npm run build
+node scripts/check-speech-preview-build.mjs preview
+npm run preview
+```
+
+Open **http://localhost:4173/previews/speech-capture/**. Normal builds exclude this extra HTML/demo; verify with `node scripts/check-speech-preview-build.mjs production`. Existing settings/student-list flags remain independent. The GitHub deployment workflow is unchanged; no hosted task-14.1 preview, push, PR, deployment or backend/data/secret change is performed by this local implementation.

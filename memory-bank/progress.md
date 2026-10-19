@@ -1,5 +1,23 @@
 # Progress
 
+## Update 2026-10-15 — Task 8.4 review status only
+
+At user request, PR #23 is marked ready for review (OPEN/non-draft), unchanged source head `589cf72`. GitHub read-back confirms Anil/Rahil requested, MERGEABLE/no conflicts against main `b6a9f14`, review required, and existing Backend/Frontend/Pages checks green. Skipped production-only reused tests remain intentional. Description now removes keep-draft language while preserving real endpoint/DTO/hosted-account gates and backend-before-merge sequencing. No approval or merge is claimed; protection remains in force.
+
+No PR source commit/push, deployment, cloud/data or task-14.1 speech-code change occurred. Remained on dirty/local `feat/push-to-talk-speech` and preserved all its work, updating AI memory locally for continuity. Earlier draft-ready/clean-checkout claims retain publication dates, not current status authority.
+
+## Update 2026-10-15 — Task 14.1 local speech capture
+
+Pulled main `b6a9f14` and created `feat/push-to-talk-speech` at user request, without copying separate task-8.4 PR #23. Main now includes signup, role guards, settings/PDF and student-list PR #22; a real grader screen is absent. Scope: reusable speech controller/hook/button plus a local manual preview with independent typed notes/sample score/save, not a fake production grading screen or command interpreter.
+
+Implemented dependency-free speech lifecycle controller, React hook, held pointer/keyboard button, pure hold-ownership helper and independent final/interim/status/error output. Supports standard/prefixed detection, normal release/late finalization, cancel-before-permission/start, stale-event suppression and lifecycle cleanup without auto-restart. Browser-provider privacy notice precedes start; capture has no commands/grade edits/app audio persistence. Local preview reuses actual code with typed notes, explicit final-text insertion, sample score and React-only save. User confirmed no grader branch for now; actual integration is deferred.
+
+Verified local **517 frontend + 264 backend + 29 SQL = 810 tests** (99 new frontend), warning-free lint/typecheck, normal production build with all exclusion guards, speech-only build with the other demos excluded, and combined existing/settings/roster/speech preview guards. Compiled browser script passed standard/prefixed/unsupported modes, primary pointer/focused key holds, repeat/modifier/composition guards, final/interim/release/explicit insertion, keyboard draft/score/save, cancellation/lifecycle loss, delayed permission/stale callbacks, error fallback and 1280/375/320 layouts. Zero external requests/mic preflights/page errors; screenshots with synthetic UI data were visually inspected in temporary storage only. Existing settings/roster compiled regression scripts passed too. Independent lifecycle/UI audits found no concrete blocker. One existing Starlette warning persists; SQL tests remain PGlite/PG18.6/WASM/single-connection. Existing App/auth/backend/schema/infra/dependencies/Actions workflow stay unchanged. Fake events are not real microphone, provider accuracy or production grading proof.
+
+Human guide: `docs/frontend/speech-capture.md`. AI bank preserves only dated decisions/status, not recordings/transcripts/credentials/student data. No push/PR/deployment or cloud/data writes are performed by this task.
+
+Final clean dev and compiled browser reruns each passed 20 deterministic assertion steps without mic preflight/external requests/page errors. Compiled test server stopped, local manual dev preview left on loopback5194. Physical microphone/vendor transcription and actual grader integration remain unverified/deferred. Work is local/uncommitted on the new branch, not published.
+
 Memory status updated: 2026-10-15 (task 8.4 draft PR #23/hosted sample preview verified). AI memory only; current implementation/tests/Git/live read-back take precedence.
 
 ## Update 2026-10-15 — Integrated and published draft PR #23

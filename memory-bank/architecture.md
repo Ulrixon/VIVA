@@ -2,6 +2,16 @@
 
 This file summarizes the architecture proposed in the documents. Nothing here should be treated as implemented unless `progress.md` confirms it.
 
+## Verified local speech architecture — 2026-10-15, task 14.1
+
+`feat/push-to-talk-speech` starts from main `b6a9f14`, not task-8.4 PR #23. No production grader exists; user confirmed reusable/local-preview scope for now. `lib/speechRecognition.ts` owns standard/prefixed browser feature detection, fresh explicit-start sessions, replacing interim/final snapshots, cancellation/stale callbacks and bounded startup/finalization. Structural native types and a subscribable snapshot make lifecycle testable without mic/network dependencies. `hooks/useSpeechRecognition.ts` bridges useSyncExternalStore plus reusable StrictMode-safe focus/page/hidden/unmount cancellation.
+
+`lib/pushToTalkHold.ts` owns one physical pointer/key gesture and the original session actions. `PushToTalkButton.tsx` receives hook controls rather than owning grading state; primary pointer capture and focused Space/Enter start, matching release stops, cancellation/lifecycle loss aborts. No recognition on click/mount/auto-retry. Privacy/status/errors plus plain final/interim text are visible. Parent keyboard draft/rubric/save remain independent; no command interpretation or score writes.
+
+Separate `/previews/speech-capture/` uses the real hook/control and native browser recognition only after explicit hold. Typed notes/sample score/save are local React demonstration, not production grading or a proposed API. Node-only `VIVA_SPEECH_CAPTURE_PREVIEW` opts into built entry; normal artifacts exclude it, existing Pages workflow unchanged. Fake browser tests inject native-shaped recognizers only in the temporary test harness, not app source. Browser vendors may process audio remotely; synthetic/approved content notice required. No app audio recording/upload/storage, credentials, backend/SQL/cloud mutation or new dependency. Human integration/privacy/checklist: `docs/frontend/speech-capture.md`.
+
+This file summarizes the architecture proposed in the documents. Nothing here should be treated as implemented unless `progress.md` confirms it.
+
 ## Verified combined review architecture — 2026-10-15
 
 Integration `09e5ea5` includes main `b6a9f14` in `feat/student-exam-list`, preserving merged task-7.5 code alongside the actual `/student` My Exams page. Draft PR #23 publishes only frontend review artifacts. Settings, roster-upload and exam-list sample entries retain independently tested Node flags/plugins/guards; four sample-only PNGs remain outside `public/` and are emitted only with the student-exams flag. Per-provider exclusion markers avoid false failures from other enabled previews sharing a fake hostname. Production continues to use existing Supabase sessions/exact authenticated GET, without mock fallback. No backend/schema/infra/dependency change or real `/Exams` endpoint is added. Public synthetic Pages screenshot URLs work for PR rendering from the private repo; no real data/credentials appear. Synthetic preview publication cannot prove server eligibility or settle Rahil/Anil's DTO agreement.

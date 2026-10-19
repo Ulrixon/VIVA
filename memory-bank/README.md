@@ -2,6 +2,10 @@
 
 This folder exists **only to preserve context for future AI assistant sessions** working on VIVA. It is a dated memory of product intent, decisions, verified status, risks, and next steps. It is not human-facing project documentation or a source of truth for current implementation or cloud state.
 
+Last memory sync: 2026-10-19 — preparing task 14.1 on fresh local `feat/task-14-1-push-to-talk` from current main `f21cee1`. Earlier speech implementation is preserved in local branch `feat/push-to-talk-speech` at `71ec4d8` and ported without removing My Exams, existing previews or the backend refactor. Reusable held speech hook/button and local typed-grading preview are implemented; new-base tests are pending. No production grader screen exists, and real microphone/provider acceptance remains manual. No push/PR/deploy or cloud/data/secret change is part of this request. This bank remains AI-only continuity, never current-state authority or a place for recordings/transcripts/student data/credentials.
+
+## Historical task-8.4 publication snapshot — October 15
+
 Last memory sync: 2026-10-15 — task 8.4 is published as draft [PR #23](https://github.com/Ulrixon/VIVA/pull/23), integration head `09e5ea5`, including main `b6a9f14` (PR #22 student-list and PR #18 Sprint-1 memory). [Hosted synthetic preview](https://pr-23.viva-dev.pages.dev/previews/student-exams/) passed A/B/empty, retry/failure/account-switch and desktop/mobile checks; all four PR PNGs returned 200/image/png and matched committed bytes. Backend/Frontend/Pages CI passed on that implementation head; local 710 frontend + 264 backend + 29 SQL = 1,003 tests and all build/independent-preview guards passed. GitHub reports MERGEABLE, with draft/protection still blocking merge. Documentation-only follow-up heads require their own checks. Real `/Exams` contract/endpoint and hosted eligibility remain pending. No main merge, backend/SQL release, infrastructure or secret/data mutation occurred; AI-only memory never stores credentials/student data or replaces current-state verification.
 
 ## Historical local task-8.4 snapshot — October 14
