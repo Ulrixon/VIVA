@@ -220,6 +220,7 @@ describe('roster upload', () => {
   it('adds a verified account and enrolls it as a student', async () => {
     const r = await write(['synthetic-verifiednew@vt.edu'])
     assert.deepEqual(counts(r), { added: 1, invited: 0, removed: 0, skipped: 0 })
+    assert.deepEqual(r.rejected, [])
     assert.deepEqual(r.roster.find(e => e.email === 'synthetic-verifiednew@vt.edu'),
       { email: 'synthetic-verifiednew@vt.edu', full_name: 'Fixture verifiedNew', status: 'active' })
     const { rows } = await db.query('SELECT course_role FROM public.enrollments WHERE course_id = $1::bigint AND user_id = $2::uuid', [course.own, actor.verifiedNew])
@@ -278,16 +279,29 @@ describe('roster upload', () => {
     assert.deepEqual(counts(await write(['synthetic-deactivated@vt.edu'])), { added: 1, invited: 0, removed: 0, skipped: 0 })
   })
 
-  it('returns every invalid entry and writes nothing', async () => {
+  it('saves valid entries and lists rejected ones; repeat changes nothing', async () => {
+    const entries = [' SYNTHETIC-VERIFIEDNEW@VT.EDU ', 'synthetic-verifiednew@vt.edu', 'not-an-email', 'synthetic-unverified@vt.edu']
+    const rejected = [{ index: 1, code: 'duplicate_email' }, { index: 2, code: 'invalid_email' }]
+    const r = await write(entries)
+    assert.deepEqual(r.rejected, rejected)
+    assert.deepEqual(counts(r), { added: 1, invited: 1, removed: 0, skipped: 0 })
+    assert.equal(r.roster.find(e => e.email === 'synthetic-verifiednew@vt.edu').status, 'active')
+    assert.equal(r.roster.find(e => e.email === 'synthetic-unverified@vt.edu').status, 'invited')
     const before = await snapshot()
-    const r = await write([' SYNTHETIC-VERIFIEDNEW@VT.EDU ', 'synthetic-verifiednew@vt.edu', 'not-an-email', 'synthetic-unverified@vt.edu'])
-    assert.deepEqual(r, { errors: [{ index: 1, code: 'duplicate_email' }, { index: 2, code: 'invalid_email' }] })
+    const again = await write(entries)
+    assert.deepEqual(again.rejected, rejected)
+    assert.deepEqual(counts(again), { added: 0, invited: 0, removed: 0, skipped: 2 })
     assert.deepEqual(await snapshot(), before)
   })
 
   it('rejects bad emails and accepts 255 characters', async () => {
+    const before = await snapshot()
+    const rev = (await read()).revision
     const r = await write(['', '   ', 'a b@vt.edu', 'x@gmail.com', `${'a'.repeat(249)}@vt.edu`])
-    assert.deepEqual(r, { errors: [0, 1, 2, 3, 4].map(index => ({ index, code: 'invalid_email' })) })
+    assert.deepEqual(r.rejected, [0, 1, 2, 3, 4].map(index => ({ index, code: 'invalid_email' })))
+    assert.deepEqual(counts(r), { added: 0, invited: 0, removed: 0, skipped: 0 })
+    assert.equal(r.revision, rev)
+    assert.deepEqual(await snapshot(), before)
     assert.deepEqual(counts(await write([`${'a'.repeat(248)}@vt.edu`])), { added: 0, invited: 1, removed: 0, skipped: 0 })
   })
 
@@ -299,11 +313,18 @@ describe('roster upload', () => {
 
   it('rejects course staff', async () => {
     const r = await write(['synthetic-ta@vt.edu', 'synthetic-verifiednew@vt.edu', 'synthetic-instructor@vt.edu'])
-    assert.deepEqual(r, { errors: [{ index: 0, code: 'ineligible_student' }, { index: 2, code: 'ineligible_student' }] })
+    assert.deepEqual(r.rejected, [{ index: 0, code: 'ineligible_student' }, { index: 2, code: 'ineligible_student' }])
+    assert.equal(r.added, 1)
   })
 
   it('applies one code per entry', async () => {
-    assert.deepEqual(await write(['bad', 'bad']), { errors: [{ index: 0, code: 'invalid_email' }, { index: 1, code: 'invalid_email' }] })
+    assert.deepEqual((await write(['bad', 'bad'])).rejected, [{ index: 0, code: 'invalid_email' }, { index: 1, code: 'invalid_email' }])
+  })
+
+  it('writes neither side of an email in both lists without a revision', async () => {
+    const r = await write(['synthetic-verifiednew@vt.edu'], ['synthetic-student@vt.edu', 'SYNTHETIC-VERIFIEDNEW@vt.edu'])
+    assert.deepEqual(r.rejected, [{ index: 0, code: 'conflicting_entry' }, { index: 2, code: 'conflicting_entry' }])
+    assert.deepEqual([r.added, r.removed], [0, 1])
   })
 
   it('rejects unauthorized writers on first and repeated requests', async () => {
@@ -346,13 +367,20 @@ describe('roster update', () => {
   })
 
   it('flags an email in both lists on both entries', async () => {
-    assert.deepEqual(await write(['synthetic-verifiednew@vt.edu'], ['SYNTHETIC-VERIFIEDNEW@vt.edu']),
+    assert.deepEqual(await write(['synthetic-verifiednew@vt.edu'], ['SYNTHETIC-VERIFIEDNEW@vt.edu'], (await read()).revision),
       { errors: [{ index: 0, code: 'conflicting_entry' }, { index: 1, code: 'conflicting_entry' }] })
   })
 
   it('checks remove entries for invalid and duplicate emails', async () => {
-    assert.deepEqual(await write([], ['bad', 'synthetic-student@vt.edu', 'synthetic-student@vt.edu']),
+    assert.deepEqual(await write([], ['bad', 'synthetic-student@vt.edu', 'synthetic-student@vt.edu'], (await read()).revision),
       { errors: [{ index: 0, code: 'invalid_email' }, { index: 2, code: 'duplicate_email' }] })
+  })
+
+  it('keeps PUT all-or-nothing', async () => {
+    const before = await snapshot()
+    assert.deepEqual(await write(['bad', 'synthetic-verifiednew@vt.edu'], [], (await read()).revision),
+      { errors: [{ index: 0, code: 'invalid_email' }] })
+    assert.deepEqual(await snapshot(), before)
   })
 
   it('rejects a stale revision with no writes', async () => {

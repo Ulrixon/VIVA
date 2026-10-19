@@ -1365,9 +1365,11 @@ BEGIN
         FROM entries AS n
     ) AS c
     WHERE c.code IS NOT NULL;
-    IF v_errors IS NOT NULL THEN
+    -- PUT (revision given) is all-or-nothing; POST (NULL) saves the valid entries and lists the rest.
+    IF v_errors IS NOT NULL AND p_expected_revision IS NOT NULL THEN
         RETURN jsonb_build_object('errors', v_errors);
     END IF;
+    v_errors := COALESCE(v_errors, '[]'::jsonb);
 
     SELECT jsonb_object_agg(va.email, va.user_id)
     INTO v_verified
@@ -1375,7 +1377,8 @@ BEGIN
         ARRAY(SELECT lower(btrim(e, E' \t\r\n')) FROM unnest(COALESCE(p_add, '{}'::text[])) AS t(e))
     ) AS va;
 
-    FOR v_email IN SELECT lower(btrim(e, E' \t\r\n')) FROM unnest(COALESCE(p_add, '{}'::text[])) AS t(e) LOOP
+    FOR v_email IN SELECT lower(btrim(e, E' \t\r\n')) FROM unnest(COALESCE(p_add, '{}'::text[])) WITH ORDINALITY AS t(e, ord)
+                   WHERE NOT v_errors @> jsonb_build_array(jsonb_build_object('index', t.ord - 1)) LOOP
         v_user := (v_verified ->> v_email)::uuid;
         IF v_user IS NOT NULL THEN
             -- trg_enroll_rostered_student enrolls the student on insert or reactivation.
@@ -1399,7 +1402,8 @@ BEGIN
     END LOOP;
 
     -- Rows are kept as removed/cancelled; submissions and grades are untouched.
-    FOR v_email IN SELECT lower(btrim(e, E' \t\r\n')) FROM unnest(COALESCE(p_remove, '{}'::text[])) AS t(e) LOOP
+    FOR v_email IN SELECT lower(btrim(e, E' \t\r\n')) FROM unnest(COALESCE(p_remove, '{}'::text[])) WITH ORDINALITY AS t(e, ord)
+                   WHERE NOT v_errors @> jsonb_build_array(jsonb_build_object('index', cardinality(COALESCE(p_add, '{}'::text[])) + t.ord - 1)) LOOP
         UPDATE public.exam_assignments AS a
         SET status = 'removed'
         FROM public.users AS u
@@ -1414,7 +1418,8 @@ BEGIN
     END LOOP;
 
     RETURN public.viva_roster_read(p_exam_id, p_actor_id)
-        || jsonb_build_object('added', v_added, 'invited', v_invited, 'removed', v_removed, 'skipped', v_skipped);
+        || jsonb_build_object('added', v_added, 'invited', v_invited, 'removed', v_removed, 'skipped', v_skipped)
+        || CASE WHEN p_expected_revision IS NULL THEN jsonb_build_object('rejected', v_errors) ELSE '{}'::jsonb END;
 END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.viva_roster_write(bigint, uuid, text[], text[], text) FROM PUBLIC, anon, authenticated;
