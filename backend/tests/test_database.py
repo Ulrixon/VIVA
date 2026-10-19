@@ -9,9 +9,9 @@ import httpx
 import pytest
 from fastapi import HTTPException
 
-import database
-from auth import CurrentUser
-from database import (
+import repositories.exam_documents as database
+from core.auth import CurrentUser
+from repositories.exam_documents import (
     AttachmentWriteUncertain,
     DatabaseUnavailable,
     ExamAccess,

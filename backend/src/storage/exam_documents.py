@@ -2,6 +2,8 @@
 
 from urllib.parse import quote
 
+from fastapi import HTTPException, Request
+
 
 class StorageUnavailable(Exception):
     pass
@@ -48,3 +50,12 @@ class ExamDocumentStorage:
             await self.bucket.delete(key)
         except Exception:
             raise StorageUnavailable("Exam document cleanup failed") from None
+
+
+def exam_document_storage(request: Request) -> ExamDocumentStorage:
+    try:
+        return ExamDocumentStorage(
+            getattr(request.scope.get("env"), "EXAM_DOCUMENTS_BUCKET", None)
+        )
+    except StorageUnavailable:
+        raise HTTPException(503, "Exam document storage is not configured") from None

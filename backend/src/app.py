@@ -1,8 +1,9 @@
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from exam_documents import router as exam_documents_router
-from exam_settings import router as exam_settings_router
+from controllers.exam_documents import router as exam_documents_router
+from controllers.exam_settings import router as exam_settings_router
+from controllers.health import router as health_router
 
 app = FastAPI(title="VIVA API")
 app.add_middleware(
@@ -15,11 +16,4 @@ app.add_middleware(
 )
 app.include_router(exam_settings_router)
 app.include_router(exam_documents_router)
-
-
-@app.get("/health")
-def health(request: Request):
-    # Worker bindings live in the ASGI scope; they are absent in local tests.
-    env = request.scope.get("env")
-    version = getattr(env, "BUILD_VERSION", None) or "dev"
-    return {"status": "ok", "version": version}
+app.include_router(health_router)

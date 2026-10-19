@@ -8,14 +8,23 @@ The proposed upload contract (`/UploadUrl`, recommended as `POST` pending team c
 
 ## Layout
 
-- `src/app.py` – the FastAPI app. It has no Workers imports, so tests can load it with plain Python.
-- `src/auth.py` – FastAPI dependencies that check the Supabase access token and the account role.
-- `src/exam_settings.py` – authenticated settings, eligible graders, and visibility-filtered exam routes.
-- `src/exam_settings_repository.py` – server-only HTTP/PostgREST RPC calls; permission checks and atomic saves live in the reviewed SQL migration.
-- `src/exam_documents.py` – authenticated instructor PDF route and bounded PDF validation.
-- `src/database.py` – trusted PostgREST adapter with active-profile/course-instructor checks and attachment metadata writes.
-- `src/storage.py` – private R2 binding `put`/`delete` helper with binary-safe Workers conversion.
+Requests flow controller → service → repository/storage. Each layer has one file per feature (`exam_documents.py`, `exam_settings.py`), and each module exposes a FastAPI dependency provider so tests can override it.
+
+- `src/app.py` – the FastAPI app: CORS and router registration. It has no Workers imports, so tests can load it with plain Python.
 - `src/entry.py` – the Workers entry point that wraps the app as an ASGI handler.
+- `src/core/auth.py` – FastAPI dependencies that check the Supabase access token and the account role.
+- `src/controllers/` – HTTP routes and request parsing.
+  - `health.py` – public `GET /health`.
+  - `exam_settings.py` – authenticated settings, eligible graders, and visibility-filtered exam routes; BIGINT path/query ID checks.
+  - `exam_documents.py` – authenticated instructor PDF route, filename header parsing, and bounded PDF validation.
+- `src/services/` – workflow and response validation between controllers and data access.
+  - `exam_settings.py` – maps each operation to its SQL RPC and validates the reply.
+  - `exam_documents.py` – authorize, store in R2, record the attachment, and clean up on failure.
+- `src/repositories/` – server-only PostgREST access.
+  - `exam_settings.py` – RPC calls; permission checks and atomic saves live in the reviewed SQL migration.
+  - `exam_documents.py` – active-profile/course-instructor checks and attachment metadata writes.
+- `src/schemas/exam_settings.py` – Pydantic request and response models.
+- `src/storage/exam_documents.py` – private R2 binding `put`/`delete` helper with binary-safe Workers conversion.
 - `wrangler.jsonc` – Worker configuration. It deploys to the existing `viva-dev-api` Worker.
 - `tests/` – pytest tests.
 

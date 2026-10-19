@@ -1,41 +1,21 @@
 """Task 6.3: instructor PDF uploads, separate from student submission uploads."""
 
 from io import BytesIO
-import logging
 import re
 from typing import Annotated
 from urllib.parse import unquote
-from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from fastapi.responses import JSONResponse
 from pypdf import PdfReader
 
-from auth import CurrentUser, current_user
-from database import AttachmentWriteUncertain, DatabaseUnavailable, ExamDocumentRepository
-from storage import ExamDocumentStorage, StorageUnavailable
+from core.auth import CurrentUser, current_user
+from services.exam_documents import ExamDocumentService, exam_document_service
 
 
 MAX_DOCUMENT_BYTES = 10 * 1024 * 1024
 MAX_DOCUMENT_PAGES = 1000
 router = APIRouter()
-logger = logging.getLogger(__name__)
-
-
-def exam_repository(request: Request):
-    try:
-        return ExamDocumentRepository(request.scope.get("env"))
-    except DatabaseUnavailable:
-        raise HTTPException(503, "Exam document service is not configured") from None
-
-
-def document_storage(request: Request):
-    try:
-        return ExamDocumentStorage(
-            getattr(request.scope.get("env"), "EXAM_DOCUMENTS_BUCKET", None)
-        )
-    except StorageUnavailable:
-        raise HTTPException(503, "Exam document storage is not configured") from None
 
 
 def pdf_filename(request: Request):
@@ -92,48 +72,15 @@ async def read_pdf(request: Request):
     return bytes(content)
 
 
-async def cleanup(storage, key):
-    try:
-        await storage.delete(key)
-    except StorageUnavailable:
-        # No filename, object key, token, credential, or DB error body in logs.
-        logger.error("Exam document cleanup failed; operator reconciliation required")
-        raise HTTPException(503, "Upload failed and storage cleanup requires attention") from None
-
-
 @router.post("/exams/{exam_id}/documents", status_code=201)
 async def upload_exam_document(
     exam_id: Annotated[int, Path(gt=0, le=9223372036854775807)],
     request: Request,
     user: CurrentUser = Depends(current_user),
-    repository=Depends(exam_repository),
-    storage=Depends(document_storage),
+    service: ExamDocumentService = Depends(exam_document_service),
 ):
-    try:
-        access = await repository.authorize(exam_id, user)
-    except DatabaseUnavailable:
-        raise HTTPException(503, "Database service unavailable") from None
+    access = await service.authorize(exam_id, user)
     filename = pdf_filename(request)
     content = await read_pdf(request)
-    key = f"courses/{access.course_id}/exams/{exam_id}/documents/{uuid4()}.pdf"
-    try:
-        await storage.put(key, content, filename)
-    except StorageUnavailable:
-        # A timed-out put may nevertheless have stored an object. The key is
-        # new and server-generated, so compensating deletion cannot erase an
-        # existing attachment.
-        await cleanup(storage, key)
-        raise HTTPException(503, "Exam document storage unavailable") from None
-    try:
-        attachment = await repository.attach(access, user, key, filename, len(content))
-    except AttachmentWriteUncertain:
-        # Not a validation rejection. Neither claim failure nor delete a PDF
-        # that an already-committed row might reference; don't retry blindly.
-        logger.error("Exam document write outcome uncertain; operator reconciliation required")
-        raise HTTPException(409, "Upload status uncertain; check the exam before retrying") from None
-    except (DatabaseUnavailable, HTTPException) as error:
-        await cleanup(storage, key)
-        if isinstance(error, HTTPException):
-            raise error
-        raise HTTPException(503, "Attachment was not saved") from None
+    attachment = await service.upload(access, user, filename, content)
     return JSONResponse(attachment, status_code=201, headers={"Cache-Control": "no-store"})
