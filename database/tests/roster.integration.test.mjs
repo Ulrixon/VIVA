@@ -197,6 +197,19 @@ describe('roster read', () => {
     }
   })
 
+  it('revokes each roster function right after creating it', async () => {
+    // viva_schema.sql is applied without a wrapping transaction; a failure between
+    // CREATE and REVOKE must not leave a function executable by authenticated.
+    const schema = await readFile(new URL('../viva_schema.sql', import.meta.url), 'utf8')
+    for (const name of ['viva_verified_accounts', 'viva_roster_read', 'viva_roster_write']) {
+      const created = schema.indexOf(`CREATE OR REPLACE FUNCTION public.${name}(`)
+      const next = schema.indexOf('CREATE OR REPLACE FUNCTION', created + 1)
+      const revoked = schema.indexOf(`REVOKE EXECUTE ON FUNCTION public.${name}(`)
+      assert.ok(created > 0 && revoked > created, name)
+      assert.ok(next === -1 || revoked < next, `${name}: REVOKE must precede the next CREATE`)
+    }
+  })
+
   it('locks the exam row in the write function', async () => {
     const { rows } = await db.query("SELECT pg_get_functiondef('public.viva_roster_write(bigint,uuid,text[],text[],text)'::regprocedure) AS d")
     assert.match(rows[0].d, /FOR\s+UPDATE/i)
@@ -276,6 +289,12 @@ describe('roster upload', () => {
     const r = await write(['', '   ', 'a b@vt.edu', 'x@gmail.com', `${'a'.repeat(249)}@vt.edu`])
     assert.deepEqual(r, { errors: [0, 1, 2, 3, 4].map(index => ({ index, code: 'invalid_email' })) })
     assert.deepEqual(counts(await write([`${'a'.repeat(248)}@vt.edu`])), { added: 0, invited: 1, removed: 0, skipped: 0 })
+  })
+
+  it('trims tabs and line endings like spaces', async () => {
+    assert.deepEqual(counts(await write(['synthetic-verifiednew@vt.edu\r', '\tsynthetic-nobody@vt.edu\n'])),
+      { added: 1, invited: 1, removed: 0, skipped: 0 })
+    assert.deepEqual(counts(await write([], ['synthetic-student@vt.edu\r\n'])), { added: 0, invited: 0, removed: 1, skipped: 0 })
   })
 
   it('rejects course staff', async () => {

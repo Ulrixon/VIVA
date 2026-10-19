@@ -1209,6 +1209,8 @@ AS $$
     WHERE lower(u.email) = ANY(p_emails)
       AND a.email_confirmed_at IS NOT NULL;
 $$;
+REVOKE EXECUTE ON FUNCTION public.viva_verified_accounts(text[]) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_verified_accounts(text[]) TO service_role;
 
 CREATE OR REPLACE FUNCTION public.viva_roster_read(
     p_exam_id bigint,
@@ -1269,6 +1271,8 @@ BEGIN
     RETURN jsonb_build_object('exam_id', v_exam.id::text, 'revision', v_revision, 'roster', v_roster);
 END;
 $$;
+REVOKE EXECUTE ON FUNCTION public.viva_roster_read(bigint, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_roster_read(bigint, uuid) TO service_role;
 
 -- Adds (POST and PUT) and removes (PUT) roster entries in one transaction.
 -- Any invalid entry returns {"errors": [...]} and writes nothing.
@@ -1333,10 +1337,10 @@ BEGIN
 
     -- One code per entry, first match wins; idx is zero-based, add entries first.
     WITH entries AS (
-        SELECT t.ord - 1 AS idx, 'add' AS list, lower(btrim(t.e)) AS email
+        SELECT t.ord - 1 AS idx, 'add' AS list, lower(btrim(t.e, E' \t\r\n')) AS email
         FROM unnest(COALESCE(p_add, '{}'::text[])) WITH ORDINALITY AS t(e, ord)
         UNION ALL
-        SELECT cardinality(COALESCE(p_add, '{}'::text[])) + t.ord - 1, 'remove', lower(btrim(t.e))
+        SELECT cardinality(COALESCE(p_add, '{}'::text[])) + t.ord - 1, 'remove', lower(btrim(t.e, E' \t\r\n'))
         FROM unnest(COALESCE(p_remove, '{}'::text[])) WITH ORDINALITY AS t(e, ord)
     )
     SELECT jsonb_agg(jsonb_build_object('index', c.idx, 'code', c.code) ORDER BY c.idx)
@@ -1368,10 +1372,10 @@ BEGIN
     SELECT jsonb_object_agg(va.email, va.user_id)
     INTO v_verified
     FROM public.viva_verified_accounts(
-        ARRAY(SELECT lower(btrim(e)) FROM unnest(COALESCE(p_add, '{}'::text[])) AS t(e))
+        ARRAY(SELECT lower(btrim(e, E' \t\r\n')) FROM unnest(COALESCE(p_add, '{}'::text[])) AS t(e))
     ) AS va;
 
-    FOR v_email IN SELECT lower(btrim(e)) FROM unnest(COALESCE(p_add, '{}'::text[])) AS t(e) LOOP
+    FOR v_email IN SELECT lower(btrim(e, E' \t\r\n')) FROM unnest(COALESCE(p_add, '{}'::text[])) AS t(e) LOOP
         v_user := (v_verified ->> v_email)::uuid;
         IF v_user IS NOT NULL THEN
             -- trg_enroll_rostered_student enrolls the student on insert or reactivation.
@@ -1395,7 +1399,7 @@ BEGIN
     END LOOP;
 
     -- Rows are kept as removed/cancelled; submissions and grades are untouched.
-    FOR v_email IN SELECT lower(btrim(e)) FROM unnest(COALESCE(p_remove, '{}'::text[])) AS t(e) LOOP
+    FOR v_email IN SELECT lower(btrim(e, E' \t\r\n')) FROM unnest(COALESCE(p_remove, '{}'::text[])) AS t(e) LOOP
         UPDATE public.exam_assignments AS a
         SET status = 'removed'
         FROM public.users AS u
@@ -1413,13 +1417,8 @@ BEGIN
         || jsonb_build_object('added', v_added, 'invited', v_invited, 'removed', v_removed, 'skipped', v_skipped);
 END;
 $$;
-
 REVOKE EXECUTE ON FUNCTION public.viva_roster_write(bigint, uuid, text[], text[], text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.viva_roster_write(bigint, uuid, text[], text[], text) TO service_role;
-REVOKE EXECUTE ON FUNCTION public.viva_verified_accounts(text[]) FROM PUBLIC, anon, authenticated;
-REVOKE EXECUTE ON FUNCTION public.viva_roster_read(bigint, uuid) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.viva_verified_accounts(text[]) TO service_role;
-GRANT EXECUTE ON FUNCTION public.viva_roster_read(bigint, uuid) TO service_role;
 
 -- Make the new function signatures visible to PostgREST after commit.
 NOTIFY pgrst, 'reload schema';

@@ -97,6 +97,7 @@ Carried from the contract; the code implements the interim behavior:
 - Dependency: approval of `GET /StudentList`, the all-or-nothing reading and the `SECURITY DEFINER` helper in `viva_schema.sql` — Anil Kommineni.
 - Dependency: PR #24 and PR #26 merged — Anil Kommineni, reviewers.
 - Dependency: hosted SQL rollout and hosted `auth.users` grant check — Rahil Desai and Anil Kommineni.
+- Dependency: `claim_roster_invites` inserts from a pending invite without locking it, so a `PUT remove` that cancels the invite while the student verifies at the same moment can leave the student `active` (found in the 2026-10-19 final review; not exercisable in PGlite). Claiming with `UPDATE ... WHERE status = 'pending' RETURNING` before the insert would order it against the cancel — Anil Kommineni (schema owner).
 
 ## Rulings
 
