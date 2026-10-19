@@ -1270,6 +1270,125 @@ BEGIN
 END;
 $$;
 
+-- Adds (POST and PUT) and removes (PUT) roster entries in one transaction.
+-- Any invalid entry returns {"errors": [...]} and writes nothing.
+CREATE OR REPLACE FUNCTION public.viva_roster_write(
+    p_exam_id bigint,
+    p_actor_id uuid,
+    p_add text[],
+    p_remove text[],
+    p_expected_revision text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_exam public.exams%ROWTYPE;
+    v_active boolean;
+    v_errors jsonb;
+    v_verified jsonb;
+    v_email text;
+    v_user uuid;
+    v_n integer;
+    v_added integer := 0;
+    v_invited integer := 0;
+    v_skipped integer := 0;
+BEGIN
+    -- Same locks as viva_exam_settings_save; the exam row serializes roster writes.
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id
+    FOR SHARE;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_exam_id IS NULL OR p_exam_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive exam ID is required';
+    END IF;
+    SELECT e.* INTO v_exam
+    FROM public.exams AS e
+    WHERE e.id = p_exam_id
+    FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Exam not found';
+    END IF;
+    PERFORM 1
+    FROM public.enrollments AS en
+    WHERE en.course_id = v_exam.course_id
+      AND en.user_id = p_actor_id
+      AND en.course_role = 'instructor'
+    FOR SHARE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Instructor access to this course is required';
+    END IF;
+
+    -- One code per entry, first match wins; idx is zero-based.
+    WITH entries AS (
+        SELECT t.ord - 1 AS idx, 'add' AS list, lower(btrim(t.e)) AS email
+        FROM unnest(COALESCE(p_add, '{}'::text[])) WITH ORDINALITY AS t(e, ord)
+    )
+    SELECT jsonb_agg(jsonb_build_object('index', c.idx, 'code', c.code) ORDER BY c.idx)
+    INTO v_errors
+    FROM (
+        SELECT n.idx, CASE
+            WHEN n.email IS NULL OR length(n.email) > 255 OR n.email !~ '^[^@\s]+@vt\.edu$'
+                THEN 'invalid_email'
+            WHEN EXISTS (SELECT 1 FROM entries AS d WHERE d.list = n.list AND d.email = n.email AND d.idx < n.idx)
+                THEN 'duplicate_email'
+            WHEN n.list = 'add' AND EXISTS (
+                SELECT 1
+                FROM public.users AS u
+                JOIN public.enrollments AS en ON en.user_id = u.id
+                WHERE lower(u.email) = n.email
+                  AND en.course_id = v_exam.course_id
+                  AND en.course_role IN ('ta', 'instructor'))
+                THEN 'ineligible_student'
+        END AS code
+        FROM entries AS n
+    ) AS c
+    WHERE c.code IS NOT NULL;
+    IF v_errors IS NOT NULL THEN
+        RETURN jsonb_build_object('errors', v_errors);
+    END IF;
+
+    SELECT jsonb_object_agg(va.email, va.user_id)
+    INTO v_verified
+    FROM public.viva_verified_accounts(
+        ARRAY(SELECT lower(btrim(e)) FROM unnest(COALESCE(p_add, '{}'::text[])) AS t(e))
+    ) AS va;
+
+    FOR v_email IN SELECT lower(btrim(e)) FROM unnest(COALESCE(p_add, '{}'::text[])) AS t(e) LOOP
+        v_user := (v_verified ->> v_email)::uuid;
+        IF v_user IS NOT NULL THEN
+            -- trg_enroll_rostered_student enrolls the student on insert or reactivation.
+            INSERT INTO public.exam_assignments (exam_id, student_id, assigned_by)
+            VALUES (p_exam_id, v_user, p_actor_id)
+            ON CONFLICT (exam_id, student_id) DO UPDATE SET status = 'active'
+            WHERE public.exam_assignments.status = 'removed';
+            GET DIAGNOSTICS v_n = ROW_COUNT;
+            IF v_n > 0 THEN v_added := v_added + 1; ELSE v_skipped := v_skipped + 1; END IF;
+            -- Repairs an invite missed when upload and verification raced.
+            UPDATE public.roster_invites
+            SET status = 'claimed', claimed_by = v_user, claimed_at = now()
+            WHERE exam_id = p_exam_id AND email = v_email AND status = 'pending';
+        ELSE
+            INSERT INTO public.roster_invites (exam_id, email, invited_by)
+            VALUES (p_exam_id, v_email, p_actor_id)
+            ON CONFLICT (exam_id, email) WHERE status = 'pending' DO NOTHING;
+            GET DIAGNOSTICS v_n = ROW_COUNT;
+            IF v_n > 0 THEN v_invited := v_invited + 1; ELSE v_skipped := v_skipped + 1; END IF;
+        END IF;
+    END LOOP;
+
+    RETURN public.viva_roster_read(p_exam_id, p_actor_id)
+        || jsonb_build_object('added', v_added, 'invited', v_invited, 'removed', 0, 'skipped', v_skipped);
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.viva_roster_write(bigint, uuid, text[], text[], text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_roster_write(bigint, uuid, text[], text[], text) TO service_role;
 REVOKE EXECUTE ON FUNCTION public.viva_verified_accounts(text[]) FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION public.viva_roster_read(bigint, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.viva_verified_accounts(text[]) TO service_role;

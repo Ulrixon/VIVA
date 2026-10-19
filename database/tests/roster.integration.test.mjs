@@ -41,6 +41,7 @@ const exam = { roster: '9223372036854775700', foreign: '9223372036854775701', mi
 const ROSTER_FUNCTIONS = {
   'public.viva_verified_accounts(text[])': true,
   'public.viva_roster_read(bigint,uuid)': false,
+  'public.viva_roster_write(bigint,uuid,text[],text[],text)': false,
 }
 
 async function jsonRpc(sql, values) {
@@ -50,6 +51,21 @@ async function jsonRpc(sql, values) {
 
 function read(examId = exam.roster, caller = actor.instructor) {
   return jsonRpc('public.viva_roster_read($1::bigint, $2::uuid)', [examId, caller])
+}
+
+function write(add, remove = [], rev = null, caller = actor.instructor, examId = exam.roster) {
+  return jsonRpc('public.viva_roster_write($1::bigint, $2::uuid, $3::text[], $4::text[], $5::text)', [examId, caller, add, remove, rev])
+}
+
+const counts = r => ({ added: r.added, invited: r.invited, removed: r.removed, skipped: r.skipped })
+
+// Every roster row of the exam plus course enrollments, for no-write assertions.
+async function snapshot() {
+  const { rows } = await db.query(`
+    SELECT (SELECT jsonb_agg(to_jsonb(a) ORDER BY a.id) FROM public.exam_assignments a WHERE a.exam_id = $1::bigint) AS assignments,
+           (SELECT jsonb_agg(to_jsonb(i) ORDER BY i.id) FROM public.roster_invites i WHERE i.exam_id = $1::bigint) AS invites,
+           (SELECT jsonb_agg(to_jsonb(e) ORDER BY e.id) FROM public.enrollments e) AS enrollments`, [exam.roster])
+  return rows[0]
 }
 
 async function expectSqlState(code, call) {
@@ -181,8 +197,108 @@ describe('roster read', () => {
     }
   })
 
-  it.skip('locks the exam row in the write function', async () => {
+  it('locks the exam row in the write function', async () => {
     const { rows } = await db.query("SELECT pg_get_functiondef('public.viva_roster_write(bigint,uuid,text[],text[],text)'::regprocedure) AS d")
     assert.match(rows[0].d, /FOR\s+UPDATE/i)
+  })
+})
+
+describe('roster upload', () => {
+  it('adds a verified account and enrolls it as a student', async () => {
+    const r = await write(['synthetic-verifiednew@vt.edu'])
+    assert.deepEqual(counts(r), { added: 1, invited: 0, removed: 0, skipped: 0 })
+    assert.deepEqual(r.roster.find(e => e.email === 'synthetic-verifiednew@vt.edu'),
+      { email: 'synthetic-verifiednew@vt.edu', full_name: 'Fixture verifiedNew', status: 'active' })
+    const { rows } = await db.query('SELECT course_role FROM public.enrollments WHERE course_id = $1::bigint AND user_id = $2::uuid', [course.own, actor.verifiedNew])
+    assert.deepEqual(rows, [{ course_role: 'student' }])
+  })
+
+  it('re-activates a removed assignment', async () => {
+    const r = await write(['synthetic-removed@vt.edu'])
+    assert.deepEqual(counts(r), { added: 1, invited: 0, removed: 0, skipped: 0 })
+    assert.equal(r.roster.find(e => e.email === 'synthetic-removed@vt.edu').status, 'active')
+  })
+
+  it('skips an already active student', async () => {
+    const before = await snapshot()
+    const r = await write(['synthetic-student@vt.edu'])
+    assert.deepEqual(counts(r), { added: 0, invited: 0, removed: 0, skipped: 1 })
+    assert.deepEqual(await snapshot(), before)
+  })
+
+  it('invites an unverified signup instead of adding it', async () => {
+    const r = await write(['synthetic-unverified@vt.edu'])
+    assert.deepEqual(counts(r), { added: 0, invited: 1, removed: 0, skipped: 0 })
+    assert.deepEqual(r.roster.find(e => e.email === 'synthetic-unverified@vt.edu'),
+      { email: 'synthetic-unverified@vt.edu', full_name: null, status: 'invited' })
+    const { rows } = await db.query('SELECT 1 FROM public.exam_assignments WHERE student_id = $1::uuid', [actor.unverified])
+    assert.equal(rows.length, 0)
+  })
+
+  it('invites an email with no account; repeat skips', async () => {
+    assert.deepEqual(counts(await write(['synthetic-nobody@vt.edu'])), { added: 0, invited: 1, removed: 0, skipped: 0 })
+    assert.deepEqual(counts(await write(['synthetic-nobody@vt.edu'])), { added: 0, invited: 0, removed: 0, skipped: 1 })
+  })
+
+  it('re-invites after a cancelled invite', async () => {
+    await db.query("UPDATE public.roster_invites SET status = 'cancelled' WHERE email = 'synthetic-pending@vt.edu'")
+    const r = await write(['synthetic-pending@vt.edu'])
+    assert.deepEqual(counts(r), { added: 0, invited: 1, removed: 0, skipped: 0 })
+  })
+
+  it('repairs a missed invite for a verified account', async () => {
+    await db.query("INSERT INTO public.roster_invites (exam_id, email) VALUES ($1::bigint, 'synthetic-verifiednew@vt.edu')", [exam.roster])
+    const r = await write(['synthetic-verifiednew@vt.edu'])
+    assert.deepEqual(counts(r), { added: 1, invited: 0, removed: 0, skipped: 0 })
+    assert.deepEqual(r.roster.filter(e => e.email === 'synthetic-verifiednew@vt.edu').map(e => e.status), ['active'])
+    const { rows } = await db.query("SELECT status, claimed_by FROM public.roster_invites WHERE email = 'synthetic-verifiednew@vt.edu'")
+    assert.deepEqual(rows, [{ status: 'claimed', claimed_by: actor.verifiedNew }])
+  })
+
+  it('matches a mixed-case stored email', async () => {
+    const r = await write(['synthetic-mixedcase@vt.edu'])
+    assert.deepEqual(counts(r), { added: 1, invited: 0, removed: 0, skipped: 0 })
+    assert.equal(r.roster.find(e => e.email === 'synthetic-mixedcase@vt.edu').status, 'active')
+  })
+
+  it('adds a deactivated verified account', async () => {
+    assert.deepEqual(counts(await write(['synthetic-deactivated@vt.edu'])), { added: 1, invited: 0, removed: 0, skipped: 0 })
+  })
+
+  it('returns every invalid entry and writes nothing', async () => {
+    const before = await snapshot()
+    const r = await write([' SYNTHETIC-VERIFIEDNEW@VT.EDU ', 'synthetic-verifiednew@vt.edu', 'not-an-email', 'synthetic-unverified@vt.edu'])
+    assert.deepEqual(r, { errors: [{ index: 1, code: 'duplicate_email' }, { index: 2, code: 'invalid_email' }] })
+    assert.deepEqual(await snapshot(), before)
+  })
+
+  it('rejects bad emails and accepts 255 characters', async () => {
+    const r = await write(['', '   ', 'a b@vt.edu', 'x@gmail.com', `${'a'.repeat(249)}@vt.edu`])
+    assert.deepEqual(r, { errors: [0, 1, 2, 3, 4].map(index => ({ index, code: 'invalid_email' })) })
+    assert.deepEqual(counts(await write([`${'a'.repeat(248)}@vt.edu`])), { added: 0, invited: 1, removed: 0, skipped: 0 })
+  })
+
+  it('rejects course staff', async () => {
+    const r = await write(['synthetic-ta@vt.edu', 'synthetic-verifiednew@vt.edu', 'synthetic-instructor@vt.edu'])
+    assert.deepEqual(r, { errors: [{ index: 0, code: 'ineligible_student' }, { index: 2, code: 'ineligible_student' }] })
+  })
+
+  it('applies one code per entry', async () => {
+    assert.deepEqual(await write(['bad', 'bad']), { errors: [{ index: 0, code: 'invalid_email' }, { index: 1, code: 'invalid_email' }] })
+  })
+
+  it('rejects unauthorized writers on first and repeated requests', async () => {
+    const before = await snapshot()
+    for (const [caller, examId, code] of [
+      [actor.inactive, exam.roster, 'PT401'], [actor.missing, exam.roster, 'PT401'],
+      [actor.instructor, exam.missing, 'PT404'],
+      [actor.student, exam.roster, 'PT403'], [actor.ta, exam.roster, 'PT403'],
+      [actor.foreignInstructor, exam.roster, 'PT403'], [actor.adminOutside, exam.roster, 'PT403'],
+    ]) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await expectSqlState(code, () => write(['synthetic-student@vt.edu'], [], null, caller, examId))
+      }
+    }
+    assert.deepEqual(await snapshot(), before)
   })
 })
