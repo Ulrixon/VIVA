@@ -1,5 +1,9 @@
 # Decisions and Open Questions
 
+## 2026-10-19 — Roster upload saves valid rows; PUT stays all-or-nothing
+
+VIVA team decision, 2026-10-19: `POST /UploadStudentList` saves the valid entries and returns `200` with the rest in `rejected: [{index, code}]`, also when every entry is rejected. `PUT /UpdateStudentList` stays all-or-nothing (`422 invalid_rows`). Reasons: the contract reads Roles §6.5 literally as saving valid rows; the 7.5 form already blocks malformed and duplicate emails, so server-side rejections are mostly `ineligible_student` (course TAs or instructors in an exported list), which should not block the whole roster; a PUT is one edit tied to a revision. Replaces the interim all-or-nothing upload in `docs/api/student-list-contract.md`. Dependency: the 7.5 adapter must accept `rejected` — Cheng-Shun Chuang. Anil Kommineni has not yet confirmed the §6.5 reading.
+
 ## 2026-10-19 — Task 6.5 is frontend-only; follow the "01 Exam Builder" design
 
 Confirmed with the user: task 6.5 builds only the form. Reason: the create-exam endpoint is Anil's task 6.4 (`POST /UploadAssignment`, pydantic validation) and its tests are task 6.8; building them here would collide with his tasks. The user chose a course dropdown limited to the instructor's courses. Decision: read it from Supabase under existing RLS (`enrollments_select_self`, `courses_select_enrolled`) instead of adding an endpoint; the server must still check the course role. The user supplied the design image mid-task; per-question sample answers and rubrics are left to task 6.6, and settings/publish stay with the task 6.7 panel for saved exams.
