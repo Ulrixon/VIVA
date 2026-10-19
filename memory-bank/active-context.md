@@ -186,6 +186,8 @@ Sprint 1 task 5.3 (Rahil), as of 2026-10-07: branch `feat/arc-llm-client` adds a
 
 The user chose GitHub Actions **Direct Upload** for Cloudflare Pages. Cloudflare account ID is `9e218d6992d11d516d1047fae094426d`; Supabase organization slug is `yrfrghuietftrkeiodvj`; existing project ref is `mrfgptvywxcdxqyczxwh`; region is `us-east-2`. Pages serves `https://viva-dev.pages.dev`; the API health endpoint is `https://viva-dev-api.cchengshun.workers.dev/health`. The transcription Worker has no code and the Queue has no consumer. Never copy token values into this memory bank.
 
+AssemblyAI (2026-10-10): branch `feat/assemblyai-access` adds an access probe, its tests, and `docs/integrations/assemblyai.md`, which records the shared free-tier key agreement (reported by Rahil Desai). Live run 2026-10-10 passed for both model names. Open: which model name to use, terms risk, training opt-out, retention, student-data approval.
+
 ## Historical recommendations (reassess against current source)
 
 These are recommendations inferred from the current state, not an approved schedule:

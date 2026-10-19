@@ -74,6 +74,10 @@ On 2026-10-12, the user-authorized setup installed `SUPABASE_SECRET_KEY` on `viv
 
 One CORS middleware serves both routers: GET/PUT/POST, Authorization/Content-Type/X-Filename, production Pages/local origins and `pr-N.viva-dev.pages.dev`, without cookie credentials. Keep this union when adding routes; two separately restrictive CORS layers can reject an otherwise valid upload or settings preflight.
 
+### AssemblyAI probe
+
+`uv run python scripts/assemblyai_probe.py` lists its checks and sends nothing. With `ASSEMBLYAI_API_KEY` in `.dev.vars`, `(set -a; . ./.dev.vars; set +a; uv run python scripts/assemblyai_probe.py --live)` transcribes AssemblyAI's sample audio, deletes the transcripts, and prints a results table. See [docs/integrations/assemblyai.md](../docs/integrations/assemblyai.md).
+
 ## Deployment
 
 Merging a change under `backend/` into `main` deploys it automatically. The [Backend deploy](../.github/workflows/backend-deploy.yml) workflow installs dependencies with `uv sync --locked`, runs pytest, runs `scripts/deploy.sh`, and then checks that `/health` reports the new version. Failing tests stop the deploy. The run's summary page shows the deployed version.

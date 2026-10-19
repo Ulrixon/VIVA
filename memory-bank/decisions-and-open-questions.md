@@ -247,6 +247,12 @@ Decision (user): a missing/empty `app_metadata.role` (undefined, null, '') means
 Reason: the signup trigger `handle_new_user` writes `role = 'student'` only to `public.users`, never to `app_metadata`, and backend `auth.py` treats an empty claim as `student`. Rejecting a missing role would have signed out every self-registered student once signup (PR #17) lands. The seed script sets the claim, so seeded test accounts do not show this.
 Consequences: the guards are UX only; backend authorization remains authoritative. TA is a per-course role, not an account role, so no TA routes exist. Sign-out in `onAuthStateChange` is deferred with `setTimeout` because Supabase warns against calling its methods inside that callback.
 
+2026-10-10 — Shared AssemblyAI key on the free tier
+Decision: The team shares one AssemblyAI API key on the free tier ($50 credit). The current key is on Rahil Desai's account; when the credit runs out, another member's account provides the next key. Each member keeps it only in local `backend/.dev.vars`.
+Source: Team agreement, reported by Rahil Desai on 2026-10-10. Not recorded in a team document before this entry.
+Reason: Not recorded. For scale: AssemblyAI pricing (checked 2026-10-10) is about $0.23 per audio hour with speaker labels, so $50 covers roughly 200 hours.
+Consequences: `docs/integrations/assemblyai.md` and `backend/scripts/assemblyai_probe.py` exist on branch `feat/assemblyai-access`. The deployed Worker has no AssemblyAI key. Terms risk, training opt-out, retention, and student-data approval remain open (see External confirmations).
+
 ## Blocking decisions before implementation
 
 ### 1. Backend framework
@@ -282,6 +288,8 @@ Consequences: the guards are UX only; backend authorization remains authoritativ
 - VT ARC: whether off-VT-network access is allowed (requests returned 403 off the VPN on 2026-10-07; not documented by ARC), and retention (ARC logs all interactions). Models, documented limits, and `json_object`/`json_schema` acceptance were confirmed for task 5.3 on 2026-10-07; see `docs/integrations/arc-llm.md`.
 - Whether transcripts or recordings sent to each vendor satisfy university privacy requirements.
 - AssemblyAI URL-access pattern, file limits, diarization quality expectations, webhook versus polling flow, and retention/deletion settings.
+- AssemblyAI model name (2026-10-10): the API reference lists `universal-3-5-pro`, while the pricing page and `architecture.md` use `universal-3-pro`; `assemblyai_probe.py --live` tests both. Live run 2026-10-10: the API accepted both and reported each back unchanged; which one VIVA uses is still open.
+- AssemblyAI terms (2026-10-10, unverified): whether sharing one key across the team and rotating free accounts fits the "personal, non-transferable" license, and whether the training opt-out applies on the free plan.
 - Cloudflare Python Workers support for the chosen backend dependencies and Supabase client approach.
 - Canvas CSV column contract and a representative import fixture.
 - Service budgets, quotas, rate limits, and expected class/concurrency scale.

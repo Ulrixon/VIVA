@@ -11,6 +11,10 @@ ARC_API_KEY=
 # ARC_MODEL=gpt-oss-120b
 # ARC_EMBEDDING_MODEL=Qwen3-Embedding-4B
 # ARC_TIMEOUT_SECONDS=120
+
+# Team AssemblyAI key (shared by team agreement; see docs/integrations/assemblyai.md).
+ASSEMBLYAI_API_KEY=
+
 # Backend-only database access for instructor exam attachments. Copy to
 # .dev.vars for local Worker development and fill securely; never commit it.
 # Hosted workers use Wrangler secrets, not the repository-root Management PAT.
