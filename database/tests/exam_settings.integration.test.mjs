@@ -65,6 +65,10 @@ function listVisible(caller = actor.instructor, courseId = course.own) {
   return jsonRpc('public.viva_exam_list_visible($1::uuid, $2::bigint)', [caller, courseId])
 }
 
+function listStudentExams(caller = actor.student) {
+  return jsonRpc('public.viva_student_exams_list($1::uuid)', [caller])
+}
+
 function saveSettings({
   examId = exam.draft,
   caller = actor.instructor,
@@ -128,8 +132,8 @@ before(async () => {
   `)
   const schema = await readFile(new URL('../viva_schema.sql', import.meta.url), 'utf8')
   await db.exec(schema)
-  // Databases built from an earlier schema apply section 12 on its own, so
-  // rerunning it must remain safe before fixtures are added.
+  // Databases built from an earlier schema apply sections 12 and 13 on their
+  // own, so rerunning them must remain safe before fixtures are added.
   const section12 = schema.indexOf('-- 12. SERVER-ONLY EXAM FUNCTIONS')
   assert.ok(section12 > 0)
   await db.exec(schema.slice(section12))
@@ -436,5 +440,125 @@ describe('exam visibility through the trusted read RPCs', () => {
     await expectSqlState('PT403', () => readVisible(exam.published, actor.student))
     assert.deepEqual(await listVisible(actor.student), [])
     assert.equal((await readVisible(exam.published)).is_published, false)
+  })
+})
+
+describe('student exam list RPC', () => {
+  const peer = uid(13)
+  const secondCourse = '9007199254740996'
+  const soon = '9223372036854775710'
+  const noDeadline = '9223372036854775711'
+  let submission
+
+  async function addSubmission(examId, studentId, status, active) {
+    const { rows } = await db.query(
+      `INSERT INTO public.submissions (exam_id, student_id, video_r2_key, status, is_active)
+       VALUES ($1::bigint, $2::uuid, $3, $4, $5) RETURNING id::text`,
+      [examId, studentId, `synthetic/${examId}/${studentId}/${status}/${active}.mp4`, status, active],
+    )
+    return rows[0].id
+  }
+
+  // Extra fixtures live inside each test's transaction and roll back with it,
+  // so the suites above keep their original data.
+  beforeEach(async () => {
+    await db.exec('RESET ROLE')
+    await db.query(
+      'INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES ($1::uuid, $2, $3::jsonb)',
+      [peer, 'synthetic-peer@vt.edu', JSON.stringify({ full_name: 'Fixture peer' })],
+    )
+    await db.query(
+      `INSERT INTO public.courses (id, code, title, term, created_by) OVERRIDING SYSTEM VALUE
+        VALUES ($1::bigint, 'SYN3', 'Second synthetic course', 'Synthetic 2026', $2::uuid)`,
+      [secondCourse, actor.instructor],
+    )
+    await db.query(
+      `INSERT INTO public.exams (id, course_id, title, due_at, is_published, created_by) OVERRIDING SYSTEM VALUE
+        VALUES ($1::bigint, $3::bigint, 'Synthetic soon', '2026-10-15T08:00:00-04:00', true, $5::uuid),
+               ($2::bigint, $4::bigint, 'Synthetic no deadline', NULL, true, $5::uuid)`,
+      [soon, noDeadline, secondCourse, course.own, actor.instructor],
+    )
+    // Rostering enrolls the student in the second course through the trigger.
+    for (const [examId, studentId] of [[soon, actor.student], [noDeadline, actor.student], [exam.published, peer]]) {
+      await db.query('INSERT INTO public.exam_assignments (exam_id, student_id) VALUES ($1::bigint, $2::uuid)', [examId, studentId])
+    }
+    await addSubmission(exam.published, actor.student, 'error', false)
+    submission = await addSubmission(exam.published, actor.student, 'uploaded', true)
+    await addSubmission(exam.published, peer, 'graded', true)
+    await addSubmission(exam.published, actor.studentRemoved, 'graded', true)
+    await db.exec('SET LOCAL ROLE service_role')
+  })
+
+  it('keeps the RPC SECURITY INVOKER with an empty search path and service-role-only EXECUTE', async () => {
+    const { rows } = await db.query(`
+      SELECT p.prosecdef, p.proconfig,
+             has_function_privilege('service_role', p.oid, 'EXECUTE') AS service_execute,
+             has_function_privilege('anon', p.oid, 'EXECUTE') AS anon_execute,
+             has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authenticated_execute
+      FROM pg_proc p WHERE p.oid = 'public.viva_student_exams_list(uuid)'::regprocedure
+    `)
+    assert.equal(rows[0].prosecdef, false)
+    assert.ok(rows[0].proconfig.includes('search_path=""'))
+    assert.equal(rows[0].service_execute, true)
+    assert.equal(rows[0].anon_execute, false)
+    assert.equal(rows[0].authenticated_execute, false)
+  })
+
+  it('lists published, actively rostered exams across courses with only the caller\'s active submission', async () => {
+    const result = await listStudentExams()
+    assert.deepEqual(Object.keys(result).sort(), ['exams', 'student_id'])
+    assert.equal(result.student_id, actor.student)
+    // Draft and hidden are unpublished; foreign is not rostered. Soonest
+    // deadline first and no deadline last.
+    assert.deepEqual(result.exams.map(item => item.exam_id), [soon, exam.published, noDeadline])
+    for (const item of result.exams) {
+      assert.deepEqual(Object.keys(item).sort(), ['course_id', 'due_at', 'exam_id', 'is_published', 'submission', 'title'])
+      assert.equal(item.is_published, true)
+    }
+    const [first, second, third] = result.exams
+    assert.equal(first.course_id, secondCourse)
+    assert.equal(first.due_at, '2026-10-15T12:00:00.000000Z')
+    assert.equal(first.submission, null)
+    assert.equal(second.course_id, course.own)
+    assertUtcIso(second.due_at)
+    assert.deepEqual(second.submission, { submission_id: submission, status: 'uploaded' })
+    assert.equal(third.due_at, null)
+    assert.equal(third.submission, null)
+  })
+
+  it('shows each student only their own submission on a shared exam', async () => {
+    const result = await listStudentExams(peer)
+    assert.equal(result.student_id, peer)
+    assert.deepEqual(result.exams.map(item => item.exam_id), [exam.published])
+    assert.equal(result.exams[0].submission.status, 'graded')
+    assert.notEqual(result.exams[0].submission.submission_id, submission)
+  })
+
+  it('returns an empty list for removed, unrostered, TA-role and staff callers', async () => {
+    for (const caller of [actor.studentRemoved, actor.studentUnrostered, actor.taRostered, actor.instructor, actor.adminOutside]) {
+      assert.deepEqual(await listStudentExams(caller), { student_id: caller, exams: [] }, caller)
+    }
+  })
+
+  it('rejects inactive and missing accounts', async () => {
+    await expectSqlState('PT401', () => listStudentExams(actor.inactive), 'Account is inactive or missing')
+    await expectSqlState('PT401', () => listStudentExams(actor.missing), 'Account is inactive or missing')
+  })
+
+  it('drops an exam when the caller is no longer a student in its course', async () => {
+    await db.query("UPDATE public.enrollments SET course_role = 'ta' WHERE course_id = $1::bigint AND user_id = $2::uuid", [secondCourse, actor.student])
+    assert.deepEqual((await listStudentExams()).exams.map(item => item.exam_id), [exam.published, noDeadline])
+    await db.query('DELETE FROM public.enrollments WHERE course_id = $1::bigint AND user_id = $2::uuid', [course.own, actor.student])
+    assert.deepEqual((await listStudentExams()).exams, [])
+  })
+
+  it('reflects unpublishing, roster removal and resubmission immediately', async () => {
+    await db.query('UPDATE public.exams SET is_published = false WHERE id = $1::bigint', [soon])
+    await db.query("UPDATE public.exam_assignments SET status = 'removed' WHERE exam_id = $1::bigint AND student_id = $2::uuid", [noDeadline, actor.student])
+    await db.query('UPDATE public.submissions SET is_active = false WHERE id = $1::bigint', [submission])
+    const resubmitted = await addSubmission(exam.published, actor.student, 'transcribing', true)
+    const { exams } = await listStudentExams()
+    assert.deepEqual(exams.map(item => item.exam_id), [exam.published])
+    assert.deepEqual(exams[0].submission, { submission_id: resubmitted, status: 'transcribing' })
   })
 })

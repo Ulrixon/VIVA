@@ -30,6 +30,7 @@
 --  10. Row Level Security
 --  11. Catalog documentation (COMMENT ON)
 --  12. Server-only exam functions (settings, graders, visible exams)
+--  13. Server-only student exam list
 --
 -- Change history
 --   2026-10-03  Initial schema: users, courses, exams, rubrics, rosters,
@@ -50,6 +51,12 @@
 --               which was removed. A database that already ran the earlier
 --               version of this file needs section 12 applied on its own;
 --               its statements are CREATE OR REPLACE and safe to rerun.
+--   2026-10-19  Student exam list (task 8.2): viva_student_exams_list
+--               returns the caller's published, actively rostered exams
+--               across all their courses, each with their active
+--               submission (section 13). Uses existing indexes; no new
+--               columns or browser RLS grants. Like section 12, it can be
+--               applied on its own to an existing database.
 -- =====================================================================
 
 
@@ -1190,4 +1197,86 @@ GRANT EXECUTE ON FUNCTION public.viva_exam_read_visible(bigint, uuid) TO service
 GRANT EXECUTE ON FUNCTION public.viva_exam_list_visible(uuid, bigint) TO service_role;
 
 -- Make the new function signatures visible to PostgREST after commit.
+NOTIFY pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 13. SERVER-ONLY STUDENT EXAM LIST
+-- The exams a student may take, for GET /Exams.
+--
+-- An exam is listed only when all of these hold:
+--   * the caller's account exists and is active (otherwise PT401);
+--   * the exam is published;
+--   * the caller has an active row on the exam's roster (exam_assignments);
+--   * the caller is enrolled in the exam's course with course_role
+--     'student'. A TA in that course is not listed, even if rostered.
+-- Removed roster rows, unpublished exams, and other courses never appear.
+-- Past-due exams stay listed; deadlines are enforced by the upload
+-- endpoints, not by this list. No matching exams is an empty list, not an
+-- error.
+--
+-- Each exam carries only the caller's active submission (the one with
+-- is_active = TRUE, at most one by uq_one_active_submission), or null.
+--
+-- Order: soonest due_at first, exams without a deadline last, then exam ID.
+--
+-- Index use: idx_exam_assignments_student finds the caller's roster rows;
+-- exams, enrollments (course_id, user_id) and uq_one_active_submission are
+-- unique lookups. No new index is needed.
+--
+-- Like section 12, only service_role may execute it. The backend passes
+-- p_actor_id from the verified token and checks the student account role
+-- before calling.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION public.viva_student_exams_list(
+    p_actor_id uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_exams jsonb;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+        'exam_id', e.id::text,
+        'course_id', e.course_id::text,
+        'title', e.title,
+        'due_at', to_char(e.due_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+        'is_published', e.is_published,
+        'submission', CASE WHEN s.id IS NULL THEN NULL
+                           ELSE jsonb_build_object('submission_id', s.id::text, 'status', s.status)
+                      END
+    ) ORDER BY e.due_at ASC NULLS LAST, e.id), '[]'::jsonb)
+    INTO v_exams
+    FROM public.exam_assignments AS a
+    JOIN public.exams AS e
+      ON e.id = a.exam_id
+    JOIN public.enrollments AS en
+      ON en.course_id = e.course_id
+     AND en.user_id = a.student_id
+     AND en.course_role = 'student'
+    LEFT JOIN public.submissions AS s
+      ON s.exam_id = a.exam_id
+     AND s.student_id = a.student_id
+     AND s.is_active
+    WHERE a.student_id = p_actor_id
+      AND a.status = 'active'
+      AND e.is_published;
+
+    RETURN jsonb_build_object('student_id', p_actor_id::text, 'exams', v_exams);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_student_exams_list(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_student_exams_list(uuid) TO service_role;
+
 NOTIFY pgrst, 'reload schema';
