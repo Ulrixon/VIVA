@@ -1,0 +1,27 @@
+"""Roster API (tasks 7.3, 7.4): docs/api/student-list-contract.md."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, Response
+
+from controllers.exam_settings import postgres_id
+from core.auth import CurrentUser, current_user
+from schemas.student_list import ID_PATTERN, Roster, StudentListUpload, UploadResult
+from services.student_list import StudentListService, student_list_service
+
+router = APIRouter()
+User = Annotated[CurrentUser, Depends(current_user)]
+Service = Annotated[StudentListService, Depends(student_list_service)]
+
+
+@router.get("/StudentList", response_model=Roster)
+async def read_roster(exam_id: Annotated[str, Query(pattern=ID_PATTERN)], user: User, service: Service, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return await service.read(postgres_id(exam_id), user)
+
+
+@router.post("/UploadStudentList", response_model=UploadResult)
+async def upload_roster(body: StudentListUpload, user: User, service: Service, response: Response):
+    postgres_id(body.exam_id)
+    response.headers["Cache-Control"] = "no-store"
+    return await service.upload(body, user)
