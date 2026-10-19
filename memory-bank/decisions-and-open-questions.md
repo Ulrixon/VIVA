@@ -1,5 +1,23 @@
 # Decisions and Open Questions
 
+## 2026-10-15 — Publish task 8.4 draft with images and conflict verification
+
+Confirmed user request: yes to pushing/opening the draft PR; include preview images, check/update the AI memory bank, and check for merge conflicts after creating the PR. Decision: publish the reviewable frontend/sample scope as draft because the agreed DTO/real endpoint/hosted account acceptance remain missing; preserve both prior feature histories by merging latest main `b6a9f14` into this branch, not main into the feature through destructive resets or a force-push. Main now merges student-list PR #22 and Sprint-1 memory PR #18, superseding earlier separate/unmerged snapshots.
+
+Browser-capture only synthetic page data for PR images, commit human review instructions separately from AI memory, and include images only in the PR build. Read back the actual new PR's CI/preview/mergeability before calling those verified. Permission to publish a PR and its normal frontend preview is not permission to merge, enable auto-merge, fabricate teammate approval, deploy backend/SQL, create hosted accounts, change cloud credentials/resources or use real student records.
+
+Implementation evidence: `09e5ea5` integrates main and publishes draft PR #23. Initial Backend/Frontend/Pages CI passed; hosted synthetic browser flows and all four PNG byte checks passed. GitHub reports MERGEABLE against `b6a9f14`, blocked only by draft/protection, not a conflict. Use the verified Pages PNG URLs in PR Markdown because the private repo's raw-GitHub URLs return unauthenticated 404. Docs/memory-only follow-up heads must have CI/mergeability rechecked; earlier runs are dated proof, not automatic proof for later heads.
+
+## 2026-10-14 — Task 8.4 sample-first student exam list
+
+Confirmed user request: pull newest main, create a new branch for My Exams, use authenticated `GET /Exams`, include title/deadline/submission and loading/empty/failure-retry, coordinate Rahil's contract/Anil's endpoint, and ultimately verify two eligible student accounts plus a no-exams account. Decision: branch `feat/student-exam-list` from pulled main `31af578`; mount the real page at `/student`, use existing Supabase sessions, and provide an isolated sample preview while the scheduled-later endpoint is unavailable. Do not copy unmerged task-7.5 work, invent agreement, silently substitute lowercase metadata `/exams`, or claim full hosted completion.
+
+Implementation choices (proposed, not team-agreed): exact identity-bound envelope, positive BIGINT strings, nullable due date/own active submission, six existing processing states, strict malformed/unpublished response rejection and maximum 1,000 rows. Main lacked a general backend client, so add a narrowly scoped read-only transport instead of refactoring unrelated adapters. Require fresh session/page identity equality and discard prior-account/late responses. Processing state is not final Submit state; UI must not infer re-upload permission or feedback access.
+
+Reason: schema/Role PDF establish eligibility intent and enum/storage types but not JSON, ordering or pagination. Main `GET /exams?course_id=...` lacks submission state and differs from the requested API. The live uppercase routing probe returned anonymous 404; it is not an authenticated eligibility test. Sample eligibility follows existing active profile, course-student enrollment, active exam assignment and publication; `enrollments` has no active flag.
+
+Remaining coordination: Rahil approves/adjusts response/labels/pagination; Anil implements authenticated eligibility and own active attempt projection; then adapt frontend and verify hosted approved synthetic accounts. This frontend task performs no cloud deploy, hosted account/data/schema/secret write, infra apply, push/PR or merge. Synthetic sample/SDK browser passes and 758 local tests are evidence only for the implemented local scope. Human-facing handoff stays in `docs/api/student-exams.md`; memory remains AI-only.
+
 ## 2026-10-14 — Open decision: real people's transcripts and ARC
 
 Per Rahil Desai (2026-10-14), VIVA uses only mock data for now, but real people will probably test it later. AI grading sends transcript segments, rubric criteria, and sample answers to VT ARC (`architecture.md`), and ARC logs all interactions.
@@ -11,6 +29,7 @@ Pending: Rahil is asking the instructor whether volunteer testers' answers may g
 ## 2026-10-14 — Shared ARC key for the viva-dev-api demo deployment
 
 Reported by Rahil Desai: the course instructor and VT ARC approved using Rahil's ARC key for the `viva-dev-api` demo deployment. Rahil stored it as the `ARC_API_KEY` GitHub Actions secret; in PR #11 (task 5.3), `backend-deploy.yml` copies it to the Worker before each deploy from `main`. Reason: let the team exercise ARC through the shared dev backend without each member configuring the Worker. Still open: whether Cloudflare can reach ARC from outside the VT network (untested until the first deploy after merge) and whether real people's transcripts may be sent to ARC (open decision above). Other uses still need personal keys.
+
 ## 2026-10-14 — Publish task 7.5 for mock-scope review
 
 Confirmed user request: push to GitHub and open a PR if good enough, and provide the frontend preview. Decision: publish the thoroughly tested reusable/mock scope as a ready-for-review PR to main, request Rahil's contract review and Wei-Ju's setup integration review, and verify its normal frontend-only Pages PR preview. Reason: the approved provisional UI and safety boundaries are reviewable while actual format/API/Builder contracts are pending. This supersedes only the earlier local-only/no-PR restriction. Do not claim team agreement/hosted persistence, merge or enable auto-merge, install a backend/migration, change paid plans/secrets or use real student data.

@@ -1,0 +1,191 @@
+import { describe, expect, it, vi } from 'vitest'
+import { ApiClientError, createAuthenticatedApiClient } from './authenticatedApiClient'
+
+const ORIGIN = 'https://api.example'
+const TOKEN = 'synthetic.session-token'
+
+function setup(body: unknown = []) {
+  const token = vi.fn<() => Promise<string | null>>().mockResolvedValue(TOKEN)
+  const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => Response.json(body))
+  return { token, fetcher, api: createAuthenticatedApiClient(ORIGIN, token, fetcher) }
+}
+
+describe('authenticated GET transport', () => {
+  it('sends a single authenticated JSON GET without cookies, cache, redirects or a body', async () => {
+    const body = [{ exam_id: '9007199254740993' }]
+    const { token, fetcher, api } = setup(body)
+    const controller = new AbortController()
+    expect(await api.get('/Exams', controller.signal)).toEqual(body)
+    expect(token).toHaveBeenCalledTimes(1)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(fetcher).toHaveBeenCalledWith(`${ORIGIN}/Exams`, {
+      method: 'GET', headers: { Authorization: `Bearer ${TOKEN}`, Accept: 'application/json' },
+      credentials: 'omit', cache: 'no-store', redirect: 'error', signal: controller.signal,
+    })
+    expect(fetcher.mock.calls[0][1]).not.toHaveProperty('body')
+  })
+
+  it('asks for a fresh token on every request, including after an authentication rejection', async () => {
+    const { token, fetcher, api } = setup()
+    token.mockResolvedValueOnce('first.session').mockResolvedValueOnce('refreshed.session')
+    fetcher.mockResolvedValueOnce(new Response('private response', { status: 401 }))
+    await expect(api.get('/Exams')).rejects.toMatchObject({ status: 401 })
+    await expect(api.get('/Exams')).resolves.toEqual([])
+    expect(token).toHaveBeenCalledTimes(2)
+    expect(fetcher.mock.calls.map(([, init]) => init?.headers)).toEqual([
+      { Authorization: 'Bearer first.session', Accept: 'application/json' },
+      { Authorization: 'Bearer refreshed.session', Accept: 'application/json' },
+    ])
+  })
+
+  it.each(['https://api.example', 'https://api.example/', 'https://api.example:8443',
+    'http://localhost:8787', 'http://127.0.0.1:8787', 'http://localhost/'])('accepts a safe origin %s', async (origin) => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json(null))
+    const api = createAuthenticatedApiClient(origin, async () => TOKEN, fetcher)
+    await expect(api.get('/Exams')).resolves.toBeNull()
+    expect(fetcher.mock.calls[0][0]).toBe(`${new URL(origin).origin}/Exams`)
+  })
+
+  it.each(['', ' api.example', 'https://api.example ', 'https://api.example\n', 'https://api.example\u0001',
+    'https:\\api.example', 'https://api.example\\', 'http://api.example', 'ftp://api.example',
+    '//api.example', 'https://@api.example', 'https://user@api.example', 'https://user:password@api.example',
+    'https://api.example/path', 'https://api.example/.', 'https://api.example//',
+    'https://api.example?', 'https://api.example#', 'https://api.example?token=private',
+    'http://127.1', 'http://2130706433', 'http://0x7f000001', 'http://[::1]', 'https://api.example:99999',
+  ])('rejects an unsafe origin without authentication or network calls: %s', (origin) => {
+    const token = vi.fn<() => Promise<string | null>>()
+    const fetcher = vi.fn<typeof fetch>()
+    expect(() => createAuthenticatedApiClient(origin, token, fetcher)).toThrow(ApiClientError)
+    expect(token).not.toHaveBeenCalled()
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  it.each(['/Exams', '/exams/123/settings', '/safe-route_2', '/exams/', '/'])('accepts a fixed same-origin route %s', async (path) => {
+    const { api, fetcher } = setup()
+    await api.get(path)
+    expect(fetcher.mock.calls[0][0]).toBe(`${ORIGIN}${path}`)
+  })
+
+  it.each(['', 'Exams', 'https://evil.example/Exams', '//evil.example', '/\\evil.example', '/exams\\1',
+    '/Exams?token=private', '/Exams?', '/Exams#private', '/Exams#', '/Exams\n', '/Exams\u0000',
+    '/exams/../Exams', '/./Exams', '/exams//1', '/%2f%2fevil.example', '/exams/%2e%2e/Exams',
+    '/exams/%252e%252e/Exams', '/Exams%0d%0aAuthorization', '/exams name', '/exams/ä',
+  ])('rejects unsafe paths before looking up a token: %s', async (path) => {
+    const { api, token, fetcher } = setup()
+    await expect(api.get(path)).rejects.toMatchObject({ name: 'ApiClientError', status: 400 })
+    expect(token).not.toHaveBeenCalled()
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  it.each([null, '', ' ', ' leading', 'trailing ', 'token\n', 'token\r\nX-Header: private',
+    'token\u0000', 'token\u007f', 'token\u0085', 'token\u00a0', 'token:header', 'bad=token'])('rejects an invalid session without network calls: %j', async (value) => {
+    const { api, token, fetcher } = setup()
+    token.mockResolvedValue(value)
+    await expect(api.get('/Exams')).rejects.toMatchObject({ status: 401 })
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  it('sanitizes token lookup errors and does not send a request', async () => {
+    const { api, token, fetcher } = setup()
+    token.mockRejectedValue(new Error('PRIVATE access token'))
+    await expect(api.get('/Exams')).rejects.toMatchObject({ status: 503, message: 'Your session could not be verified. Try signing in again.' })
+    expect(token).toHaveBeenCalledTimes(1)
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  it('cancels before asking for a token', async () => {
+    const { api, token, fetcher } = setup()
+    const controller = new AbortController()
+    controller.abort('PRIVATE abort reason')
+    await expect(api.get('/Exams', controller.signal)).rejects.toMatchObject({ name: 'AbortError' })
+    expect(token).not.toHaveBeenCalled()
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  it('cancels while waiting for a token without sending a request', async () => {
+    const { api, token, fetcher } = setup()
+    const controller = new AbortController()
+    token.mockImplementation(async () => { controller.abort(); return TOKEN })
+    await expect(api.get('/Exams', controller.signal)).rejects.toMatchObject({ name: 'AbortError' })
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  it('cancels a failed token lookup instead of displaying a session error', async () => {
+    const { api, token, fetcher } = setup()
+    const controller = new AbortController()
+    token.mockImplementation(async () => { controller.abort(); throw new Error('PRIVATE session error') })
+    await expect(api.get('/Exams', controller.signal)).rejects.toMatchObject({ name: 'AbortError' })
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  it('propagates cancellation rather than a fetch error, without retrying', async () => {
+    const { api, fetcher } = setup()
+    const controller = new AbortController()
+    fetcher.mockImplementation(async () => { controller.abort(); throw new Error('PRIVATE transport error') })
+    await expect(api.get('/Exams', controller.signal)).rejects.toMatchObject({ name: 'AbortError' })
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects a late response after cancellation even if the fetch implementation ignores AbortSignal', async () => {
+    const { api, fetcher } = setup()
+    const controller = new AbortController()
+    fetcher.mockImplementation(async () => { controller.abort(); return Response.json([]) })
+    await expect(api.get('/Exams', controller.signal)).rejects.toMatchObject({ name: 'AbortError' })
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([false, true])('cancels during response decoding (decoding rejects: %s)', async (rejects) => {
+    const { api, fetcher } = setup()
+    const controller = new AbortController()
+    const response = Response.json([])
+    vi.spyOn(response, 'json').mockImplementation(async () => {
+      controller.abort()
+      if (rejects) throw new Error('PRIVATE decoding error')
+      return []
+    })
+    fetcher.mockResolvedValue(response)
+    await expect(api.get('/Exams', controller.signal)).rejects.toMatchObject({ name: 'AbortError' })
+  })
+
+  it.each([201, 202, 204, 206, 301, 302, 304, 400, 401, 403, 404, 408, 409, 422, 429, 500, 502, 503])('sanitizes status %s without reading the error body or retrying', async (status) => {
+    const { api, fetcher } = setup()
+    const response = new Response([204, 304].includes(status) ? null : 'PRIVATE token and student information', { status })
+    const json = vi.spyOn(response, 'json')
+    fetcher.mockResolvedValue(response)
+    try {
+      await api.get('/Exams')
+      expect.fail('Expected a safe API error')
+    } catch (error) {
+      expect(error).toBeInstanceOf(ApiClientError)
+      expect(error).toMatchObject({ status })
+      expect((error as Error).message).not.toContain('PRIVATE')
+      expect((error as Error).message).not.toContain(TOKEN)
+    }
+    expect(json).not.toHaveBeenCalled()
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    [401, 'Your session has expired or your account is inactive. Sign in again.'],
+    [403, 'You do not have permission to access this information.'],
+    [404, 'This API endpoint is not ready. Ask the project maintainer.'],
+  ] as const)('provides safe actionable feedback for %s', async (status, message) => {
+    const { api, fetcher } = setup()
+    fetcher.mockResolvedValue(new Response('PRIVATE body', { status }))
+    await expect(api.get('/Exams')).rejects.toMatchObject({ status, message })
+  })
+
+  it('sanitizes a network or redirect failure without retrying', async () => {
+    const { api, fetcher } = setup()
+    fetcher.mockRejectedValue(new Error('PRIVATE redirected Authorization header'))
+    await expect(api.get('/Exams')).rejects.toMatchObject({ status: 503, message: 'The API service is unavailable. Try loading again later.' })
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects malformed JSON with a safe error rather than returning an empty list', async () => {
+    const { api, fetcher } = setup()
+    fetcher.mockResolvedValue(new Response('PRIVATE invalid JSON', { status: 200 }))
+    await expect(api.get('/Exams')).rejects.toMatchObject({ status: 503, message: 'The API response could not be verified. Try loading again later.' })
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+})
