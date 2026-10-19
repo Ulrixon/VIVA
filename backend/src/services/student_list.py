@@ -11,7 +11,7 @@ from fastapi import Depends, HTTPException
 from core.auth import CurrentUser
 # shortcut: a roster 503 says "Exam settings service unavailable"; rename when the repository is generalized.
 from repositories.exam_settings import ExamSettingsRepository, exam_settings_repository
-from schemas.student_list import Roster, StudentListUpload, UploadResult
+from schemas.student_list import Roster, StudentListUpdate, StudentListUpload, UpdateResult, UploadResult
 from services.exam_settings import checked
 
 
@@ -52,6 +52,13 @@ class StudentListService:
         if isinstance(data, dict):
             data.pop("removed", None)
         return checked(data, UploadResult)
+
+    async def update(self, body: StudentListUpdate, user: CurrentUser) -> UpdateResult:
+        return checked(await self.rpc("viva_roster_write", {
+            "p_exam_id": body.exam_id, "p_actor_id": user.id,
+            "p_add": [student.email for student in body.add], "p_remove": body.remove,
+            "p_expected_revision": body.expected_revision,
+        }), UpdateResult)
 
 
 def student_list_service(

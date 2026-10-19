@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 ID_PATTERN = r"^[1-9][0-9]{0,18}$"
 
@@ -22,6 +22,21 @@ class StudentListUpload(BaseModel):
 
     exam_id: str = Field(pattern=ID_PATTERN)
     students: list[RosterStudent] = Field(min_length=1, max_length=1000)
+
+
+class StudentListUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    exam_id: str = Field(pattern=ID_PATTERN)
+    expected_revision: str = Field(min_length=1)
+    add: list[RosterStudent] = []
+    remove: list[str] = []
+
+    @model_validator(mode="after")
+    def one_to_thousand_entries(self):
+        if not 1 <= len(self.add) + len(self.remove) <= 1000:
+            raise ValueError("add and remove together must hold 1 to 1000 entries")
+        return self
 
 
 class RosterEntry(BaseModel):
@@ -44,3 +59,7 @@ class UploadResult(Roster):
     added: int = Field(ge=0)
     invited: int = Field(ge=0)
     skipped: int = Field(ge=0)
+
+
+class UpdateResult(UploadResult):
+    removed: int = Field(ge=0)

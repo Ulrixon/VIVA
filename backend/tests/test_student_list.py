@@ -112,7 +112,42 @@ def test_unexpected_reply_is_503(client, monkeypatch):
 
 def test_routes_require_token():
     with TestClient(app) as anonymous:
-        for method, path in [("GET", f"/StudentList?exam_id={EXAM}"), ("POST", "/UploadStudentList")]:
+        for method, path in [("GET", f"/StudentList?exam_id={EXAM}"), ("POST", "/UploadStudentList"), ("PUT", "/UpdateStudentList")]:
             response = anonymous.request(method, path)
             assert response.status_code == 401, path
             assert response.headers["www-authenticate"] == "Bearer"
+
+
+UPDATE = {"exam_id": EXAM, "expected_revision": "r1", "add": [{"email": "a@vt.edu"}], "remove": ["b@vt.edu"]}
+
+
+def test_put_maps_add_remove_and_revision(client, monkeypatch):
+    calls = install_rpc(monkeypatch, body=ROSTER | COUNTS)
+    response = client.put("/UpdateStudentList", json=UPDATE)
+    assert response.status_code == 200
+    assert response.json() == ROSTER | COUNTS
+    assert response.headers["cache-control"] == "no-store"
+    assert calls == [("viva_roster_write", {
+        "p_exam_id": EXAM, "p_actor_id": ACTOR, "p_add": ["a@vt.edu"], "p_remove": ["b@vt.edu"], "p_expected_revision": "r1",
+    })]
+
+
+def test_put_stale_revision(client, monkeypatch):
+    install_rpc(monkeypatch, status=409, body={"code": "PT409", "message": "database text"})
+    response = client.put("/UpdateStudentList", json=UPDATE)
+    assert response.status_code == 409
+    assert response.json() == {"detail": "Roster changed; reload before saving your changes", "code": "roster_changed"}
+
+
+@pytest.mark.parametrize("changes", [
+    {"add": [], "remove": []},
+    {"add": [{"email": "a@vt.edu"}] * 600, "remove": ["b@vt.edu"] * 401},
+    {"expected_revision": ""},
+    {"remove": [None]},
+])
+def test_put_schema_rejects(client, monkeypatch, changes):
+    calls = install_rpc(monkeypatch, body=ROSTER | COUNTS)
+    response = client.put("/UpdateStudentList", json=UPDATE | changes)
+    assert response.status_code == 422
+    assert isinstance(response.json()["detail"], list)
+    assert calls == []

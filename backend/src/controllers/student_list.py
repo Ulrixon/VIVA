@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query, Response
 
 from controllers.exam_settings import postgres_id
 from core.auth import CurrentUser, current_user
-from schemas.student_list import ID_PATTERN, Roster, StudentListUpload, UploadResult
+from schemas.student_list import ID_PATTERN, Roster, StudentListUpdate, StudentListUpload, UpdateResult, UploadResult
 from services.student_list import StudentListService, student_list_service
 
 router = APIRouter()
@@ -25,3 +25,10 @@ async def upload_roster(body: StudentListUpload, user: User, service: Service, r
     postgres_id(body.exam_id)
     response.headers["Cache-Control"] = "no-store"
     return await service.upload(body, user)
+
+
+@router.put("/UpdateStudentList", response_model=UpdateResult)
+async def update_roster(body: StudentListUpdate, user: User, service: Service, response: Response):
+    postgres_id(body.exam_id)
+    response.headers["Cache-Control"] = "no-store"
+    return await service.update(body, user)
