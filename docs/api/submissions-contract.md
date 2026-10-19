@@ -92,7 +92,7 @@ The response has the `ClassSubmissions` row fields, plus `exam_id`, `is_active` 
 **`GET /IndividualSubmission`:**
 - the instructor of the exam's course;
 - a caller with course role `ta` in that course and a `submission_graders` row for the submission (interim, see open decisions); or
-- the owning student, with an active profile and an `active` assignment for the exam.
+- the owning student, with an active profile, course role `student` in the exam's course (Roles §3 step 3), and an `active` assignment for the exam.
 
 Anyone else gets 403 (Roles §7 case 11).
 
@@ -115,8 +115,9 @@ Anyone else gets 403 (Roles §7 case 11).
 | Endpoint | Caller | Expected |
 | --- | --- | --- |
 | Both | No token, expired token, inactive account | 401 |
+| Both | Instructor of another course; admin not enrolled | 403 |
 | `GET /ClassSubmissions` | Student; TA of the course not in `exam_graders`; TA in `exam_graders` whose course role was removed | 403 |
-| `GET /IndividualSubmission` | Another student; removed student (owner); TA without `submission_graders` | 403 |
+| `GET /IndividualSubmission` | Another student; removed student (owner); owner whose course role is now `ta`; TA without `submission_graders`; TA with a `submission_graders` row whose course role was removed | 403 |
 
 ## Open decisions
 

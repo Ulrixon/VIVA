@@ -180,7 +180,7 @@ Same shape as the 8.4 proposal, so 8.4 needs no changes:
 - **Who may call:**
   - the instructor of the exam's course;
   - a caller with course role `ta` in that course and a `submission_graders` row for the submission (interim, see open decisions);
-  - the owning student, with an active profile and an `active` assignment for the exam.
+  - the owning student, with an active profile, course role `student` in the exam's course (Roles §3 step 3), and an `active` assignment for the exam.
   
   Anyone else gets 403 (Roles §7 case 11).
 - Errors: 401, 403, `404 submission_not_found`, 503 (also returned when the links cannot be signed).
@@ -197,8 +197,9 @@ Each case expects the stated status and, for writes, no change. Run each write c
 | `POST /UploadStudentList` | Instructor uploads the email of an account that signed up but has not verified | `200`; the email is `invited`, not `active` |
 | `GET /Exams` | Instructor or admin account | 403 |
 | `GET /Exams` | Student | Excludes unpublished exams, removed assignments, other courses, and courses where the caller is a TA |
+| `GET /ClassSubmissions`, `GET /IndividualSubmission` | Instructor of another course; admin not enrolled | 403 |
 | `GET /ClassSubmissions` | Student; TA of the course not in `exam_graders`; TA in `exam_graders` whose course role was removed | 403 |
-| `GET /IndividualSubmission` | Another student; removed student (owner); TA without `submission_graders` | 403 |
+| `GET /IndividualSubmission` | Another student; removed student (owner); owner whose course role is now `ta`; TA without `submission_graders`; TA with a `submission_graders` row whose course role was removed | 403 |
 
 ## Open decisions
 

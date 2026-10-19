@@ -191,7 +191,9 @@ Row codes:
 Compared with [student-list-upload.md](student-list-upload.md):
 - Row errors use `index` (position in the JSON array) instead of `row_number`. The form maps `index` back to its CSV line.
 - `full_name` and `sis_user_id` are accepted but ignored.
-- `revision` and `GET /StudentList` are new.
+- `full_name` is always present in roster entries. It is `null` for invites and for profiles with no name, whereas the mock leaves it out. The 7.5 adapter (`frontend/src/lib/studentListApi.ts`) currently requires a non-empty string when the field is present, so it must accept `full_name: null`.
+- `revision` and `GET /StudentList` are new. The 7.5 adapter rejects unknown top-level keys, so it must also accept `revision` in the response.
+- The `422 invalid_rows` body also carries `detail` and `code` at the top level, next to `errors`.
 - Success is `200` only, never `201`.
 
 ## Negative authorization cases
