@@ -6,12 +6,14 @@ on:
     paths:
       - "database/**"
       - "backend/src/**/exam_settings.py"
+      - "backend/src/**/student_list.py"
       - ".github/workflows/database-tests.yml"
   push:
     branches: [main]
     paths:
       - "database/**"
       - "backend/src/**/exam_settings.py"
+      - "backend/src/**/student_list.py"
       - ".github/workflows/database-tests.yml"
   workflow_dispatch:
 
