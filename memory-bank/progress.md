@@ -64,6 +64,14 @@ Memory status updated: 2026-10-19 (task 6.5 Exam Builder form, local). AI memory
 
 Implemented locally on `feat/exam-builder-form` (from main `f21cee1`), not yet committed. The `/instructor` home now shows the Exam Builder (title, course menu from the instructor's own enrollments, instructions, add/remove questions) with client validation and a `POST /UploadAssignment` adapter. The endpoint does not exist yet (Anil, task 6.4), so a real submit currently fails with "endpoint is not ready". A PR-only mock preview at `/previews/exam-builder/` demonstrates the acceptance flow. 767 frontend tests, typecheck, lint, all four build guards and a Playwright desktop/mobile flow passed on 2026-10-19. Full acceptance (a real exam row with two questions) waits on task 6.4 and a hosted instructor check.
 
+## Update 2026-10-19 (later) — Roster partial upload; PR #27 rebased
+
+Rebased `feat/roster-api` onto main `23590a4` after PR #24/#26/#28 merged, then implemented the VIVA team decision that `POST /UploadStudentList` saves valid rows and returns `200` with `rejected` (PUT stays all-or-nothing). Local verification at `22e9cf4`: **61/61 SQL + 285 pytest**. Final whole-branch review: no Critical; one test gap fixed test-first. Not done: CI on the pushed head, hosted SQL rollout, hosted `auth.users` grant check, Anil's approvals, Cheng-Shun's 7.5 adapter update for `rejected`.
+
+## Update 2026-10-19 — Roster API draft PR #27 (tasks 7.3, 7.4)
+
+Implemented on `feat/roster-api` (stacked on PR #24, contract from PR #26), published as draft [PR #27](https://github.com/Ulrixon/VIVA/pull/27) at `7af2f52`. Local verification: **59/59 SQL (PGlite, single connection) + 283 pytest**. Final whole-branch review: no Critical; trimming and REVOKE-placement findings fixed test-first. Not done: CI result, hosted SQL rollout, hosted `auth.users` grant check, Anil's approvals, rebase after PR #24 merges.
+
 ## Update 2026-10-15 — Integrated and published draft PR #23
 
 User approved task-8.4 draft PR, browser images and memory preservation, then checking merge conflicts after PR creation. Committed previous implementation as `5f7d9ec`; latest fetched main is `b6a9f14` with merged PR #22 student-list and PR #18 Sprint-1 memory. Resolved the normal main-to-feature merge by preserving both feature sources and histories, all three separately gated previews and their artifact guards. Added the human review guide and four synthetic desktop/mobile/empty/error screenshots, emitted only for the student-exams preview. Published integration `09e5ea5` as draft [PR #23](https://github.com/Ulrixon/VIVA/pull/23), OPEN/MERGEABLE against main, not merged or approved; draft/protection accounts for `BLOCKED` merge state.
