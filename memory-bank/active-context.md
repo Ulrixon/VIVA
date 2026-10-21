@@ -1,5 +1,15 @@
 # Active Context
 
+## Update 2026-10-21 — Reconcile speech and roster memory histories
+
+- User requests resolving the memory bank. Local checkout was clean at `0d5937e`, but remote PR #29 had advanced to `e1fbe17` (already merging roster main `03e33b2`), and main advanced to `7dc9872` via verification PR #31. Fast-forwarded to the existing remote feature merge before merging latest main; no history rewrite or teammate work discarded. Four conflicts are confined to README/active context/progress/decisions; incoming hosted-rollout report is retained unchanged. Source code, SQL, dependencies and workflows remain identical to remote `e1fbe17`.
+- Preserve both 14.1/14.3 and roster7.3/7.4 histories, with the newer dated record superseding historical local-only/deployment/CI/approval statements. Before resolution, GitHub reported PR #29 OPEN/CONFLICTING, approved, with Wei-Ju still requested; a new push can invalidate that approval, so check again rather than copying an old review state. This resolves the feature PR only, not a merge into main or auto-merge.
+- Speech gate is explicit: the prior 20 hosted browser checks used simulated recognition, not a physical microphone/provider. Task14.3 demonstrates sample object → temporary review → explicit handler, Cancel/Escape before dispatch, and local mock failure handling. No actual parser14.2, grader screen or grading persistence is connected. Incoming roster hosted-read evidence is attributed to main's report, not re-executed here; hosted writes, 7.5 `rejected` adaptation and invite-race fix remain open.
+- Static source cross-check: task7.5's old adapter also needs `revision`, nullable names, zero-based `index` errors and partial-success/count mapping, not merely a new `rejected` field. Existing mock tests do not prove compatibility with the new real roster endpoint. `init_db.sh` generates a missing initial migration through `prepare_migrations()` on both paths; the upstream missing-file observation below is documentation/workflow debt, not proof the script is broken. Did not run that script or apply migrations. Roster EXECUTE restrictions are among API roles; the owning `postgres` role retains its normal owner privileges.
+- Resolved-tree verification: **938 frontend + 285 backend + 61 local SQL = 1,284 passes**, lint/TypeScript, normal-production all-five exclusion and combined-preview all-five inclusion. No unmerged index entries, conflict markers or whitespace errors; independent audit confirms both histories and unchanged executable sources/rollout report. Existing Vite chunk-size/Starlette warnings and PGlite PG18.6/WASM/single-connection limits remain. Did not rerun browser/microphone/hosted-data checks; older 1,231 totals and synthetic-browser runs stay dated. Publish the merge only to this feature PR and verify its new CI/review/conflict state; no main merge/auto-merge or live database/object/credential/provisioning change. Human instructions stay outside this AI-only bank.
+
+## Historical speech publication and implementation — October21, before roster sync
+
 ## Update 2026-10-21 — Task 14.3 on existing speech PR
 
 - Publication verified: implementation `3911c2b` pushed to PR #29. Backend `39642697673`, Frontend `39642697998` and Pages `39642697965` pass. Hosted confirmation11 and speech20 synthetic browser steps pass on the new artifact at1280/375/320 with no real mic/external requests/page errors; speech HTML/PNGs200 and byte-identical. PR remains OPEN/non-draft/MERGEABLE against `23590a4`, REVIEW_REQUIRED, all three review requests retained; no merge/auto-merge. This evidence-only docs follow-up requires its own new-head CI/merge verification. Only the normal frontend PR preview deployed; parser/persistence gates below remain pending.
@@ -59,7 +69,9 @@ Memory snapshot updated: 2026-10-15 (task 8.4 draft PR #23 and hosted synthetic 
 
 Memory snapshot updated: 2026-10-19 (task 6.5 Exam Builder form, local and uncommitted). AI-session continuity only; newest verified facts supersede historical snapshots below.
 
-## Update 2026-10-19 — Task 6.5 Exam Builder form (local, uncommitted)
+Incoming upstream snapshot: 2026-10-21 (roster API merged and hosted read path verified, main/PR #31 report). AI-session continuity only; the newer reconciliation above supersedes historical branch/review states without claiming a fresh hosted test.
+
+## Historical update 2026-10-19 — Task 6.5 Exam Builder form (before merged PR #28)
 
 - Task 6.5 (owner Wei-Ju Li). Acceptance: create an exam with a title, course, instructions and two questions.
 - Main is `f21cee1`: the user approved and merged Anil's PR #24 backend refactor on 2026-10-19 (Backend deploy, Database tests and Deploy frontend runs on main passed). PR #26 (Rahil's Sprint 2 contracts) and PR #23 (8.4) are merged. PR #25 (task 5.2, with its own memory updates) is still open. Rahil's PR #27 (roster API) was rebased onto main `23590a4` on 2026-10-19 (see the roster update below).
@@ -69,6 +81,19 @@ Memory snapshot updated: 2026-10-19 (task 6.5 Exam Builder form, local and uncom
 - PR-only mock preview `/previews/exam-builder/` behind `VIVA_EXAM_BUILDER_PREVIEW`, guard `scripts/check-exam-builder-preview-build.mjs`, wired into `deploy-frontend.yml`. Proposed contract for Anil: `docs/api/exam-builder-contract.md` (limits 10,000/5,000/20 are proposals; open questions listed there).
 - Verified 2026-10-19 locally: 767 frontend tests, tsc, oxlint clean; production builds exclude all four previews, preview builds include them. Playwright (temporary, in session scratchpad) ran the full flow on the built preview at 1280 and 375 px: empty submit → 3 errors, title focused, no request; title + course + instructions + two questions → exact expected payload and created screen; network failure keeps the draft; no horizontal scroll, external requests or page errors. Hosted PostgREST accepted the course select syntax (anonymous 200 `[]`; a bad cast returned 400). The real `/instructor` route was not exercised with a live instructor session.
 - Not done: commit, push, PR (awaiting user). Expect a memory-bank README conflict with PR #25 on the "Last memory sync" line. Real acceptance needs Anil's 6.4 endpoint, then a hosted run as the seeded instructor in `CS 4520`.
+
+## Update 2026-10-21 — Roster API merged; hosted roster functions verified
+
+- [PR #27](https://github.com/Ulrixon/VIVA/pull/27) (tasks 7.3, 7.4) merged 2026-10-21 by Anil Kommineni after his approval (merge `03e33b2`). The Database tests, Backend deploy and Deploy frontend runs on that commit succeeded, so `viva-dev-api` serves the three roster routes.
+- Hosted check 2026-10-21, read-only SQL editor queries (`docs/superpowers/plans/2026-10-21-hosted-roster-sql-rollout.md`):
+  - The three roster functions already existed on hosted. Their body hashes match `03e33b2`; they are owned by `postgres`, have an empty `search_path`, only `viva_verified_accounts` is `SECURITY DEFINER`, and only `service_role` among the API roles can execute them (the owner retains its privileges).
+  - The tables the functions use match the merged schema.
+  - `viva_verified_accounts` ran as `service_role` and returned the seeded instructor, so the `auth.users` read works on hosted.
+  - No SQL was applied. Who installed the functions, and when, is not recorded.
+- Hosted API 2026-10-21, `GET /StudentList?exam_id=1` (sample exam in `CS 4520`): instructor 200 with an empty roster; `viva.student1` 403; no token 401.
+- Not verified on hosted: `POST /UploadStudentList` and `PUT /UpdateStudentList` (writes skipped), and calls as a TA, an admin or another course's instructor.
+- Anil approved PR #27, which contains `GET /StudentList` and the `SECURITY DEFINER` helper. `docs/api/student-list-contract.md` still marks `GET /StudentList` as proposed until he approves it; whether the PR approval settles that is unconfirmed.
+- Still open: Cheng-Shun's 7.5 adapter must accept the real partial-response envelope; Anil's `claim_roster_invites` race fix and his reading of Roles §6.5. `database/README.md` (still says section12 is unapplied on hosted) and the migration workflow documentation are Anil-owned follow-ups. Upstream observed no tracked initial migration, but `init_db.sh` creates it via `prepare_migrations()`; that absence alone is not a broken-script diagnosis.
 
 ## Update 2026-10-19 (later) — Roster upload saves valid rows
 

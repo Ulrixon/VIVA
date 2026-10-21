@@ -1,5 +1,9 @@
 # Decisions and Open Questions
 
+## 2026-10-21 — Preserve both memory histories during the PR #29 resolution
+
+Confirmed user request: resolve the memory bank on the existing feature PR. Decision: first fast-forward to remote `e1fbe17`, then merge main `7dc9872` and reconcile the four shared memory files without deleting either the speech/confirmation history or roster implementation/hosted-read handoff. Reason: preserve teammate work and distinguish dated verification from current branch state. Keep the roster partial-upload decision and unresolved hosted-SQL authority question below; neither a successful simulated speech test nor upstream read-only roster evidence establishes real microphone, parser, grading-save or hosted roster-write acceptance. No main merge/auto-merge, history rewrite, new schema/API behavior or cloud/secret/data writes are authorized by this resolution.
+
 ## 2026-10-21 — Explicit confirmation before a voice-command handler
 
 Confirmed user request: implement task14.3 on existing14.1 branch and push to its PR; parser14.2 is scheduled later. Decision: add reusable temporary-proposal confirmation plus sample objects and injected handler on the existing gated speech review page. Do not invent parser agreement, a grader route or a persistence API, or connect recognized words to automatic score/save actions. Reason: the preview can be reviewed/tested now without misrepresenting end-to-end grading. No additional preview build flag/cloud resource/workflow or backend/schema/dependency change is needed.
@@ -41,6 +45,11 @@ Confirmed follow-up October 15: the user answered "no for now" when asked whethe
 Implementation choices: browser-native standard/prefixed recognition, language default en-US, explicit user hold only, stop on normal release, abort on cancel/late-start/lifecycle loss, one fresh recognizer per hold and no auto-restart. Keep final/interim capture separate from the parent's typed grading draft; only an explicit insertion can copy finalized words into the demo notes. Never interpret voice as commands/score changes or submit a grade automatically. Reason: task 14.1 is capture, not the subsequent grading-command workflow, and speech failure must not make grading inaccessible.
 
 Privacy decision: display vendor-processing notice before use, no permission preflight, no app audio/transcript logging/storage/upload, test only synthetic/approved material. MDN confirms some browser services process audio remotely; this is not guaranteed offline/on-device. Tests may inject deterministic recognizers, but no real microphone/transcription accuracy or production grading acceptance is claimed without a human browser check. No new dependency, backend, schema, secrets, hosted resource/account/data write, branch push, PR or deployment is part of this local request.
+
+## 2026-10-21 — Open: who may apply SQL to the hosted project
+
+Open decision: who may apply schema changes to the hosted Supabase project? `database/README.md` requires approval from "a maintainer" without naming one. Options: Anil Kommineni (schema owner) applies; another contributor applies with his written approval. Interim: no hosted SQL is applied without explicit approval. Context: the roster functions were found already installed on 2026-10-21, and no record says who installed them.
+
 ## 2026-10-19 — Roster upload saves valid rows; PUT stays all-or-nothing
 
 VIVA team decision, 2026-10-19: `POST /UploadStudentList` saves the valid entries and returns `200` with the rest in `rejected: [{index, code}]`, also when every entry is rejected. `PUT /UpdateStudentList` stays all-or-nothing (`422 invalid_rows`). Reasons: the contract reads Roles §6.5 literally as saving valid rows; the 7.5 form already blocks malformed and duplicate emails, so server-side rejections are mostly `ineligible_student` (course TAs or instructors in an exported list), which should not block the whole roster; a PUT is one edit tied to a revision. Replaces the interim all-or-nothing upload in `docs/api/student-list-contract.md`. Dependency: the 7.5 adapter must accept `rejected` — Cheng-Shun Chuang. Anil Kommineni has not yet confirmed the §6.5 reading.

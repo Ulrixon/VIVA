@@ -1,5 +1,17 @@
 # Progress
 
+## Update 2026-10-21 — Memory-only main-to-speech reconciliation
+
+User requests resolving memory-bank conflicts on existing PR #29. Preserved remote `e1fbe17` before integrating latest main `7dc9872`, including the upstream roster hosted-verification report from PR #31. Resolve all four shared memory files by retaining both speech/confirmation and roster histories, not choosing one side wholesale. Executable sources, SQL, workflows and dependencies match existing remote feature head; no new feature, hosted write, cloud release or main merge is performed by the local resolution. Dated approvals/CI/results below are historical; recheck the new pushed head independently.
+
+Keep the acceptance distinction: 14.1 is synthetic-browser tested, not real-microphone verified; 14.3 is sample confirmation with an injected local handler, not parser or real persistence. Main reports roster functions and GET authorization verified read-only, not hosted POST/PUT acceptance. Partial-upload `rejected` handling in task7.5 and invite-race work remain pending; old 1,231 totals predate roster tests.
+
+Resolved-tree verification: **938 frontend + 285 backend + 61 local SQL = 1,284 tests passed**, lint/TypeScript, ordinary-production all-five exclusion and combined all-five inclusion guards. Conflict/index/whitespace checks pass, independent read-only audit finds no blocker, all executable sources match `e1fbe17`, and the incoming rollout report matches main exactly. Existing Vite/Starlette warnings and PGlite target/concurrency limitations persist. No new browser/microphone/hosted-data checks. Check the pushed merge head's CI/mergeability/review status separately; local tests and old publication runs do not automatically prove it.
+
+Source-qualified follow-ups: the task7.5 adapter needs the actual `revision`, nullable-name and rejected-index/partial-count envelope, not just a single extra field. The missing tracked initial migration is not by itself a failed `init_db.sh` path: that script prepares it when needed. Hosted SQL rollout authority/documentation remains unresolved; no migration/reset/script execution is part of this resolution.
+
+## Historical speech evidence — October21, before roster sync
+
 ## Update 2026-10-21 — Task 14.3 reusable confirmation and sample preview
 
 Published/verified implementation `3911c2b` in existing PR #29. Backend/Frontend/Pages runs `39642697673`/`39642697998`/`39642697965` passed; production-only reused tests skip intentionally, unchanged SQL CI path-filtered. Hosted new confirmation11 and existing speech20 synthetic checks pass at1280/375/320, zero real microphone/external HTTP/page errors; speech HTML/PNGs200 and source-byte-identical. PR read-back OPEN/non-draft/MERGEABLE against `23590a4`, REVIEW_REQUIRED, Anil/Wei-Ju/Rahil requested. No main merge or real persistence acceptance. This docs/memory follow-up records evidence; verify its newer head independently, not from old run IDs.
@@ -60,7 +72,13 @@ Memory status updated: 2026-10-15 (task 8.4 draft PR #23/hosted sample preview v
 
 Memory status updated: 2026-10-19 (task 6.5 Exam Builder form, local). AI memory only; current implementation/tests/Git/live read-back take precedence.
 
-## Update 2026-10-19 — Task 6.5 Exam Builder form
+Incoming upstream memory status: 2026-10-21 (roster API merged; hosted read path verified, main/PR #31 report). AI memory only; source/tests/Git/live read-back take precedence. The resolution did not rerun hosted checks.
+
+## Update 2026-10-21 — Roster API merged and verified on hosted (tasks 7.3, 7.4)
+
+PR #27 merged 2026-10-21 (`03e33b2`), and the Backend deploy run succeeded. On hosted, the roster functions match merged main, the `auth.users` grant check passed, and `GET /StudentList` returned 200/403/401 for instructor/student/no token. No SQL was applied; the functions were already installed. Not done: hosted write checks for POST/PUT, the 7.5 adapter update for `rejected`, and Anil's `claim_roster_invites` race fix.
+
+## Historical update 2026-10-19 — Task 6.5 Exam Builder form (before merged PR #28)
 
 Implemented locally on `feat/exam-builder-form` (from main `f21cee1`), not yet committed. The `/instructor` home now shows the Exam Builder (title, course menu from the instructor's own enrollments, instructions, add/remove questions) with client validation and a `POST /UploadAssignment` adapter. The endpoint does not exist yet (Anil, task 6.4), so a real submit currently fails with "endpoint is not ready". A PR-only mock preview at `/previews/exam-builder/` demonstrates the acceptance flow. 767 frontend tests, typecheck, lint, all four build guards and a Playwright desktop/mobile flow passed on 2026-10-19. Full acceptance (a real exam row with two questions) waits on task 6.4 and a hosted instructor check.
 
