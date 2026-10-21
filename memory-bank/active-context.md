@@ -1,6 +1,6 @@
 # Active Context
 
-Memory snapshot updated: 2026-10-19 (task 6.5 Exam Builder form, local and uncommitted). AI-session continuity only; newest verified facts supersede historical snapshots below.
+Memory snapshot updated: 2026-10-21 (roster API merged and hosted read path verified). AI-session continuity only; newest verified facts supersede historical snapshots below.
 
 ## Update 2026-10-19 — Task 6.5 Exam Builder form (local, uncommitted)
 
@@ -12,6 +12,19 @@ Memory snapshot updated: 2026-10-19 (task 6.5 Exam Builder form, local and uncom
 - PR-only mock preview `/previews/exam-builder/` behind `VIVA_EXAM_BUILDER_PREVIEW`, guard `scripts/check-exam-builder-preview-build.mjs`, wired into `deploy-frontend.yml`. Proposed contract for Anil: `docs/api/exam-builder-contract.md` (limits 10,000/5,000/20 are proposals; open questions listed there).
 - Verified 2026-10-19 locally: 767 frontend tests, tsc, oxlint clean; production builds exclude all four previews, preview builds include them. Playwright (temporary, in session scratchpad) ran the full flow on the built preview at 1280 and 375 px: empty submit → 3 errors, title focused, no request; title + course + instructions + two questions → exact expected payload and created screen; network failure keeps the draft; no horizontal scroll, external requests or page errors. Hosted PostgREST accepted the course select syntax (anonymous 200 `[]`; a bad cast returned 400). The real `/instructor` route was not exercised with a live instructor session.
 - Not done: commit, push, PR (awaiting user). Expect a memory-bank README conflict with PR #25 on the "Last memory sync" line. Real acceptance needs Anil's 6.4 endpoint, then a hosted run as the seeded instructor in `CS 4520`.
+
+## Update 2026-10-21 — Roster API merged; hosted roster functions verified
+
+- [PR #27](https://github.com/Ulrixon/VIVA/pull/27) (tasks 7.3, 7.4) merged 2026-10-21 by Anil Kommineni after his approval (merge `03e33b2`). The Database tests, Backend deploy and Deploy frontend runs on that commit succeeded, so `viva-dev-api` serves the three roster routes.
+- Hosted check 2026-10-21, read-only SQL editor queries (`docs/superpowers/plans/2026-10-21-hosted-roster-sql-rollout.md`):
+  - The three roster functions already existed on hosted. Their body hashes match `03e33b2`; they are owned by `postgres`, have an empty `search_path`, only `viva_verified_accounts` is `SECURITY DEFINER`, and only `service_role` can execute them.
+  - The tables the functions use match the merged schema.
+  - `viva_verified_accounts` ran as `service_role` and returned the seeded instructor, so the `auth.users` read works on hosted.
+  - No SQL was applied. Who installed the functions, and when, is not recorded.
+- Hosted API 2026-10-21, `GET /StudentList?exam_id=1` (sample exam in `CS 4520`): instructor 200 with an empty roster; `viva.student1` 403; no token 401.
+- Not verified on hosted: `POST /UploadStudentList` and `PUT /UpdateStudentList` (writes skipped), and calls as a TA, an admin or another course's instructor.
+- Anil approved PR #27, which contains `GET /StudentList` and the `SECURITY DEFINER` helper. `docs/api/student-list-contract.md` still marks `GET /StudentList` as proposed until he approves it; whether the PR approval settles that is unconfirmed.
+- Still open: Cheng-Shun's 7.5 adapter must accept `rejected`; Anil's `claim_roster_invites` race fix and his reading of Roles §6.5. `database/README.md` (still says section 12 is unapplied on hosted) and `init_db.sh` (points at a missing `supabase/migrations/` file) are Anil's to update.
 
 ## Update 2026-10-19 (later) — Roster upload saves valid rows
 
