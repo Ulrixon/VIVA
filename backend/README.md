@@ -18,15 +18,19 @@ Requests flow controller → service → repository/storage. Each layer has one 
   - `exam_settings.py` – authenticated settings, eligible graders, and visibility-filtered exam routes; BIGINT path/query ID checks.
   - `exam_documents.py` – authenticated instructor PDF route, filename header parsing, and bounded PDF validation.
   - `student_exams.py` – `GET /Exams` for student accounts; `Cache-Control: no-store`.
+  - `exams.py` – `POST /UploadAssignment`, `PUT /UpdateAssignment` and `GET /exams/{exam_id}/content` for instructor accounts; reads the JSON body (256 KiB limit) only after the role check.
 - `src/services/` – workflow and response validation between controllers and data access.
   - `exam_settings.py` – maps each operation to its SQL RPC and validates the reply.
   - `exam_documents.py` – authorize, store in R2, record the attachment, and clean up on failure.
   - `student_exams.py` – validates the student exam list and refuses a reply for another account.
+  - `exams.py` – sends the validated exam or changes to `viva_exam_create` / `viva_exam_update` and checks the reply.
 - `src/repositories/` – server-only PostgREST access.
   - `exam_settings.py` – RPC calls; permission checks and atomic saves live in the reviewed SQL migration.
   - `exam_documents.py` – active-profile/course-instructor checks and attachment metadata writes.
   - `student_exams.py` – calls `viva_student_exams_list` (schema section 13), which does the visibility filtering.
-- `src/schemas/` – Pydantic request and response models (`exam_settings.py`, `student_exams.py`).
+  - `exams.py` – calls `viva_exam_create` (schema section 14), `viva_exam_update` (section 15) and `viva_exam_read_content` (section 16).
+- `src/schemas/` – Pydantic request and response models (`exam_settings.py`, `student_exams.py`, `exams.py`).
+- `src/core/errors.py` – `CodedHTTPException`, for errors whose body carries a contract `code` beside `detail`.
 - `src/storage/exam_documents.py` – private R2 binding `put`/`delete` helper with binary-safe Workers conversion.
 - `wrangler.jsonc` – Worker configuration. It deploys to the existing `viva-dev-api` Worker.
 - `tests/` – pytest tests.

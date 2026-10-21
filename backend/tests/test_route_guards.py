@@ -1,0 +1,203 @@
+"""Task 4.7: authentication and account-role guards on every API route.
+
+Uses the real current_user dependency with Supabase Auth mocked, so the
+token handling under test is the deployed one. Every database and storage
+call fails the test unless the case expects the guard to let it through.
+
+Adding a route without adding it to ROUTES below fails
+test_every_route_is_in_the_guard_matrix.
+"""
+
+import functools
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+import repositories.exam_documents
+import repositories.exam_settings
+import repositories.exams
+import repositories.student_exams
+from app import app
+from core import auth
+from test_exam_settings import BODY as SETTINGS_BODY
+from test_exams import BODY as EXAM_BODY
+
+ANY = "any account role"
+PUBLIC = {("GET", "/health")}
+# (method, path) -> account roles the backend allows, or ANY when access is
+# decided only by course role inside the database function.
+ROUTES = {
+    ("GET", "/exams/{exam_id}/settings"): ANY,
+    ("PUT", "/exams/{exam_id}/settings"): ANY,
+    ("GET", "/exams/{exam_id}/graders"): ANY,
+    ("GET", "/exams/{exam_id}"): ANY,
+    ("GET", "/exams"): ANY,
+    ("POST", "/exams/{exam_id}/documents"): ANY,
+    ("GET", "/StudentList"): ANY,
+    ("POST", "/UploadStudentList"): ANY,
+    ("PUT", "/UpdateStudentList"): ANY,
+    ("GET", "/Exams"): {"student"},
+    ("POST", "/UploadAssignment"): {"instructor"},
+    ("PUT", "/UpdateAssignment"): {"instructor"},
+    ("GET", "/exams/{exam_id}/content"): {"instructor"},
+}
+# What each route needs to get past request validation to the database.
+REQUESTS = {
+    ("GET", "/exams/{exam_id}/settings"): ("/exams/7/settings", {}),
+    ("PUT", "/exams/{exam_id}/settings"): ("/exams/7/settings", {"json": SETTINGS_BODY}),
+    ("GET", "/exams/{exam_id}/graders"): ("/exams/7/graders", {}),
+    ("GET", "/exams/{exam_id}"): ("/exams/7", {}),
+    ("GET", "/exams"): ("/exams?course_id=12", {}),
+    ("POST", "/exams/{exam_id}/documents"): ("/exams/7/documents", {
+        "content": b"%PDF-1.7\nsynthetic", "headers": {"Content-Type": "application/pdf", "X-Filename": "synthetic.pdf"},
+    }),
+    ("GET", "/StudentList"): ("/StudentList?exam_id=7", {}),
+    ("POST", "/UploadStudentList"): ("/UploadStudentList", {"json": {"exam_id": "7", "students": [{"email": "synthetic.a@vt.edu"}]}}),
+    ("PUT", "/UpdateStudentList"): ("/UpdateStudentList", {"json": {
+        "exam_id": "7", "expected_revision": "synthetic", "add": [{"email": "synthetic.a@vt.edu"}], "remove": [],
+    }}),
+    ("GET", "/Exams"): ("/Exams", {}),
+    ("POST", "/UploadAssignment"): ("/UploadAssignment", {"json": EXAM_BODY}),
+    ("PUT", "/UpdateAssignment"): ("/UpdateAssignment", {"json": {
+        "exam_id": "7", "expected_updated_at": "2026-10-20T14:03:11.482913Z", "title": "Renamed",
+    }}),
+    ("GET", "/exams/{exam_id}/content"): ("/exams/7/content", {}),
+}
+REPOSITORIES = (
+    repositories.exam_documents, repositories.exam_settings, repositories.exams, repositories.student_exams,
+)
+USER_ID = "11111111-1111-4111-8111-111111111111"
+FUTURE = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+# Bearer token -> Supabase Auth reply.
+SESSIONS = {
+    "student": (200, {"id": USER_ID, "app_metadata": {"role": "student"}}),
+    "instructor": (200, {"id": USER_ID, "app_metadata": {"role": "instructor"}}),
+    "admin": (200, {"id": USER_ID, "app_metadata": {"role": "admin"}}),
+    "ta": (200, {"id": USER_ID, "app_metadata": {"role": "ta"}}),
+    "no-role": (200, {"id": USER_ID, "app_metadata": {}}),
+    "self-promoted": (200, {"id": USER_ID, "app_metadata": {}, "user_metadata": {"role": "instructor"}}),
+    "banned": (200, {"id": USER_ID, "app_metadata": {"role": "instructor"}, "banned_until": FUTURE}),
+    "expired": (401, {"msg": "JWT expired"}),
+    "forged": (403, {"msg": "invalid JWT"}),
+}
+
+
+def api_routes():
+    # The OpenAPI schema lists every route a client can call, however the
+    # routers are nested.
+    return {(method.upper(), path) for path, item in app.openapi()["paths"].items() for method in item}
+
+
+def guarded(table):
+    return [(method, path) for (method, path), roles in ROUTES.items() if table(roles)]
+
+
+@pytest.fixture
+def api(monkeypatch):
+    state = SimpleNamespace(database_calls=[], storage_calls=[])
+
+    def supabase_auth(request):
+        assert str(request.url) == "https://guards.supabase.invalid/auth/v1/user"
+        token = request.headers["authorization"].removeprefix("Bearer ")
+        status, body = SESSIONS[token]
+        return httpx.Response(status, json=body)
+
+    def database(request):
+        # The guard let the request through. Fail it here so nothing else runs.
+        state.database_calls.append(str(request.url))
+        return httpx.Response(500, json={"code": "XX000"})
+
+    class Storage:
+        async def put(self, *args):
+            state.storage_calls.append("put")
+            raise RuntimeError("storage reached")
+
+        async def delete(self, *args):
+            state.storage_calls.append("delete")
+
+    monkeypatch.setattr(auth, "AsyncClient", functools.partial(httpx.AsyncClient, transport=httpx.MockTransport(supabase_auth)))
+    for module in REPOSITORIES:
+        monkeypatch.setattr(module, "AsyncClient", functools.partial(httpx.AsyncClient, transport=httpx.MockTransport(database)))
+    env = SimpleNamespace(
+        SUPABASE_URL="https://guards.supabase.invalid",
+        SUPABASE_PUBLISHABLE_KEY="sb_publishable_guards",
+        SUPABASE_SECRET_KEY="sb_secret_guards",
+        EXAM_DOCUMENTS_BUCKET=Storage(),
+    )
+
+    async def with_env(scope, receive, send):
+        scope["env"] = env
+        await app(scope, receive, send)
+
+    previous = app.dependency_overrides.copy()
+    app.dependency_overrides.clear()
+    try:
+        with TestClient(with_env) as client:
+            def call(route, token=None, header=None):
+                path, options = REQUESTS[route]
+                options = dict(options)
+                headers = dict(options.pop("headers", {}))
+                if token is not None:
+                    headers["Authorization"] = f"Bearer {token}"
+                if header is not None:
+                    headers["Authorization"] = header
+                return client.request(route[0], path, headers=headers, **options)
+            state.call = call
+            yield state
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(previous)
+
+
+def test_every_route_is_in_the_guard_matrix():
+    assert api_routes() == set(ROUTES) | PUBLIC
+    assert set(REQUESTS) == set(ROUTES)
+
+
+def test_health_is_public(api):
+    with TestClient(app) as client:
+        assert client.get("/health").status_code == 200
+
+
+@pytest.mark.parametrize("route", sorted(ROUTES))
+@pytest.mark.parametrize("token,header", [
+    (None, None), (None, "Basic dXNlcjpwYXNz"), (None, "Bearer "), ("expired", None), ("forged", None), ("banned", None),
+])
+def test_unauthenticated_requests_get_401_before_any_data_access(api, route, token, header):
+    response = api.call(route, token=token, header=header)
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
+    assert api.database_calls == []
+    assert api.storage_calls == []
+
+
+@pytest.mark.parametrize("route", sorted(guarded(lambda roles: roles is not ANY)))
+@pytest.mark.parametrize("session", ["student", "instructor", "admin", "ta", "no-role", "self-promoted"])
+def test_account_role_guards(api, route, session):
+    allowed = ROUTES[route]
+    # No role counts as student; a role in user_metadata is ignored.
+    role = "student" if session in ("no-role", "self-promoted") else session
+    response = api.call(route, token=session)
+    if role in allowed:
+        assert response.status_code == 503  # reached the (failing) database
+        assert len(api.database_calls) == 1
+    else:
+        assert response.status_code == 403
+        assert response.json() == {"detail": "Insufficient role"}
+        assert api.database_calls == []
+    assert api.storage_calls == []
+
+
+@pytest.mark.parametrize("route", sorted(guarded(lambda roles: roles is ANY)))
+@pytest.mark.parametrize("session", ["student", "instructor", "admin", "ta", "no-role"])
+def test_course_role_routes_defer_to_the_database_check(api, route, session):
+    # These routes have no account-role guard: the SQL function decides by
+    # course role. Every signed-in account must reach that check, and no
+    # account may reach storage before it.
+    response = api.call(route, token=session)
+    assert response.status_code == 503
+    assert len(api.database_calls) == 1
+    assert api.storage_calls == []

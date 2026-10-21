@@ -1,6 +1,6 @@
 # `POST /UploadAssignment` contract (create an exam)
 
-Sprint 2 task 6.1 (owner: Anil Kommineni). Status (2026-10-18): **proposed, for team review.** Not implemented yet; the implementation is task 6.4. Reviewers: Wei-Ju Li (Exam Builder forms, tasks 6.5 and 6.6) and Rahil Desai (backend).
+Sprint 2 task 6.1 (owner: Anil Kommineni). Status (2026-10-19): **proposed, for team review; implemented in task 6.4** (`backend/src/*/exams.py`, schema section 14). Changes after review update both. Reviewers: Wei-Ju Li (Exam Builder forms, tasks 6.5 and 6.6) and Rahil Desai (backend).
 
 `POST /UploadAssignment` creates one exam, with its questions and rubric, in a single request. The exam is saved as a draft: unpublished, with no due date and no graders. Those are set afterwards through the existing settings API.
 
@@ -82,25 +82,25 @@ Content-Type: application/json
 
 ### Fields
 
-All fields are required. Fields that allow `null` must still be present. Unknown fields are rejected (D2), matching the settings API.
+All fields are required except `allow_multiple_attempts` (default `true`) and `rubric` (default `[]`). Fields that allow `null` must still be present. Unknown fields are rejected (D2), matching the settings API. No text field may contain a NUL character or an unpaired surrogate (such as `\ud800`): Postgres can't store them.
 
 | Field | Type | Rules |
 | --- | --- | --- |
 | `course_id` | string | Positive BIGINT as a string, e.g. `"12"`. Matches `^[1-9][0-9]{0,18}$` and is at most 9223372036854775807. |
 | `title` | string | 1 to 255 characters after trimming leading and trailing spaces. No control characters (tabs, newlines and other characters below U+0020 or from U+007F to U+009F). The student exam list page rejects the whole list if any title contains one. |
 | `instructions` | string or null | At most 10,000 characters. An empty or all-space string is saved as `null`. |
-| `allow_multiple_attempts` | boolean | `true` lets a student resubmit before the deadline; only the latest submission is active. |
+| `allow_multiple_attempts` | boolean | Optional, default `true` (D10). `true` lets a student resubmit before the deadline; only the latest submission is active. |
 | `questions` | array | 1 to 50 items. |
 | `questions[].question_number` | integer | Must be exactly 1, 2, 3, ... in array order (D3). |
 | `questions[].prompt` | string | 1 to 5,000 characters after trimming. |
 | `questions[].sample_answer` | string or null | At most 10,000 characters. Sent to the AI grading assistant as a reference answer. |
-| `rubric` | array | 1 to 20 criteria. |
+| `rubric` | array | Optional, 0 to 20 criteria (D9). Omitted or `[]` creates the exam without a rubric. |
 | `rubric[].position` | integer | Must be exactly 1, 2, 3, ... in array order (D3). |
-| `rubric[].name` | string | 1 to 255 characters after trimming. Unique within the exam, ignoring case (D4). |
+| `rubric[].name` | string | 1 to 255 characters after trimming. No control characters, as for `title`. Unique within the exam, ignoring case (D4). |
 | `rubric[].description` | string or null | At most 5,000 characters. Shown to graders at all times. |
 | `rubric[].max_points` | decimal string | Greater than 0, at most `"999.99"`, at most 2 decimal places (D5). |
 | `rubric[].levels` | array | 1 to 10 levels (D6). |
-| `levels[].label` | string | 1 to 80 characters after trimming. Unique within its criterion, ignoring case (D4). |
+| `levels[].label` | string | 1 to 80 characters after trimming. No control characters, as for `title`. Unique within its criterion, ignoring case (D4). |
 | `levels[].points` | decimal string | From 0 up to the criterion's `max_points`, at most 2 decimal places. |
 | `levels[].description` | string or null | At most 2,000 characters. |
 
@@ -119,7 +119,7 @@ The backend checks these in order and stops at the first failure. This is the fo
 | 5 | Course `course_id` exists | `404` |
 | 6 | Caller has `course_role = 'instructor'` in that course's `enrollments` | `403` |
 
-- One exception to this order: a body that isn't valid JSON gets `422` before the token is checked, because FastAPI decodes JSON before it runs dependencies. That `422` reveals nothing about the caller or the course. A body that is valid JSON but breaks the rules gets `401` or `403` first.
+- The body is read only after steps 1 and 2, so a caller without a valid instructor token gets `401` or `403` even when the body is too large, not JSON, or invalid.
 - Steps 4 to 6 run inside the database function (section 7), in the same transaction as the insert, so a deactivation or enrollment change can't slip in between the check and the write.
 - The caller's ID comes only from the token. A `created_by` or user ID in the body is rejected as an unknown field.
 - Step 5 follows the documented rule that 404 means "doesn't exist". Any active instructor can therefore tell whether a course ID exists. Course IDs aren't secret, so that's accepted.
@@ -140,6 +140,7 @@ The backend checks these in order and stops at the first failure. This is the fo
   "total_points": "15.00",
   "created_at": "2026-10-20T14:03:11.482913Z",
   "updated_at": "2026-10-20T14:03:11.482913Z",
+  "content_locked": false,
   "questions": [
     { "question_id": "101", "question_number": 1, "prompt": "Explain the difference between a stack and a queue.", "sample_answer": "A stack is last-in, first-out; a queue is first-in, first-out." },
     { "question_id": "102", "question_number": 2, "prompt": "When would you choose a hash table over a balanced tree?", "sample_answer": null }
@@ -174,7 +175,8 @@ The backend checks these in order and stops at the first failure. This is the fo
 
 - Text fields are returned as saved (trimmed; blank optional text as `null`).
 - Questions are ordered by `question_number`, criteria by `position`, and levels by `points` from highest to lowest.
-- `total_points` is the sum of `max_points`.
+- `content_locked` is `true` once the exam has any submission; questions and rubric can then no longer change (section 10). Always `false` for a new exam.
+- `total_points` is the sum of `max_points`: `"0.00"` for an exam without a rubric, at most `"19999.80"` (20 criteria at 999.99). `rubric` is `[]` when there are no criteria.
 - All IDs are strings, and points are strings with exactly 2 decimal places.
 - Timestamps are UTC with microseconds, the same format as `GET /exams/{exam_id}/settings`.
 - **Next call:** the Builder passes `updated_at` as `expected_updated_at` in `PUT /exams/{exam_id}/settings` to set the due date, publication and graders.
@@ -190,7 +192,7 @@ Errors use FastAPI's standard body, `{"detail": ...}`, like the existing exam se
 | `404` | `course_id` doesn't exist | `"Course not found"` |
 | `413` | Body larger than 256 KiB | `"Request body is too large"` |
 | `415` | `Content-Type` isn't `application/json` | `"Use application/json"` |
-| `422` | Body fails any rule in section 3 | FastAPI's list of field errors for shape and type problems; a single message for cross-field rules (numbering, duplicate names, points above `max_points`) |
+| `422` | Body isn't valid JSON, or fails any rule in section 3 | `"Request body is not valid JSON"`; FastAPI's list of field errors for shape and type problems (each with `loc` and `msg`, without echoing the rejected value); or a single message for cross-field rules (numbering, duplicate names, points above `max_points`) |
 | `503` | Database unavailable, misconfigured, or an unexpected reply | `"Exam service unavailable"` |
 
 **Unknown outcome.** After a network failure, a timeout or a `503`, the exam may or may not have been saved. The Builder must **not** retry automatically. It should reload the course's exams (`GET /exams?course_id=...`), check for the new title, and let the instructor decide (D8). The Builder should also disable the Save button while a request is in flight, so a double click can't create two exams.
@@ -204,7 +206,7 @@ These are implementation notes for 6.4, not part of the HTTP contract:
   - `schemas/exams.py`: Pydantic models with `extra="forbid"`, and the cross-field rules in section 3
   - `services/exams.py`: calls the database function and validates its reply
   - `repositories/exams.py`: database function call through PostgREST with `SUPABASE_SECRET_KEY`
-- **One SQL function**, `viva_exam_create(p_actor_id uuid, p_exam jsonb)`, in a new section 13 of `database/viva_schema.sql`:
+- **One SQL function**, `viva_exam_create(p_actor_id uuid, p_exam jsonb)`, in section 14 of `database/viva_schema.sql`:
   - `SECURITY INVOKER`, `search_path = ''`, and `EXECUTE` granted only to `service_role`, like section 12
   - checks steps 4 to 6
   - repeats the points-not-above-`max_points` and numbering checks as a last line of defense
@@ -223,7 +225,7 @@ These are implementation notes for 6.4, not part of the HTTP contract:
 
 | # | Decision | Reason |
 | --- | --- | --- |
-| D1 | Create saves content only. Due date, publication and graders go through the existing settings API. | Reuses the merged `ExamSettingsPanel` and its stale-save check. A new exam can't be published before it has questions and a rubric. |
+| D1 | Create saves content only. Due date, publication and graders go through the existing settings API. | Reuses the merged `ExamSettingsPanel` and its stale-save check. A new exam is unpublished until the settings call, so a failure in between leaves nothing visible to students. |
 | D2 | Unknown fields are rejected. | Catches client typos and stops the client from sending fields like `created_by` or `is_published`. |
 | D3 | `question_number` and `position` must be 1..n in array order. | The client controls the order, and the server never has to renumber or guess. |
 | D4 | Criterion names and level labels are unique, ignoring case. | "Accuracy" and "accuracy" would confuse graders and AI suggestions. The schema only enforces exact-case uniqueness for labels. |
@@ -231,10 +233,84 @@ These are implementation notes for 6.4, not part of the HTTP contract:
 | D6 | Each criterion needs 1 to 10 levels. | The design doc's Builder always defines score levels. The schema itself allows zero. |
 | D7 | Errors use FastAPI's `{"detail": ...}`. | Matches the merged settings and document routes the frontend already handles. The student upload contract proposes a different error envelope; the team should pick one for all new endpoints. |
 | D8 | No idempotency key for now. | It would need a new column. The Builder's in-flight button lock and the reload-before-retry rule cover the MVP. |
+| D9 | `rubric` is optional (decided 2026-10-21). | The task 6.5 Exam Builder has no rubric step; task 6.6 adds `rubric` to this same request. Until an edit endpoint exists (question 1), an exam created without a rubric keeps none (question 5). |
+| D10 | `allow_multiple_attempts` is optional, default `true` (decided 2026-10-21). | Matches the schema default. The settings API has no field for it, so requiring it here only blocked the Builder. |
 
 ## 9. Open questions
 
-1. **Editing.** The matrix has no update endpoint. Should the Builder edit a saved exam (for example `PUT /UpdateAssignment`)? Editing a rubric after grading has started is unsafe, because `criterion_scores` references criteria that can't be deleted. A likely rule: edits allowed only while the exam has no submissions.
-2. **Reading a full exam.** `GET /exams/{exam_id}` returns metadata only. The Builder needs questions and the rubric to reload a saved exam, and so do 6.8's read tests. Proposal: `GET /exams/{exam_id}/content`, same permissions as the settings read, returning the section 5 body.
+1. **Editing.** Resolved on 2026-10-21: `PUT /UpdateAssignment` (section 10). Questions and rubric lock after the first submission.
+2. **Reading a full exam.** Resolved on 2026-10-21: `GET /exams/{exam_id}/content` (section 11).
 3. **Path style.** The PDFs name this `POST /UploadAssignment`, while the merged settings routes use lowercase REST paths (`/exams/...`). This contract keeps the documented name. Should new endpoints follow the PDFs or the REST style?
-4. **Limits.** The limits in section 3 (50 questions, 20 criteria, 10 levels and the text lengths) are first guesses. Wei-Ju, do they fit the Builder design?
+4. **Limits.** The limits in section 3 (50 questions, 20 criteria, 10 levels and the text lengths) are first guesses. The Builder currently allows fewer (20 questions, 5,000-character sample answers), which the API accepts. Keep both, or align them?
+5. **Publishing without a rubric.** Decided on 2026-10-21: allowed. The settings save publishes an exam with no criteria; a rubric can be added first with `PUT /UpdateAssignment`.
+
+## 10. `PUT /UpdateAssignment` (change a saved exam)
+
+Implemented on 2026-10-21 (`backend/src/*/exams.py`, schema section 15). Changes the content of an exam created with `POST /UploadAssignment`: its title, instructions, attempts setting, questions or rubric. The Builder uses it to add a rubric to an exam created without one, or to correct questions. The Roles matrix (section 4.2) gets a matching row: Student No, TA No, Instructor Own course, Admin No (confirmed by Anil Kommineni on 2026-10-21).
+
+```http
+PUT /UpdateAssignment
+Authorization: Bearer <instructor session token>
+Content-Type: application/json
+```
+
+```json
+{
+  "exam_id": "42",
+  "expected_updated_at": "2026-10-20T14:03:11.482913Z",
+  "rubric": [
+    {
+      "position": 1, "name": "Conceptual accuracy", "description": null, "max_points": "10.00",
+      "levels": [
+        { "label": "Proficient", "points": "10.00", "description": null },
+        { "label": "Developing", "points": "5.00", "description": null }
+      ]
+    }
+  ]
+}
+```
+
+**Fields:**
+- `exam_id` and `expected_updated_at` are required. `expected_updated_at` is the `updated_at` from the last create, update or settings response, as an ISO 8601 timestamp with an offset.
+- Then any of `title`, `instructions`, `allow_multiple_attempts`, `questions` and `rubric`, at least one, with the same rules as section 3.
+- **A field left out is unchanged.** A field that is sent replaces the stored value: `questions` replaces all questions and `rubric` replaces the whole rubric (`[]` removes it). Replaced questions and criteria get new IDs.
+- `instructions: null` clears the instructions. `null` for any other field is a `422`.
+- `course_id`, `is_published`, `due_at` and graders can't be changed here; sending them is a `422` (unknown field). Publication, due date and graders use `PUT /exams/{exam_id}/settings`.
+
+**Who may call:** as section 4. Account role `instructor` (`403` otherwise), an active account (`401`), an existing exam (`404`), and course role `instructor` in the exam's course (`403`).
+
+**Locking (D11).** Once the exam has any submission, active or not, `questions` and `rubric` can't change: students recorded answers to those questions, and grades reference the criteria. `title`, `instructions` and `allow_multiple_attempts` stay editable.
+
+**Response.** `200` with the whole exam in the section 5 format and `Cache-Control: no-store`. `updated_at` always moves forward; the next update or settings save needs the new value. Each update writes one `exam.updated` audit row listing the changed fields (`changed`), with the new question count, criterion count and total points, but not the text.
+
+**Errors**, in addition to section 6:
+
+| Status | `code` | When |
+| --- | --- | --- |
+| `404` | none | `"Exam not found"` |
+| `409` | `exam_changed` | `expected_updated_at` is not the exam's current `updated_at`: someone saved in between. Reload, then apply the change again. |
+| `409` | `content_locked` | `questions` or `rubric` sent for an exam that has a submission |
+| `422` | none | No editable field sent (`"Change at least one of: ..."`), a field rule failed, or an unknown field |
+
+A failed update changes nothing. As with create, a `503` means the outcome is unknown: reload the exam before trying again.
+
+| # | Decision | Reason |
+| --- | --- | --- |
+| D11 | Questions and rubric lock after the first submission. | Answers and grades depend on them, and the schema blocks deleting criteria that have scores or AI suggestions. |
+| D12 | Fields left out are unchanged; sent fields replace. | Lets the Builder's rubric step send only `rubric`, and never resets a field the client didn't load. |
+| D13 | `exam_id` in the body, `PUT /UpdateAssignment`. | Matches the PDF naming and `PUT /UpdateStudentList`. |
+
+## 11. `GET /exams/{exam_id}/content` (open an exam for editing)
+
+Implemented on 2026-10-21 (`backend/src/*/exams.py`, schema section 16). Returns the whole saved exam so the Builder can open it for editing. To find the exam, the Builder lists the course's exams with `GET /exams?course_id=...`, which shows instructors every exam, drafts included.
+
+```http
+GET /exams/42/content
+Authorization: Bearer <instructor session token>
+```
+
+- **Who may call:** as section 4: account role `instructor` (`403` otherwise), an active account (`401`), an existing exam (`404`), and course role `instructor` in the exam's course (`403`). TAs, students and admins get `403`: the content includes sample answers, which students must never see. Roles matrix row: Student No, TA No, Instructor Own course, Admin No.
+- **Response:** `200` with the whole exam in the section 5 format and `Cache-Control: no-store`: the same JSON that create and update return, so reading an exam right after saving it gives back exactly the saved response.
+- **Editing:** pass `updated_at` from this response as `expected_updated_at` to `PUT /UpdateAssignment` or the settings save. When `content_locked` is `true`, the Builder should show questions and rubric read-only; sending them anyway is `409 content_locked`.
+- **Errors:** `401`, `403`, `404 "Exam not found"`, `422` for an exam ID that isn't a positive BIGINT, and `503` when the database is unavailable or replies unexpectedly.
+
