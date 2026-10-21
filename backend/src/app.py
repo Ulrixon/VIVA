@@ -1,9 +1,12 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from controllers.exam_documents import router as exam_documents_router
 from controllers.exam_settings import router as exam_settings_router
 from controllers.health import router as health_router
+from controllers.student_list import router as student_list_router
+from services.student_list import RosterError
 from controllers.student_exams import router as student_exams_router
 
 app = FastAPI(title="VIVA API")
@@ -19,3 +22,9 @@ app.include_router(exam_settings_router)
 app.include_router(exam_documents_router)
 app.include_router(student_exams_router)
 app.include_router(health_router)
+app.include_router(student_list_router)
+
+
+@app.exception_handler(RosterError)
+async def roster_error(request, exc: RosterError):
+    return JSONResponse({"detail": exc.detail, "code": exc.code, **exc.extra}, exc.status_code, headers=exc.headers)

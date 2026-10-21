@@ -88,6 +88,7 @@ VIVA/
 - [VIVA Design Document](docs/VIVA_Design_doc.pdf)
 - [Terraform infrastructure](infra/terraform/README.md) — Cloudflare and Supabase resources, prerequisites, security notes, and pre-CI task tracker
 - [Upload API contract](docs/api/upload-contract.md) — revised `/UploadUrl` and `/CompleteUpload` contract (Sprint 1 task 9.2, PR #10); student upload endpoints remain unimplemented
+- [Exam Builder contract](docs/api/exam-builder-contract.md) — task 6.5 form at `/instructor` and the proposed `POST /UploadAssignment` request/response for Anil's task 6.4; includes a mock preview at `/previews/exam-builder/`
 - [Exam settings contract](docs/api/exam-settings-contract.md) — task 6.7 controlled panel, proposed saved-exam API, permission rules, integration handoff, and pending release gates
 - [Instructor exam documents](docs/api/exam-document-upload.md) — task 6.3 control/API, private R2 binding, exam permissions, configuration, tests, and pending acceptance
 - [Student My Exams](docs/api/student-exams.md) — task 8.4 page, authenticated GET, provisional response/samples and pending real endpoint/account checks

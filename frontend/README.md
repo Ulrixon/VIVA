@@ -2,7 +2,7 @@
 
 The VIVA web application: React 19, TypeScript, Vite, and Tailwind CSS v4. Reviewed `main` pushes are built and uploaded to [viva-dev.pages.dev](https://viva-dev.pages.dev) by the committed [Pages deployment workflow](../.github/workflows/deploy-frontend.yml). See the [infrastructure handoff](../infra/terraform/README.md#deployment-and-cicd-handoff) for deployment details.
 
-Repository status (2026-10-15): this task-8.4 branch integrates main `b6a9f14`, including signup PR #17, PDF upload PR #19, settings PR #20, role guards PR #21, student-list mocks PR #22 and Sprint 1 documentation PR #18. The student's `/student` home now mounts **My Exams**; instructor/admin homes are still placeholders. Signed-out users see login/signup; signed-in users keep their own role route and Sign out. Password reset and the real exam CRUD/Builder remain unavailable. My Exams uses the existing Supabase session and authenticated `GET /Exams`; the real endpoint/contract and hosted two-student acceptance are pending.
+Repository status (2026-10-15): this task-8.4 branch integrates main `b6a9f14`, including signup PR #17, PDF upload PR #19, settings PR #20, role guards PR #21, student-list mocks PR #22 and Sprint 1 documentation PR #18. The student's `/student` home now mounts **My Exams**, and the instructor's `/instructor` home mounts the **Exam Builder** form (task 6.5, see below); the admin home is still a placeholder. Signed-out users see login/signup; signed-in users keep their own role route and Sign out. Password reset and the real exam CRUD/Builder remain unavailable. My Exams uses the existing Supabase session and authenticated `GET /Exams`; the real endpoint/contract and hosted two-student acceptance are pending.
 
 The PDF, settings and `StudentListUpload.tsx` controls remain reusable and unmounted in the real setup screen. Student-list CSV/API details are provisional mocks; settings use a proposed saved-exam API. Review previews do not prove hosted persistence or team agreement. See the [student exams handoff](../docs/api/student-exams.md), [student-list handoff](../docs/api/student-list-upload.md), [settings handoff](../docs/api/exam-settings-contract.md) and [PDF handoff](../docs/api/exam-document-upload.md).
 
@@ -34,6 +34,20 @@ The publishable key is safe in browser code; Row Level Security protects the dat
 To sign in, use one of the test accounts created by `database/seed_dev_data.py` (for example `viva.student1@vt.edu`). Ask the database owner for the password; don't commit it.
 
 Then open the local URL Vite prints (by default http://localhost:5173).
+
+## Task 6.5 Exam Builder form and mock preview
+
+Signed-in instructor route: **`/instructor`**. The form follows the "01 Exam Builder" design: Exam Title, Course, Instructions and a list of questions (add, remove). The Course menu lists the courses where you are enrolled as instructor, read directly from Supabase under RLS. **Create Exam** validates the form, then sends `POST /UploadAssignment` through `VITE_API_BASE_URL`. That endpoint is Anil's task 6.4 and does not exist yet, so a real submit currently shows "This API endpoint is not ready". The proposed request and response are in the [Exam Builder contract](../docs/api/exam-builder-contract.md). Rubrics and per-question sample answers are task 6.6; due date, graders and publishing are the task 6.7 panel, which needs a saved exam.
+
+To try it without a login or backend, run `npm run dev` and open **http://localhost:5173/previews/exam-builder/**. Courses are synthetic and the POST is answered in memory. Choose a course scenario (two courses, loading, load failed, none) and a create response (201, 422, 403, network, malformed 201). The panel at the bottom shows the request body that would be sent.
+
+```bash
+VIVA_EXAM_BUILDER_PREVIEW=true npm run build
+node scripts/check-exam-builder-preview-build.mjs preview
+npm run preview   # http://localhost:4173/previews/exam-builder/
+```
+
+Pages CI sets `VIVA_EXAM_BUILDER_PREVIEW` only for PR builds; production builds exclude the preview, and `check-exam-builder-preview-build.mjs production` checks that.
 
 ## Task 8.4 My Exams and sample preview
 
