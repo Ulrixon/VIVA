@@ -1,5 +1,9 @@
 # Decisions and Open Questions
 
+## 2026-10-21 — Open: who may apply SQL to the hosted project
+
+Open decision: who may apply schema changes to the hosted Supabase project? `database/README.md` requires approval from "a maintainer" without naming one. Options: Anil Kommineni (schema owner) applies; another contributor applies with his written approval. Interim: no hosted SQL is applied without explicit approval. Context: the roster functions were found already installed on 2026-10-21, and no record says who installed them.
+
 ## 2026-10-19 — Roster upload saves valid rows; PUT stays all-or-nothing
 
 VIVA team decision, 2026-10-19: `POST /UploadStudentList` saves the valid entries and returns `200` with the rest in `rejected: [{index, code}]`, also when every entry is rejected. `PUT /UpdateStudentList` stays all-or-nothing (`422 invalid_rows`). Reasons: the contract reads Roles §6.5 literally as saving valid rows; the 7.5 form already blocks malformed and duplicate emails, so server-side rejections are mostly `ineligible_student` (course TAs or instructors in an exported list), which should not block the whole roster; a PUT is one edit tied to a revision. Replaces the interim all-or-nothing upload in `docs/api/student-list-contract.md`. Dependency: the 7.5 adapter must accept `rejected` — Cheng-Shun Chuang. Anil Kommineni has not yet confirmed the §6.5 reading.

@@ -1,6 +1,10 @@
 # Progress
 
-Memory status updated: 2026-10-19 (task 6.5 Exam Builder form, local). AI memory only; current implementation/tests/Git/live read-back take precedence.
+Memory status updated: 2026-10-21 (roster API merged; hosted read path verified). AI memory only; current implementation/tests/Git/live read-back take precedence.
+
+## Update 2026-10-21 — Roster API merged and verified on hosted (tasks 7.3, 7.4)
+
+PR #27 merged 2026-10-21 (`03e33b2`), and the Backend deploy run succeeded. On hosted, the roster functions match merged main, the `auth.users` grant check passed, and `GET /StudentList` returned 200/403/401 for instructor/student/no token. No SQL was applied; the functions were already installed. Not done: hosted write checks for POST/PUT, the 7.5 adapter update for `rejected`, and Anil's `claim_roster_invites` race fix.
 
 ## Update 2026-10-19 — Task 6.5 Exam Builder form
 
