@@ -96,3 +96,20 @@ The exam and its questions must be created atomically: a failure must not leave 
 1. Accept the 10,000 / 5,000 / 20 limits, or replace them?
 2. Should the server renumber questions, or reject a body whose `question_number` is not 1..n?
 3. Is the rubric (task 6.6) part of this POST, or a separate call after the exam exists?
+
+## Answers from Anil (2026-10-21)
+
+`POST /UploadAssignment` is implemented (task 6.4) as described in [upload-assignment-contract.md](upload-assignment-contract.md), which is the full rule set. Checked on 2026-10-21 against a local Worker and Supabase: the exact request this form sends gets `201`, and the reply passes `parseCreatedExam`.
+
+1. **Limits.** The server allows up to 50 questions and 10,000-character sample answers. The form's 20 and 5,000 are stricter, so every request it sends is accepted. Keep or align them; either works.
+2. **Numbering.** The server rejects a body whose `question_number` is not 1..n in order (`422`) and never renumbers. The form already numbers questions in display order.
+3. **Rubric.** Part of this same POST, as an optional `rubric` array (0 to 20 criteria, each with 1 to 10 levels); see section 3 of the 6.4 contract. Without it the exam is created with no criteria, and there is no endpoint yet to add a rubric to an existing exam.
+
+Correction to "Not in this request": `allow_multiple_attempts` is not part of the settings API (`PUT /exams/{exam_id}/settings` has only `due_at`, `is_published`, `grader_ids` and `expected_updated_at`). It is an optional field of this POST and defaults to `true`, so the form can keep leaving it out.
+
+The 201 response also carries `allow_multiple_attempts`, `due_at`, `total_points`, `created_at`, `updated_at` and `rubric`. The form ignores them today. Pass `updated_at` as `expected_updated_at` to the settings save that follows.
+
+**Opening a saved exam for editing:** list the course's exams with `GET /exams?course_id=...`, then load one with `GET /exams/{exam_id}/content` (section 11 of the 6.4 contract). It returns the same JSON as create and update, including `updated_at` for the next save and `content_locked`: when `true`, show questions and rubric read-only.
+
+**Adding a rubric to a saved exam (task 6.6):** `PUT /UpdateAssignment` with `exam_id`, `expected_updated_at` and `rubric` only; see section 10 of the 6.4 contract. Fields left out are unchanged. Questions and rubric lock once a student has submitted (`409 content_locked`); a stale `expected_updated_at` is `409 exam_changed`.
+

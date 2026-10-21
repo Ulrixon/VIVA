@@ -9,19 +9,15 @@ from typing import Annotated, Any
 from fastapi import Depends, HTTPException
 
 from core.auth import CurrentUser
+from core.errors import CodedHTTPException
 # shortcut: a roster 503 says "Exam settings service unavailable"; rename when the repository is generalized.
 from repositories.exam_settings import ExamSettingsRepository, exam_settings_repository
 from schemas.student_list import Roster, StudentListUpdate, StudentListUpload, UpdateResult, UploadResult
 from services.exam_settings import checked
 
 
-class RosterError(HTTPException):
-    """An HTTP error whose body carries a contract `code` beside `detail`."""
-
-    def __init__(self, status_code: int, detail: str, code: str, **extra: Any):
-        super().__init__(status_code, detail)
-        self.code = code
-        self.extra = extra
+class RosterError(CodedHTTPException):
+    """A roster error; the body carries a contract `code` beside `detail`."""
 
 
 class StudentListService:
