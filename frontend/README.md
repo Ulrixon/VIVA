@@ -2,9 +2,9 @@
 
 The VIVA web application: React 19, TypeScript, Vite, and Tailwind CSS v4. Reviewed `main` pushes are built and uploaded to [viva-dev.pages.dev](https://viva-dev.pages.dev) by the committed [Pages deployment workflow](../.github/workflows/deploy-frontend.yml). See the [infrastructure handoff](../infra/terraform/README.md#deployment-and-cicd-handoff) for deployment details.
 
-Repository status (2026-10-15): this task-8.4 branch integrates main `b6a9f14`, including signup PR #17, PDF upload PR #19, settings PR #20, role guards PR #21, student-list mocks PR #22 and Sprint 1 documentation PR #18. The student's `/student` home now mounts **My Exams**, and the instructor's `/instructor` home mounts the **Exam Builder** form (task 6.5, see below); the admin home is still a placeholder. Signed-out users see login/signup; signed-in users keep their own role route and Sign out. Password reset and the real exam CRUD/Builder remain unavailable. My Exams uses the existing Supabase session and authenticated `GET /Exams`; the real endpoint/contract and hosted two-student acceptance are pending.
+Repository status (2026-10-19): task-14.1 branch `feat/task-14-1-push-to-talk` integrates main `23590a4`, preserving signup/login, role routes, **My Exams** at `/student`, PDF/settings controls, student-list mocks and test/deploy workflows. The instructor's `/instructor` page now mounts the **Exam Builder** from PR #28, with scoped course loading and a proposed create-exam API; the admin home remains a placeholder. This branch adds reusable speech capture and a PR-only/local grader-input preview with typed fallback. A production grader is still unavailable, so grader integration and real microphone/provider acceptance remain pending. Signed-out users see login/signup; signed-in users keep their role route and Sign out. Backend contracts/hosted eligibility and exam creation require separate verification; sample previews do not establish them.
 
-The PDF, settings and `StudentListUpload.tsx` controls remain reusable and unmounted in the real setup screen. Student-list CSV/API details are provisional mocks; settings use a proposed saved-exam API. Review previews do not prove hosted persistence or team agreement. See the [student exams handoff](../docs/api/student-exams.md), [student-list handoff](../docs/api/student-list-upload.md), [settings handoff](../docs/api/exam-settings-contract.md) and [PDF handoff](../docs/api/exam-document-upload.md).
+The PDF, settings and `StudentListUpload.tsx` controls remain reusable and unmounted in the real setup screen. Student-list CSV/API details are provisional mocks; settings use a proposed saved-exam API. Review previews do not prove hosted persistence or team agreement. See the [speech capture guide](../docs/frontend/speech-capture.md), [student exams handoff](../docs/api/student-exams.md), [student-list handoff](../docs/api/student-list-upload.md), [settings handoff](../docs/api/exam-settings-contract.md) and [PDF handoff](../docs/api/exam-document-upload.md).
 
 ## Prerequisites
 
@@ -51,7 +51,7 @@ Pages CI sets `VIVA_EXAM_BUILDER_PREVIEW` only for PR builds; production builds 
 
 ## Task 8.4 My Exams and sample preview
 
-Signed-in student route: **`/student`**. Configure `VITE_API_BASE_URL` and public Supabase settings as usual; requests obtain the current session token each time. The page never falls back to sample data if configuration/auth/the endpoint fails. Current hosted `/Exams` returned 404 to an unauthenticated routing probe; Rahil/Anil must agree the contract and implement it before real eligibility can be verified.
+Signed-in student route: **`/student`**. Configure `VITE_API_BASE_URL` and public Supabase settings as usual; requests obtain the current session token each time. The page never falls back to sample data if configuration/auth/the endpoint fails. An October 14 unauthenticated `/Exams` routing probe returned 404; that is historical, not a current service check. Rahil's [October 18 backend proposal](../docs/api/exams-contract.md) is now available; team review, endpoint implementation and real eligibility verification remain separate from this speech task.
 
 For local review, run `npm run dev` and open **http://localhost:5173/previews/student-exams/**. This independent entry needs no `.env`/login. Choose two synthetic students (different eligible lists/own submission states), the empty account, slow loading, failure/retry, wrong-account or unpublished responses. Sample requests are intercepted in memory, with no real Auth/API/database/browser-storage calls. The actual page is reused; this is not proof of real student-account isolation.
 
@@ -63,9 +63,19 @@ node scripts/check-student-exams-preview-build.mjs preview
 npm run preview
 ```
 
-Built local sample URL: **http://localhost:4173/previews/student-exams/**. Published **[draft PR #23](https://github.com/Ulrixon/VIVA/pull/23)** provides the [hosted synthetic preview](https://pr-23.viva-dev.pages.dev/previews/student-exams/). Normal production includes the real My Exams page but excludes sample providers/accounts and review screenshots. The normal-app artifact check needs configured public Supabase/API build values (or explicit synthetic values for an isolated local check), as the preexisting auth client throws if those values are absent. Pages CI includes review entries only on PRs. See the [four synthetic screenshots and review guide](../docs/previews/student-exams.md) and [response proposal, sources and acceptance checklist](../docs/api/student-exams.md).
+Built local sample URL: **http://localhost:4173/previews/student-exams/**. Merged **[PR #23](https://github.com/Ulrixon/VIVA/pull/23)** provided the [synthetic review preview](https://pr-23.viva-dev.pages.dev/previews/student-exams/) (October 15 verification, not a new deployment check). Normal production includes the real My Exams page but excludes sample providers/accounts and review screenshots. The normal-app artifact check needs configured public Supabase/API build values (or explicit synthetic values for an isolated local check), as the preexisting auth client throws if those values are absent. Pages CI includes review entries only on PRs. See the [four synthetic screenshots and review guide](../docs/previews/student-exams.md), [frontend adapter proposal](../docs/api/student-exams.md) and [current backend response contract](../docs/api/exams-contract.md).
 
-Verified October 15 on code head `09e5ea5`: 1,003 combined local tests, lint/typecheck, normal/all-preview builds and all three independent single-flag builds; hosted backend/frontend tests and Pages deployment passed. Hosted A/B/empty/error/retry/stale-response flows passed at 1280/375/320px without external requests/page errors; all four hosted PNGs returned HTTP 200/image/png and matched committed bytes. PR #23 remained draft and conflict-free against main `b6a9f14`, not merged. These dated results do not prove the missing real endpoint or hosted Auth eligibility, and a newer documentation head needs its own CI/preview checks.
+Historical October 15 checks on code head `09e5ea5`: 1,003 combined local tests, lint/typecheck, normal/all-preview builds and all three independent single-flag builds; hosted backend/frontend tests and Pages deployment passed. Hosted synthetic A/B/empty/error/retry/stale-response flows passed at 1280/375/320px without external requests/page errors; all four hosted PNGs returned HTTP 200/image/png and matched committed bytes. PR #23 has since merged. Those dated results do not prove real endpoint compatibility or hosted Auth eligibility.
+
+## Tasks 14.1 / 14.3 grader-input preview
+
+Published in [PR #29](https://github.com/Ulrixon/VIVA/pull/29): [open the hosted speech-capture preview](https://pr-29.viva-dev.pages.dev/previews/speech-capture/). No login needed. October 19 hosted checks used synthetic recognizers, not a real microphone; real-provider acceptance and production grader integration remain pending.
+
+Task 14.3 extends this page with a [sample voice-command confirmation section](https://pr-29.viva-dev.pages.dev/previews/speech-capture/#voice-command-confirmation). Propose a sample score change, inspect it, then **Confirm**, **Cancel**, or press **Escape**. Only Confirm invokes the injected handler. Try the rejection outcome and explicit synthetic reload, and check the handler counter. Sample commands/grades are in memory only; task 14.2 parsing and real persistence are not connected. The [integration guide](../docs/frontend/speech-capture.md#task-143--confirm-a-proposed-command) explains context/revision and uncertainty boundaries. Check the latest PR deployment before treating this October 21 addition as hosted.
+
+Run `npm run dev` and open **http://localhost:5173/previews/speech-capture/**, without `.env` or login. The button uses browser speech recognition only while explicitly held; read its privacy notice and use synthetic audio. Hold with mouse/touch/pen or focused Space/Enter, release to finish, Escape to cancel. Final/interim words and actionable errors are displayed. Notes, sample rubric score and local-only save remain usable without microphone permission or browser speech support. Inserting recognized words is explicit; recognition never changes a score or submits a grade.
+
+The reusable hook is `src/hooks/useSpeechRecognition.ts`; `PushToTalkButton.tsx` accepts the hook result so the real grader owns its session and typed draft. Missing production grader integration and a human real-microphone check remain explicit. See the [integration guide, browser captures, privacy and manual checklist](../docs/frontend/speech-capture.md). `VIVA_SPEECH_CAPTURE_PREVIEW=true` includes the compiled entry and three synthetic captures; `scripts/check-speech-preview-build.mjs` verifies inclusion/exclusion. Pages enables it only on PRs, with a speech-preview link in the deployment summary; ordinary main builds exclude the demo and captures. The review screen's sample save is local React memory only, never a real grade submission.
 
 ## Task 7.5 student-list mock preview
 
@@ -108,7 +118,7 @@ The panel is a task-scoped functional adaptation of [Figma node 10:149](https://
 | `npm run build` | Type-check (`tsc -b`) and build to `dist/` |
 | `npm run preview` | Serve the production build locally |
 | `npm run lint` | Lint with oxlint |
-| `npm test` | Run Vitest, including auth/role guards, My Exams/client/response samples, PDF/settings, student CSV/API mocks, roster preservation and preview tests |
+| `npm test` | Run Vitest, including auth/role guards, My Exams/client/response samples, PDF/settings, CSV/roster mocks, speech lifecycle/hold handling and preview tests |
 | `scripts/check-deploy-config.sh [--deploy]` | Check the Cloudflare token, Pages project, API and Supabase values used by the deploy workflow; `--deploy` also uploads a preview to branch `pipeline-test` |
 
 ## Layout
@@ -121,8 +131,14 @@ The panel is a task-scoped functional adaptation of [Figma node 10:149](https://
 - `previews/student-exams/` and `src/preview/studentExams*` — review-only sample entry/eligible fixture model; no production sample fallback
 - `src/components/AppShell.tsx` — shared dashboard layout
 - `src/components/RequireRole.tsx` — route guard that shows its nested routes only to one role
+- `src/hooks/useSpeechRecognition.ts`, `src/lib/speechRecognition.ts` — user-started browser recognition and cancel-safe lifecycle; no app audio storage or grading commands
+- `src/components/PushToTalkButton.tsx`, `src/lib/pushToTalkHold.ts` — held pointer/keyboard control, visible words/status and single-owner gesture safeguards
+- `src/components/VoiceCommandPreview.tsx`, `src/lib/voiceCommandConfirmation.ts` — temporary reviewed proposal with explicit confirmation/cancellation; injected handler only, no parser or grading API
+- `src/preview/VoiceCommandConfirmationPreview.tsx` — sample-command/rejection/reconciliation demo beside local keyboard controls; included only with the speech-review flag
+- `previews/speech-capture/`, `src/preview/SpeechCapturePreview.tsx` — PR-only/local browser-speech and typed-grading demonstration, not a real grader or grade API
 - `src/lib/roles.ts` — account roles and each role's home path
-- `src/pages/InstructorHome.tsx`, `AdminHome.tsx` — remaining placeholder home pages
+- `src/pages/InstructorHome.tsx` — account-keyed Exam Builder and instructor-course loading; create-exam backend remains separate
+- `src/pages/AdminHome.tsx` — remaining placeholder home page
 - `src/components/StudentListUpload.tsx` — reusable student CSV selection/preview/confirmation section; current roster stays parent-owned, provisional mock contract
 - `src/lib/studentListCsv.ts`, `studentListApi.ts`, `studentListTypes.ts`, `studentListUploadState.ts` — bounded provisional parsing, authenticated/injectable POST adapter, types and defensive roster-preservation checks
 - `previews/student-list/` and `src/preview/StudentListUploadPreview.tsx` — synthetic CSV samples and mock-only setup review entry; excluded from normal production

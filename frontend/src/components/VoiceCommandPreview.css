@@ -1,0 +1,24 @@
+.voice-command-preview {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid #b9c8da;
+  border-radius: 10px;
+  background: #fff;
+  color: #101a35;
+  font: 15px/1.5 ui-sans-serif, system-ui, sans-serif;
+}
+.voice-command-preview h2 { margin: 0; font-size: 19px; line-height: 1.4; }
+.voice-command-preview > p[class] { margin: 0; color: inherit; overflow-wrap: anywhere; }
+.voice-command-preview p.voice-command-preview__action { padding: 12px; border-radius: 6px; background: #f1f5fb; font-size: 17px; font-weight: 600; }
+.voice-command-preview p.voice-command-preview__limit, .voice-command-preview p.voice-command-preview__keyboard { color: #53647d; font-size: 13px; }
+.voice-command-preview p.voice-command-preview__status { color: #233b59; }
+.voice-command-preview p.voice-command-preview__warning { color: #644b0b; }
+.voice-command-preview p.voice-command-preview__error { color: #a61d32; }
+.voice-command-preview__actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.voice-command-preview button { min-height: 44px; min-width: 96px; max-width: 100%; padding: 10px 16px; border: 1px solid #b9c8da; border-radius: 6px; font: inherit; cursor: pointer; }
+.voice-command-preview__cancel { color: #101a35; background: #fff; }
+.voice-command-preview__confirm { color: #fff; background: #0064df; border-color: #0064df !important; }
+.voice-command-preview button:disabled { opacity: .6; cursor: not-allowed; }
+.voice-command-preview button:focus-visible { outline: 3px solid #101a35; outline-offset: 3px; }

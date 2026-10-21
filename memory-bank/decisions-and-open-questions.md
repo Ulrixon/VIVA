@@ -1,5 +1,57 @@
 # Decisions and Open Questions
 
+## 2026-10-21 — Refresh current-main facts without merging the speech PR
+
+Confirmed addition: user asks to update main's current state while resolving this memory bank. Interpretation stated to user: refresh the dated current-main summary, not merge PR #29, push directly to main or apply hosted SQL. Main advanced during the work from `7dc9872` to `3cf3f48` (Exams API PR #30); integrate it unchanged into the existing feature branch and record actual endpoints/contracts/SQL, keeping both prior histories and the distinction between main's1,441-test CI evidence and the speech branch's extra tests. Reason: stale missing-endpoint, local-only and deployed-state claims must not obscure new merged implementation or falsely close hosted acceptance gates.
+
+Main now implements GET/Exams and create/update/content APIs; do not leave their absence as a current blocker. Remaining gates: authorized targeted SQL rollout/hosted grant checks for13–16, real eligible-account/create/update/reload verification, actual saved-Builder control/edit integration, roster response adaptation, invite race, real microphone and later parser/grader/persistence. A successful public health/anonymous401 probe is not an authenticated data or write test. New rubric-definition CRUD is not grading persistence. Historical contradictory setup docs do not authorize rerunning full schema, migrations, seeds or resets on an existing hosted project.
+
+## 2026-10-21 — Preserve both memory histories during the PR #29 resolution
+
+Confirmed user request: resolve the memory bank on the existing feature PR. Decision: first fast-forward to remote `e1fbe17`, then merge main `7dc9872` and reconcile the four shared memory files without deleting either the speech/confirmation history or roster implementation/hosted-read handoff. Reason: preserve teammate work and distinguish dated verification from current branch state. Keep the roster partial-upload decision and unresolved hosted-SQL authority question below; neither a successful simulated speech test nor upstream read-only roster evidence establishes real microphone, parser, grading-save or hosted roster-write acceptance. No main merge/auto-merge, history rewrite, new schema/API behavior or cloud/secret/data writes are authorized by this resolution.
+
+## 2026-10-21 — Explicit confirmation before a voice-command handler
+
+Confirmed user request: implement task14.3 on existing14.1 branch and push to its PR; parser14.2 is scheduled later. Decision: add reusable temporary-proposal confirmation plus sample objects and injected handler on the existing gated speech review page. Do not invent parser agreement, a grader route or a persistence API, or connect recognized words to automatic score/save actions. Reason: the preview can be reviewed/tested now without misrepresenting end-to-end grading. No additional preview build flag/cloud resource/workflow or backend/schema/dependency change is needed.
+
+Provisional UI-only shape: readonly ID/context/kind/criterion ID+label/from/to/max points, finite range validation and frozen reviewed copy. A context key must identify grader, target, criterion and authoritative revision; changed meaning requires a new ID. Confirm alone dispatches the injected callback; Cancel or global non-composing Escape before dispatch never saves. Invalid proposals can be locally dismissed without forwarding malformed data, and disabled confirmation does not disable safe cancellation. Reason: prevent stale-target, accidental keyboard and repeated-action hazards while preserving ordinary grading inputs.
+
+Async decision: once sent, Cancel/Escape cannot promise undo. One local attempt and unknown-outcome context locks persist for the mounted review owner; the real parent/server must preserve operation identity/reconciliation across full remounts/sessions and enforce auth/revisions/idempotency. Synthetic explicit reload only changes in-memory revision; it is neither a remote rollback nor save/reload acceptance. Real parser contract, grader interface, approved save handler and hosted confirmation/reload verification remain open dependencies. Same-PR publication does not authorize approval/merge/auto-merge, real grades/accounts, backend/SQL release or secrets/provisioning. Memory remains AI-only and excludes credentials/audio/transcripts/student data.
+
+## 2026-10-19 — Keep speech and newly merged Builder independent
+
+Confirmed user request: update task 14.1 with new main. Decision: merge `origin/main` `23590a4` (Builder PR #28) into the existing speech branch/PR #29, keep all upstream App/course/GET+POST behavior and all five preview configurations, and resolve shared docs/memory explicitly without destructive resets, history rewrite or force-push. Reason: preserve both reviewed features and teammate history while removing PR conflicts.
+
+The new frontend is exam creation, not a grader. Do not mount speech in it or expand backend/API/schema work to manufacture task acceptance; the previously deferred real grader target and real microphone/provider acceptance remain pending. Refresh dated docs/test evidence and verify the merged head's CI/preview/conflicts; earlier green publication runs do not prove the new merge. Updating the PR authorizes its normal Pages preview only, not main merge/auto-merge, backend/SQL release, cloud provisioning/secrets or real audio/student-data writes.
+
+## 2026-10-19 — Publish the speech review screen with the task PR
+
+Confirmed follow-up: user asks for a preview screen and then memory preservation plus a PR when ready. Decision: reuse the implemented speech screen, enable it only in normal Pages PR artifacts, include actual browser-captured synthetic desktop/mobile/error evidence and request frontend/grader integration review. Reason: teammates can inspect and exercise the real controls without running locally; production must not publish the sample grading screen or screenshots. This supersedes only the previous no-push/no-PR/local-only scope, not no-merge/no-backend-or-data-write boundaries.
+
+Speech is live/native only after explicit hold; automated screenshots/acceptance use a harness-only fake provider and no microphone or third-party speech calls. Keep provider privacy notice, independent typed grading, manual real-microphone gate and missing production-grader integration explicit. Ready for review does not mean full task acceptance, team approval, merge permission or guaranteed browser/provider support. Memory is AI-only continuity and contains no audio/transcript content, credentials or student data; human preview instructions remain in the existing guide/READMEs.
+
+## 2026-10-19 — Preserve earlier speech work on a fresh main-based branch
+
+Confirmed user request: create a new branch from newly merged main for task 14.1. Decision: checkpoint prior dirty speech work on its original local branch (`71ec4d8`), fast-forward local main to fetched `f21cee1`, then create a distinct `feat/task-14-1-push-to-talk` directly from that base and port only the speech feature. Reason: meet the fresh-base request while preserving uncommitted work and new main's My Exams/backend/SQL/contracts. Resolve shared docs/config/memory conflicts explicitly; do not overwrite upstream feature sources, force-push or merge into main.
+
+Main still has no grader, so retain the previously user-approved reusable/local-preview scope. Verify current-base tests/builds/browser behavior before reusing October 15 claims; current 809 frontend/264 backend/29 SQL and deterministic browser checks pass. Keep the production grader and real microphone/provider acceptance gates explicit. Local preview uses native speech only after explicit hold and vendor-processing notice; synthetic automation must not open a microphone or send content to third parties. No new dependency, cloud/database/secret mutation, external publication, PR or deployment is implied by this branch/build request. Human instructions stay outside this AI-only bank.
+
+## 2026-10-15 — Task 8.4 ready for frontend/API review, not merge approval
+
+Confirmed user request: make 8.4 ready for review. Decision: remove PR #23's draft state, request Anil/Rahil's relevant endpoint/contract reviews, and update its description to retain full-task/backend/hosted-account and rollout gates. Reason: user now requests teammate review of the implemented frontend/sample scope despite missing integration dependencies. Supersedes only the earlier keep-draft instruction, not task acceptance, approval/protection, no-merge boundary or the need to sequence the real endpoint before production rollout.
+
+Read-back: source `589cf72` unchanged, non-draft, checks green, conflict-free/MERGEABLE, review required, both requests present. Keep local uncommitted task-14.1 code on its existing branch; no switching, source push, merge, auto-merge or cloud/backend/SQL mutation is authorized/performed by this status request. Local AI memory records the new state without mixing speech work into PR #23.
+
+## 2026-10-15 — Task 14.1 held speech capture and independent typing
+
+Confirmed user request: branch from current main and implement reusable held speech capture, visible words, unsupported/permission handling and keyboard fallback. Branch is `feat/push-to-talk-speech` from pulled main `b6a9f14`, not unmerged task-8.4 PR #23. Main lacks a grader target; request its branch if available, but proceed with reusable hook/control and local input preview rather than invent grading APIs or production integration.
+
+Confirmed follow-up October 15: the user answered "no for now" when asked whether a grader branch/PR exists. Continue reusable/local-preview delivery; actual grader mounting is explicitly deferred, not fabricated or a reason to stop the reusable scope.
+
+Implementation choices: browser-native standard/prefixed recognition, language default en-US, explicit user hold only, stop on normal release, abort on cancel/late-start/lifecycle loss, one fresh recognizer per hold and no auto-restart. Keep final/interim capture separate from the parent's typed grading draft; only an explicit insertion can copy finalized words into the demo notes. Never interpret voice as commands/score changes or submit a grade automatically. Reason: task 14.1 is capture, not the subsequent grading-command workflow, and speech failure must not make grading inaccessible.
+
+Privacy decision: display vendor-processing notice before use, no permission preflight, no app audio/transcript logging/storage/upload, test only synthetic/approved material. MDN confirms some browser services process audio remotely; this is not guaranteed offline/on-device. Tests may inject deterministic recognizers, but no real microphone/transcription accuracy or production grading acceptance is claimed without a human browser check. No new dependency, backend, schema, secrets, hosted resource/account/data write, branch push, PR or deployment is part of this local request.
+
 ## 2026-10-21 — Open: who may apply SQL to the hosted project
 
 Open decision: who may apply schema changes to the hosted Supabase project? `database/README.md` requires approval from "a maintainer" without naming one. Options: Anil Kommineni (schema owner) applies; another contributor applies with his written approval. Interim: no hosted SQL is applied without explicit approval. Context: the roster functions were found already installed on 2026-10-21, and no record says who installed them.
