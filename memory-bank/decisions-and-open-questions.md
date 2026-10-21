@@ -1,5 +1,11 @@
 # Decisions and Open Questions
 
+## 2026-10-21 — Refresh current-main facts without merging the speech PR
+
+Confirmed addition: user asks to update main's current state while resolving this memory bank. Interpretation stated to user: refresh the dated current-main summary, not merge PR #29, push directly to main or apply hosted SQL. Main advanced during the work from `7dc9872` to `3cf3f48` (Exams API PR #30); integrate it unchanged into the existing feature branch and record actual endpoints/contracts/SQL, keeping both prior histories and the distinction between main's1,441-test CI evidence and the speech branch's extra tests. Reason: stale missing-endpoint, local-only and deployed-state claims must not obscure new merged implementation or falsely close hosted acceptance gates.
+
+Main now implements GET/Exams and create/update/content APIs; do not leave their absence as a current blocker. Remaining gates: authorized targeted SQL rollout/hosted grant checks for13–16, real eligible-account/create/update/reload verification, actual saved-Builder control/edit integration, roster response adaptation, invite race, real microphone and later parser/grader/persistence. A successful public health/anonymous401 probe is not an authenticated data or write test. New rubric-definition CRUD is not grading persistence. Historical contradictory setup docs do not authorize rerunning full schema, migrations, seeds or resets on an existing hosted project.
+
 ## 2026-10-21 — Preserve both memory histories during the PR #29 resolution
 
 Confirmed user request: resolve the memory bank on the existing feature PR. Decision: first fast-forward to remote `e1fbe17`, then merge main `7dc9872` and reconcile the four shared memory files without deleting either the speech/confirmation history or roster implementation/hosted-read handoff. Reason: preserve teammate work and distinguish dated verification from current branch state. Keep the roster partial-upload decision and unresolved hosted-SQL authority question below; neither a successful simulated speech test nor upstream read-only roster evidence establishes real microphone, parser, grading-save or hosted roster-write acceptance. No main merge/auto-merge, history rewrite, new schema/API behavior or cloud/secret/data writes are authorized by this resolution.

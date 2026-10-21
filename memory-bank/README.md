@@ -2,7 +2,15 @@
 
 This folder exists **only to preserve context for future AI assistant sessions** working on VIVA. It is a dated memory of product intent, decisions, verified status, risks, and next steps. It is not human-facing project documentation or a source of truth for current implementation or cloud state.
 
-Last memory sync: 2026-10-21 — resolving [PR #29](https://github.com/Ulrixon/VIVA/pull/29)'s four memory-bank conflicts with main `7dc9872` (merged roster PR #27 and verification PR #31) on existing `feat/task-14-1-push-to-talk`. First fast-forwarded to the existing remote merge `e1fbe17`, preserving its roster implementation and all speech/confirmation work. Retain both dated histories below; historical local-only, task totals, approval and conflict states are not current-state authority. Recheck the resulting PR head's CI and mergeability after publication.
+Last memory sync: 2026-10-21 (later) — current main is **`3cf3f48`**, including merged Exams API PR #30, roster PR #27 and hosted-read verification PR #31. Main now implements authenticated `GET /Exams`, `POST /UploadAssignment`, `PUT /UpdateAssignment` and instructor content reads, plus SQL sections13–16. Older endpoint-missing claims below are historical. Main CI: 767 frontend + 581 backend + 93 local SQL = **1,441 passes**; Backend deploy/Pages/Database runs all green. Public Pages/health200 and anonymous GET/Exams401 checked; these do not establish hosted SQL installation or authenticated acceptance. See active context/progress for evidence and gates.
+
+Branch distinction: [PR #29](https://github.com/Ulrixon/VIVA/pull/29) contains 14.1/14.3 speech/confirmation work that is **not on main**. User requests the current-main memory summary, not merging that PR or pushing main. Integrate latest main unchanged into this feature branch, retain both memory histories, and verify the resulting PR head independently. No SQL/seed/reset/secret/provisioning operation is authorized/performed.
+
+Current integrated feature checks: **938 frontend + 581 backend + 93 local SQL = 1,612 passes**, lint/TypeScript; frontend source and previously checked production/all-five artifacts are unchanged. Main's smaller1,441 count is separate CI evidence, not the feature total. New merge-head CI/review/mergeability must be verified after push; four incoming EOF blank-line warnings are preserved from main, with own memory edits marker/whitespace-clean.
+
+## Earlier October21 memory conflict resolution — before PR #30
+
+Resolved PR #29's four memory-bank conflicts with main `7dc9872` on existing `feat/task-14-1-push-to-talk`. First fast-forwarded to the existing remote merge `e1fbe17`, preserving its roster implementation and all speech/confirmation work. Resolution `2e13d59` passed its own Backend/Frontend/Pages checks and was conflict-free against that base. Retain both dated histories below; historical local-only, test totals, approval and conflict states are not current-state authority.
 
 Resolved-tree checks: **938 frontend + 285 backend + 61 local SQL = 1,284 tests passed**, lint/TypeScript, normal all-five preview exclusion and combined all-five inclusion. No unmerged entries/markers or source changes; upstream rollout report retained unchanged. Existing Vite/Starlette and PGlite limits remain. No fresh browser/microphone/hosted-data test was performed in this memory-only resolution.
 

@@ -30,6 +30,10 @@
 --  10. Row Level Security
 --  11. Catalog documentation (COMMENT ON)
 --  12. Server-only exam functions (settings, graders, visible exams)
+--  13. Server-only student exam list
+--  14. Server-only exam creation
+--  15. Server-only exam update
+--  16. Server-only exam read for editing
 --
 -- Change history
 --   2026-10-03  Initial schema: users, courses, exams, rubrics, rosters,
@@ -50,6 +54,38 @@
 --               which was removed. A database that already ran the earlier
 --               version of this file needs section 12 applied on its own;
 --               its statements are CREATE OR REPLACE and safe to rerun.
+--   2026-10-19  Student exam list (task 8.2): viva_student_exams_list
+--               returns the caller's published, actively rostered exams
+--               across all their courses, each with their active
+--               submission (section 13). Uses existing indexes; no new
+--               columns or browser RLS grants. Like section 12, it can be
+--               applied on its own to an existing database.
+--   2026-10-19  Exam creation (task 6.4): viva_exam_create saves an exam
+--               with its questions, rubric criteria and levels, and an
+--               exam.created audit row, in one transaction (section 14).
+--               No new columns or browser RLS grants; can be applied on
+--               its own like sections 12 and 13.
+--   2026-10-21  Exam creation accepts an empty rubric (the Exam Builder
+--               adds rubrics in a later step) and defaults
+--               allow_multiple_attempts to true (section 14).
+--   2026-10-21  Exam update (PUT /UpdateAssignment): viva_exam_update
+--               changes title, instructions, allow_multiple_attempts,
+--               questions or rubric of a saved exam, with a revision check;
+--               questions and rubric lock after the first submission
+--               (section 15). Section 14's create now shares four helpers
+--               with it (content check, question and rubric replacement,
+--               exam JSON). No new columns or browser RLS grants.
+--   2026-10-21  Exam read for editing (GET /exams/{exam_id}/content):
+--               viva_exam_read_content returns the whole exam to the
+--               course's instructors (section 16). Exam JSON now includes
+--               content_locked.
+--   2026-10-19  Exam roster (tasks 7.3, 7.4): viva_roster_read and
+--               viva_roster_write back GET /StudentList, POST
+--               /UploadStudentList (saves valid entries, lists rejected)
+--               and PUT /UpdateStudentList (all-or-nothing). They use
+--               viva_verified_accounts, a SECURITY DEFINER lookup of
+--               auth.users.email_confirmed_at callable by service_role
+--               only. All three are in the roster block of section 12.
 -- =====================================================================
 
 
@@ -1427,4 +1463,531 @@ REVOKE EXECUTE ON FUNCTION public.viva_roster_write(bigint, uuid, text[], text[]
 GRANT EXECUTE ON FUNCTION public.viva_roster_write(bigint, uuid, text[], text[], text) TO service_role;
 
 -- Make the new function signatures visible to PostgREST after commit.
+NOTIFY pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 13. SERVER-ONLY STUDENT EXAM LIST
+-- The exams a student may take, for GET /Exams.
+--
+-- An exam is listed only when all of these hold:
+--   * the caller's account exists and is active (otherwise PT401);
+--   * the exam is published;
+--   * the caller has an active row on the exam's roster (exam_assignments);
+--   * the caller is enrolled in the exam's course with course_role
+--     'student'. A TA in that course is not listed, even if rostered.
+-- Removed roster rows, unpublished exams, and other courses never appear.
+-- Past-due exams stay listed; deadlines are enforced by the upload
+-- endpoints, not by this list. No matching exams is an empty list, not an
+-- error.
+--
+-- Each exam carries only the caller's active submission (the one with
+-- is_active = TRUE, at most one by uq_one_active_submission), or null.
+--
+-- Order: soonest due_at first, exams without a deadline last. Exams with
+-- the same deadline (or none) are ordered by created_at, oldest first, then
+-- by exam ID for exams created in the same transaction.
+--
+-- Index use: idx_exam_assignments_student finds the caller's roster rows;
+-- exams, enrollments (course_id, user_id) and uq_one_active_submission are
+-- unique lookups. No new index is needed.
+--
+-- Like section 12, only service_role may execute it. The backend passes
+-- p_actor_id from the verified token and checks the student account role
+-- before calling.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION public.viva_student_exams_list(
+    p_actor_id uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_exams jsonb;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+        'exam_id', e.id::text,
+        'course_id', e.course_id::text,
+        'title', e.title,
+        'due_at', to_char(e.due_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+        'is_published', e.is_published,
+        'submission', CASE WHEN s.id IS NULL THEN NULL
+                           ELSE jsonb_build_object('submission_id', s.id::text, 'status', s.status)
+                      END
+    ) ORDER BY e.due_at ASC NULLS LAST, e.created_at ASC, e.id ASC), '[]'::jsonb)
+    INTO v_exams
+    FROM public.exam_assignments AS a
+    JOIN public.exams AS e
+      ON e.id = a.exam_id
+    JOIN public.enrollments AS en
+      ON en.course_id = e.course_id
+     AND en.user_id = a.student_id
+     AND en.course_role = 'student'
+    LEFT JOIN public.submissions AS s
+      ON s.exam_id = a.exam_id
+     AND s.student_id = a.student_id
+     AND s.is_active
+    WHERE a.student_id = p_actor_id
+      AND a.status = 'active'
+      AND e.is_published;
+
+    RETURN jsonb_build_object('student_id', p_actor_id::text, 'exams', v_exams);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_student_exams_list(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_student_exams_list(uuid) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 14. SERVER-ONLY EXAM CREATION
+-- POST /UploadAssignment: create a draft exam with its questions and
+-- rubric (contract: docs/api/upload-assignment-contract.md).
+--
+-- p_exam is the request body after the backend has validated and
+-- normalized it (trimmed text, blank optional text as null, points as
+-- decimal strings). The function still checks the caller and repeats the
+-- rules that protect data integrity:
+--   * caller active (PT401), course exists (PT404), caller is an
+--     instructor in the course (PT403);
+--   * question numbers and criterion positions are 1..n in array order,
+--     each criterion has at least one level, and no level is worth more
+--     than its criterion's max_points (PT422).
+-- The rubric may be empty: an exam can be created without criteria and
+-- get its rubric later. allow_multiple_attempts defaults to true.
+-- Everything runs in the caller's single statement, so a failure in any
+-- insert saves nothing.
+--
+-- The exam is always created unpublished, with no due date and no
+-- graders; those are set through viva_exam_settings_save. One audit row
+-- (exam.created) records a summary, not the exam text.
+--
+-- Returns the saved exam: IDs and points as strings, questions by number,
+-- criteria by position, levels by points from highest to lowest.
+-- =====================================================================
+-- Shared by viva_exam_create and viva_exam_update (section 15). They do
+-- no permission checks of their own, so callers must check first; like
+-- every function here they are service_role only.
+
+-- PT422 unless p_questions is a non-empty array numbered 1..n and
+-- p_rubric is an array whose criteria are numbered 1..n, each with at
+-- least one level, and no level worth more than its criterion. A NULL
+-- argument is not checked (update: that part is not changing).
+CREATE OR REPLACE FUNCTION public.viva_exam_check_content(p_questions jsonb, p_rubric jsonb)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+BEGIN
+    IF p_questions IS NOT NULL AND (
+        jsonb_typeof(p_questions) IS DISTINCT FROM 'array'
+        OR jsonb_array_length(p_questions) = 0
+        OR EXISTS (
+            SELECT 1 FROM jsonb_array_elements(p_questions) WITH ORDINALITY AS q(item, n)
+            WHERE (q.item ->> 'question_number')::integer IS DISTINCT FROM q.n
+        )
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Invalid question numbering or rubric';
+    END IF;
+    IF p_rubric IS NOT NULL AND (
+        jsonb_typeof(p_rubric) IS DISTINCT FROM 'array'
+        OR EXISTS (
+            SELECT 1 FROM jsonb_array_elements(p_rubric) WITH ORDINALITY AS r(item, n)
+            WHERE (r.item ->> 'position')::integer IS DISTINCT FROM r.n
+               OR jsonb_typeof(r.item -> 'levels') IS DISTINCT FROM 'array'
+               OR jsonb_array_length(r.item -> 'levels') = 0
+               OR EXISTS (
+                   SELECT 1 FROM jsonb_array_elements(r.item -> 'levels') AS l(item)
+                   WHERE (l.item ->> 'points')::numeric(5,2) > (r.item ->> 'max_points')::numeric(5,2)
+               )
+        )
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Invalid question numbering or rubric';
+    END IF;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_exam_check_content(jsonb, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_exam_check_content(jsonb, jsonb) TO service_role;
+
+-- Replace all of an exam's questions with p_questions (already checked).
+CREATE OR REPLACE FUNCTION public.viva_exam_replace_questions(p_exam_id bigint, p_questions jsonb)
+RETURNS void
+LANGUAGE sql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+    DELETE FROM public.questions WHERE exam_id = p_exam_id;
+    INSERT INTO public.questions (exam_id, question_number, prompt, sample_answer)
+    SELECT p_exam_id, (q.item ->> 'question_number')::integer, q.item ->> 'prompt', q.item ->> 'sample_answer'
+    FROM jsonb_array_elements(p_questions) AS q(item);
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_exam_replace_questions(bigint, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_exam_replace_questions(bigint, jsonb) TO service_role;
+
+-- Replace an exam's whole rubric with p_rubric (already checked). Deleting
+-- criteria cascades to their levels; criteria with scores or AI
+-- suggestions cannot be deleted (ON DELETE RESTRICT), so callers must not
+-- replace the rubric of an exam that has submissions.
+CREATE OR REPLACE FUNCTION public.viva_exam_replace_rubric(p_exam_id bigint, p_rubric jsonb)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_criterion record;
+    v_criterion_id bigint;
+BEGIN
+    DELETE FROM public.rubric_criteria WHERE exam_id = p_exam_id;
+    FOR v_criterion IN
+        SELECT r.item FROM jsonb_array_elements(p_rubric) AS r(item)
+    LOOP
+        INSERT INTO public.rubric_criteria (exam_id, position, name, description, max_points)
+        VALUES (
+            p_exam_id,
+            (v_criterion.item ->> 'position')::integer,
+            v_criterion.item ->> 'name',
+            v_criterion.item ->> 'description',
+            (v_criterion.item ->> 'max_points')::numeric(5,2)
+        )
+        RETURNING id INTO v_criterion_id;
+
+        INSERT INTO public.rubric_levels (criterion_id, label, points, description)
+        SELECT v_criterion_id, l.item ->> 'label', (l.item ->> 'points')::numeric(5,2), l.item ->> 'description'
+        FROM jsonb_array_elements(v_criterion.item -> 'levels') AS l(item);
+    END LOOP;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_exam_replace_rubric(bigint, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_exam_replace_rubric(bigint, jsonb) TO service_role;
+
+-- The saved exam as returned by create, update and the read for editing:
+-- IDs and points as strings, questions by number, criteria by position,
+-- levels by points from highest to lowest. content_locked is true once the
+-- exam has any submission (questions and rubric can no longer change).
+-- VOLATILE (the default) so it sees the caller's own writes.
+CREATE OR REPLACE FUNCTION public.viva_exam_content(p_exam_id bigint)
+RETURNS jsonb
+LANGUAGE sql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+    SELECT jsonb_build_object(
+        'exam_id', e.id::text,
+        'course_id', e.course_id::text,
+        'title', e.title,
+        'instructions', e.instructions,
+        'allow_multiple_attempts', e.allow_multiple_attempts,
+        'is_published', e.is_published,
+        'due_at', to_char(e.due_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+        'total_points', (SELECT COALESCE(sum(c.max_points), 0)::numeric(7,2) FROM public.rubric_criteria AS c WHERE c.exam_id = e.id)::text,
+        'created_at', to_char(e.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+        'updated_at', to_char(e.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+        'content_locked', EXISTS (SELECT 1 FROM public.submissions AS s WHERE s.exam_id = e.id),
+        'questions', (
+            SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                'question_id', q.id::text,
+                'question_number', q.question_number,
+                'prompt', q.prompt,
+                'sample_answer', q.sample_answer
+            ) ORDER BY q.question_number), '[]'::jsonb)
+            FROM public.questions AS q WHERE q.exam_id = e.id
+        ),
+        'rubric', (
+            SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                'criterion_id', c.id::text,
+                'position', c.position,
+                'name', c.name,
+                'description', c.description,
+                'max_points', c.max_points::text,
+                'levels', (
+                    SELECT jsonb_agg(jsonb_build_object(
+                        'level_id', l.id::text,
+                        'label', l.label,
+                        'points', l.points::text,
+                        'description', l.description
+                    ) ORDER BY l.points DESC, l.id)
+                    FROM public.rubric_levels AS l WHERE l.criterion_id = c.id
+                )
+            ) ORDER BY c.position), '[]'::jsonb)
+            FROM public.rubric_criteria AS c WHERE c.exam_id = e.id
+        )
+    )
+    FROM public.exams AS e
+    WHERE e.id = p_exam_id;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_exam_content(bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_exam_content(bigint) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.viva_exam_create(
+    p_actor_id uuid,
+    p_exam jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_course_id bigint;
+    v_exam_id bigint;
+    v_result jsonb;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id
+    FOR SHARE;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+
+    IF jsonb_typeof(p_exam) IS DISTINCT FROM 'object'
+       OR jsonb_typeof(p_exam -> 'questions') IS DISTINCT FROM 'array'
+       OR jsonb_typeof(p_exam -> 'rubric') IS DISTINCT FROM 'array'
+       OR jsonb_array_length(p_exam -> 'questions') = 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'An exam needs questions and a rubric array';
+    END IF;
+    v_course_id := (p_exam ->> 'course_id')::bigint;
+
+    PERFORM 1 FROM public.courses AS c WHERE c.id = v_course_id FOR SHARE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Course not found';
+    END IF;
+    PERFORM 1
+    FROM public.enrollments AS en
+    WHERE en.course_id = v_course_id
+      AND en.user_id = p_actor_id
+      AND en.course_role = 'instructor'
+    FOR SHARE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Instructor access to this course is required';
+    END IF;
+
+    PERFORM public.viva_exam_check_content(p_exam -> 'questions', p_exam -> 'rubric');
+
+    INSERT INTO public.exams (course_id, title, instructions, allow_multiple_attempts, created_by)
+    VALUES (
+        v_course_id,
+        p_exam ->> 'title',
+        p_exam ->> 'instructions',
+        COALESCE((p_exam ->> 'allow_multiple_attempts')::boolean, true),
+        p_actor_id
+    )
+    RETURNING id INTO v_exam_id;
+
+    PERFORM public.viva_exam_replace_questions(v_exam_id, p_exam -> 'questions');
+    PERFORM public.viva_exam_replace_rubric(v_exam_id, p_exam -> 'rubric');
+    v_result := public.viva_exam_content(v_exam_id);
+
+    INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, new_value)
+    VALUES (
+        p_actor_id, 'exam.created', 'exam', v_exam_id::text,
+        jsonb_build_object(
+            'course_id', v_result ->> 'course_id',
+            'title', v_result ->> 'title',
+            'question_count', jsonb_array_length(v_result -> 'questions'),
+            'criterion_count', jsonb_array_length(v_result -> 'rubric'),
+            'total_points', v_result ->> 'total_points'
+        )
+    );
+
+    RETURN v_result;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_exam_create(uuid, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_exam_create(uuid, jsonb) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 15. SERVER-ONLY EXAM UPDATE
+-- PUT /UpdateAssignment: change a saved exam's content
+-- (contract: docs/api/upload-assignment-contract.md, section 10).
+--
+-- p_changes holds only the fields being changed, already validated and
+-- normalized by the backend: any of title, instructions,
+-- allow_multiple_attempts, questions, rubric. A field that is present
+-- replaces the stored value; questions and rubric are replaced as a whole.
+-- course_id, publication, due date and graders never change here.
+--
+-- Checks, in order: caller active (PT401), exam exists (PT404), caller is
+-- an instructor in the exam's course (PT403), p_expected_updated_at is the
+-- exam's current updated_at (PT409, someone saved in between), the changes
+-- are valid (PT422), and questions or rubric are not changing on an exam
+-- that has any submission (PT423: students answered these questions, and
+-- graded criteria cannot be deleted). Title, instructions and
+-- allow_multiple_attempts stay editable after submissions.
+--
+-- Replaced questions and criteria get new IDs. updated_at always moves
+-- forward, so the next settings save or update needs the returned value.
+-- One audit row (exam.updated) lists the changed fields, not their text.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION public.viva_exam_update(
+    p_actor_id uuid,
+    p_exam_id bigint,
+    p_expected_updated_at timestamptz,
+    p_changes jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_exam public.exams%ROWTYPE;
+    v_changed text[];
+    v_result jsonb;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id
+    FOR SHARE;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_exam_id IS NULL OR p_exam_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive exam ID is required';
+    END IF;
+    SELECT e.* INTO v_exam
+    FROM public.exams AS e
+    WHERE e.id = p_exam_id
+    FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Exam not found';
+    END IF;
+    PERFORM 1
+    FROM public.enrollments AS en
+    WHERE en.course_id = v_exam.course_id
+      AND en.user_id = p_actor_id
+      AND en.course_role = 'instructor'
+    FOR SHARE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Instructor access to this course is required';
+    END IF;
+    IF p_expected_updated_at IS NULL OR v_exam.updated_at IS DISTINCT FROM p_expected_updated_at THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Exam changed; reload before saving';
+    END IF;
+
+    IF jsonb_typeof(p_changes) IS DISTINCT FROM 'object' THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Changes must be an object';
+    END IF;
+    SELECT array_agg(k ORDER BY k) INTO v_changed FROM jsonb_object_keys(p_changes) AS k;
+    IF v_changed IS NULL
+       OR NOT v_changed <@ ARRAY['allow_multiple_attempts', 'instructions', 'questions', 'rubric', 'title']
+       OR (p_changes ? 'title' AND jsonb_typeof(p_changes -> 'title') IS DISTINCT FROM 'string')
+       OR (p_changes ? 'allow_multiple_attempts' AND jsonb_typeof(p_changes -> 'allow_multiple_attempts') IS DISTINCT FROM 'boolean') THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Change at least one editable field';
+    END IF;
+    PERFORM public.viva_exam_check_content(p_changes -> 'questions', p_changes -> 'rubric');
+
+    IF (p_changes ? 'questions' OR p_changes ? 'rubric')
+       AND EXISTS (SELECT 1 FROM public.submissions AS s WHERE s.exam_id = p_exam_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT423', MESSAGE = 'Questions and rubric are locked after the first submission';
+    END IF;
+
+    UPDATE public.exams
+    SET title = CASE WHEN p_changes ? 'title' THEN p_changes ->> 'title' ELSE title END,
+        instructions = CASE WHEN p_changes ? 'instructions' THEN p_changes ->> 'instructions' ELSE instructions END,
+        allow_multiple_attempts = CASE WHEN p_changes ? 'allow_multiple_attempts'
+                                       THEN (p_changes ->> 'allow_multiple_attempts')::boolean
+                                       ELSE allow_multiple_attempts END,
+        updated_at = GREATEST(clock_timestamp(), v_exam.updated_at + interval '1 microsecond')
+    WHERE id = p_exam_id;
+    IF p_changes ? 'questions' THEN
+        PERFORM public.viva_exam_replace_questions(p_exam_id, p_changes -> 'questions');
+    END IF;
+    IF p_changes ? 'rubric' THEN
+        PERFORM public.viva_exam_replace_rubric(p_exam_id, p_changes -> 'rubric');
+    END IF;
+    v_result := public.viva_exam_content(p_exam_id);
+
+    INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, new_value)
+    VALUES (
+        p_actor_id, 'exam.updated', 'exam', p_exam_id::text,
+        jsonb_build_object(
+            'changed', to_jsonb(v_changed),
+            'question_count', jsonb_array_length(v_result -> 'questions'),
+            'criterion_count', jsonb_array_length(v_result -> 'rubric'),
+            'total_points', v_result ->> 'total_points'
+        )
+    );
+
+    RETURN v_result;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_exam_update(uuid, bigint, timestamptz, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_exam_update(uuid, bigint, timestamptz, jsonb) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 16. SERVER-ONLY EXAM READ FOR EDITING
+-- GET /exams/{exam_id}/content: the whole saved exam, so the Exam Builder
+-- can open it for editing (contract: docs/api/upload-assignment-contract.md,
+-- section 11). Same JSON as create and update, including content_locked
+-- and updated_at, which the next PUT /UpdateAssignment needs.
+--
+-- Only instructors of the exam's course may read it: the content includes
+-- sample answers, which students must never see. Checks, in order: caller
+-- active (PT401), exam exists (PT404), caller is an instructor in the
+-- exam's course (PT403).
+-- =====================================================================
+CREATE OR REPLACE FUNCTION public.viva_exam_read_content(
+    p_actor_id uuid,
+    p_exam_id bigint
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_course_id bigint;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_exam_id IS NULL OR p_exam_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive exam ID is required';
+    END IF;
+    SELECT e.course_id INTO v_course_id
+    FROM public.exams AS e
+    WHERE e.id = p_exam_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Exam not found';
+    END IF;
+    PERFORM 1
+    FROM public.enrollments AS en
+    WHERE en.course_id = v_course_id
+      AND en.user_id = p_actor_id
+      AND en.course_role = 'instructor';
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Instructor access to this course is required';
+    END IF;
+    RETURN public.viva_exam_content(p_exam_id);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_exam_read_content(uuid, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_exam_read_content(uuid, bigint) TO service_role;
+
 NOTIFY pgrst, 'reload schema';

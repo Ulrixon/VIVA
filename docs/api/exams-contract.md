@@ -83,7 +83,9 @@ A student with no exams gets `200`, not 403 or 404:
 
 ## Sort order
 
-`due_at` ascending with `null` last, then `exam_id` ascending. No pagination.
+`due_at` ascending with `null` last. Exams with the same `due_at` (or both `null`) are ordered by creation time, oldest first, then by `exam_id` ascending (numeric) for exams created in the same transaction. No pagination.
+
+Tie-break by creation time decided by Anil Kommineni on 2026-10-19; previously "then `exam_id` ascending".
 
 ## Errors
 

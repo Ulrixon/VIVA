@@ -2,6 +2,14 @@
 
 This file summarizes the architecture proposed in the documents. Nothing here should be treated as implemented unless `progress.md` confirms it.
 
+## Verified current-main architecture — 2026-10-21, `3cf3f48`
+
+Main now includes Exams API PR #30, roster PR #27 and hosted-read report PR #31. React's actual `/student` My Exams GET adapter and create-only `/instructor` Builder POST adapter map to implemented backend `GET /Exams` and `POST /UploadAssignment`. FastAPI registers student/exams controllers in addition to PDF/settings/health/roster; controllers enforce account roles before parsing protected exam bodies, services validate returned identity/shape, repositories call server-only PostgREST RPCs. Shared `CodedHTTPException` preserves contract-coded errors across roster and exam APIs.
+
+SQL13 `viva_student_exams_list` filters caller's eligible published course-student/active-roster exams and own active submission; SQL14–16 implement create/update/full-content reads with transactional audit, revision and content locks after submission. Instructor content reads include sample answers/rubrics and are not student-visible. `PUT /UpdateAssignment` edits exam/rubric definitions, not earned student grades. Main still lacks production grader/parser/speech, student-score save API and whole saved-Builder settings/PDF/roster UI integration; the reusable speech/confirmation and fifth PR preview belong to unmerged PR #29. Main has four review entries, ordinary production none.
+
+Main CI/Worker deployment is verified, including path-history build962f68f public health and anonymous GET/Exams401, but does not install SQL. New hosted RPC signatures/grants and authenticated eligibility/write/reload acceptance are unverified in this refresh. Keep older missing-endpoint/doc statements historical, separate upstream roster read-only evidence from fresh public probes, and do not execute whole schema/seed/reset to resolve documentation. Current state must be rechecked from source/Git/CI/services, not inferred from this AI-only memory.
+
 ## Verified confirmation architecture — 2026-10-21, task 14.3
 
 On existing speech branch/PR29, `lib/voiceCommandConfirmation.ts` validates and freezes UI-only proposals, exposes a stable subscribable lifecycle snapshot, guards proposal identity/context/repeated attempts and blocks uncertain contexts. `components/VoiceCommandPreview.tsx` bridges useSyncExternalStore, accessible explicit action/Confirm/Cancel, local invalid Dismiss, signature-keyed Cancel focus and global IME-safe Escape. Only explicit Confirm invokes the injected handler with the immutable reviewed snapshot; rendering/typing/cancellation/recognition do not. Async pending cannot be cancelled as if a remote request were undone; new/stale completion follows current context without silently retargeting the action. Local registry is not a durable server/idempotency mechanism; real owner must retain reconciliation across unmounts.
