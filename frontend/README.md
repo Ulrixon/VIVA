@@ -67,9 +67,11 @@ Built local sample URL: **http://localhost:4173/previews/student-exams/**. Merge
 
 Historical October 15 checks on code head `09e5ea5`: 1,003 combined local tests, lint/typecheck, normal/all-preview builds and all three independent single-flag builds; hosted backend/frontend tests and Pages deployment passed. Hosted synthetic A/B/empty/error/retry/stale-response flows passed at 1280/375/320px without external requests/page errors; all four hosted PNGs returned HTTP 200/image/png and matched committed bytes. PR #23 has since merged. Those dated results do not prove real endpoint compatibility or hosted Auth eligibility.
 
-## Task 14.1 push-to-talk preview
+## Tasks 14.1 / 14.3 grader-input preview
 
 Published in [PR #29](https://github.com/Ulrixon/VIVA/pull/29): [open the hosted speech-capture preview](https://pr-29.viva-dev.pages.dev/previews/speech-capture/). No login needed. October 19 hosted checks used synthetic recognizers, not a real microphone; real-provider acceptance and production grader integration remain pending.
+
+Task 14.3 extends this page with a [sample voice-command confirmation section](https://pr-29.viva-dev.pages.dev/previews/speech-capture/#voice-command-confirmation). Propose a sample score change, inspect it, then **Confirm**, **Cancel**, or press **Escape**. Only Confirm invokes the injected handler. Try the rejection outcome and explicit synthetic reload, and check the handler counter. Sample commands/grades are in memory only; task 14.2 parsing and real persistence are not connected. The [integration guide](../docs/frontend/speech-capture.md#task-143--confirm-a-proposed-command) explains context/revision and uncertainty boundaries. Check the latest PR deployment before treating this October 21 addition as hosted.
 
 Run `npm run dev` and open **http://localhost:5173/previews/speech-capture/**, without `.env` or login. The button uses browser speech recognition only while explicitly held; read its privacy notice and use synthetic audio. Hold with mouse/touch/pen or focused Space/Enter, release to finish, Escape to cancel. Final/interim words and actionable errors are displayed. Notes, sample rubric score and local-only save remain usable without microphone permission or browser speech support. Inserting recognized words is explicit; recognition never changes a score or submits a grade.
 
@@ -131,6 +133,8 @@ The panel is a task-scoped functional adaptation of [Figma node 10:149](https://
 - `src/components/RequireRole.tsx` — route guard that shows its nested routes only to one role
 - `src/hooks/useSpeechRecognition.ts`, `src/lib/speechRecognition.ts` — user-started browser recognition and cancel-safe lifecycle; no app audio storage or grading commands
 - `src/components/PushToTalkButton.tsx`, `src/lib/pushToTalkHold.ts` — held pointer/keyboard control, visible words/status and single-owner gesture safeguards
+- `src/components/VoiceCommandPreview.tsx`, `src/lib/voiceCommandConfirmation.ts` — temporary reviewed proposal with explicit confirmation/cancellation; injected handler only, no parser or grading API
+- `src/preview/VoiceCommandConfirmationPreview.tsx` — sample-command/rejection/reconciliation demo beside local keyboard controls; included only with the speech-review flag
 - `previews/speech-capture/`, `src/preview/SpeechCapturePreview.tsx` — PR-only/local browser-speech and typed-grading demonstration, not a real grader or grade API
 - `src/lib/roles.ts` — account roles and each role's home path
 - `src/pages/InstructorHome.tsx` — account-keyed Exam Builder and instructor-course loading; create-exam backend remains separate

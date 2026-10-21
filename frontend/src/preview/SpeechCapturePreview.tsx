@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import PushToTalkButton from '../components/PushToTalkButton'
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition'
+import VoiceCommandConfirmationPreview from './VoiceCommandConfirmationPreview'
 import './SpeechCapturePreview.css'
 
 /** Local review surface, not the missing production grader or a grading API. */
@@ -60,6 +61,7 @@ export default function SpeechCapturePreview() {
         <p>This save is React memory only: no API, authentication, student record, browser storage or database write. The 0–5 example is not a proposed grading API contract.</p>
         {saved && <div role="status"><p>Sample saved locally for this preview only.</p><pre aria-label="Saved sample grade">{JSON.stringify(saved, null, 2)}</pre></div>}
       </section>
+      <VoiceCommandConfirmationPreview />
     </main>
   )
 }

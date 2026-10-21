@@ -1,6 +1,8 @@
-# Task 14.1 — Push-to-talk capture
+# Tasks 14.1 and 14.3 — Grader voice-input controls
 
 Branch `feat/task-14-1-push-to-talk` now integrates main `23590a4` (October 19, merged Exam Builder PR #28), preserving My Exams, the instructor Builder/course loading, shared authenticated GET/POST client and backend layers. Its original main base was `f21cee1`; earlier speech work remains preserved at `71ec4d8`. The Builder is an exam-creation form, not a grader: main still has no production grading screen. This task supplies a reusable hook/control and a separate grader-input review preview, not a fabricated grading API or production integration. All five review entries retain independent flags/guards and stay out of ordinary production artifacts.
+
+October 21 scope addition: task **14.3** adds `VoiceCommandPreview.tsx` and a sample-command confirmation demo beside independent keyboard grading controls on the same review page. It does not implement Wei-Ju's task 14.2 parser or real grading persistence. Earlier October 19 test counts/captures below describe task 14.1 before this addition, not the new PR head.
 
 ## Use it
 
@@ -25,6 +27,10 @@ Speech starts only from the explicit held control, not on page load. Some browse
 Normal release calls [`stop()`](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition/stop) so a final result can arrive. Cancellation uses [`abort()`](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition/abort); a release while startup/permission is still pending cancels rather than listening later. MDN documents [replaceable interim results](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognitionEvent/results) and [recognition error codes](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognitionErrorEvent/error). No polyfill or alternative speech provider is silently installed.
 
 ## Local verification
+
+October 21 task-14.3 checks: **938 frontend tests (72 added), 264 backend tests and 29 local SQL tests — 1,231 total**, lint and TypeScript pass. Normal-production all-five exclusion, speech-only inclusion/other-four exclusion, and all-five inclusion pass. Existing App/auth/routes/API client, speech capture, backend/SQL/infra/dependencies and workflow definitions are unchanged. Existing Vite chunk-size/Starlette warnings and PGlite limitations remain.
+
+The compiled confirmation demo passed 11 Chromium assertion steps: propose without saving, exact action, Cancel focus, independent typing/Enter, global Escape, manual revision/target invalidation, repeated Confirm dispatched once, pending-state limits, sanitized rejection/per-target retry gate, explicit synthetic reload, invalid Dismiss/Escape, and shared Escape with held dictation. Desktop 1280/mobile 375/narrow 320 layouts have no horizontal overflow; temporary actual-UI captures were inspected. All 20 prior speech steps and Builder/settings/roster/My Exams regression scripts pass too, with no real microphone, external requests or page errors. Demo textarea/select labels use explicit associations, keeping their names stable after edits. These are synthetic frontend checks, not parser integration or real persistence. Check the current PR head's CI and Pages artifact after publication; historical green runs below do not prove this addition.
 
 October 19 checks after integrating main `23590a4` passed: **866 frontend tests (99 speech-specific), 264 backend tests and 29 SQL tests — 1,159 total**, plus lint/typecheck, normal-production all-five exclusion, speech-only inclusion/other-four exclusion, Builder-only inclusion/other-four exclusion and all-five-preview inclusion guards. The workflow parses as valid YAML with all five PR flags, guards and summary links. Incoming App/auth/My Exams/Builder/API-client sources match main, and speech source matches the previously reviewed implementation. Backend/SQL/infra/dependencies remain unchanged. Pages adds the speech entry/captures only for PR builds. The ordinary app bundle now emits a non-blocking Vite 500 kB chunk-size warning; the existing Starlette warning and single-connection PGlite/PG18.6/WASM limitations also remain. Recognition tests use deterministic native-shaped fakes, not microphone audio or the vendor service. MDN semantics were checked October 19.
 
@@ -53,6 +59,31 @@ npm run preview
 ```
 
 Open **http://localhost:4173/previews/speech-capture/**. Normal builds exclude this extra HTML/demo and screenshots; verify with `node scripts/check-speech-preview-build.mjs production`. Existing settings/student-list/student-exams flags remain independent.
+
+## Task 14.3 — Confirm a proposed command
+
+The review entry is the same page, at **`/previews/speech-capture/#voice-command-confirmation`**. Choose a synthetic answer and an injected handler outcome, then select **Propose sample increase**. The proposed score remains unchanged until **Confirm** explicitly invokes the injected callback. **Cancel** or **Escape** discards an unconfirmed proposal without calling it; simply proposing an action, changing speech text or typing elsewhere cannot confirm it. Review text is escaped plain text, not executable commands.
+
+The sample's criterion score and notes are local React state. Successful confirmation updates only that sample score and the visible handler-call counter. Choose the rejection scenario to inspect failure handling; **Reload synthetic grade** explicitly supplies a fresh synthetic context revision before another attempt. It is not a real backend reload or evidence that a remote write rolled back. Notes stay editable. The sample score range 0–5 and object fields are demonstration choices, not an agreed grading API or parser contract.
+
+Provisional reusable interface:
+
+```tsx
+<VoiceCommandPreview
+  proposal={pendingProposal}
+  contextKey={currentGradingContextKey}
+  onConfirm={confirmReviewedProposal}
+  onCancel={discardMatchingProposal}
+/>
+```
+
+`VoiceCommandProposal` is a readonly UI-only score-change proposal: `id`, `contextKey`, `kind: 'change-criterion-score'`, `criterionId`, `criterionLabel`, `fromPoints`, `toPoints` and `maxPoints`. Keep the parent-owned pending object temporary. Use fresh proposal IDs and a trusted context key covering the acting grader, target submission, criterion and authoritative revision. The handler must use the reviewed snapshot, not silently retarget to whatever happens to be selected later. No transcript is parsed or turned into a proposal automatically here.
+
+The component gates repeated confirmation attempts. Once Confirm has dispatched an async handler, Escape/Cancel cannot guarantee undoing that operation. Failure means its outcome must be checked before retrying; it is not a promise that nothing was written. The real owning grader must preserve per-target reconciliation/operation identity across unmounts and sessions and reload authoritative state before opening a new attempt. A local component cannot provide exactly-once persistence or backend authorization.
+
+Malformed or mismatched proposals disable confirmation and offer local **Dismiss** or Escape without passing malformed data to either application callback. A parent disabling confirmation does not prevent cancelling a still-unconfirmed valid proposal. Escape ignores IME composition, including key code 229. The active preview listens outside its region too, so typing in independent notes does not prevent cancellation; mount one active review owner per grading context. Changing a proposal's meaning requires a fresh ID, not silently mutating a reviewed action.
+
+Remaining integration gates: Wei-Ju's parser contract/branch, the real grader screen, Anil's approved grading save API/authorization/revision rules, and a hosted save/reload test. This demo alone does **not** establish end-to-end saving. No parser, backend, cloud secret, schema or actual grade write is added by task 14.3.
 
 ## Pull-request preview and captures
 

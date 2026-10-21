@@ -1,5 +1,13 @@
 # Decisions and Open Questions
 
+## 2026-10-21 — Explicit confirmation before a voice-command handler
+
+Confirmed user request: implement task14.3 on existing14.1 branch and push to its PR; parser14.2 is scheduled later. Decision: add reusable temporary-proposal confirmation plus sample objects and injected handler on the existing gated speech review page. Do not invent parser agreement, a grader route or a persistence API, or connect recognized words to automatic score/save actions. Reason: the preview can be reviewed/tested now without misrepresenting end-to-end grading. No additional preview build flag/cloud resource/workflow or backend/schema/dependency change is needed.
+
+Provisional UI-only shape: readonly ID/context/kind/criterion ID+label/from/to/max points, finite range validation and frozen reviewed copy. A context key must identify grader, target, criterion and authoritative revision; changed meaning requires a new ID. Confirm alone dispatches the injected callback; Cancel or global non-composing Escape before dispatch never saves. Invalid proposals can be locally dismissed without forwarding malformed data, and disabled confirmation does not disable safe cancellation. Reason: prevent stale-target, accidental keyboard and repeated-action hazards while preserving ordinary grading inputs.
+
+Async decision: once sent, Cancel/Escape cannot promise undo. One local attempt and unknown-outcome context locks persist for the mounted review owner; the real parent/server must preserve operation identity/reconciliation across full remounts/sessions and enforce auth/revisions/idempotency. Synthetic explicit reload only changes in-memory revision; it is neither a remote rollback nor save/reload acceptance. Real parser contract, grader interface, approved save handler and hosted confirmation/reload verification remain open dependencies. Same-PR publication does not authorize approval/merge/auto-merge, real grades/accounts, backend/SQL release or secrets/provisioning. Memory remains AI-only and excludes credentials/audio/transcripts/student data.
+
 ## 2026-10-19 — Keep speech and newly merged Builder independent
 
 Confirmed user request: update task 14.1 with new main. Decision: merge `origin/main` `23590a4` (Builder PR #28) into the existing speech branch/PR #29, keep all upstream App/course/GET+POST behavior and all five preview configurations, and resolve shared docs/memory explicitly without destructive resets, history rewrite or force-push. Reason: preserve both reviewed features and teammate history while removing PR conflicts.

@@ -1,0 +1,20 @@
+.voice-command-demo { margin-top: 24px; padding: 24px; border: 1px solid #d9e3ef; border-radius: 10px; background: #fff; min-width: 0; }
+.voice-command-demo__header h2 { margin: 10px 0; font-size: 23px; }
+.voice-command-demo__badge { display: inline-block; padding: 4px 9px; border-radius: 5px; color: #075c43 !important; background: #e6f5ee; font-size: 13px; font-weight: 650; }
+.voice-command-demo__controls { display: flex; flex-wrap: wrap; gap: 16px; margin: 18px 0; }
+.voice-command-demo__controls > div { display: grid; gap: 7px; min-width: 0; }
+.voice-command-demo__controls label, .voice-command-demo__grading label { display: grid; gap: 7px; font-weight: 600; min-width: 0; }
+.voice-command-demo__controls select, .voice-command-demo__grading input, .voice-command-demo__grading textarea { box-sizing: border-box; max-width: 100%; min-width: 0; padding: 9px; font: inherit; color: #101a35; background: #fff; border: 1px solid #b9c8da; border-radius: 6px; }
+.voice-command-demo__layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 22px; align-items: start; }
+.voice-command-demo__grading { display: grid; gap: 14px; min-width: 0; }
+.voice-command-demo__notes { display: grid; gap: 7px; min-width: 0; }
+.voice-command-demo__grading h3 { margin: 0; font-size: 17px; }
+.voice-command-demo__grading input { width: 120px; }
+.voice-command-demo__grading textarea { width: 100%; resize: vertical; }
+.voice-command-demo__confirmation { min-width: 0; }
+.voice-command-demo__actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.voice-command-demo__actions button, .voice-command-demo__footer > button { padding: 9px 12px; border-radius: 6px; border: 1px solid #b9c8da; background: white; color: #005bc9; font: inherit; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; }
+.voice-command-demo__actions button:disabled, .voice-command-demo__footer > button:disabled { cursor: not-allowed; opacity: .6; }
+.voice-command-demo__footer { border-top: 1px solid #e3e9f1; margin-top: 20px; padding-top: 8px; overflow-wrap: anywhere; }
+.voice-command-demo__footer p { font-size: 13px; }
+@media (max-width: 700px) { .voice-command-demo { padding: 18px; } .voice-command-demo__layout { grid-template-columns: minmax(0, 1fr); } .voice-command-demo__controls { display: grid; } }

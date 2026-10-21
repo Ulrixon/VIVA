@@ -23,6 +23,8 @@ if (mode === 'preview') {
     const code = readFileSync(resolve(dist, `assets/${name}`), 'utf8')
     assert(!code.includes('Task 14.1 · grader input preview'), 'Ordinary builds must exclude the local speech demo')
     assert(!code.includes('Sample saved locally for this preview only.'), 'Ordinary builds must exclude sample grading state')
+    assert(!code.includes('Task 14.3 · sample command confirmation'), 'Ordinary builds must exclude the sample command-confirmation demo')
+    assert(!code.includes('Reload synthetic grade'), 'Ordinary builds must exclude synthetic command reconciliation')
   }
 }
 console.log(`${mode}: speech review ${mode === 'preview' ? 'included' : 'excluded'}`)
