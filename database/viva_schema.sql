@@ -1189,5 +1189,242 @@ GRANT EXECUTE ON FUNCTION public.viva_exam_graders_list(bigint, uuid) TO service
 GRANT EXECUTE ON FUNCTION public.viva_exam_read_visible(bigint, uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION public.viva_exam_list_visible(uuid, bigint) TO service_role;
 
+-- ---------------------------------------------------------------------
+-- Exam roster (tasks 7.3, 7.4; docs/api/student-list-contract.md).
+-- Same access rule as the settings functions: course role 'instructor'.
+-- ---------------------------------------------------------------------
+
+-- Which of these lowercase emails belong to accounts that verified their
+-- email. SECURITY DEFINER because service_role cannot read auth.users;
+-- service_role-only so no caller can probe whether an email is verified.
+CREATE OR REPLACE FUNCTION public.viva_verified_accounts(p_emails text[])
+RETURNS TABLE (email text, user_id uuid)
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+    SELECT lower(u.email), u.id
+    FROM public.users AS u
+    JOIN auth.users AS a ON a.id = u.id
+    WHERE lower(u.email) = ANY(p_emails)
+      AND a.email_confirmed_at IS NOT NULL;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_verified_accounts(text[]) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_verified_accounts(text[]) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.viva_roster_read(
+    p_exam_id bigint,
+    p_actor_id uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_exam public.exams%ROWTYPE;
+    v_active boolean;
+    v_roster jsonb;
+    v_revision text;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_exam_id IS NULL OR p_exam_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive exam ID is required';
+    END IF;
+    SELECT e.* INTO v_exam
+    FROM public.exams AS e
+    WHERE e.id = p_exam_id
+    FOR SHARE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Exam not found';
+    END IF;
+    PERFORM 1
+    FROM public.enrollments AS en
+    WHERE en.course_id = v_exam.course_id
+      AND en.user_id = p_actor_id
+      AND en.course_role = 'instructor';
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Instructor access to this course is required';
+    END IF;
+
+    -- The revision covers exactly the listed entries and statuses.
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+               'email', r.email, 'full_name', r.full_name, 'status', r.status
+           ) ORDER BY r.email, r.status), '[]'::jsonb),
+           md5(COALESCE(string_agg(r.email || ':' || r.status, ',' ORDER BY r.email, r.status), ''))
+    INTO v_roster, v_revision
+    FROM (
+        SELECT lower(u.email) AS email, u.full_name, 'active' AS status
+        FROM public.exam_assignments AS a
+        JOIN public.users AS u ON u.id = a.student_id
+        WHERE a.exam_id = p_exam_id AND a.status = 'active'
+        UNION ALL
+        SELECT i.email, NULL, 'invited'
+        FROM public.roster_invites AS i
+        WHERE i.exam_id = p_exam_id AND i.status = 'pending'
+    ) AS r;
+    RETURN jsonb_build_object('exam_id', v_exam.id::text, 'revision', v_revision, 'roster', v_roster);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_roster_read(bigint, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_roster_read(bigint, uuid) TO service_role;
+
+-- Adds (POST and PUT) and removes (PUT) roster entries in one transaction.
+-- PUT (revision given): any invalid entry returns {"errors": [...]} and writes nothing.
+-- POST (NULL revision): writes the valid entries and returns the rest in "rejected".
+CREATE OR REPLACE FUNCTION public.viva_roster_write(
+    p_exam_id bigint,
+    p_actor_id uuid,
+    p_add text[],
+    p_remove text[],
+    p_expected_revision text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_exam public.exams%ROWTYPE;
+    v_active boolean;
+    v_errors jsonb;
+    v_verified jsonb;
+    v_email text;
+    v_user uuid;
+    v_n integer;
+    v_m integer;
+    v_added integer := 0;
+    v_removed integer := 0;
+    v_invited integer := 0;
+    v_skipped integer := 0;
+BEGIN
+    -- Same locks as viva_exam_settings_save; the exam row serializes roster writes.
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id
+    FOR SHARE;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_exam_id IS NULL OR p_exam_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive exam ID is required';
+    END IF;
+    SELECT e.* INTO v_exam
+    FROM public.exams AS e
+    WHERE e.id = p_exam_id
+    FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Exam not found';
+    END IF;
+    PERFORM 1
+    FROM public.enrollments AS en
+    WHERE en.course_id = v_exam.course_id
+      AND en.user_id = p_actor_id
+      AND en.course_role = 'instructor'
+    FOR SHARE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Instructor access to this course is required';
+    END IF;
+    -- POST passes NULL; PUT must name the roster it was based on.
+    IF p_expected_revision IS NOT NULL
+       AND p_expected_revision IS DISTINCT FROM public.viva_roster_read(p_exam_id, p_actor_id) ->> 'revision' THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Roster changed; reload before saving';
+    END IF;
+
+    -- One code per entry, first match wins; idx is zero-based, add entries first.
+    WITH entries AS (
+        SELECT t.ord - 1 AS idx, 'add' AS list, lower(btrim(t.e, E' \t\r\n')) AS email
+        FROM unnest(COALESCE(p_add, '{}'::text[])) WITH ORDINALITY AS t(e, ord)
+        UNION ALL
+        SELECT cardinality(COALESCE(p_add, '{}'::text[])) + t.ord - 1, 'remove', lower(btrim(t.e, E' \t\r\n'))
+        FROM unnest(COALESCE(p_remove, '{}'::text[])) WITH ORDINALITY AS t(e, ord)
+    )
+    SELECT jsonb_agg(jsonb_build_object('index', c.idx, 'code', c.code) ORDER BY c.idx)
+    INTO v_errors
+    FROM (
+        SELECT n.idx, CASE
+            WHEN n.email IS NULL OR length(n.email) > 255 OR n.email !~ '^[^@\s]+@vt\.edu$'
+                THEN 'invalid_email'
+            WHEN EXISTS (SELECT 1 FROM entries AS d WHERE d.list = n.list AND d.email = n.email AND d.idx < n.idx)
+                THEN 'duplicate_email'
+            WHEN EXISTS (SELECT 1 FROM entries AS d WHERE d.list <> n.list AND d.email = n.email)
+                THEN 'conflicting_entry'
+            WHEN n.list = 'add' AND EXISTS (
+                SELECT 1
+                FROM public.users AS u
+                JOIN public.enrollments AS en ON en.user_id = u.id
+                WHERE lower(u.email) = n.email
+                  AND en.course_id = v_exam.course_id
+                  AND en.course_role IN ('ta', 'instructor'))
+                THEN 'ineligible_student'
+        END AS code
+        FROM entries AS n
+    ) AS c
+    WHERE c.code IS NOT NULL;
+    -- PUT (revision given) is all-or-nothing; POST (NULL) saves the valid entries and lists the rest.
+    IF v_errors IS NOT NULL AND p_expected_revision IS NOT NULL THEN
+        RETURN jsonb_build_object('errors', v_errors);
+    END IF;
+    v_errors := COALESCE(v_errors, '[]'::jsonb);
+
+    SELECT jsonb_object_agg(va.email, va.user_id)
+    INTO v_verified
+    FROM public.viva_verified_accounts(
+        ARRAY(SELECT lower(btrim(e, E' \t\r\n')) FROM unnest(COALESCE(p_add, '{}'::text[])) AS t(e))
+    ) AS va;
+
+    FOR v_email IN SELECT lower(btrim(e, E' \t\r\n')) FROM unnest(COALESCE(p_add, '{}'::text[])) WITH ORDINALITY AS t(e, ord)
+                   WHERE NOT v_errors @> jsonb_build_array(jsonb_build_object('index', t.ord - 1)) LOOP
+        v_user := (v_verified ->> v_email)::uuid;
+        IF v_user IS NOT NULL THEN
+            -- trg_enroll_rostered_student enrolls the student on insert or reactivation.
+            INSERT INTO public.exam_assignments (exam_id, student_id, assigned_by)
+            VALUES (p_exam_id, v_user, p_actor_id)
+            ON CONFLICT (exam_id, student_id) DO UPDATE SET status = 'active'
+            WHERE public.exam_assignments.status = 'removed';
+            GET DIAGNOSTICS v_n = ROW_COUNT;
+            IF v_n > 0 THEN v_added := v_added + 1; ELSE v_skipped := v_skipped + 1; END IF;
+            -- Repairs an invite missed when upload and verification raced.
+            UPDATE public.roster_invites
+            SET status = 'claimed', claimed_by = v_user, claimed_at = now()
+            WHERE exam_id = p_exam_id AND email = v_email AND status = 'pending';
+        ELSE
+            INSERT INTO public.roster_invites (exam_id, email, invited_by)
+            VALUES (p_exam_id, v_email, p_actor_id)
+            ON CONFLICT (exam_id, email) WHERE status = 'pending' DO NOTHING;
+            GET DIAGNOSTICS v_n = ROW_COUNT;
+            IF v_n > 0 THEN v_invited := v_invited + 1; ELSE v_skipped := v_skipped + 1; END IF;
+        END IF;
+    END LOOP;
+
+    -- Rows are kept as removed/cancelled; submissions and grades are untouched.
+    FOR v_email IN SELECT lower(btrim(e, E' \t\r\n')) FROM unnest(COALESCE(p_remove, '{}'::text[])) WITH ORDINALITY AS t(e, ord)
+                   WHERE NOT v_errors @> jsonb_build_array(jsonb_build_object('index', cardinality(COALESCE(p_add, '{}'::text[])) + t.ord - 1)) LOOP
+        UPDATE public.exam_assignments AS a
+        SET status = 'removed'
+        FROM public.users AS u
+        WHERE a.exam_id = p_exam_id AND a.status = 'active'
+          AND a.student_id = u.id AND lower(u.email) = v_email;
+        GET DIAGNOSTICS v_n = ROW_COUNT;
+        UPDATE public.roster_invites
+        SET status = 'cancelled'
+        WHERE exam_id = p_exam_id AND email = v_email AND status = 'pending';
+        GET DIAGNOSTICS v_m = ROW_COUNT;
+        IF v_n + v_m > 0 THEN v_removed := v_removed + 1; ELSE v_skipped := v_skipped + 1; END IF;
+    END LOOP;
+
+    RETURN public.viva_roster_read(p_exam_id, p_actor_id)
+        || jsonb_build_object('added', v_added, 'invited', v_invited, 'removed', v_removed, 'skipped', v_skipped)
+        || CASE WHEN p_expected_revision IS NULL THEN jsonb_build_object('rejected', v_errors) ELSE '{}'::jsonb END;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_roster_write(bigint, uuid, text[], text[], text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_roster_write(bigint, uuid, text[], text[], text) TO service_role;
+
 -- Make the new function signatures visible to PostgREST after commit.
 NOTIFY pgrst, 'reload schema';

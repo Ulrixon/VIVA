@@ -6,7 +6,7 @@
     "node": ">=22.22.3"
   },
   "scripts": {
-    "test": "node --test --experimental-test-isolation=none --test-force-exit tests/exam_settings.integration.test.mjs"
+    "test": "node --test --experimental-test-isolation=none --test-force-exit tests/*.test.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.9"
