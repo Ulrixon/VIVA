@@ -1,5 +1,14 @@
 # Active Context
 
+## Update 2026-10-21 — Task 6.6 rubric editor (branch `feat/rubric-editor`, not committed)
+
+- Task 6.6 (owner Wei-Ju Li). Acceptance: build a three-criterion rubric, edit its score levels, and reopen it. Branch `feat/rubric-editor` from main `c779524`. Frontend only; the backend (PR #30) already had create/update/content/list routes.
+- User chose (2026-10-21) an exam list on `/instructor` for reopening, over reopening only from the save screen. The user first asked to be taught step by step (steps 1–3 typed by the user: draft types, `validateRubric`, rubric payload), then asked Claude to finish the rest directly.
+- Files: `lib/examBuilder.ts` (rubric draft/validation/payload, immutable add/update/remove helpers, `SavedExam`/`ExamSummary`, `savedExamToDraft`, `examDraftToUpdate`, `rubricTotalPoints`), `lib/examBuilderApi.ts` (create/update/read/list with strict response parsing incl. rubric, `updated_at`, `content_locked`), `lib/authenticatedApiClient.ts` (`put` requiring 200; `get` query option allowing only `[a-z_]+=[A-Za-z0-9_-]+`), `components/ExamBuilderForm.tsx/.css` (Rubric card, per-question sample answer, edit mode, locked mode, saved screen with rubric and Edit Exam), new `components/InstructorExamList.tsx`, `pages/InstructorHome.tsx` (list → read → edit → back), preview mock answers POST and PUT.
+- Verified locally 2026-10-21: tsc clean, oxlint clean, 1,000 frontend Vitest tests pass; production and all-five preview builds pass all five guard scripts. Playwright (scratchpad only) on the built preview at 1280 and 375 px: empty criterion blocks save and focuses it with no request; three criteria (total 16.50) saved by POST; Edit Exam reopens with values; level points edited, a level added, a criterion removed; PUT carries `expected_updated_at`, no `course_id`; a second save uses the new revision; no horizontal scroll, page errors or external requests.
+- Not verified: the `/instructor` exam list and GET-content reopen in a real browser with a signed-in instructor (unit-tested only), and anything against hosted Supabase (SQL sections 13–16 hosted install is still unverified). Seeded `Sample:` exams have no questions, so reopening one requires adding a question before saving.
+- Next: user reviews the diff, commits, pushes and opens the PR (user runs git publish commands).
+
 ## Current-main snapshot — 2026-10-21, after Exams API PR #30
 
 - User additionally asks to update main's state in this AI memory bank. This is a current-main documentation refresh and normal main-to-feature integration, not permission to merge PR #29 into main, push main, install SQL or create data. Main fetched/read back as **`3cf3f48`**, merging PR #30 after roster PR #27 (`03e33b2`) and verification PR #31 (`7dc9872`). Open PRs at this checkpoint: #29 speech/confirmation, #25 sample rubrics/roster seed and #11 ARC/AssemblyAI work; do not treat their proposed work as merged.

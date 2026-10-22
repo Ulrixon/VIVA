@@ -1,5 +1,14 @@
 # Decisions and Open Questions
 
+## 2026-10-21 — Task 6.6 rubric editor decisions
+
+- **Reopen through an exam list on `/instructor`.** Chosen by the user over a save-screen-only reopen, because instructors must find an exam again after leaving the page.
+- **Rubric sent in the same POST and replaced as a whole by PUT.** Follows the 6.4 contract (D9, D12); the form always sends the full rubric it shows.
+- **Points kept as typed text in the draft and compared in hundredths.** Reason: inputs can hold partial text, and integer hundredths avoid float rounding; payload uses two-decimal strings as NUMERIC(5,2) expects.
+- **Locked exams send only title and instructions,** and the form shows questions and rubric read-only (D11). Validation errors on locked fields are ignored.
+- **Client limits stay stricter than the server** (20 questions, 5,000-character sample answers vs. 50 and 10,000). Open: an exam created elsewhere above those limits can't be saved from the form until trimmed; align the limits if that happens.
+- **The client shows one generic 409 message** because `authenticatedApiClient` never reads error bodies; `exam_changed` and `content_locked` are not distinguished.
+
 ## 2026-10-21 — Refresh current-main facts without merging the speech PR
 
 Confirmed addition: user asks to update main's current state while resolving this memory bank. Interpretation stated to user: refresh the dated current-main summary, not merge PR #29, push directly to main or apply hosted SQL. Main advanced during the work from `7dc9872` to `3cf3f48` (Exams API PR #30); integrate it unchanged into the existing feature branch and record actual endpoints/contracts/SQL, keeping both prior histories and the distinction between main's1,441-test CI evidence and the speech branch's extra tests. Reason: stale missing-endpoint, local-only and deployed-state claims must not obscure new merged implementation or falsely close hosted acceptance gates.

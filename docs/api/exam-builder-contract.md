@@ -113,3 +113,13 @@ The 201 response also carries `allow_multiple_attempts`, `due_at`, `total_points
 
 **Adding a rubric to a saved exam (task 6.6):** `PUT /UpdateAssignment` with `exam_id`, `expected_updated_at` and `rubric` only; see section 10 of the 6.4 contract. Fields left out are unchanged. Questions and rubric lock once a student has submitted (`409 content_locked`); a stale `expected_updated_at` is `409 exam_changed`.
 
+## How the form uses this (task 6.6, 2026-10-21)
+
+The sections above describe the 6.5 form; this replaces their statements that the form sends no rubric and always sends `sample_answer: null`.
+
+- **Create** sends `rubric` (0 to 20 criteria) and each question's `sample_answer` in `POST /UploadAssignment`. Points are sent as two-decimal strings (`"7.50"`), criteria are numbered by `position` in display order, and blank descriptions are `null`.
+- **Reopen** lists exams per course with `GET /exams?course_id=`, then loads one with `GET /exams/{exam_id}/content`.
+- **Save** sends `PUT /UpdateAssignment` with `exam_id`, `expected_updated_at` (the loaded `updated_at`), `title`, `instructions`, `questions` and `rubric`. It never sends `course_id`. When `content_locked` is `true`, it sends only `title` and `instructions`.
+- The client checks the same rubric rules as the server (unique names and labels ignoring case, level points up to `max_points`, at most two decimals), plus its stricter 20-question and 5,000-character sample-answer limits.
+- A `409` shows "This change conflicts with newer data. Reload and try again." The client doesn't tell `exam_changed` and `content_locked` apart, because it doesn't read error bodies.
+
