@@ -70,8 +70,8 @@ One CORS middleware serves both routers: GET/PUT/POST, Authorization/Content-Typ
 
 - `WorkersAIClient(env.AI).chat_json(messages, schema)` sends the messages with JSON Mode (`response_format` of type `json_schema`) and returns the reply as a dict. Routes get the client from the `workers_ai` dependency, which returns `503` when the binding is missing.
 - The default model is `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, which is on Cloudflare's JSON Mode list. The client sends `max_tokens` 1024, because Workers AI's own default of 256 is too short for grading.
-- `WorkersAIUnavailable`: no binding, or the call failed (for example, the daily free Neurons are used up). `WorkersAIOutputError`: the model could not satisfy the schema, or replied with something other than a JSON object. JSON Mode is not guaranteed, so callers must handle it. Neither error repeats the prompt, the reply or the binding's error text.
-- `uv run pywrangler dev` calls the real Workers AI service on the Worker's Cloudflare account and uses its Neurons (10,000 free per day). Send only synthetic, team-written content; real transcripts need approval first.
+- `WorkersAIUnavailable`: no binding, or the call failed (for example, the daily free Neurons are used up). `WorkersAIOutputError`: the service reported that the model could not satisfy the schema, or the reply was not a JSON object. JSON Mode is not guaranteed and the client does not check the schema itself, so callers handle this error and check the keys they read. Neither error repeats the prompt, the reply or the binding's error text.
+- `uv run pywrangler dev` needs a Cloudflare login and calls the real Workers AI service on the account you are logged into, using that account's Neurons (10,000 free per day). Send only synthetic, team-written content; real transcripts need approval first.
 
 ## Deployment
 

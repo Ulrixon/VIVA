@@ -62,7 +62,8 @@ def test_accepts_already_parsed_object():
 
 
 @pytest.mark.parametrize(
-    "result", [{"response": "not json"}, {"response": "[1]"}, {"response": None}, {}]
+    "result",
+    [{"response": "not json"}, {"response": "[1]"}, {"response": None}, {}, [], "x"],
 )
 def test_bad_output_is_output_error(result):
     with pytest.raises(WorkersAIOutputError):

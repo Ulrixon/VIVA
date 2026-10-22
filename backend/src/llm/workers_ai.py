@@ -1,4 +1,7 @@
-"""Workers AI through the Worker's AI binding: JSON output checked against a schema."""
+"""Workers AI through the Worker's AI binding: JSON output requested with JSON Mode.
+
+The schema is enforced by the service only; callers check the keys they read.
+"""
 
 import json
 
@@ -47,7 +50,9 @@ class WorkersAIClient:
             raise WorkersAIUnavailable("Workers AI is unavailable") from None
         if hasattr(result, "to_py"):
             result = result.to_py()
-        response = (result or {}).get("response")
+        if not isinstance(result, dict):
+            raise WorkersAIOutputError("Model output is not a JSON object")
+        response = result.get("response")
         if isinstance(response, str):
             try:
                 response = json.loads(response)
