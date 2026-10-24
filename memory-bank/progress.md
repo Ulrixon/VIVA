@@ -1,5 +1,26 @@
 # Progress
 
+## Update 2026-10-24 — Tasks 7.6, 8.5 and hosted roster
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| 7.6 roster-upload tests | 298/298 pass locally (SQL 32, backend 21, frontend 245) | Local runs on `7ecfca6` |
+| 8.5 exam-retrieval tests | 254/254 pass locally (SQL 13, backend 32 + 13, frontend 196) | Local runs on `7ecfca6` |
+| Hosted exam 1 roster: synth01–60 active, exam published | Done by user via SQL Editor | Read-back 60 rows; RPC returns exam for synth01 |
+| Hosted `GET /Exams` as a real student in the browser | Done for synth01 (200, exam 1 shown) | Playwright screenshots 1280/375 px, 2026-10-24 |
+| Hosted roster write through the API | Not verified | — |
+| `StudentListUpload` mounted in Exam Builder | Not started; no owner | — |
+
+## Update 2026-10-21 — Task 6.6 rubric editor
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Rubric editor: add/remove criteria and levels, points, descriptions | Done locally | Vitest + Playwright on built preview |
+| Per-question sample answers in the form | Done locally | Form view tests; Playwright payload check |
+| Reopen: `/instructor` exam list → `GET /exams/{id}/content` → edit → `PUT /UpdateAssignment` | Done locally; list/read unit-tested only | No signed-in browser run |
+| Acceptance: three criteria, edit levels, reopen | Passed on mock preview (1280, 375 px) | Hosted run pending SQL 13–16 install |
+| Commit / push / PR | Pending (user) | Branch `feat/rubric-editor` |
+
 ## Current-main state — 2026-10-21, `3cf3f48` / merged PR #30
 
 User asks to refresh main's current state in the memory bank, without merging speech PR #29. Main includes the roster implementation/read-only hosted-verification handoff plus newly merged Exams API. Source confirms `GET /Exams`, create201/update/content routes, new service/repository/strict schema modules and SQL13–16 student visibility/transactional exam-content functions. Existing student My Exams and create-only instructor Builder now have matching backend contracts; older endpoint-missing claims below are superseded, not evidence of present state. Admin remains a placeholder; grader/parser and integrated saved-exam settings/PDF/roster editing UI remain absent. Speech/confirmation stays on PR #29 only, not main.

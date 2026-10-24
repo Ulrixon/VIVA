@@ -35,11 +35,13 @@ To sign in, use one of the test accounts created by `database/seed_dev_data.py` 
 
 Then open the local URL Vite prints (by default http://localhost:5173).
 
-## Task 6.5 Exam Builder form and mock preview
+## Tasks 6.5 and 6.6: Exam Builder, rubric editor and mock preview
 
-Signed-in instructor route: **`/instructor`**. The form follows the "01 Exam Builder" design: Exam Title, Course, Instructions and a list of questions (add, remove). The Course menu lists the courses where you are enrolled as instructor, read directly from Supabase under RLS. **Create Exam** validates the form, then sends `POST /UploadAssignment` through `VITE_API_BASE_URL`. That endpoint is Anil's task 6.4 and does not exist yet, so a real submit currently shows "This API endpoint is not ready". The proposed request and response are in the [Exam Builder contract](../docs/api/exam-builder-contract.md). Rubrics and per-question sample answers are task 6.6; due date, graders and publishing are the task 6.7 panel, which needs a saved exam.
+Signed-in instructor route: **`/instructor`**. It opens on **Your Exams**, which lists each of your courses' exams (`GET /exams?course_id=`) with **Edit**, plus **+ New Exam**. The Course menu lists the courses where you are enrolled as instructor, read directly from Supabase under RLS.
 
-To try it without a login or backend, run `npm run dev` and open **http://localhost:5173/previews/exam-builder/**. Courses are synthetic and the POST is answered in memory. Choose a course scenario (two courses, loading, load failed, none) and a create response (201, 422, 403, network, malformed 201). The panel at the bottom shows the request body that would be sent.
+The Builder follows the "01 Exam Builder" design: Exam Title, Course, Instructions, questions with an optional sample answer each, and a **Rubric** of up to 20 criteria. Each criterion has a name, max points, an optional description and 1 to 10 score levels (label, points, optional description). Points are typed as text such as `7.5` and sent as `"7.50"`. **Create Exam** validates the form, then sends `POST /UploadAssignment`. **Edit** loads the stored exam (`GET /exams/{exam_id}/content`); the course is then fixed, and **Save Changes** sends `PUT /UpdateAssignment` with the loaded `updated_at`. Once a student has submitted, questions and rubric are read-only and only the title and instructions are sent. Requests go through `VITE_API_BASE_URL`; the rules are in the [6.4 contract](../docs/api/upload-assignment-contract.md). Due date, graders and publishing are the task 6.7 panel.
+
+To try it without a login or backend, run `npm run dev` and open **http://localhost:5173/previews/exam-builder/**. Courses are synthetic, and the create and update requests are answered in memory. After creating an exam, **Edit Exam** reopens it so you can change the rubric and save again. Choose a course scenario (two courses, loading, load failed, none) and a save response (success, 422, 403, 409, network, malformed). The panel at the bottom shows the last request body. The exam list needs a signed-in instructor, so it is not part of the preview.
 
 ```bash
 VIVA_EXAM_BUILDER_PREVIEW=true npm run build
@@ -137,7 +139,8 @@ The panel is a task-scoped functional adaptation of [Figma node 10:149](https://
 - `src/preview/VoiceCommandConfirmationPreview.tsx` — sample-command/rejection/reconciliation demo beside local keyboard controls; included only with the speech-review flag
 - `previews/speech-capture/`, `src/preview/SpeechCapturePreview.tsx` — PR-only/local browser-speech and typed-grading demonstration, not a real grader or grade API
 - `src/lib/roles.ts` — account roles and each role's home path
-- `src/pages/InstructorHome.tsx` — account-keyed Exam Builder and instructor-course loading; create-exam backend remains separate
+- `src/pages/InstructorHome.tsx` — account-keyed instructor-course loading, the exam list, and the Exam Builder for creating or editing an exam
+- `src/components/InstructorExamList.tsx` — task 6.6 list of each course's exams with Edit and New Exam
 - `src/pages/AdminHome.tsx` — remaining placeholder home page
 - `src/components/StudentListUpload.tsx` — reusable student CSV selection/preview/confirmation section; current roster stays parent-owned, provisional mock contract
 - `src/lib/studentListCsv.ts`, `studentListApi.ts`, `studentListTypes.ts`, `studentListUploadState.ts` — bounded provisional parsing, authenticated/injectable POST adapter, types and defensive roster-preservation checks
