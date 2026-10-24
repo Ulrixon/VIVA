@@ -8,9 +8,15 @@ export class ApiClientError extends Error {
   }
 }
 
+/** Query parameters with plain names and values, e.g. { course_id: '12' }. */
+export type ApiQuery = Readonly<Record<string, string>>
+
 export interface AuthenticatedApiClient {
-  get(path: string, signal?: AbortSignal): Promise<unknown>
+  get(path: string, signal?: AbortSignal, query?: ApiQuery): Promise<unknown>
+  /** Requires 201 Created. */
   post(path: string, body: unknown, signal?: AbortSignal): Promise<unknown>
+  /** Requires 200 OK with the stored record. */
+  put(path: string, body: unknown, signal?: AbortSignal): Promise<unknown>
 }
 
 const UNAVAILABLE = 'The API service is unavailable. Try loading again later.'
@@ -47,6 +53,15 @@ function endpointPath(path: string): string {
   return path
 }
 
+// Query values stay as plain as route segments, so nothing needs percent encoding.
+function queryString(query?: ApiQuery): string {
+  const entries = Object.entries(query ?? {})
+  if (entries.some(([name, value]) => !/^[a-z_]+$/.test(name) || typeof value !== 'string' || !/^[A-Za-z0-9_-]+$/.test(value))) {
+    throw new ApiClientError(400, 'Use a valid API endpoint path.')
+  }
+  return entries.length ? `?${entries.map(([name, value]) => `${name}=${value}`).join('&')}` : ''
+}
+
 function checkCancellation(signal?: AbortSignal): void {
   if (signal?.aborted) throw new DOMException('The request was cancelled.', 'AbortError')
 }
@@ -72,9 +87,9 @@ export function createAuthenticatedApiClient(
 ): AuthenticatedApiClient {
   const origin = apiOrigin(baseUrl)
 
-  async function send(method: 'GET' | 'POST', path: string, body: unknown, signal?: AbortSignal): Promise<unknown> {
-    const write = method === 'POST'
-    const endpoint = endpointPath(path)
+  async function send(method: 'GET' | 'POST' | 'PUT', path: string, body: unknown, signal?: AbortSignal, query?: ApiQuery): Promise<unknown> {
+    const write = method !== 'GET'
+    const endpoint = endpointPath(path) + queryString(query)
     // Serialize before any token lookup so an unserializable body sends nothing.
     const payload = write ? JSON.stringify(body) : undefined
     checkCancellation(signal)
@@ -106,9 +121,9 @@ export function createAuthenticatedApiClient(
       throw new ApiClientError(503, write ? WRITE_UNKNOWN : UNAVAILABLE)
     }
     checkCancellation(signal)
-    // A partial/accepted response is not a completed JSON snapshot; a write
-    // must report 201 Created with the stored record.
-    if (response.status !== (write ? 201 : 200)) {
+    // A partial/accepted response is not a completed JSON snapshot; a create
+    // must report 201 Created and an update 200 OK, each with the stored record.
+    if (response.status !== (method === 'POST' ? 201 : 200)) {
       throw new ApiClientError(response.status, responseMessage(response.status, write))
     }
     let result: unknown
@@ -123,7 +138,8 @@ export function createAuthenticatedApiClient(
   }
 
   return {
-    get: (path, signal) => send('GET', path, undefined, signal),
+    get: (path, signal, query) => send('GET', path, undefined, signal, query),
     post: (path, body, signal) => send('POST', path, body, signal),
+    put: (path, body, signal) => send('PUT', path, body, signal),
   }
 }

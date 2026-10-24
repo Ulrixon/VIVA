@@ -24,9 +24,17 @@ export function createInstructorExamSetupMock() {
   let importOutcome: SetupImportOutcome = 'success'
   let revision = 0
   const nextRevision = () => new Date(Date.UTC(2026, 9, 24, 12, 0, ++revision)).toISOString()
-  function add(exam: InstructorExamReference) {
+  function add(exam: InstructorExamReference, updatedAt?: string, isPublished?: boolean) {
+    const existing = exams.get(exam.examId)
+    if (existing) {
+      existing.exam = { ...exam }
+      existing.settings = { ...existing.settings, updated_at: updatedAt ?? existing.settings.updated_at,
+        is_published: isPublished ?? existing.settings.is_published }
+      return
+    }
     exams.set(exam.examId, { exam: { ...exam }, settings: { due_at: null, is_published: false,
-      grader_ids: [], updated_at: nextRevision() }, roster: [{ email: 'synthetic.existing@vt.edu', full_name: 'Synthetic existing student', status: 'active' }] })
+      grader_ids: [], updated_at: updatedAt ?? nextRevision(), ...(isPublished === undefined ? {} : { is_published: isPublished }) },
+      roster: [{ email: 'synthetic.existing@vt.edu', full_name: 'Synthetic existing student', status: 'active' }] })
   }
   add({ examId: '41', courseId: '2', title: 'Synthetic saved exam — configure settings and roster' })
   add({ examId: '43', courseId: '9007199254740993', title: 'Synthetic exam in another course' })

@@ -29,6 +29,16 @@ export interface InstructorSetupState {
   settings: SettingsState
   roster: RosterState
 }
+export interface InstructorSettingsSavedEvent {
+  examId: string
+  expectedRevision: string
+  updatedAt: string
+  isPublished: boolean
+}
+export interface InstructorExamSetupCallbacks {
+  onBusyChange?: (busy: boolean) => void
+  onSettingsSaved?: (event: InstructorSettingsSavedEvent) => void
+}
 
 const emptyValue = (): ExamSettingsValue => ({ dueAtLocal: '', isPublished: false, graderIds: [] })
 const emptySettings = (): SettingsState => ({ status: 'idle', saved: null, value: emptyValue(), graders: [],
@@ -47,13 +57,16 @@ export function settingsAreDirty(state: SettingsState): boolean {
 }
 
 /** Page-owned state: reads never save; uncertain writes require explicit reconciliation. */
-export function createInstructorExamSetupController(api: InstructorExamSetupApi | null, rosterApi: StudentRosterApi | null) {
+export function createInstructorExamSetupController(api: InstructorExamSetupApi | null, rosterApi: StudentRosterApi | null,
+  callbacks: InstructorExamSetupCallbacks = {}) {
   let state: InstructorSetupState = { exam: null, settings: emptySettings(), roster: emptyRoster() }
   const listeners = new Set<() => void>()
   const cache = new Map<string, Pick<InstructorSetupState, 'settings' | 'roster'>>()
   const blockedSettings = new Set<string>()
   const blockedRosters = new Set<string>()
   let active = true
+  let externalBusy = false
+  let announcingBusy = false
   let generation = 0
   let settingsRead = 0
   let gradersRead = 0
@@ -64,7 +77,20 @@ export function createInstructorExamSetupController(api: InstructorExamSetupApi 
   let saveController: AbortController | null = null
 
   function update(change: Partial<InstructorSetupState>) {
-    state = { ...state, ...change }
+    const next = { ...state, ...change }
+    if (setupBusy(next) !== setupBusy(state)) {
+      if (setupBusy(next)) {
+        // The page's navigation/write lock must succeed before any mutation or
+        // request dispatch. Prevent callback re-entry before assigning state.
+        announcingBusy = true
+        try { callbacks.onBusyChange?.(true) } finally { announcingBusy = false }
+      } else {
+        // Releasing a completed operation cannot turn a committed save into a
+        // failed save or leave this controller permanently pending.
+        try { callbacks.onBusyChange?.(false) } catch { /* Parent must reconcile its own failed release. */ }
+      }
+    }
+    state = next
     if (state.exam) cache.set(key(state.exam), { settings: state.settings, roster: state.roster })
     for (const listener of listeners) listener()
   }
@@ -73,6 +99,7 @@ export function createInstructorExamSetupController(api: InstructorExamSetupApi 
   function current(version: number, exam: InstructorExamReference) {
     return active && version === generation && state.exam !== null && key(state.exam) === key(exam)
   }
+  function canStart() { return active && !externalBusy && !announcingBusy && !setupBusy(state) }
   function abortReads() {
     settingsController?.abort(); gradersController?.abort(); rosterController?.abort()
     settingsRead++; gradersRead++; rosterRead++
@@ -80,7 +107,9 @@ export function createInstructorExamSetupController(api: InstructorExamSetupApi 
 
   async function loadSettings(explicit = false) {
     const exam = state.exam
-    if (!active || !exam || !api || setupBusy(state)) return
+    if (!canStart() || !exam || !api) return
+    // Opening a cached invalidated exam is not consent to discard its draft.
+    if (!explicit && blockedSettings.has(key(exam))) return
     settingsController?.abort()
     const request = new AbortController()
     settingsController = request
@@ -101,7 +130,7 @@ export function createInstructorExamSetupController(api: InstructorExamSetupApi 
 
   async function loadGraders() {
     const exam = state.exam
-    if (!active || !exam || !api || setupBusy(state)) return
+    if (!canStart() || !exam || !api) return
     gradersController?.abort()
     const request = new AbortController()
     gradersController = request
@@ -117,7 +146,7 @@ export function createInstructorExamSetupController(api: InstructorExamSetupApi 
 
   async function loadRoster(explicit = false) {
     const exam = state.exam
-    if (!active || !exam || !rosterApi || setupBusy(state)) return
+    if (!canStart() || !exam || !rosterApi) return
     rosterController?.abort()
     const request = new AbortController()
     rosterController = request
@@ -137,7 +166,7 @@ export function createInstructorExamSetupController(api: InstructorExamSetupApi 
   }
 
   function open(exam: InstructorExamReference): boolean {
-    if (!active || setupBusy(state)) return false
+    if (!canStart()) return false
     abortReads(); generation++
     const previous = cache.get(key(exam))
     update({ exam: { ...exam },
@@ -150,7 +179,7 @@ export function createInstructorExamSetupController(api: InstructorExamSetupApi 
 
   async function saveSettings() {
     const exam = state.exam, saved = state.settings.saved
-    if (!active || !exam || !saved || !api || setupBusy(state) || state.settings.status !== 'ready' ||
+    if (!canStart() || !exam || !saved || !api || state.settings.status !== 'ready' ||
         state.settings.graderStatus !== 'ready' || state.settings.requiresReload || !settingsAreDirty(state.settings)) return
     const value = { ...state.settings.value, graderIds: [...state.settings.value.graderIds] }
     const options = state.settings.graders.map((option) => ({ ...option }))
@@ -162,15 +191,25 @@ export function createInstructorExamSetupController(api: InstructorExamSetupApi 
     const request = new AbortController()
     saveController = request
     const version = generation
-    settings({ saving: true, error: null, message: null })
+    try { settings({ saving: true, error: null, message: null }) } catch {
+      if (saveController === request) saveController = null
+      settings({ error: 'The screen could not lock this operation safely. No settings save was sent; reload before trying again.' })
+      return
+    }
     try {
       const result = await api.saveSettings(exam.examId, value, options, saved, request.signal)
       if (!current(version, exam) || request.signal.aborted) return
       if (result.examId !== exam.examId || result.courseId !== exam.courseId) {
         throw new ExamSettingsApiError(503, 'The save result could not be verified. Reload before retrying.', 'unknown')
       }
-      settings({ saved: result, value: valueFrom(result), status: 'ready', requiresReload: false,
+      settings({ saved: result, value: valueFrom(result), status: 'ready', requiresReload: blockedSettings.has(key(exam)),
         message: 'Exam settings saved. Reload saved settings to verify the server state.' })
+      try {
+        callbacks.onSettingsSaved?.(Object.freeze({ examId: exam.examId, expectedRevision: saved.updatedAt,
+          updatedAt: result.updatedAt, isPublished: result.isPublished }))
+      } catch {
+        settings({ message: 'Exam settings saved, but the content editor could not be notified. Reload the content before editing it.' })
+      }
     } catch (failure) {
       const uncertain = !(failure instanceof ExamSettingsApiError) || failure.outcome === 'unknown'
       const conflict = failure instanceof ExamSettingsApiError && failure.status === 409
@@ -194,9 +233,9 @@ export function createInstructorExamSetupController(api: InstructorExamSetupApi 
   }
   function rosterOperation(examId: string, pending: boolean) {
     const exam = state.exam
-    if (!exam || exam.examId !== examId || (pending && (!active || setupBusy(state)))) throw new Error('The exam setup context changed.')
-    if (pending) { rosterController?.abort(); rosterRead++ }
+    if (!exam || exam.examId !== examId || (pending && !canStart())) throw new Error('The exam setup context changed.')
     roster({ pending })
+    if (pending) { rosterController?.abort(); rosterRead++ }
   }
   function uploaded(result: StudentListUploadResult) {
     const exam = state.exam
@@ -205,12 +244,24 @@ export function createInstructorExamSetupController(api: InstructorExamSetupApi 
       status: 'ready', error: null })
   }
 
+  function contentSaved(exam: InstructorExamReference) {
+    blockedSettings.add(key(exam))
+    if (!active || !state.exam || key(state.exam) !== key(exam)) return
+    settingsController?.abort(); gradersController?.abort(); settingsRead++; gradersRead++
+    update({ exam: { ...state.exam, title: exam.title }, settings: { ...state.settings, requiresReload: true,
+      // An aborted initial grader request needs an explicit, visible retry.
+      graderStatus: state.settings.graderStatus === 'loading' ? 'error' : state.settings.graderStatus,
+      message: 'Exam content changed. Your settings draft is retained. Reload saved settings before saving; reapply any local edits after reviewing the server state.' } })
+  }
+
   return {
     getSnapshot: () => state,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener) } },
-    open, loadSettings, loadGraders, loadRoster, saveSettings, rosterOperation, rosterUncertain, uploaded,
+    open, loadSettings, loadGraders, loadRoster, saveSettings, rosterOperation, rosterUncertain, uploaded, contentSaved,
+    setCallbacks(value: InstructorExamSetupCallbacks) { callbacks = value },
+    setExternalBusy(value: boolean) { externalBusy = value },
     editSettings(value: ExamSettingsValue) {
-      if (active && state.settings.status === 'ready' && !setupBusy(state)) settings({ value: { ...value, graderIds: [...value.graderIds] }, error: null, message: null })
+      if (canStart() && state.settings.status === 'ready') settings({ value: { ...value, graderIds: [...value.graderIds] }, error: null, message: null })
     },
     activate() {
       active = true

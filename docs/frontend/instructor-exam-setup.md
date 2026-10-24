@@ -1,14 +1,14 @@
 # Instructor exam setup — tasks 6.7 and 7.5
 
-Settings and student-list controls are mounted on the real **`/instructor`** route. This integration starts from main `c779524` and reuses existing backend routes. It adds no backend, SQL, credentials or cloud resources, does not mount the PDF control, and does not include the separate rubric/content editor in PR #32.
+Settings and student-list controls are mounted on the real **`/instructor`** route. This integration starts from main `c779524`, incorporates the rubric/content editor merged in PR #32 (`c30f9f4`), and reuses existing backend routes. It adds no backend, SQL, credentials or cloud resources. The PDF control remains a separate integration.
 
 ## Use the real page
 
 Sign in as an instructor with an instructor enrollment in a course. Use the existing public `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `VITE_API_BASE_URL` configuration. Requests obtain fresh session tokens and refuse a different instructor's session; privileged credentials remain on the backend.
 
-1. Create an exam with the existing Builder. Only verified creation opens its setup automatically; failed requests never fabricate IDs or start settings/import writes.
+1. Use **Your Exams → + New Exam**, or **Edit** to reopen questions and rubric. Only verified saves notify setup; failed requests never fabricate IDs or start settings/import writes. A newly created exam opens its setup automatically when no other setup is active.
 2. Or choose **Setup course → Saved exam → Open selected exam**. The list uses `GET /exams?course_id=...`. Opening another setup explicitly confirms replacing local edits and an unconfirmed file selection; it never removes saved students.
-3. Both controls are visible before creation, but writes stay disabled without a saved exam. The **Active setup** label identifies their target independently of the create form above.
+3. Both controls are visible below the list/editor before creation, but writes stay disabled without a saved exam. The **Active setup** label identifies their target independently of the content editor above. Saving another exam stages it in the picker without replacing the active setup or its edits.
 4. Non-secret IDs go into `setup_course` / `setup_exam` URL parameters. Refresh reopens the exam only after successful instructor/course/list/settings requests. URLs do not authorize access.
 
 ## Settings
@@ -28,7 +28,7 @@ This is an explicit second operation on a saved exam, not extra fields added to 
 
 Saved badges change only on verified success. Failures retain edits and previously loaded values. `409`, lost/aborted replies, 5xx/408, unexpected success statuses or malformed replies require reconciliation; no automatic write retry occurs. **Reload saved settings (discard edits)** replaces the draft only after successful GET. **Retry eligible graders** retains dirty fields. A sent request cannot be undone by navigation.
 
-Settings saves advance the exam revision. The separate content/rubric editor must refresh its revision before its next PUT; do not reuse a pre-settings `expected_updated_at`.
+Content and settings saves advance the same exam revision. A page-owned synchronous lock prevents overlapping content/settings/import writes. A verified settings save advances the open content editor's revision only when its baseline exactly matches the settings write's expected revision; dirty content fields stay intact. Before content updates, a fresh content GET verifies both revision and submission lock; a mismatch blocks saving and asks for an explicit reopen, rather than overwriting the draft. A content save retains active settings edits but requires **Reload saved settings (discard edits)** before the next settings save. Backend authorization/revision checks remain the authority for concurrent changes from other pages/users.
 
 ## Student-list import
 
@@ -41,16 +41,18 @@ Settings saves advance the exam revision. The separate content/rubric editor mus
 - Rejections/uncertain requests retain roster and draft. Unknown imports remain blocked per exam across switches. **Reload current roster** clears the gate only after the sent operation settles and a new authoritative GET succeeds; a new array, POST revision or stale GET never unlocks it.
 - Add-only import never deletes students, submissions or grades. The separate `PUT /UpdateStudentList` contract owns removal/editing.
 
-Pending writes lock setup navigation/reloads. Reads are abort/identity/serial guarded; earlier exam replies cannot overwrite the current setup. Page memory is not durable idempotency or proof of rollback. Full remounts require fresh authoritative reads; backend authorization/revisions remain essential.
+Pending writes lock setup navigation/reloads and editor/list navigation. Reads are abort/identity/serial guarded; earlier exam replies cannot overwrite the current setup. Page memory is not durable idempotency or proof of rollback. Full remounts require fresh authoritative reads; backend authorization/revisions remain essential.
 
 ## Review without real services
 
 Open `/previews/exam-builder/` in Vite dev or this PR's Pages preview after deployment. The same setup components/adapters sit below the Builder with a strictly in-memory provider. Open synthetic course/exam41, or create an exam. Try settings success/conflict/lost-reply and roster success/partial/403/lost-reply. Lost replies deliberately follow an in-memory commit: reload demonstrates reconciliation, not rollback. Refresh/Reset clears synthetic state, never real records.
 
+For local review, run `npm run dev -- --port 5198` in `frontend/`. Open `http://localhost:5198/previews/exam-builder/` for the mock flow, or `http://localhost:5198/instructor` for the authenticated page. In the mock, select **Setup course: CS 4520**, select saved exam **#41**, then **Open selected exam** to enable both panels. A minimal CSV is `email` on the first line and a synthetic `@vt.edu` address on the next line.
+
 The real `/instructor` never falls back to fixtures. Normal builds exclude all review providers/entries; the existing `VIVA_EXAM_BUILDER_PREVIEW` flag includes this entry only in review builds.
 
 ## Verification and release limits
 
-October24 local checks: **1,155 frontend + 581 backend + 93 synthetic SQL = 1,829 tests**, lint/TypeScript, ordinary all-five exclusion and combined all-five inclusion. Compiled Chromium checked the actual instructor route using a synthetic Supabase SDK session and intercepted authenticated GET/PUT/POST: exact revisions, create-to-setup, URL reopening/reload, invalid/partial/error imports, uncertainty, exam isolation and desktop/375/320 layouts. These are not hosted Auth/persistence tests. Existing settings/My Exams/speech/Builder/roster regressions also pass. Existing Vite/Starlette warnings and PGlite PG18.6/WASM/single-connection limitations remain.
+October24 local suites: **1,249 frontend + 581 backend + 93 synthetic SQL = 1,923 tests**, clean lint/TypeScript and production/all-five review artifact guards. The compiled 11-step browser check covers create-to-setup, exact revisions, settings/content saves with retained drafts, a submission-lock change with no PUT, URL reopening/reload, invalid/partial/error imports, uncertainty and exam isolation. Independent settings/My Exams/speech/Builder/roster regressions pass at desktop/375/320 widths without external requests or browser errors. These use synthetic Supabase sessions/intercepted responses, not hosted Auth/persistence. SQL uses PGlite PG18.6/WASM with a single connection; existing backend Starlette and production chunk-size warnings remain.
 
 Hosted acceptance still requires authorized verification of existing settings/roster RPCs, key/grants and approved synthetic accounts/exams, then real save/reload/publication/grader authorization and valid/partial/rejected roster imports. Frontend/backend deployments do **not** install SQL. Do not reset, seed or rerun a whole schema on hosted data just to obtain a demo. This PR performs no such operation, hosted write or main merge.

@@ -3,6 +3,7 @@ import { ExamSettingsApiError } from './examSettingsApi'
 import { createInstructorExamSetupController, settingsAreDirty, setupBusy } from './instructorExamSetupState'
 import type { SavedExamSettings } from './examSettingsApi'
 import type { InstructorExamSetupApi } from './instructorExamSetupApi'
+import type { InstructorExamSetupCallbacks } from './instructorExamSetupState'
 import type { StudentRosterApi, StudentRosterSnapshot } from './studentListTypes'
 
 const grader = { id: '11111111-1111-4111-8111-111111111111', label: 'Synthetic grader', courseRole: 'ta' as const }
@@ -17,7 +18,7 @@ function deferred<T>() {
   const promise = new Promise<T>((done, fail) => { resolve = done; reject = fail })
   return { promise, resolve, reject }
 }
-function fixture() {
+function fixture(callbacks: InstructorExamSetupCallbacks = {}) {
   const api = {
     listExams: vi.fn(async () => [exam()]),
     loadSettings: vi.fn(async (id: string) => saved(id)),
@@ -25,7 +26,7 @@ function fixture() {
     saveSettings: vi.fn(async (id: string) => ({ ...saved(id), isPublished: true, updatedAt: '2026-10-24T13:00:00Z' })),
   } satisfies InstructorExamSetupApi
   const rosterApi = { load: vi.fn(async (id: string) => roster(id)), upload: vi.fn() } satisfies StudentRosterApi
-  const controller = createInstructorExamSetupController(api, rosterApi)
+  const controller = createInstructorExamSetupController(api, rosterApi, callbacks)
   return { api, rosterApi, controller }
 }
 
@@ -204,5 +205,183 @@ describe('saved-exam setup owner', () => {
     expect(controller.getSnapshot().settings.requiresReload).toBe(true)
     expect(controller.getSnapshot().settings.saved?.isPublished).toBe(false)
     await controller.saveSettings(); expect(api.saveSettings).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps external content-operation locks separate while blocking every setup entry point', async () => {
+    const onBusyChange = vi.fn()
+    const { controller, api, rosterApi } = fixture({ onBusyChange })
+    controller.setExternalBusy(true)
+    expect(controller.open(exam())).toBe(false)
+    expect(api.loadSettings).not.toHaveBeenCalled()
+    expect(setupBusy(controller.getSnapshot())).toBe(false)
+    controller.setExternalBusy(false)
+    controller.open(exam()); await settle()
+    controller.editSettings({ ...controller.getSnapshot().settings.value, isPublished: true })
+    const before = controller.getSnapshot()
+    controller.setExternalBusy(true)
+    controller.editSettings({ ...before.settings.value, isPublished: false })
+    await controller.saveSettings(); await controller.loadSettings(true); await controller.loadGraders(); await controller.loadRoster(true)
+    expect(controller.open(exam('2'))).toBe(false)
+    expect(() => controller.rosterOperation('1', true)).toThrow()
+    expect(controller.getSnapshot()).toBe(before)
+    expect(api.saveSettings).not.toHaveBeenCalled()
+    expect(api.loadSettings).toHaveBeenCalledTimes(1)
+    expect(api.loadGraders).toHaveBeenCalledTimes(1)
+    expect(rosterApi.load).toHaveBeenCalledTimes(1)
+    expect(onBusyChange).not.toHaveBeenCalled()
+    controller.setExternalBusy(false)
+    await controller.saveSettings()
+    expect(api.saveSettings).toHaveBeenCalledTimes(1)
+  })
+
+  it('publishes a synchronous busy transition only when owned busy state changes', async () => {
+    const onBusyChange = vi.fn()
+    const { controller, api } = fixture({ onBusyChange })
+    controller.open(exam()); await settle()
+    controller.editSettings({ ...controller.getSnapshot().settings.value, isPublished: true })
+    const pending = deferred<SavedExamSettings>()
+    api.saveSettings.mockImplementationOnce(() => pending.promise)
+    const writing = controller.saveSettings()
+    expect(onBusyChange.mock.calls).toEqual([[true]])
+    await controller.saveSettings()
+    expect(onBusyChange.mock.calls).toEqual([[true]])
+    pending.resolve({ ...saved(), isPublished: true }); await writing
+    expect(onBusyChange.mock.calls).toEqual([[true], [false]])
+    controller.rosterOperation('1', true)
+    controller.rosterUncertain('1')
+    expect(onBusyChange.mock.calls).toEqual([[true], [false], [true]])
+    controller.rosterOperation('1', false)
+    controller.rosterOperation('1', false)
+    expect(onBusyChange.mock.calls).toEqual([[true], [false], [true], [false]])
+  })
+
+  it('a parent lock failure prevents settings dispatch without mutating the saved snapshot or dropping edits', async () => {
+    const { controller, api } = fixture({ onBusyChange: (busy) => { if (busy) throw new Error('PRIVATE page lock failure') } })
+    controller.open(exam()); await settle()
+    const previous = controller.getSnapshot().settings.saved
+    controller.editSettings({ ...controller.getSnapshot().settings.value, isPublished: true })
+    await expect(controller.saveSettings()).resolves.toBeUndefined()
+    expect(api.saveSettings).not.toHaveBeenCalled()
+    expect(controller.getSnapshot().settings.saved).toBe(previous)
+    expect(controller.getSnapshot().settings.value.isPublished).toBe(true)
+    expect(setupBusy(controller.getSnapshot())).toBe(false)
+    expect(controller.getSnapshot().settings.error).toContain('No settings save was sent')
+    expect(controller.getSnapshot().settings.error).not.toContain('PRIVATE')
+    const before = controller.getSnapshot()
+    expect(() => controller.rosterOperation('1', true)).toThrow()
+    expect(controller.getSnapshot()).toBe(before)
+  })
+
+  it('a busy callback cannot synchronously reenter and dispatch a second setup write', async () => {
+    let reenter: (() => void) | undefined
+    const onBusyChange = vi.fn((busy: boolean) => { if (busy) reenter?.() })
+    const { controller, api } = fixture({ onBusyChange })
+    controller.open(exam()); await settle()
+    controller.editSettings({ ...controller.getSnapshot().settings.value, isPublished: true })
+    reenter = () => {
+      void controller.saveSettings()
+      expect(controller.open(exam('2'))).toBe(false)
+      expect(() => controller.rosterOperation('1', true)).toThrow()
+    }
+    await controller.saveSettings()
+    expect(api.saveSettings).toHaveBeenCalledTimes(1)
+    expect(onBusyChange.mock.calls).toEqual([[true], [false]])
+  })
+
+  it('notifies the parent of the exact verified prior/new revision without parsing away precision', async () => {
+    const onSettingsSaved = vi.fn()
+    const { controller, api } = fixture({ onSettingsSaved })
+    controller.open(exam()); await settle()
+    const next = { ...saved(), isPublished: true, updatedAt: '2026-10-24T12:00:00.123457Z' }
+    api.saveSettings.mockResolvedValueOnce(next)
+    controller.editSettings({ ...controller.getSnapshot().settings.value, isPublished: true })
+    await controller.saveSettings()
+    expect(onSettingsSaved).toHaveBeenCalledExactlyOnceWith({ examId: '1', expectedRevision: saved().updatedAt,
+      updatedAt: next.updatedAt, isPublished: true })
+    expect(Object.isFrozen(onSettingsSaved.mock.calls[0][0])).toBe(true)
+  })
+
+  it('never announces failed/unverified settings writes as saved', async () => {
+    const onSettingsSaved = vi.fn()
+    const { controller, api } = fixture({ onSettingsSaved })
+    controller.open(exam()); await settle()
+    controller.editSettings({ ...controller.getSnapshot().settings.value, isPublished: true })
+    api.saveSettings.mockResolvedValueOnce(saved('2'))
+    await controller.saveSettings()
+    expect(onSettingsSaved).not.toHaveBeenCalled()
+    expect(controller.getSnapshot().settings.requiresReload).toBe(true)
+  })
+
+  it('callback/release failures do not mislabel a verified committed settings write as failed', async () => {
+    const { controller } = fixture({
+      onBusyChange: (busy) => { if (!busy) throw new Error('PRIVATE release failure') },
+      onSettingsSaved: () => { throw new Error('PRIVATE editor notification failure') },
+    })
+    controller.open(exam()); await settle()
+    controller.editSettings({ ...controller.getSnapshot().settings.value, isPublished: true })
+    await controller.saveSettings()
+    expect(controller.getSnapshot().settings.saved?.isPublished).toBe(true)
+    expect(controller.getSnapshot().settings.error).toBeNull()
+    expect(controller.getSnapshot().settings.message).toContain('Exam settings saved, but the content editor could not be notified')
+    expect(controller.getSnapshot().settings.message).not.toContain('PRIVATE')
+    expect(setupBusy(controller.getSnapshot())).toBe(false)
+  })
+
+  it('content save retains dirty settings and their old baseline until an explicit full reload', async () => {
+    const { controller, api, rosterApi } = fixture()
+    controller.open(exam()); await settle()
+    controller.editSettings({ ...controller.getSnapshot().settings.value, dueAtLocal: '2026-11-03T12:00', isPublished: true })
+    const before = controller.getSnapshot()
+    controller.contentSaved({ ...exam(), title: 'Verified updated content title' })
+    expect(controller.getSnapshot().exam?.title).toBe('Verified updated content title')
+    expect(controller.getSnapshot().settings.value).toBe(before.settings.value)
+    expect(controller.getSnapshot().settings.saved).toBe(before.settings.saved)
+    expect(controller.getSnapshot().settings.requiresReload).toBe(true)
+    expect(controller.getSnapshot().settings.message).toContain('Your settings draft is retained')
+    expect(controller.getSnapshot().roster).toBe(before.roster)
+    expect(api.loadSettings).toHaveBeenCalledTimes(1)
+    expect(rosterApi.load).toHaveBeenCalledTimes(1)
+    await controller.saveSettings(); await controller.loadSettings()
+    expect(api.saveSettings).not.toHaveBeenCalled()
+    expect(api.loadSettings).toHaveBeenCalledTimes(1)
+    await controller.loadSettings(true)
+    expect(controller.getSnapshot().settings.requiresReload).toBe(false)
+    expect(controller.getSnapshot().settings.value.isPublished).toBe(false)
+  })
+
+  it('invalidates only the matching exam and preserves its blocked draft across A→B→A', async () => {
+    const { controller, api } = fixture()
+    controller.open(exam()); await settle()
+    controller.editSettings({ ...controller.getSnapshot().settings.value, dueAtLocal: '2026-11-03T12:00', isPublished: true })
+    const retained = controller.getSnapshot().settings.value
+    controller.contentSaved(exam())
+    controller.open(exam('2')); await settle()
+    expect(controller.getSnapshot().settings.requiresReload).toBe(false)
+    controller.contentSaved(exam())
+    expect(controller.getSnapshot().exam?.examId).toBe('2')
+    expect(controller.getSnapshot().settings.requiresReload).toBe(false)
+    const calls = api.loadSettings.mock.calls.length
+    controller.open(exam()); await settle()
+    expect(controller.getSnapshot().settings.value).toBe(retained)
+    expect(controller.getSnapshot().settings.saved?.updatedAt).toBe(saved().updatedAt)
+    expect(controller.getSnapshot().settings.requiresReload).toBe(true)
+    expect(api.loadSettings).toHaveBeenCalledTimes(calls)
+  })
+
+  it('retires old settings/grader GETs when content is saved, without resurrecting their baseline', async () => {
+    const { controller, api } = fixture()
+    const settingsRead = deferred<SavedExamSettings>()
+    const graderRead = deferred<typeof grader[]>()
+    api.loadSettings.mockImplementationOnce(() => settingsRead.promise)
+    api.loadGraders.mockImplementationOnce(() => graderRead.promise)
+    controller.open(exam())
+    controller.contentSaved(exam())
+    settingsRead.resolve(saved()); graderRead.resolve([grader]); await settle()
+    expect(controller.getSnapshot().settings.saved).toBeNull()
+    expect(controller.getSnapshot().settings.requiresReload).toBe(true)
+    expect(controller.getSnapshot().settings.graderStatus).toBe('error')
+    await controller.loadSettings(true); await controller.loadGraders()
+    expect(controller.getSnapshot().settings.requiresReload).toBe(false)
+    expect(controller.getSnapshot().settings.graderStatus).toBe('ready')
   })
 })

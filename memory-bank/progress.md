@@ -1,10 +1,37 @@
 # Progress
 
+## Update 2026-10-24 — Integration with merged main PR #32
+
+Normal merge of main `c30f9f4` preserves list/create/edit/rubric/sample-answer functionality alongside mounted settings and roster. Local main is fast-forwarded too. Added synchronous shared write/navigation locks, exact matching settings revision handoff without draft replacement, fresh content GET before PUT (including submission-lock checks), and content-save invalidation requiring explicit settings reload. Old handoffs cannot block a newly reopened editor; blocked cached settings retain edits through exam switches. Preview uses the same components and preserves publication/roster across content updates.
+
+Merged-tree local suites: **1,249 frontend + 581 backend + 93 SQL = 1,923 passes**; lint/TypeScript and normal production/all-five PR artifact guards pass. Compiled integration11steps passed with synthetic Auth/intercepted bearer responses on actual/instructor, exact settings→content revision handoff, retained dirty values, freshGET/noPUT on lock change, URL reload and partial/error/unknown roster flows. Existing settings/My Exams/speech20/Builder9/roster regressions pass at1280/375/320 with no external requests/page errors/mic. No hosted SQL/data/resources/secrets or main merge; upstream hosted reports below are attributed history. Human guide: `docs/frontend/instructor-exam-setup.md`. Dev local port5198 is verified for mock review; confirm process availability before reuse. Publication checks remain to be recorded after push.
+
 ## Update 2026-10-24 — Real instructor settings/roster integration checkpoint
 
 On new main-based `feat/instructor-settings-roster-integration` (main pulled first to `c779524`), implemented actual/instructor setup with independent saved settings/graders/roster reads, exact revision PUT, reviewed partial roster POST, retained data/dirty drafts on failure, safe explicit GET reconciliation and stale/pending/context guards. Create callback opens setup only after verified creation; saved picker/URL IDs enable reopening. Existing Builder review entry now reuses setup with synthetic in-memory success/failure/partial/lost-reply fixtures; normal production excludes it. No backend/schema/cloud/dependency/secret or hosted-data change.
 
 Verified before incoming PR #32 main sync: **1,155frontend +581backend +93SQL =1,829 passes**, lint/typecheck, normal/combinedfive guards; compiled actualroute + integratedpreview9steps and all older preview regressions pass1280/375/320, no real HTTP/Auth/mic/storage calls or page errors. Actualroute automation intercepts APIs using synthetic SDK session, not real users/Supabase persistence. No main merge or remote publication yet. Current main changed to `c30f9f4` (rubric/editor PR #32) during work; checkpoint, integrate its full editor/list flow and revalidate rather than publishing a conflicting/stale PR. Human guidance updated outside AI-only bank.
+
+## Update 2026-10-24 — Tasks 7.6, 8.5 and hosted roster
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| 7.6 roster-upload tests | 298/298 pass locally (SQL 32, backend 21, frontend 245) | Local runs on `7ecfca6` |
+| 8.5 exam-retrieval tests | 254/254 pass locally (SQL 13, backend 32 + 13, frontend 196) | Local runs on `7ecfca6` |
+| Hosted exam 1 roster: synth01–60 active, exam published | Done by user via SQL Editor | Read-back 60 rows; RPC returns exam for synth01 |
+| Hosted `GET /Exams` as a real student in the browser | Done for synth01 (200, exam 1 shown) | Playwright screenshots 1280/375 px, 2026-10-24 |
+| Hosted roster write through the API | Not verified | — |
+| `StudentListUpload` mounted in Exam Builder | Pending at that upstream checkpoint; implemented by later instructor integration above | Source/tests, separate from hosted-write proof |
+
+## Update 2026-10-21 — Task 6.6 rubric editor
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Rubric editor: add/remove criteria and levels, points, descriptions | Done locally | Vitest + Playwright on built preview |
+| Per-question sample answers in the form | Done locally | Form view tests; Playwright payload check |
+| Reopen: `/instructor` exam list → `GET /exams/{id}/content` → edit → `PUT /UpdateAssignment` | Done locally; list/read unit-tested only | No signed-in browser run |
+| Acceptance: three criteria, edit levels, reopen | Passed on mock preview (1280, 375 px) | Hosted run pending SQL 13–16 install |
+| Commit / push / PR | Pending (user) | Branch `feat/rubric-editor` |
 
 ## Current-main state — 2026-10-21, `3cf3f48` / merged PR #30
 

@@ -2,7 +2,7 @@
 
 The VIVA web application: React 19, TypeScript, Vite, and Tailwind CSS v4. Reviewed `main` pushes are built and uploaded to [viva-dev.pages.dev](https://viva-dev.pages.dev) by the committed [Pages deployment workflow](../.github/workflows/deploy-frontend.yml). See the [infrastructure handoff](../infra/terraform/README.md#deployment-and-cicd-handoff) for deployment details.
 
-Current integration (2026-10-24): `/instructor` now includes **Exam Settings & Publish** and **Student list upload** below the create form. Create an exam or choose **Setup course → Saved exam → Open selected exam**; the controls use real authenticated settings/graders/roster APIs. Reload actions, revision/unknown-outcome guards and partial roster feedback are wired. See the [instructor setup guide](../docs/frontend/instructor-exam-setup.md) for real-page/preview steps and hosted limits. Based on updated main `c779524`; no backend/SQL/cloud resources or separate PR #32 content editor is added. Older dated snapshots below describe their original scopes, not this integration.
+Current integration (2026-10-24): `/instructor` includes **Exam Settings & Publish** and **Student list upload** below the exam list/editor. Create an exam or choose **Setup course → Saved exam → Open selected exam**; the controls use real authenticated settings/graders/roster APIs. Reload actions, shared content/settings revision guards and partial roster feedback are wired. See the [instructor setup guide](../docs/frontend/instructor-exam-setup.md) for real-page/preview steps and hosted limits. Local main was updated to `c779524` before work; newer main `c30f9f4` (PR #32's rubric/content editor) is incorporated too. No backend/SQL/cloud resources are added. Older dated snapshots below describe their original scopes, not this integration.
 
 Repository status (2026-10-19): task-14.1 branch `feat/task-14-1-push-to-talk` integrates main `23590a4`, preserving signup/login, role routes, **My Exams** at `/student`, PDF/settings controls, student-list mocks and test/deploy workflows. The instructor's `/instructor` page now mounts the **Exam Builder** from PR #28, with scoped course loading and a proposed create-exam API; the admin home remains a placeholder. This branch adds reusable speech capture and a PR-only/local grader-input preview with typed fallback. A production grader is still unavailable, so grader integration and real microphone/provider acceptance remain pending. Signed-out users see login/signup; signed-in users keep their role route and Sign out. Backend contracts/hosted eligibility and exam creation require separate verification; sample previews do not establish them.
 
@@ -37,11 +37,13 @@ To sign in, use one of the test accounts created by `database/seed_dev_data.py` 
 
 Then open the local URL Vite prints (by default http://localhost:5173).
 
-## Task 6.5 Exam Builder form and mock preview
+## Tasks 6.5 and 6.6: Exam Builder, rubric editor and mock preview
 
-Signed-in instructor route: **`/instructor`**. The form follows the "01 Exam Builder" design: Exam Title, Course, Instructions and a list of questions (add, remove). The Course menu lists the courses where you are enrolled as instructor, read directly from Supabase under RLS. **Create Exam** validates the form, then sends `POST /UploadAssignment` through `VITE_API_BASE_URL`. That endpoint is Anil's task 6.4 and does not exist yet, so a real submit currently shows "This API endpoint is not ready". The proposed request and response are in the [Exam Builder contract](../docs/api/exam-builder-contract.md). Rubrics and per-question sample answers are task 6.6; due date, graders and publishing are the task 6.7 panel, which needs a saved exam.
+Signed-in instructor route: **`/instructor`**. It opens on **Your Exams**, which lists each of your courses' exams (`GET /exams?course_id=`) with **Edit**, plus **+ New Exam**. The Course menu lists the courses where you are enrolled as instructor, read directly from Supabase under RLS.
 
-To try it without a login or backend, run `npm run dev` and open **http://localhost:5173/previews/exam-builder/**. Courses are synthetic and the POST is answered in memory. Choose a course scenario (two courses, loading, load failed, none) and a create response (201, 422, 403, network, malformed 201). The panel at the bottom shows the request body that would be sent.
+The Builder follows the "01 Exam Builder" design: Exam Title, Course, Instructions, questions with an optional sample answer each, and a **Rubric** of up to 20 criteria. Each criterion has a name, max points, an optional description and 1 to 10 score levels (label, points, optional description). Points are typed as text such as `7.5` and sent as `"7.50"`. **Create Exam** validates the form, then sends `POST /UploadAssignment`. **Edit** loads the stored exam (`GET /exams/{exam_id}/content`); the course is then fixed, and **Save Changes** sends `PUT /UpdateAssignment` with the loaded `updated_at`. Once a student has submitted, questions and rubric are read-only and only the title and instructions are sent. Requests go through `VITE_API_BASE_URL`; the rules are in the [6.4 contract](../docs/api/upload-assignment-contract.md). Due date, graders and publishing are the task 6.7 panel.
+
+To try it without a login or backend, run `npm run dev` and open **http://localhost:5173/previews/exam-builder/**. Courses are synthetic, and the create and update requests are answered in memory. After creating an exam, **Edit Exam** reopens it so you can change the rubric and save again. Choose a course scenario (two courses, loading, load failed, none) and a save response (success, 422, 403, 409, network, malformed). The panel at the bottom shows the last request body. The exam list needs a signed-in instructor, so it is not part of the preview.
 
 ```bash
 VIVA_EXAM_BUILDER_PREVIEW=true npm run build
@@ -139,9 +141,11 @@ The panel is a task-scoped functional adaptation of [Figma node 10:149](https://
 - `src/preview/VoiceCommandConfirmationPreview.tsx` — sample-command/rejection/reconciliation demo beside local keyboard controls; included only with the speech-review flag
 - `previews/speech-capture/`, `src/preview/SpeechCapturePreview.tsx` — PR-only/local browser-speech and typed-grading demonstration, not a real grader or grade API
 - `src/lib/roles.ts` — account roles and each role's home path
-- `src/pages/InstructorHome.tsx` — account-keyed Builder, own-course loading, existing create endpoint and saved-exam settings/roster mount
+- `src/pages/InstructorHome.tsx` — account-keyed own-course loading, exam list, content/rubric create/edit, and saved-exam settings/roster mount; shared write lock and revision coordination
 - `src/components/InstructorExamSetup.tsx`, `src/lib/instructorExamSetupState.ts` — mounted settings/roster owner, independent reads, explicit reconciliation/navigation locks
 - `src/lib/instructorExamSetupApi.ts` — validated own-course saved-exam list and identity-bound settings/graders adapter
+
+- `src/components/InstructorExamList.tsx` — task 6.6 list of each course's exams with Edit and New Exam
 - `src/pages/AdminHome.tsx` — remaining placeholder home page
 - `src/components/StudentListUpload.tsx` — mounted CSV preview/confirmation with reviewed partial-response contract and parent-owned roster/recovery
 - `src/lib/studentListCsv.ts`, `studentListApi.ts`, `studentListTypes.ts`, `studentListUploadState.ts` — bounded provisional parsing, authenticated/injectable POST adapter, types and defensive roster-preservation checks

@@ -14,14 +14,19 @@ export interface InstructorExamSetupProps {
   recentlySaved?: InstructorExamReference | null
   initialSelection?: { courseId: string; examId: string } | null
   onOpened?: (exam: InstructorExamReference) => void
+  externalBusy?: boolean
+  onBusyChange?: (busy: boolean) => void
+  onSettingsSaved?: (event: { examId: string; expectedRevision: string; updatedAt: string; isPublished: boolean }) => void
 }
 type ExamOptions = { courseId: string; attempt: number; status: 'ready' | 'error'; exams: InstructorExamReference[] }
 const ID = /^[1-9][0-9]{0,18}$/
 const validId = (value: string) => ID.test(value) && BigInt(value) <= 9223372036854775807n
 
 /** Real saved-exam settings/roster owner; no preview provider or stored credentials. */
-export default function InstructorExamSetup({ courses, api, rosterApi, recentlySaved = null, initialSelection = null, onOpened }: InstructorExamSetupProps) {
+export default function InstructorExamSetup({ courses, api, rosterApi, recentlySaved = null, initialSelection = null, onOpened,
+  externalBusy = false, onBusyChange, onSettingsSaved }: InstructorExamSetupProps) {
   const [controller] = useState(() => createInstructorExamSetupController(api, rosterApi))
+  useLayoutEffect(() => { controller.setCallbacks({ onBusyChange, onSettingsSaved }) }, [controller, onBusyChange, onSettingsSaved])
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot)
   const [courseId, setCourseId] = useState(() => initialSelection && validId(initialSelection.courseId) ? initialSelection.courseId : '')
   const [examId, setExamId] = useState(() => initialSelection && validId(initialSelection.examId) ? initialSelection.examId : '')
@@ -34,7 +39,8 @@ export default function InstructorExamSetup({ courses, api, rosterApi, recentlyS
   const openedCallback = useRef(onOpened)
   useLayoutEffect(() => { openedCallback.current = onOpened }, [onOpened])
   useLayoutEffect(() => { controller.activate(); return () => controller.deactivate() }, [controller])
-  const busy = setupBusy(state)
+  useLayoutEffect(() => { controller.setExternalBusy(externalBusy) }, [controller, externalBusy])
+  const busy = setupBusy(state) || externalBusy
 
   function notifyOpened(exam: InstructorExamReference) {
     try { openedCallback.current?.(exam) } catch { /* URL synchronization cannot invalidate an opened exam. */ }
@@ -50,7 +56,8 @@ export default function InstructorExamSetup({ courses, api, rosterApi, recentlyS
     savedSeen.current = recentlySaved
     initialPending.current = null
     setCourseId(recentlySaved.courseId); setExamId(recentlySaved.examId); setListAttempt((value) => value + 1)
-    setSavedNotice('The exam was created. Its saved settings and student roster can now be configured below.')
+    setSavedNotice('The exam was saved. Its settings and student roster can be configured below. After a content update, reload settings before saving them again.')
+    if (controller.getSnapshot().exam) controller.contentSaved(recentlySaved)
     // Never silently replace another exam's draft or interrupt a sent write.
     if (!controller.getSnapshot().exam && !setupBusy(controller.getSnapshot())) {
       if (controller.open(recentlySaved)) notifyOpened(recentlySaved)
@@ -133,7 +140,7 @@ export default function InstructorExamSetup({ courses, api, rosterApi, recentlyS
         <ExamSettingsPanel value={settings.value} savedValue={settings.saved} onChange={controller.editSettings}
           graderOptions={settings.graders} graderStatus={settings.graderStatus} onSave={() => void controller.saveSettings()}
           saving={settings.saving} dirty={settingsAreDirty(settings)} error={settings.error}
-          disabled={!active || settings.status !== 'ready' || settings.requiresReload || roster.pending} />
+          disabled={!active || settings.status !== 'ready' || settings.requiresReload || roster.pending || externalBusy} />
         {settings.status === 'loading' && active && <p role="status">Loading saved settings. Earlier values are retained until the server responds.</p>}
         {settings.requiresReload && <p role="alert">The previous save is uncertain or conflicts with a newer revision. Keep your edits for comparison; reload saved settings before another save.</p>}
         {settings.message && <p role="status">{settings.message}</p>}
@@ -142,7 +149,7 @@ export default function InstructorExamSetup({ courses, api, rosterApi, recentlyS
       </div>
       <div className="instructor-setup__roster">
         <StudentListUpload examId={active?.examId ?? null} roster={roster.saved?.roster ?? []} rosterStatus={roster.status}
-          api={rosterApi} onUploaded={controller.uploaded} disabled={settings.saving || !active}
+          api={rosterApi} onUploaded={controller.uploaded} disabled={settings.saving || !active || externalBusy}
           reconciliationKey={roster.saved && active ? `${active.examId}:${roster.reconciliation}` : null}
           onOperationChange={controller.rosterOperation} onUncertain={controller.rosterUncertain} uncertain={roster.uncertain} />
         {roster.error && <p role="alert">{roster.error}</p>}
