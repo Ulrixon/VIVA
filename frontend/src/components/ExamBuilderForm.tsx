@@ -28,6 +28,8 @@ export interface ExamBuilderFormProps {
   courses: CoursesState
   onRetryCourses: (() => void) | null
   api: ExamBuilderApi | null
+  /** A verified create may open its saved-exam settings/roster owner. */
+  onSaved?: (exam: Pick<CreatedExam, 'exam_id' | 'course_id' | 'title'>) => void
   /** Injectable for deterministic tests and previews. */
   newKey?: () => string
 }
@@ -36,10 +38,11 @@ const fieldId = (field: string) => `exam-builder-${field}`
 const defaultKey = () => crypto.randomUUID()
 
 /** Stateful Exam Builder: owns the draft and the single create request. */
-export default function ExamBuilderForm({ courses, onRetryCourses, api, newKey = defaultKey }: ExamBuilderFormProps) {
+export default function ExamBuilderForm({ courses, onRetryCourses, api, onSaved, newKey = defaultKey }: ExamBuilderFormProps) {
   const [draft, setDraft] = useState<ExamDraft>(() => emptyExamDraft(newKey()))
   const [showErrors, setShowErrors] = useState(false)
   const [submit, setSubmit] = useState<SubmitState>({ status: 'idle' })
+  const [setupError, setSetupError] = useState<string | null>(null)
   const request = useRef<AbortController | null>(null)
   useEffect(() => () => request.current?.abort(), [])
   // A newly added question takes focus once it has rendered.
@@ -70,14 +73,22 @@ export default function ExamBuilderForm({ courses, onRetryCourses, api, newKey =
     const courseLabel = courseOptions.find((course) => course.id === payload.course_id)?.label ?? ''
     const controller = new AbortController()
     request.current = controller
+    setSetupError(null)
     setSubmit({ status: 'saving' })
+    let exam: CreatedExam
     try {
-      const exam = await api.create(payload, controller.signal)
-      if (!controller.signal.aborted) setSubmit({ status: 'created', exam, courseLabel })
+      exam = await api.create(payload, controller.signal)
     } catch (failure) {
       if (controller.signal.aborted) return
       setSubmit({ status: 'error', message: failure instanceof ApiClientError ? failure.message
         : 'The exam could not be created. Your form is kept; try again.' })
+      return
+    }
+    if (!controller.signal.aborted) {
+      setSubmit({ status: 'created', exam, courseLabel })
+      try { onSaved?.({ exam_id: exam.exam_id, course_id: exam.course_id, title: exam.title }) } catch {
+        setSetupError('The exam was created, but its setup could not be opened. Select the saved exam below; do not create it again.')
+      }
     }
   }
 
@@ -85,9 +96,10 @@ export default function ExamBuilderForm({ courses, onRetryCourses, api, newKey =
     setDraft(emptyExamDraft(newKey()))
     setShowErrors(false)
     setSubmit({ status: 'idle' })
+    setSetupError(null)
   }
 
-  return <ExamBuilderView
+  return <><ExamBuilderView
     draft={draft} errors={errors} courses={courses} submit={submit} apiReady={api !== null}
     onRetryCourses={onRetryCourses} onSubmit={onSubmit} onStartOver={startOver}
     onTitle={(title) => update({ title })} onCourse={(courseId) => update({ courseId })}
@@ -99,7 +111,7 @@ export default function ExamBuilderForm({ courses, onRetryCourses, api, newKey =
       setFocusQuestion(question.key)
     }}
     onRemoveQuestion={(key) => update({ questions: draft.questions.filter((question) => question.key !== key) })}
-  />
+  />{setupError && <p role="alert">{setupError}</p>}</>
 }
 
 export interface ExamBuilderViewProps {
@@ -246,7 +258,8 @@ function CourseSelect({ draft, errors, courses, onCourse, onRetryCourses }: Exam
 function ExamCreated({ exam, courseLabel, onStartOver }: { exam: CreatedExam; courseLabel: string; onStartOver: () => void }) {
   return (
     <div className="exam-builder__card exam-builder__created" role="status" aria-labelledby="exam-builder-created-heading">
-      <p className="exam-builder__badge">{exam.is_published ? 'Published' : 'Draft · not published'}</p>
+      <p className="exam-builder__badge">At creation: {exam.is_published ? 'Published' : 'Draft · not published'}</p>
+      <p className="exam-builder__hint">This is the creation receipt. The active setup below shows the current saved settings.</p>
       <h2 id="exam-builder-created-heading">Exam created: {exam.title}</h2>
       <dl className="exam-builder__summary">
         <div><dt>Course</dt><dd>{courseLabel}</dd></div>

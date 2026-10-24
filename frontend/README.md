@@ -2,9 +2,11 @@
 
 The VIVA web application: React 19, TypeScript, Vite, and Tailwind CSS v4. Reviewed `main` pushes are built and uploaded to [viva-dev.pages.dev](https://viva-dev.pages.dev) by the committed [Pages deployment workflow](../.github/workflows/deploy-frontend.yml). See the [infrastructure handoff](../infra/terraform/README.md#deployment-and-cicd-handoff) for deployment details.
 
+Current integration (2026-10-24): `/instructor` now includes **Exam Settings & Publish** and **Student list upload** below the create form. Create an exam or choose **Setup course → Saved exam → Open selected exam**; the controls use real authenticated settings/graders/roster APIs. Reload actions, revision/unknown-outcome guards and partial roster feedback are wired. See the [instructor setup guide](../docs/frontend/instructor-exam-setup.md) for real-page/preview steps and hosted limits. Based on updated main `c779524`; no backend/SQL/cloud resources or separate PR #32 content editor is added. Older dated snapshots below describe their original scopes, not this integration.
+
 Repository status (2026-10-19): task-14.1 branch `feat/task-14-1-push-to-talk` integrates main `23590a4`, preserving signup/login, role routes, **My Exams** at `/student`, PDF/settings controls, student-list mocks and test/deploy workflows. The instructor's `/instructor` page now mounts the **Exam Builder** from PR #28, with scoped course loading and a proposed create-exam API; the admin home remains a placeholder. This branch adds reusable speech capture and a PR-only/local grader-input preview with typed fallback. A production grader is still unavailable, so grader integration and real microphone/provider acceptance remain pending. Signed-out users see login/signup; signed-in users keep their role route and Sign out. Backend contracts/hosted eligibility and exam creation require separate verification; sample previews do not establish them.
 
-The PDF, settings and `StudentListUpload.tsx` controls remain reusable and unmounted in the real setup screen. Student-list CSV/API details are provisional mocks; settings use a proposed saved-exam API. Review previews do not prove hosted persistence or team agreement. See the [speech capture guide](../docs/frontend/speech-capture.md), [student exams handoff](../docs/api/student-exams.md), [student-list handoff](../docs/api/student-list-upload.md), [settings handoff](../docs/api/exam-settings-contract.md) and [PDF handoff](../docs/api/exam-document-upload.md).
+The PDF control remains reusable and unmounted; settings/student-list are now mounted. The roster adapter follows the reviewed response (nullable names, revision, partial200/rejected indices), and settings use the existing saved-exam API. Review previews do not prove hosted persistence. See the [speech guide](../docs/frontend/speech-capture.md), [student exams handoff](../docs/api/student-exams.md), [student-list handoff](../docs/api/student-list-upload.md), [settings handoff](../docs/api/exam-settings-contract.md) and [PDF handoff](../docs/api/exam-document-upload.md).
 
 ## Prerequisites
 
@@ -81,7 +83,7 @@ The reusable hook is `src/hooks/useSpeechRecognition.ts`; `PushToTalkButton.tsx`
 
 Run `npm run dev` and open **http://localhost:5173/previews/student-list/**. No `.env`, login or backend is required for this independent entry. Download the synthetic valid/invalid CSV samples, select a file, inspect row-level errors, then Confirm. Existing saved roster rows are always visible. Test success, 403, 422, network interruption, malformed success and loading/unsaved contexts using the mock controls. Only confirmed complete results update the mock roster; unknown outcomes lock retry until a roster reload. Refresh/Reset clears synthetic memory, not real records.
 
-Provisional format: UTF-8 `.csv`, required `email`, optional `full_name` / `sis_user_id`, up to 1 MiB and 1,000 students. No partial imports or automatic removals. The user authorized mocks; Rahil has **not** agreed to this format/payload. The typed adapter targets `POST /UploadStudentList` but the preview intercepts it in memory, never sending HTTP or accessing Supabase. Real `PUT /UpdateStudentList` add/remove behavior and Builder integration remain separate gates.
+Existing format: UTF-8 `.csv`, required `email`, optional `full_name` / `sis_user_id`, up to 1 MiB/1,000 students. Local validation blocks malformed files; the reviewed server JSON contract permits partial200 with rejected indices. The adapter handles revisions, nullable names and partial counts; names/SIS are accepted but not stored. Real `/instructor` uses authenticated GET/POST, while this preview intercepts them in memory. Use **Reload mock roster** after uncertainty. No automatic removal; PUT add/remove editing remains separate. Product-level file format changes still require team agreement.
 
 Built mock review artifact:
 
@@ -137,9 +139,11 @@ The panel is a task-scoped functional adaptation of [Figma node 10:149](https://
 - `src/preview/VoiceCommandConfirmationPreview.tsx` — sample-command/rejection/reconciliation demo beside local keyboard controls; included only with the speech-review flag
 - `previews/speech-capture/`, `src/preview/SpeechCapturePreview.tsx` — PR-only/local browser-speech and typed-grading demonstration, not a real grader or grade API
 - `src/lib/roles.ts` — account roles and each role's home path
-- `src/pages/InstructorHome.tsx` — account-keyed Exam Builder and instructor-course loading; create-exam backend remains separate
+- `src/pages/InstructorHome.tsx` — account-keyed Builder, own-course loading, existing create endpoint and saved-exam settings/roster mount
+- `src/components/InstructorExamSetup.tsx`, `src/lib/instructorExamSetupState.ts` — mounted settings/roster owner, independent reads, explicit reconciliation/navigation locks
+- `src/lib/instructorExamSetupApi.ts` — validated own-course saved-exam list and identity-bound settings/graders adapter
 - `src/pages/AdminHome.tsx` — remaining placeholder home page
-- `src/components/StudentListUpload.tsx` — reusable student CSV selection/preview/confirmation section; current roster stays parent-owned, provisional mock contract
+- `src/components/StudentListUpload.tsx` — mounted CSV preview/confirmation with reviewed partial-response contract and parent-owned roster/recovery
 - `src/lib/studentListCsv.ts`, `studentListApi.ts`, `studentListTypes.ts`, `studentListUploadState.ts` — bounded provisional parsing, authenticated/injectable POST adapter, types and defensive roster-preservation checks
 - `previews/student-list/` and `src/preview/StudentListUploadPreview.tsx` — synthetic CSV samples and mock-only setup review entry; excluded from normal production
 - `src/components/ExamDocumentUpload.tsx` — task 6.3's reusable, authenticated PDF attachment control for an already saved exam; not mounted until Exam Builder integration is available

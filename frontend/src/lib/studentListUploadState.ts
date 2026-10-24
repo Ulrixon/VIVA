@@ -1,4 +1,5 @@
 import { studentListPayload } from './studentListCsv'
+import { validateStudentListUploadResult } from './studentListApi'
 import { STUDENT_LIST_MAX_BYTES, STUDENT_LIST_MAX_ROWS } from './studentListTypes'
 import type { StudentListPreview, StudentListUploadResult, StudentRosterEntry } from './studentListTypes'
 
@@ -19,25 +20,44 @@ export function isStudentListPreviewForDisplay(value: unknown): value is Student
   try { return new TextEncoder().encode(JSON.stringify(value)).byteLength <= STUDENT_LIST_MAX_BYTES * 3 } catch { return false }
 }
 
-/** Mock imports add only. Never let an unexpected response replace/remove the saved roster. */
+/** Uploads add only. Never union stale rows into an unexpected authoritative response. */
 export function confirmedStudentListRoster(
   examId: string,
   existing: readonly StudentRosterEntry[],
   preview: StudentListPreview,
   result: StudentListUploadResult,
 ): StudentRosterEntry[] {
-  const requested = studentListPayload(examId, preview).students
-  if (result.exam_id !== examId || !Array.isArray(result.roster)) {
-    throw new Error('The roster result does not match this exam. Reload before retrying.')
-  }
-  const next = new Map(result.roster.map((entry) => [entry.email, entry]))
-  if (next.size !== result.roster.length || existing.some((entry) => {
+  const checked = validateStudentListUploadResult(result, studentListPayload(examId, preview))
+  const next = new Map(checked.roster.map((entry) => [entry.email, entry]))
+  if (existing.some((entry) => {
     const updated = next.get(entry.email)
-    return !updated || (entry.status === 'active' && updated.status !== 'active') ||
-      (entry.full_name !== undefined && entry.full_name !== updated.full_name) ||
-      (entry.sis_user_id !== undefined && entry.sis_user_id !== updated.sis_user_id)
-  }) || requested.some((entry) => !next.has(entry.email))) {
+    return !updated || (entry.status === 'active' && updated.status !== 'active')
+  })) {
     throw new Error('The import response did not preserve the complete roster. Reload before retrying.')
   }
-  return result.roster.map((entry) => ({ ...entry }))
+  return checked.roster.map((entry) => ({ ...entry }))
+}
+
+/** Mounted-owner gate. Parent retains its own per-exam gate across full remounts. */
+export function createStudentListRecoveryTracker() {
+  const blocked = new Set<string>()
+  const epochs = new Map<string, string>()
+  let pending: string | null = null
+  return {
+    isBlocked: (examId: string) => blocked.has(examId),
+    markUncertain(examId: string) { blocked.add(examId) },
+    begin(examId: string): boolean {
+      if (pending !== null || blocked.has(examId)) return false
+      pending = examId
+      return true
+    },
+    finish(examId: string) { if (pending === examId) pending = null },
+    observe(examId: string | null, key: string | null, ready: boolean): boolean {
+      if (!examId || !key || epochs.get(examId) === key) return false
+      // Consume epochs delivered during loading or overlapping any POST. Merely
+      // becoming ready later must not turn an old GET into reconciliation.
+      epochs.set(examId, key)
+      return ready && pending === null ? blocked.delete(examId) : false
+    },
+  }
 }

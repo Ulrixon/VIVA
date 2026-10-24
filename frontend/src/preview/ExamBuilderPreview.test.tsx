@@ -17,7 +17,9 @@ describe('Exam Builder mock preview', () => {
     expect(html).toContain('Task 6.5 · mock-only Exam Builder preview')
     expect(html).toContain('Create Oral Exam')
     expect(html).toContain('CS 4520 – Synthetic Data Structures')
-    expect(html).toContain('not an agreed contract')
+    expect(html).toContain('in-memory API responses')
+    expect(html).toContain('Exam Settings &amp; Publish')
+    expect(html).toContain('Student list upload')
     expect(html).toContain('No mock request yet.')
   })
 

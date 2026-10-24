@@ -1,5 +1,11 @@
 # Progress
 
+## Update 2026-10-24 — Real instructor settings/roster integration checkpoint
+
+On new main-based `feat/instructor-settings-roster-integration` (main pulled first to `c779524`), implemented actual/instructor setup with independent saved settings/graders/roster reads, exact revision PUT, reviewed partial roster POST, retained data/dirty drafts on failure, safe explicit GET reconciliation and stale/pending/context guards. Create callback opens setup only after verified creation; saved picker/URL IDs enable reopening. Existing Builder review entry now reuses setup with synthetic in-memory success/failure/partial/lost-reply fixtures; normal production excludes it. No backend/schema/cloud/dependency/secret or hosted-data change.
+
+Verified before incoming PR #32 main sync: **1,155frontend +581backend +93SQL =1,829 passes**, lint/typecheck, normal/combinedfive guards; compiled actualroute + integratedpreview9steps and all older preview regressions pass1280/375/320, no real HTTP/Auth/mic/storage calls or page errors. Actualroute automation intercepts APIs using synthetic SDK session, not real users/Supabase persistence. No main merge or remote publication yet. Current main changed to `c30f9f4` (rubric/editor PR #32) during work; checkpoint, integrate its full editor/list flow and revalidate rather than publishing a conflicting/stale PR. Human guidance updated outside AI-only bank.
+
 ## Current-main state — 2026-10-21, `3cf3f48` / merged PR #30
 
 User asks to refresh main's current state in the memory bank, without merging speech PR #29. Main includes the roster implementation/read-only hosted-verification handoff plus newly merged Exams API. Source confirms `GET /Exams`, create201/update/content routes, new service/repository/strict schema modules and SQL13–16 student visibility/transactional exam-content functions. Existing student My Exams and create-only instructor Builder now have matching backend contracts; older endpoint-missing claims below are superseded, not evidence of present state. Admin remains a placeholder; grader/parser and integrated saved-exam settings/PDF/roster editing UI remain absent. Speech/confirmation stays on PR #29 only, not main.

@@ -1,5 +1,7 @@
 # Task 6.7 — Proposed exam settings contract
 
+Integration update (2026-10-24): the actual panel is now mounted on `/instructor` for an opened/created saved exam, using these existing GET/PUT routes and a page-owned controlled draft. The API payload is not injected into exam creation; settings are an explicit revision-checked second operation. See the [current setup guide](../frontend/instructor-exam-setup.md) for loading/reload/recovery and hosted gates. Dated pre-Builder/local-only statements below are historical, not the present mount state. No hosted SQL/write acceptance is claimed.
+
 Status (2026-10-12): implemented on `feat/exam-settings-panel` as a reusable controlled component and a proposed API for **existing saved exams**. The user chose this scope because Wei-Ju's Exam Builder and Anil's exam save/reload contract are not available on the fetched `main` (`e722ef8`). This is **not an agreed team contract or a complete Builder integration**, and no hosted migration or backend deployment was performed.
 
 The user subsequently requested a visual review PR. A tracked [mock component preview, design comparison, and screenshots](../previews/exam-settings.md) is included for that review. Its frontend-only PR deployment does not call the API or change the database/backend, and does not constitute hosted settings acceptance.

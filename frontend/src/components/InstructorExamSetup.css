@@ -1,0 +1,21 @@
+.instructor-setup { margin: 24px 0; min-width: 0; color: #101a35; font: 14px/1.55 ui-sans-serif, system-ui, sans-serif; }
+.instructor-setup > header h2 { margin: 0 0 6px; font-size: 23px; }
+.instructor-setup > header p { margin: 0 0 18px; color: #53647c; }
+.instructor-setup__picker { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 16px; border: 1px solid #d9e3ef; border-radius: 8px; background: #fff; }
+.instructor-setup__picker > div { display: grid; gap: 6px; min-width: 0; max-width: 100%; }
+.instructor-setup__picker label { font-weight: 600; }
+.instructor-setup__picker select { padding: 9px; min-height: 42px; min-width: 0; max-width: 100%; border: 1px solid #b9c8da; border-radius: 6px; background: #fff; font: inherit; }
+.instructor-setup button { cursor: pointer; }
+.instructor-setup__picker > button, .instructor-setup__confirmation > button, .instructor-setup__settings > button, .instructor-setup__roster > button { padding: 9px 12px; min-height: 42px; max-width: 100%; border: 1px solid #b9c8da; border-radius: 6px; background: #fff; color: #005dc9; font: inherit; }
+.instructor-setup button:disabled { opacity: .6; cursor: not-allowed; }
+.instructor-setup :focus-visible { outline: 3px solid #0069eb; outline-offset: 3px; }
+.instructor-setup__active { padding: 12px; border-left: 3px solid #0069eb; background: #f1f6fc; overflow-wrap: anywhere; }
+.instructor-setup__panels { display: grid; grid-template-columns: minmax(0, 338px) minmax(0, 1fr); align-items: start; gap: 20px; }
+.instructor-setup__panels > div { min-width: 0; }
+.instructor-setup__settings > button, .instructor-setup__roster > button { margin: 8px 0; }
+.instructor-setup__confirmation { margin-top: 14px; padding: 12px; border: 1px solid #d9e3ef; border-radius: 8px; background: #fff; }
+.instructor-setup__confirmation > button { margin: 4px 10px 4px 0; }
+.instructor-setup p { overflow-wrap: anywhere; }
+.instructor-setup [role="alert"] { color: #a02035; }
+@media (max-width: 1000px) { .instructor-setup__panels { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .instructor-setup__picker { display: grid; } .instructor-setup__picker select { width: 100%; } }

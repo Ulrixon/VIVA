@@ -1,0 +1,154 @@
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import ExamSettingsPanel from './ExamSettingsPanel'
+import StudentListUpload from './StudentListUpload'
+import type { CoursesState } from './ExamBuilderForm'
+import type { InstructorExamReference, InstructorExamSetupApi } from '../lib/instructorExamSetupApi'
+import { createInstructorExamSetupController, settingsAreDirty, setupBusy } from '../lib/instructorExamSetupState'
+import type { StudentRosterApi } from '../lib/studentListTypes'
+import './InstructorExamSetup.css'
+
+export interface InstructorExamSetupProps {
+  courses: CoursesState
+  api: InstructorExamSetupApi | null
+  rosterApi: StudentRosterApi | null
+  recentlySaved?: InstructorExamReference | null
+  initialSelection?: { courseId: string; examId: string } | null
+  onOpened?: (exam: InstructorExamReference) => void
+}
+type ExamOptions = { courseId: string; attempt: number; status: 'ready' | 'error'; exams: InstructorExamReference[] }
+const ID = /^[1-9][0-9]{0,18}$/
+const validId = (value: string) => ID.test(value) && BigInt(value) <= 9223372036854775807n
+
+/** Real saved-exam settings/roster owner; no preview provider or stored credentials. */
+export default function InstructorExamSetup({ courses, api, rosterApi, recentlySaved = null, initialSelection = null, onOpened }: InstructorExamSetupProps) {
+  const [controller] = useState(() => createInstructorExamSetupController(api, rosterApi))
+  const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot)
+  const [courseId, setCourseId] = useState(() => initialSelection && validId(initialSelection.courseId) ? initialSelection.courseId : '')
+  const [examId, setExamId] = useState(() => initialSelection && validId(initialSelection.examId) ? initialSelection.examId : '')
+  const [listAttempt, setListAttempt] = useState(0)
+  const [options, setOptions] = useState<ExamOptions | null>(null)
+  const [pendingOpen, setPendingOpen] = useState<InstructorExamReference | null>(null)
+  const [savedNotice, setSavedNotice] = useState<string | null>(null)
+  const savedSeen = useRef<InstructorExamReference | null>(null)
+  const initialPending = useRef(initialSelection)
+  const openedCallback = useRef(onOpened)
+  useLayoutEffect(() => { openedCallback.current = onOpened }, [onOpened])
+  useLayoutEffect(() => { controller.activate(); return () => controller.deactivate() }, [controller])
+  const busy = setupBusy(state)
+
+  function notifyOpened(exam: InstructorExamReference) {
+    try { openedCallback.current?.(exam) } catch { /* URL synchronization cannot invalidate an opened exam. */ }
+  }
+  function openNow(exam: InstructorExamReference) {
+    if (!controller.open(exam)) return
+    setPendingOpen(null)
+    notifyOpened(exam)
+  }
+
+  useEffect(() => {
+    if (!recentlySaved || savedSeen.current === recentlySaved) return
+    savedSeen.current = recentlySaved
+    initialPending.current = null
+    setCourseId(recentlySaved.courseId); setExamId(recentlySaved.examId); setListAttempt((value) => value + 1)
+    setSavedNotice('The exam was created. Its saved settings and student roster can now be configured below.')
+    // Never silently replace another exam's draft or interrupt a sent write.
+    if (!controller.getSnapshot().exam && !setupBusy(controller.getSnapshot())) {
+      if (controller.open(recentlySaved)) notifyOpened(recentlySaved)
+    }
+  }, [controller, recentlySaved])
+
+  useEffect(() => {
+    if (!api || !courseId || courses.status !== 'ready' || !courses.courses.some((course) => course.id === courseId)) return
+    const request = new AbortController()
+    let retired = false
+    api.listExams(courseId, request.signal).then((exams) => {
+      if (retired || request.signal.aborted) return
+      setOptions({ courseId, attempt: listAttempt, status: 'ready', exams })
+      const initial = initialPending.current
+      if (initial?.courseId === courseId) {
+        initialPending.current = null
+        const found = exams.find((exam) => exam.examId === initial.examId)
+        if (found && controller.open(found)) notifyOpened(found)
+        else setSavedNotice('The requested exam is unavailable in this course. Select a saved exam to continue.')
+      }
+    }, () => {
+      if (!retired && !request.signal.aborted) setOptions({ courseId, attempt: listAttempt, status: 'error', exams: [] })
+    })
+    return () => { retired = true; request.abort() }
+  }, [api, controller, courseId, courses, listAttempt])
+
+  const ownCourse = courses.status === 'ready' && courses.courses.some((course) => course.id === courseId)
+  const list = options?.courseId === courseId && options.attempt === listAttempt ? options : null
+  const exams = list?.status === 'ready' ? [...list.exams] : []
+  const created = recentlySaved
+  if (created?.courseId === courseId && !exams.some((exam) => exam.examId === created.examId)) exams.push(created)
+  const selected = exams.find((exam) => exam.examId === examId)
+  const active = state.exam
+  const settings = state.settings
+  const roster = state.roster
+
+  return <section className="instructor-setup" aria-labelledby="instructor-setup-heading">
+    <header>
+      <h2 id="instructor-setup-heading">Exam setup</h2>
+      <p>Set the due date, publication and graders, then preview and confirm a student list for a saved exam.</p>
+    </header>
+    <div className="instructor-setup__picker" aria-label="Open saved exam setup">
+      <div><label htmlFor="setup-course">Setup course</label>
+        <select id="setup-course" value={courseId} disabled={busy || courses.status !== 'ready'} onChange={(event) => {
+          setCourseId(event.target.value); setExamId(''); setPendingOpen(null); initialPending.current = null
+        }}>
+          <option value="">Select one of your courses</option>
+          {courses.status === 'ready' && courses.courses.map((course) => <option key={course.id} value={course.id}>{course.label}</option>)}
+        </select>
+      </div>
+      <div><label htmlFor="setup-exam">Saved exam</label>
+        <select id="setup-exam" value={examId} disabled={busy || !ownCourse || exams.length === 0} onChange={(event) => {
+          setExamId(event.target.value); setPendingOpen(null); initialPending.current = null
+        }}>
+          <option value="">{ownCourse && !list ? 'Loading saved exams…' : 'Select a saved exam'}</option>
+          {exams.map((exam) => <option key={exam.examId} value={exam.examId}>{exam.title} (#{exam.examId})</option>)}
+        </select>
+      </div>
+      <button type="button" disabled={busy || !selected} onClick={() => {
+        if (!selected) return
+        if (active) setPendingOpen(selected)
+        else openNow(selected)
+      }}>Open selected exam</button>
+      <button type="button" disabled={busy || !ownCourse || !api} onClick={() => setListAttempt((value) => value + 1)}>Refresh saved exams</button>
+    </div>
+    {!api || !rosterApi ? <p role="alert">The exam setup service is not configured. Ask the maintainer to configure VITE_API_BASE_URL.</p> : null}
+    {courseId && courses.status === 'ready' && !ownCourse && <p role="alert">This course is not in your instructor course list.</p>}
+    {list?.status === 'error' && <p role="alert">Saved exams could not be loaded. Use Refresh saved exams. Any active setup below is retained.</p>}
+    {list?.status === 'ready' && exams.length === 0 && <p>No saved exams in this course yet. Create an exam above first.</p>}
+    {savedNotice && <p role="status">{savedNotice}</p>}
+    {pendingOpen && <div className="instructor-setup__confirmation" role="region" aria-label="Confirm opening another setup">
+      <p>Open {pendingOpen.title}? This replaces local settings edits and resets any unconfirmed CSV selection. It does not remove saved students.</p>
+      <button type="button" disabled={busy} onClick={() => openNow(pendingOpen)}>Discard local edits and open</button>
+      <button type="button" onClick={() => setPendingOpen(null)}>Keep editing current exam</button>
+    </div>}
+    <p className="instructor-setup__active" role="status">{active ? `Active setup: ${active.title} (#${active.examId})` : 'Create or open a saved exam to enable these controls.'}</p>
+    {busy && <p role="status">A save or import is pending. Wait before switching exams or reloading. Cancelling navigation cannot undo a sent request.</p>}
+    <div className="instructor-setup__panels">
+      <div className="instructor-setup__settings">
+        <ExamSettingsPanel value={settings.value} savedValue={settings.saved} onChange={controller.editSettings}
+          graderOptions={settings.graders} graderStatus={settings.graderStatus} onSave={() => void controller.saveSettings()}
+          saving={settings.saving} dirty={settingsAreDirty(settings)} error={settings.error}
+          disabled={!active || settings.status !== 'ready' || settings.requiresReload || roster.pending} />
+        {settings.status === 'loading' && active && <p role="status">Loading saved settings. Earlier values are retained until the server responds.</p>}
+        {settings.requiresReload && <p role="alert">The previous save is uncertain or conflicts with a newer revision. Keep your edits for comparison; reload saved settings before another save.</p>}
+        {settings.message && <p role="status">{settings.message}</p>}
+        <button type="button" disabled={!active || busy || !api} onClick={() => void controller.loadSettings(true)}>Reload saved settings (discard edits)</button>
+        {settings.graderStatus === 'error' && <button type="button" disabled={!active || busy || !api} onClick={() => void controller.loadGraders()}>Retry eligible graders</button>}
+      </div>
+      <div className="instructor-setup__roster">
+        <StudentListUpload examId={active?.examId ?? null} roster={roster.saved?.roster ?? []} rosterStatus={roster.status}
+          api={rosterApi} onUploaded={controller.uploaded} disabled={settings.saving || !active}
+          reconciliationKey={roster.saved && active ? `${active.examId}:${roster.reconciliation}` : null}
+          onOperationChange={controller.rosterOperation} onUncertain={controller.rosterUncertain} uncertain={roster.uncertain} />
+        {roster.error && <p role="alert">{roster.error}</p>}
+        <button type="button" disabled={!active || busy || !rosterApi} onClick={() => void controller.loadRoster(true)}>Reload current roster</button>
+        <p>Reload only after the previous import settles. A verified GET reconciles the display; it does not promise that an earlier write rolled back.</p>
+      </div>
+    </div>
+  </section>
+}

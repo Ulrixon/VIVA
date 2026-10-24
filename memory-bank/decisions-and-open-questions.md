@@ -1,5 +1,13 @@
 # Decisions and Open Questions
 
+## 2026-10-24 — Real saved-exam setup, not another disconnected preview
+
+Confirmed user request: show existing6.7 settings and7.5 roster controls on actual/instructor and open a PR; explicit addition: update main before starting. Main was fast-forwarded first to `c779524`, then fresh integration branch created. Reuse existing saved-exam APIs, reviewed partial roster JSON and current CSV parser; no backend/schema/cloud/credential expansion. Reason: mounting old mock envelopes would fail real requests, and both controls require verified saved IDs/revisions. Keep product-level CSV changes/team agreement separate from adapting existing reviewed JSON.
+
+Use explicit create-then-setup, not unapproved extra fields on POST/create or an atomic whole-form claim. Parent owns controlled settings, canonical roster and per-exam uncertainty; fresh actor-bound tokens, exact saved revisions, strict success DTOs, no automatic write retry, no inferred rollback. Unknown/409 settings saves and unknown imports require explicit authoritative GET after pending settles; array identity, POSTrevision or outer remount is not reconciliation. Real `/instructor` never falls back to fixtures. PR previews remain synthetic-only, ordinary builds exclude them, and no actual hosted write/SQL installation is authorized by wiring UI.
+
+New main PR #32 merged during work (`c30f9f4`), after this request started. Preserve/checkpoint tested implementation before normal merge; retain its list/edit/rubric/sample-answer behavior and add setup through a minimal saved-reference hook rather than overwrite it. Recheck revision interaction: settings PUT advances updated_at, so content editor must refresh/rebase safely and not silently discard dirty content. No force push, main merge/auto-merge, teammate approval or hosted acceptance is inferred.
+
 ## 2026-10-21 — Refresh current-main facts without merging the speech PR
 
 Confirmed addition: user asks to update main's current state while resolving this memory bank. Interpretation stated to user: refresh the dated current-main summary, not merge PR #29, push directly to main or apply hosted SQL. Main advanced during the work from `7dc9872` to `3cf3f48` (Exams API PR #30); integrate it unchanged into the existing feature branch and record actual endpoints/contracts/SQL, keeping both prior histories and the distinction between main's1,441-test CI evidence and the speech branch's extra tests. Reason: stale missing-endpoint, local-only and deployed-state claims must not obscure new merged implementation or falsely close hosted acceptance gates.
