@@ -1,5 +1,16 @@
 # Progress
 
+## Update 2026-10-24 — Tasks 7.6, 8.5 and hosted roster
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| 7.6 roster-upload tests | 298/298 pass locally (SQL 32, backend 21, frontend 245) | Local runs on `7ecfca6` |
+| 8.5 exam-retrieval tests | 254/254 pass locally (SQL 13, backend 32 + 13, frontend 196) | Local runs on `7ecfca6` |
+| Hosted exam 1 roster: synth01–60 active, exam published | Done by user via SQL Editor | Read-back 60 rows; RPC returns exam for synth01 |
+| Hosted `GET /Exams` as a real student in the browser | Done for synth01 (200, exam 1 shown) | Playwright screenshots 1280/375 px, 2026-10-24 |
+| Hosted roster write through the API | Not verified | — |
+| `StudentListUpload` mounted in Exam Builder | Not started; no owner | — |
+
 ## Update 2026-10-21 — Task 6.6 rubric editor
 
 | Item | Status | Evidence |

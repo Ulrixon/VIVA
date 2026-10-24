@@ -1,5 +1,10 @@
 # Decisions and Open Questions
 
+## 2026-10-24 — Hosted test roster for exam retrieval
+
+- **Synthetic students rostered by direct SQL, on a PR #25 sample exam, and published.** Chosen by the user over the `POST /UploadStudentList` path and a seed-script change, for speed. Reason: give 8.5 a hosted student with a visible exam. Consequence: no audit log, not a 7.6 API write check, and not reproducible from the repo.
+- Open: who mounts `StudentListUpload` in the Exam Builder and updates the 7.5 adapter to the real partial-success response.
+
 ## 2026-10-21 — Task 6.6 rubric editor decisions
 
 - **Reopen through an exam list on `/instructor`.** Chosen by the user over a save-screen-only reopen, because instructors must find an exam again after leaving the page.

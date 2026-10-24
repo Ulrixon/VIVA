@@ -1,5 +1,14 @@
 # Active Context
 
+## Update 2026-10-24 — Tasks 7.6 and 8.5 test runs; hosted roster for exam 1
+
+- Task 6.6 is committed (`7ecfca6`), pushed and open as [PR #32](https://github.com/Ulrixon/VIVA/pull/32); its CI checks (Backend pytest, Frontend tests, Pages build) passed. The "not committed" note in the 2026-10-21 entry below is historical.
+- 7.6 (roster upload) local runs on `7ecfca6`: database roster suite 32/32 (needed `npm ci` in `database/` first), `backend/tests/test_student_list.py` 21/21, six frontend student-list files 245/245. No code change and no PR needed for a test-run task.
+- 8.5 (exam retrieval) local runs: database `exam_settings.integration.test.mjs` filtered to student exam list / content read / student reads 13/13, `test_student_exams.py` 32/32, `test_exams.py -k read_content` 13/13, seven frontend files (My Exams + `InstructorExamList`) 196/196.
+- Fact: `StudentListUpload` is still not mounted in the Exam Builder or any page on main or this branch; only the PR-only preview uses it, with the old all-or-nothing mock. No open PR does the integration.
+- Hosted dev write, run by the user in the Supabase SQL Editor on 2026-10-24 (user's choice over the roster API and a seed-script change): `viva.synth01`–`60` (PR #25 seed accounts) put on the active roster of exam 1 `Sample: Binary Search Trees Oral Exam` in `CS 4520`, and that exam set `is_published = true`. Read-back: 60 active rows, published; `viva_student_exams_list` for synth01 returns that exam, so hosted SQL section 13 exists. Direct table writes: no audit log, not API (7.6 hosted write via `POST /UploadStudentList` is still unverified). Exam 1 has no questions. Undo = mark those 60 rows `removed` and unpublish exam 1; the SQL was kept only in the session scratchpad, not in the repo.
+- Hosted browser check 2026-10-24 (Playwright, scratchpad only; password supplied by the user via a temp file, deleted after): `viva.synth01` signed in at `https://viva-dev.pages.dev`, landed on `/student`, real `GET /Exams` returned 200, My Exams showed one exam (exam 1, "No due date", "Not submitted") at 1280 and 375 px, no page errors. Screenshots were given to the user, not added to Git. Only synth01 checked; a non-rostered student (e.g. `viva.student1`) seeing an empty list on hosted is not browser-checked.
+
 ## Update 2026-10-21 — Task 6.6 rubric editor (branch `feat/rubric-editor`, not committed)
 
 - Task 6.6 (owner Wei-Ju Li). Acceptance: build a three-criterion rubric, edit its score levels, and reopen it. Branch `feat/rubric-editor` from main `c779524`. Frontend only; the backend (PR #30) already had create/update/content/list routes.
