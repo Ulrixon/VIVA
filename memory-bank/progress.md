@@ -8,6 +8,8 @@ Merged-tree local suites: **1,249 frontend + 581 backend + 93 SQL = 1,923 passes
 
 Published implementation `7ad006b` as open/non-draft PR #33 to main, Anil requested. GitHub reports MERGEABLE against main `c30f9f4` at creation; review still required. CI/Pages running at this documentation checkpoint; read back the final pushed head and verify its hosted mock after deployment. This is publication of frontend code/review fixtures, not real database/cloud acceptance or permission to merge main.
 
+Later head `1353f10`: Backend/Frontend/Pages CI all green, hosted PR33 Builder/settings/roster mock eight-step browser flow passes, and independent compiled fresh-editor-remount variant12steps passes with no external requests/page errors. Local server moved from temporary5198 to CORS-supported5173; mock eight steps and actual signed-out login pass. Ignored public frontend configuration added locally; no secret values retained in memory. Final documentation follow-up still requires latest-head CI read-back.
+
 ## Update 2026-10-24 — Real instructor settings/roster integration checkpoint
 
 On new main-based `feat/instructor-settings-roster-integration` (main pulled first to `c779524`), implemented actual/instructor setup with independent saved settings/graders/roster reads, exact revision PUT, reviewed partial roster POST, retained data/dirty drafts on failure, safe explicit GET reconciliation and stale/pending/context guards. Create callback opens setup only after verified creation; saved picker/URL IDs enable reopening. Existing Builder review entry now reuses setup with synthetic in-memory success/failure/partial/lost-reply fixtures; normal production excludes it. No backend/schema/cloud/dependency/secret or hosted-data change.
