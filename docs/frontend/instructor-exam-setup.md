@@ -47,6 +47,8 @@ Pending writes lock setup navigation/reloads and editor/list navigation. Reads a
 
 Open `/previews/exam-builder/` in Vite dev or this PR's Pages preview after deployment. The same setup components/adapters sit below the Builder with a strictly in-memory provider. Open synthetic course/exam41, or create an exam. Try settings success/conflict/lost-reply and roster success/partial/403/lost-reply. Lost replies deliberately follow an in-memory commit: reload demonstrates reconciliation, not rollback. Refresh/Reset clears synthetic state, never real records.
 
+[PR #33 review preview](https://pr-33.viva-dev.pages.dev/previews/exam-builder/) is available once that PR's Pages deployment succeeds. The authenticated page for that artifact is `https://pr-33.viva-dev.pages.dev/instructor`; it requires existing sign-in and backend CORS/configuration.
+
 For local review, run `npm run dev -- --port 5198` in `frontend/`. Open `http://localhost:5198/previews/exam-builder/` for the mock flow, or `http://localhost:5198/instructor` for the authenticated page. In the mock, select **Setup course: CS 4520**, select saved exam **#41**, then **Open selected exam** to enable both panels. A minimal CSV is `email` on the first line and a synthetic `@vt.edu` address on the next line.
 
 The real `/instructor` never falls back to fixtures. Normal builds exclude all review providers/entries; the existing `VIVA_EXAM_BUILDER_PREVIEW` flag includes this entry only in review builds.
