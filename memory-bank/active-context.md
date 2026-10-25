@@ -1,5 +1,9 @@
 # Active Context
 
+## Update 2026-10-25 — Task 9.3 POST /UploadUrl
+
+- 2026-10-25 — Task 9.3: `feat/upload-url` (stacked on PR #35) adds `POST /UploadUrl` with schema section 17 `viva_upload_eligibility` (not applied to hosted). It returns 503 `storage_unavailable` until C1 pending-upload storage exists (asked of Anil). The signer runs under local Pyodide. Open: the error shape (§4 envelope vs `{"detail","code"}`). Next: C1 from Anil, then 9.4.
+
 ## Update 2026-10-25 — Task 9.1 R2 upload setup (draft PR #35)
 
 - Branch `feat/r2-upload-setup` from main `90e883a`; draft [PR #35](https://github.com/Ulrixon/VIVA/pull/35). Sprint 2 sheet: 9.1 "Create the R2 bucket, CORS rules, and Worker binding"; 9.3 `GET /UploadUrl` (contract uses `POST`); 9.4 save the submission record. Order 9.1 → 9.3 → 9.4.

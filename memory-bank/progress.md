@@ -1,5 +1,9 @@
 # Progress
 
+## Update 2026-10-25 — Task 9.3 POST /UploadUrl
+
+2026-10-25 — Task 9.3: `feat/upload-url` (stacked on PR #35) adds `POST /UploadUrl` with schema section 17 `viva_upload_eligibility` (not applied to hosted). It returns 503 `storage_unavailable` until C1 pending-upload storage exists (asked of Anil). The signer runs under local Pyodide. Open: the error shape (§4 envelope vs `{"detail","code"}`). Next: C1 from Anil, then 9.4.
+
 ## Update 2026-10-25 — Task 9.1 R2 upload setup
 
 Draft PR #35 (`feat/r2-upload-setup`, head `566a740`) declares browser-upload CORS for both R2 buckets in Terraform, binds `viva-dev-recordings` as `RECORDINGS_BUCKET`, and adds a stdlib SigV4 presigner (7 unit tests, AWS reference vector) plus a live R2 check script. Local evidence: 588 backend tests pass, `terraform validate` passes (Docker linux/amd64), and `pywrangler dev` lists the binding. A fresh review found 2 Important issues: non-UTC signing time is fixed with tests, and the live script now covers the preview origin and expired-link CORS. Remote CI was unverified at PR creation. Not yet done: Terraform apply, R2 token, live check run, Worker secrets, backend pre-PR check. Contract V1 is still open until the live check passes; the Pyodide call is left to 9.3.
