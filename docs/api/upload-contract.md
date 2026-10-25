@@ -204,6 +204,8 @@ Content-Type: application/json
 
 Each call creates new pending state, so a client should not repeat it blindly; an unused upload expires on its own (section 9). The response must be `Cache-Control: no-store`.
 
+Implementation status (2026-10-25, task 9.3): the endpoint runs the section 5 checks and steps 2, 3, 6 and 7. Steps 4 and 5 wait on C1, so until pending upload state has storage it returns `503 storage_unavailable` instead of a URL. Issuing a URL that `POST /CompleteUpload` could not verify would leave untracked objects in R2. Open decision: should URLs be issued before pending state can be saved? Options: keep the 503, or issue untracked URLs. Interim: the 503.
+
 ### `200 OK`
 
 ```json
@@ -458,7 +460,7 @@ Why these values:
 
 ### Implementation checks
 
-- **V1. R2 presigning in the backend runtime (task 1.3).** Confirm the FastAPI app on Cloudflare Python Workers can presign R2 `PUT` URLs, with boto3 or a small SigV4 signer, and that R2 rejects a `PUT` whose `Content-Length` differs from the signed value (section 6, step 7). Status 2026-10-25 (task 9.1): a stdlib SigV4 signer (`backend/src/storage/presign.py`, no boto3) reproduces AWS's documented presigned-URL signature in unit tests. `backend/scripts/r2_presign_check.py` checks upload, signed-length rejection, CORS (including the PR-preview wildcard origin), expiry, and whether the expired-link 403 carries CORS headers against live R2; it has not been run yet (waiting on the R2 API token and the CORS apply). Calling the signer inside the Workers (Pyodide) runtime is left to task 9.3.
+- **V1. R2 presigning in the backend runtime (task 1.3).** Confirm the FastAPI app on Cloudflare Python Workers can presign R2 `PUT` URLs, with boto3 or a small SigV4 signer, and that R2 rejects a `PUT` whose `Content-Length` differs from the signed value (section 6, step 7). Status 2026-10-25 (task 9.1): a stdlib SigV4 signer (`backend/src/storage/presign.py`, no boto3) reproduces AWS's documented presigned-URL signature in unit tests. `backend/scripts/r2_presign_check.py` checks upload, signed-length rejection, CORS (including the PR-preview wildcard origin), expiry, and whether the expired-link 403 carries CORS headers against live R2; it has not been run yet (waiting on the R2 API token and the CORS apply). On 2026-10-25 (task 9.3) the signer ran inside the local Workers (Pyodide) runtime under `pywrangler dev` and produced the same signature as CPython for the same inputs; the live R2 check is still pending.
 - **V2. Limits and timers.** Re-check the proposed defaults in section 9 against the task 5.1 recordings.
 
 ### Resolved
