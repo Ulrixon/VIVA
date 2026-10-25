@@ -54,6 +54,10 @@ class UploadsRepository:
         # shortcut: no pending-upload storage until contract C1 is decided (schema owner); replace with the C1 RPC.
         raise CodedHTTPException(503, "Upload storage is not available yet", "storage_unavailable")
 
+    async def load_upload(self, upload_id: str) -> dict[str, Any]:
+        # shortcut: no pending-upload storage until contract C1 is decided (schema owner); replace with the C1 RPC.
+        raise CodedHTTPException(503, "Upload storage is not available yet", "storage_unavailable")
+
 
 def uploads_repository(request: Request) -> UploadsRepository:
     return UploadsRepository(request)

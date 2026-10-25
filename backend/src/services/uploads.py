@@ -13,7 +13,7 @@ from fastapi import Depends, HTTPException
 from core.auth import CurrentUser
 from core.errors import CodedHTTPException
 from repositories.uploads import UploadsRepository, uploads_repository
-from schemas.uploads import UploadUrlRequest, UploadUrlResponse
+from schemas.uploads import CompleteUploadRequest, UploadUrlRequest, UploadUrlResponse
 from storage.presign import presign_url, r2_object_url
 
 LIMITS = {"video": 524288000, "report": 26214400}
@@ -87,6 +87,10 @@ class UploadsService:
             upload_id=upload_id, upload_url=url, required_headers={"Content-Type": body.content_type},
             max_size_bytes=limit, expires_at=expires_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
         )
+
+    async def complete_upload(self, user: CurrentUser, body: CompleteUploadRequest, now: datetime) -> None:
+        # Contract section 8 steps follow once C1 defines the pending upload row.
+        await self.repository.load_upload(body.upload_id)
 
 
 def uploads_service(

@@ -5,11 +5,11 @@ from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from core.auth import CurrentUser, require_account_role
 from core.errors import CodedHTTPException
-from schemas.uploads import UploadUrlRequest, UploadUrlResponse
+from schemas.uploads import CompleteUploadRequest, UploadUrlRequest, UploadUrlResponse
 from services.uploads import UploadsService, uploads_service
 
 MAX_BODY_BYTES = 4096
@@ -23,7 +23,7 @@ def invalid(field: str | None = None) -> CodedHTTPException:
     return CodedHTTPException(400, "Invalid request", "invalid_request", **extra)
 
 
-async def read_request(request: Request) -> UploadUrlRequest:
+async def read_request[T: BaseModel](request: Request, model: type[T]) -> T:
     # Read the body here rather than as a FastAPI body parameter, so the token
     # and role are checked first and errors use the contract's 400 envelope.
     if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
@@ -38,7 +38,7 @@ async def read_request(request: Request) -> UploadUrlRequest:
     except ValueError:
         raise invalid() from None
     try:
-        return UploadUrlRequest.model_validate(data)
+        return model.model_validate(data)
     except ValidationError as error:
         loc = error.errors(include_url=False, include_input=False)[0]["loc"]
         raise invalid(str(loc[0]) if loc else None) from None
@@ -46,7 +46,13 @@ async def read_request(request: Request) -> UploadUrlRequest:
 
 @router.post("/UploadUrl", response_model=UploadUrlResponse)
 async def create_upload_url(request: Request, user: Student, service: Service, response: Response):
-    body = await read_request(request)
+    body = await read_request(request, UploadUrlRequest)
     # The signed URL is a secret for its lifetime: never cache it.
     response.headers["Cache-Control"] = "no-store"
     return await service.create_upload_url(user, body, datetime.now(timezone.utc))
+
+
+@router.post("/CompleteUpload")
+async def complete_upload(request: Request, user: Student, service: Service):
+    body = await read_request(request, CompleteUploadRequest)
+    return await service.complete_upload(user, body, datetime.now(timezone.utc))

@@ -42,6 +42,7 @@ ROUTES = {
     ("PUT", "/UpdateStudentList"): ANY,
     ("GET", "/Exams"): {"student"},
     ("POST", "/UploadUrl"): {"student"},
+    ("POST", "/CompleteUpload"): {"student"},
     ("POST", "/UploadAssignment"): {"instructor"},
     ("PUT", "/UpdateAssignment"): {"instructor"},
     ("GET", "/exams/{exam_id}/content"): {"instructor"},
@@ -63,12 +64,15 @@ REQUESTS = {
     }}),
     ("GET", "/Exams"): ("/Exams", {}),
     ("POST", "/UploadUrl"): ("/UploadUrl", {"json": {"examId": 7, "kind": "video", "contentType": "video/webm", "sizeBytes": 1}}),
+    ("POST", "/CompleteUpload"): ("/CompleteUpload", {"json": {"uploadId": "u"}}),
     ("POST", "/UploadAssignment"): ("/UploadAssignment", {"json": EXAM_BODY}),
     ("PUT", "/UpdateAssignment"): ("/UpdateAssignment", {"json": {
         "exam_id": "7", "expected_updated_at": "2026-10-20T14:03:11.482913Z", "title": "Renamed",
     }}),
     ("GET", "/exams/{exam_id}/content"): ("/exams/7/content", {}),
 }
+# shortcut: /CompleteUpload stops at 503 before any database call until C1 exists; drop this when it does.
+NO_DATABASE_YET = {("POST", "/CompleteUpload")}
 REPOSITORIES = (
     repositories.exam_documents, repositories.exam_settings, repositories.exams, repositories.student_exams,
     repositories.uploads,
@@ -187,7 +191,7 @@ def test_account_role_guards(api, route, session):
     response = api.call(route, token=session)
     if role in allowed:
         assert response.status_code == 503  # reached the (failing) database
-        assert len(api.database_calls) == 1
+        assert len(api.database_calls) == (0 if route in NO_DATABASE_YET else 1)
     else:
         assert response.status_code == 403
         assert response.json() == {"detail": "Insufficient role"}
