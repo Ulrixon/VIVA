@@ -12,6 +12,10 @@
 .instructor-setup__active { padding: 12px; border-left: 3px solid #0069eb; background: #f1f6fc; overflow-wrap: anywhere; }
 .instructor-setup__panels { display: grid; grid-template-columns: minmax(0, 338px) minmax(0, 1fr); align-items: start; gap: 20px; }
 .instructor-setup__panels > div { min-width: 0; }
+.instructor-setup--settings { margin: 0; }
+.instructor-setup--settings .instructor-setup__panels, .instructor-setup--roster .instructor-setup__panels { grid-template-columns: minmax(0, 1fr); }
+.instructor-setup--settings .instructor-setup__active { margin: 0 0 10px; font-size: 12px; }
+.instructor-setup--settings .exam-settings-panel { max-width: none; }
 .instructor-setup__settings > button, .instructor-setup__roster > button { margin: 8px 0; }
 .instructor-setup__confirmation { margin-top: 14px; padding: 12px; border: 1px solid #d9e3ef; border-radius: 8px; background: #fff; }
 .instructor-setup__confirmation > button { margin: 4px 10px 4px 0; }

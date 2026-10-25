@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import type { SubmitEvent } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import type { ReactNode, SubmitEvent } from 'react'
 import { ApiClientError } from '../lib/authenticatedApiClient'
 import {
   addCriterion, addLevel, criterionFieldId, emptyExamDraft, examDraftFieldOrder, examDraftToPayload, examDraftToUpdate,
@@ -41,6 +41,10 @@ export interface ExamBuilderFormProps {
   onSavingChange?: (saving: boolean) => void
   disabled?: boolean
   latestSetupRevision?: ExamSetupRevision | null
+  /** Saved-exam settings only; rendered outside the independent content form. */
+  setup?: ReactNode
+  /** Reset the parent's saved target before starting another local draft. */
+  onStartNew?: () => void
   /** Injectable for deterministic tests and previews. */
   newKey?: () => string
 }
@@ -52,7 +56,7 @@ const UNLOCKED_FIELDS = new Set(['title', 'courseId', 'instructions'])
 
 /** Stateful Exam Builder: owns the draft and the single create or update request. */
 export default function ExamBuilderForm({ courses, onRetryCourses, api, exam, onDone, onSaved, onSavingChange,
-  disabled = false, latestSetupRevision = null, newKey = defaultKey }: ExamBuilderFormProps) {
+  disabled = false, latestSetupRevision = null, setup, onStartNew, newKey = defaultKey }: ExamBuilderFormProps) {
   const [editing, setEditing] = useState<SavedExam | null>(exam ?? null)
   const [draft, setDraft] = useState<ExamDraft>(() => exam ? savedExamToDraft(exam, newKey) : emptyExamDraft(newKey()))
   const [showErrors, setShowErrors] = useState(false)
@@ -106,7 +110,7 @@ export default function ExamBuilderForm({ courses, onRetryCourses, api, exam, on
 
   async function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!api || disabled || revisionError || request.current || submit.status === 'saving') return
+    if (!api || disabled || revisionError || request.current || submit.status === 'saving' || submit.status === 'saved') return
     const found = validate(draft)
     setShowErrors(true)
     const firstInvalid = examDraftFieldOrder(draft).find((field) => found[field])
@@ -163,6 +167,10 @@ export default function ExamBuilderForm({ courses, onRetryCourses, api, exam, on
 
   function startOver() {
     if (disabled || request.current) return
+    try { onStartNew?.() } catch {
+      setSetupError('A new exam could not be opened safely. Your current exam is retained; wait for any pending operation and try again.')
+      return
+    }
     setEditing(null)
     setDraft(emptyExamDraft(newKey()))
     setShowErrors(false)
@@ -184,6 +192,7 @@ export default function ExamBuilderForm({ courses, onRetryCourses, api, exam, on
     draft={draft} errors={errors} courses={courses} submit={submit} apiReady={api !== null}
     editing={editing !== null} locked={editing?.content_locked ?? false} newKey={newKey}
     disabled={disabled} saveBlocked={revisionError !== null}
+    setup={setup}
     onRetryCourses={onRetryCourses} onSubmit={onSubmit} onStartOver={startOver} onEdit={editSaved}
     onDone={onDone ? () => { if (!disabled && !request.current) onDone() } : null}
     onTitle={(title) => update({ title })} onCourse={(courseId) => update({ courseId })}
@@ -209,6 +218,7 @@ export interface ExamBuilderViewProps {
   apiReady: boolean
   disabled?: boolean
   saveBlocked?: boolean
+  setup?: ReactNode
   /** Editing a saved exam: the course is fixed and saving sends an update. */
   editing: boolean
   /** A student has submitted: questions and rubric are read-only. */
@@ -240,6 +250,7 @@ function invalidProps(field: string, errors: ExamDraftErrors) {
 
 /** Pure view so every state can be rendered in tests without a browser. */
 export function ExamBuilderView(props: ExamBuilderViewProps) {
+  const formId = useId()
   const { draft, errors, courses, submit, editing, locked } = props
   const saving = submit.status === 'saving'
   const noCourses = courses.status === 'ready' && courses.courses.length === 0
@@ -258,11 +269,11 @@ export function ExamBuilderView(props: ExamBuilderViewProps) {
       <h1 id="exam-builder-heading">{heading}</h1>
       <p className="exam-builder__description">Design a voice-based assessment that measures understanding, not just memorization.</p>
 
-      {submit.status === 'saved'
-        ? <ExamSaved exam={submit.exam} courseLabel={submit.courseLabel} updated={submit.updated}
+      <div className="exam-builder__layout">
+        {submit.status === 'saved'
+          ? <ExamSaved exam={submit.exam} courseLabel={submit.courseLabel} updated={submit.updated}
           onEdit={props.onEdit} onStartOver={props.onStartOver} onDone={props.onDone} disabled={props.disabled || saving} />
-        : <form className="exam-builder__layout" noValidate onSubmit={props.onSubmit} aria-busy={saving}>
-          <div className="exam-builder__main">
+          : <form id={formId} className="exam-builder__main" noValidate onSubmit={props.onSubmit} aria-busy={saving}>
             <fieldset className="exam-builder__card" disabled={saving || props.disabled}>
               <legend>Basic Information</legend>
               <div className="exam-builder__row">
@@ -296,9 +307,10 @@ export function ExamBuilderView(props: ExamBuilderViewProps) {
 
             <QuestionsCard {...props} disabled={saving || locked || !!props.disabled} />
             <RubricCard {...props} disabled={saving || locked || !!props.disabled} />
-          </div>
+          </form>}
 
-          <aside className="exam-builder__card exam-builder__side" aria-label={editing ? 'Save changes' : 'Create exam'}>
+        <aside className="exam-builder__sidebar" aria-label="Exam actions and settings">
+          {submit.status !== 'saved' && <section className="exam-builder__card exam-builder__side" aria-label={editing ? 'Save changes' : 'Create exam'}>
             <h2>Save Exam</h2>
             <p className="exam-builder__hint">{editing
               ? 'Saving replaces the questions and rubric with what you see here.'
@@ -313,11 +325,13 @@ export function ExamBuilderView(props: ExamBuilderViewProps) {
             {errorCount > 0 && <p className="exam-builder__alert" role="alert">
               Fix {errorCount === 1 ? '1 field' : `${errorCount} fields`} before {editing ? 'saving' : 'creating'} the exam.</p>}
             {submit.status === 'error' && <p className="exam-builder__alert" role="alert">{submit.message}</p>}
-            <button type="submit" className="exam-builder__primary" disabled={!canSubmit}>
+            <button type="submit" className="exam-builder__primary" form={formId} disabled={!canSubmit}>
               {editing ? (saving ? 'Saving Changes…' : 'Save Changes') : (saving ? 'Creating Exam…' : 'Create Exam')}</button>
             {saving && <p className="exam-builder__hint" role="status">Saving the exam…</p>}
-          </aside>
-        </form>}
+          </section>}
+          <div className="exam-builder__setup">{props.setup}</div>
+        </aside>
+      </div>
     </section>
   )
 }

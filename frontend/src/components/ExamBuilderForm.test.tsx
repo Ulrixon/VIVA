@@ -51,7 +51,7 @@ describe('Exam Builder form', () => {
     expect(html).toContain('+ Add Question')
     expect(html).toContain('<legend>Rubric</legend>')
     expect(html).toContain('+ Add Criterion')
-    expect(html).toMatch(/<button type="submit" class="exam-builder__primary">Create Exam<\/button>/)
+    expect(html).toMatch(/<button type="submit" class="exam-builder__primary" form="[^"]+">Create Exam<\/button>/)
   })
 
   it('lists only the instructor\'s courses in the course menu', () => {
@@ -190,7 +190,7 @@ describe('Exam Builder form', () => {
     expect(html).toContain('Edit Oral Exam')
     expect(html).toMatch(/<select id="exam-builder-courseId" required="" disabled=""/)
     expect(html).toContain('The course can&#x27;t change after the exam is created.')
-    expect(html).toMatch(/<button type="submit" class="exam-builder__primary">Save Changes<\/button>/)
+    expect(html).toMatch(/<button type="submit" class="exam-builder__primary" form="[^"]+">Save Changes<\/button>/)
   })
 
   it('makes questions and rubric read-only once a student has submitted', () => {
@@ -226,5 +226,63 @@ describe('Exam Builder form', () => {
     expect(html).toContain('value="Accuracy"')
     expect(html).toContain('value="10.00"')
     expect(html).toContain('value="Beginning"')
+  })
+
+  it('puts inline settings in a separate semantic right column, outside the content form', () => {
+    const setup = createElement('section', { 'aria-label': 'Inline exam settings' },
+      createElement('label', null, 'Independent due date', createElement('input', { type: 'datetime-local' })),
+      createElement('button', { type: 'button' }, 'Save independent settings'),
+    )
+    const html = render({ setup })
+    expect(html).toContain('<aside class="exam-builder__sidebar" aria-label="Exam actions and settings">')
+    expect(html).toContain('<div class="exam-builder__setup"><section aria-label="Inline exam settings">')
+    expect(html.indexOf('Inline exam settings')).toBeGreaterThan(html.indexOf('</form>'))
+    expect(html.match(/<form\b/g)).toHaveLength(1)
+    const contentForm = html.match(/<form id="([^"]+)" class="exam-builder__main"/)
+    expect(contentForm).not.toBeNull()
+    expect(html).toContain(`class="exam-builder__primary" form="${contentForm![1]}"`)
+    expect(html.indexOf('Save independent settings')).toBeGreaterThan(html.indexOf('</form>'))
+  })
+
+  it.each([
+    { editing: false, submit: { status: 'idle' as const } },
+    { editing: true, submit: { status: 'idle' as const } },
+    { editing: true, submit: { status: 'saving' as const } },
+    { editing: true, submit: { status: 'error' as const, message: 'Safe sample error' } },
+    { editing: true, submit: { status: 'saved' as const, courseLabel: courses[0].label, exam: savedExam, updated: true } },
+  ])('retains one stable settings-slot ancestry for state %j', ({ editing, submit }) => {
+    const html = render({ editing, submit, setup: createElement('div', { 'data-testid': 'settings-owner' }, 'Same settings owner') })
+    expect(html.match(/class="exam-builder__layout"/g)).toHaveLength(1)
+    expect(html.match(/class="exam-builder__sidebar"/g)).toHaveLength(1)
+    expect(html.match(/class="exam-builder__setup"/g)).toHaveLength(1)
+    expect(html).toMatch(/<aside class="exam-builder__sidebar"[^>]*>[\s\S]*<div class="exam-builder__setup"><div data-testid="settings-owner">Same settings owner<\/div><\/div><\/aside>/)
+    expect(html.match(/data-testid="settings-owner"/g)).toHaveLength(1)
+  })
+
+  it('renders the setup slot beside a saved receipt without creating another content form', () => {
+    const html = render({
+      submit: { status: 'saved', courseLabel: courses[0].label, exam: savedExam, updated: false },
+      setup: createElement('section', { 'aria-label': 'Saved exam settings' }, 'Settings for exam42'),
+    })
+    expect(html).toContain('Exam created: Synthetic exam')
+    expect(html).toContain('Settings for exam42')
+    expect(html).toContain('class="exam-builder__layout"')
+    expect(html).not.toContain('<form')
+    expect(html).not.toContain('>Save Exam</h2>')
+    expect(html.indexOf('Settings for exam42')).toBeGreaterThan(html.indexOf('Exam created: Synthetic exam'))
+  })
+
+  it('passes the parent setup slot without invoking new-draft/reset or persistence callbacks during render', () => {
+    const onStartNew = vi.fn()
+    const onSaved = vi.fn()
+    const api = { create: vi.fn(), update: vi.fn(), read: vi.fn(), list: vi.fn() }
+    const html = renderToStaticMarkup(createElement(ExamBuilderForm, {
+      courses: { status: 'ready', courses }, onRetryCourses: null, api, newKey: () => 'k', onStartNew, onSaved,
+      setup: createElement('section', { 'aria-label': 'Unsaved exam settings' }, 'Save this exam first'),
+    }))
+    expect(html).toContain('Save this exam first')
+    expect(onStartNew).not.toHaveBeenCalled()
+    expect(onSaved).not.toHaveBeenCalled()
+    expect(Object.values(api).some((call) => call.mock.calls.length > 0)).toBe(false)
   })
 })

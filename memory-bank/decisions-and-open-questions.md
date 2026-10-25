@@ -1,5 +1,13 @@
 # Decisions and Open Questions
 
+## 2026-10-24 — User-directed instructor navigation
+
+Confirmed: settings should be integrated with New Exam/Edit, while student-list upload opens through the left sidebar. Keep existing settings API's saved-ID requirement: new content is explicitly created first, then the matching settings panel enables automatically. No second picker in the Builder; no change to create payload or claim of an atomic content/settings transaction. Roster course/exam selection belongs only to `/instructor/students`. Show the same flows in the isolated preview and explain navigation in the existing PR #33.
+
+Keep both sidebar screens mounted to preserve drafts/recovery, but reset settings context on a deliberate new exam. Keep settings outside the content form with a stable sidebar ancestor so Enter cannot create again and receipt transitions cannot discard settings edits. Scope Builder input CSS to its content form to preserve settings control sizing. Use existing role guard and shared write locks; no backend/API/schema extension required.
+
+The supplied instructor credential authorizes sign-in/read-only UI verification, not hosted exam/roster writes or password resets. Temporary harness blocks application-data writes. Never persist supplied credentials in Git, PR text, logs or AI memory. Local dev stale UI must be rechecked after a server restart rather than inferred from source/compiled results.
+
 ## 2026-10-24 — Coordinate content/settings revisions and preserve current main
 
 Confirmed implementation: preserve merged PR #32 through a normal main-to-feature merge, including the new instructor list and rubric editor. Use one synchronous page lock for content/settings/import operations. A verified settings handoff may advance only an exactly matching content revision without replacing dirty fields; a fresh full content GET before PUT also detects submission-lock changes that do not advance `updated_at`. Mismatch means retain the draft, no PUT, explicit reopen. After content writes, retain settings drafts but require explicit reload before settings writes; do not silently overwrite drafts with automatic GETs. Reason: content/settings share an exam timestamp, while first submissions and roster revisions have independent behavior.

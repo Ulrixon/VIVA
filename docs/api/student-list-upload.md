@@ -1,6 +1,6 @@
 # Student-list upload — task 7.5
 
-Updated 2026-10-24: `StudentListUpload.tsx` is mounted on the real `/instructor` page by `InstructorExamSetup`. It uses the [reviewed roster API](student-list-contract.md) from merged tasks7.3/7.4, not the old provisional mock response. See the [current instructor setup guide](../frontend/instructor-exam-setup.md) for create/open/save/reload and acceptance steps.
+Updated 2026-10-24: open **Student List Upload** in the instructor's left sidebar, at `/instructor/students`. `InstructorExamSetup` provides the course/saved-exam selector and the real `StudentListUpload.tsx` control there, separate from New Exam's inline settings. It uses the [reviewed roster API](student-list-contract.md) from merged tasks7.3/7.4. See the [navigation guide](../frontend/instructor-exam-setup.md) for preview/confirm/reload and acceptance steps.
 
 ## CSV preview
 
