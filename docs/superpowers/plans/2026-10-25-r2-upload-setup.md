@@ -55,7 +55,7 @@
 **Interfaces:**
 - Produces: CORS on `viva-dev-recordings` and `viva-dev-reports` once applied. Tasks 2 and 3 rely on it only for the live check.
 
-- [ ] **Step 1: Add `locals.upload_cors_origins` and two `cloudflare_r2_bucket_cors` resources (`recordings`, `reports`)**
+- [ ] **Step 1: Add `locals.upload_cors_origins` and one `cloudflare_r2_bucket_cors.upload` resource with `for_each` over both buckets (review follow-up; the plan first said two resources)**
 
 Each uses `account_id = var.cloudflare_account_id` and `bucket_name = cloudflare_r2_bucket.<x>.name`, with one rule: `id = "browser-upload"`, `allowed = { methods = ["PUT"], origins = local.upload_cors_origins, headers = ["Content-Type"] }`, `expose_headers = ["ETag"]`, `max_age_seconds = 3600`. Replace the "Signed upload URLs and restrictive CORS belong in the later app/deploy slice" comment with one line naming task 9.1.
 

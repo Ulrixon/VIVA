@@ -73,8 +73,8 @@ def main():
         status, _, _ = send("PUT", url, BODY, {"Content-Type": "text/plain"})
         check("upload", status == 200, status)
 
-        status, _, _ = send("PUT", url, BODY + b"!", {"Content-Type": "text/plain"})
-        check("length_mismatch", status == 403, status)
+        status, _, body = send("PUT", url, BODY + b"!", {"Content-Type": "text/plain"})
+        check("length_mismatch", status == 403 and b"SignatureDoesNotMatch" in body, status)
 
         def preflight(origin):
             return send(

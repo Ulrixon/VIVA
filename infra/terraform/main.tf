@@ -37,24 +37,14 @@ resource "cloudflare_r2_bucket" "reports" {
 
 # Viewing links are plain GET navigations and need no CORS. Content-Length is
 # set by the browser and is not a request header the page can choose.
-resource "cloudflare_r2_bucket_cors" "recordings" {
-  account_id  = var.cloudflare_account_id
-  bucket_name = cloudflare_r2_bucket.recordings.name
-  rules = [{
-    id = "browser-upload"
-    allowed = {
-      methods = ["PUT"]
-      origins = local.upload_cors_origins
-      headers = ["Content-Type"]
-    }
-    expose_headers  = ["ETag"]
-    max_age_seconds = 3600
-  }]
-}
+resource "cloudflare_r2_bucket_cors" "upload" {
+  for_each = {
+    recordings = cloudflare_r2_bucket.recordings.name
+    reports    = cloudflare_r2_bucket.reports.name
+  }
 
-resource "cloudflare_r2_bucket_cors" "reports" {
   account_id  = var.cloudflare_account_id
-  bucket_name = cloudflare_r2_bucket.reports.name
+  bucket_name = each.value
   rules = [{
     id = "browser-upload"
     allowed = {
