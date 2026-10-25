@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime, timezone
 
 import httpx
 import pytest
@@ -7,6 +8,7 @@ from fastapi.testclient import TestClient
 from app import app
 from core.auth import CurrentUser, current_user
 from core.errors import CodedHTTPException
+from services.uploads import UploadsService
 from test_upload_url import STUDENT, api, make_repository, use  # noqa: F401  (api is a fixture)
 
 UPLOAD_ID = "0b8f7a52-2c1e-4c55-9a8e-4f0f6f0a1d2e"
@@ -19,8 +21,22 @@ def complete(client, body):
 def test_load_upload_is_unavailable_until_c1(monkeypatch):
     repo = make_repository(monkeypatch, lambda r: httpx.Response(200, json={}))
     with pytest.raises(CodedHTTPException) as caught:
-        asyncio.run(repo.load_upload("u"))
+        asyncio.run(repo.load_upload(STUDENT, "u"))
     assert (caught.value.status_code, caught.value.code) == (503, "storage_unavailable")
+
+
+def test_the_upload_is_loaded_for_the_caller(api):
+    # The C1 lookup must scope by owner, so a replay never returns another student's upload.
+    client, repo = api
+    calls = []
+
+    async def load_upload(actor_id, upload_id):
+        calls.append((actor_id, upload_id))
+        raise CodedHTTPException(503, "Upload storage is not available yet", "storage_unavailable")
+
+    repo.load_upload = load_upload
+    complete(client, {"uploadId": UPLOAD_ID})
+    assert calls == [(STUDENT, UPLOAD_ID)]
 
 
 def test_valid_request_is_503_until_c1(api, monkeypatch):
@@ -51,6 +67,12 @@ def test_non_json_body_is_400(api):
     assert (response.status_code, response.json()["code"]) == (400, "invalid_request")
 
 
+def test_malformed_json_is_400(api):
+    client, _ = api
+    response = client.post("/CompleteUpload", content=b"{x", headers={"Content-Type": "application/json"})
+    assert (response.status_code, response.json()["code"]) == (400, "invalid_request")
+
+
 def test_no_token_is_401():
     with TestClient(app) as client:
         response = complete(client, {"uploadId": UPLOAD_ID})
@@ -66,10 +88,6 @@ def test_instructors_are_refused_before_the_body_is_read(api):
 
 
 # --- R2 object check (contract section 8, step 5) ---------------------------
-
-from datetime import datetime, timezone  # noqa: E402
-
-from services.uploads import UploadsService  # noqa: E402
 
 NOW = datetime(2026, 10, 25, 12, 0, tzinfo=timezone.utc)
 KEY = "uploads/42/u/x.webm"
@@ -99,6 +117,7 @@ def test_head_object_missing_is_none(monkeypatch):
     httpx.Response(403),
     httpx.Response(500, text="secret detail"),
     httpx.Response(200, headers={"Content-Type": "video/webm"}),
+    httpx.Response(200, headers={"Content-Length": "-1", "Content-Type": "video/webm"}),
 ])
 def test_head_object_unexpected_replies_are_503(monkeypatch, response):
     repo = make_repository(monkeypatch, lambda r: response)

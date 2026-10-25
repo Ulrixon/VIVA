@@ -90,7 +90,7 @@ class UploadsService:
 
     async def complete_upload(self, user: CurrentUser, body: CompleteUploadRequest, now: datetime) -> None:
         # Contract section 8 steps follow once C1 defines the pending upload row.
-        await self.repository.load_upload(body.upload_id)
+        await self.repository.load_upload(user.id, body.upload_id)
 
     async def verify_object(self, bucket: str, key: str, expected_type: str, expected_size: int, now: datetime) -> None:
         # Contract section 8, step 5: trust R2's metadata, not the client's.
