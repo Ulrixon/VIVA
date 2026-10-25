@@ -92,6 +92,17 @@ class UploadsService:
         # Contract section 8 steps follow once C1 defines the pending upload row.
         await self.repository.load_upload(body.upload_id)
 
+    async def verify_object(self, bucket: str, key: str, expected_type: str, expected_size: int, now: datetime) -> None:
+        # Contract section 8, step 5: trust R2's metadata, not the client's.
+        head = await self.repository.head_object(bucket, key, now)
+        if head is None:
+            raise CodedHTTPException(422, "Upload not found in storage", "object_missing")
+        size, content_type = head
+        if size <= 0 or size != expected_size:
+            raise CodedHTTPException(422, "Uploaded file size does not match", "object_size_mismatch")
+        if content_type != expected_type:
+            raise CodedHTTPException(422, "Uploaded file type does not match", "object_type_mismatch")
+
 
 def uploads_service(
     repository: Annotated[UploadsRepository, Depends(uploads_repository)],

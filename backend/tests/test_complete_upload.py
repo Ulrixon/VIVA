@@ -63,3 +63,89 @@ def test_instructors_are_refused_before_the_body_is_read(api):
     response = client.post("/CompleteUpload", content=b"{not json", headers={"Content-Type": "application/json"})
     assert response.status_code == 403
     assert "code" not in response.json()
+
+
+# --- R2 object check (contract section 8, step 5) ---------------------------
+
+from datetime import datetime, timezone  # noqa: E402
+
+from services.uploads import UploadsService  # noqa: E402
+
+NOW = datetime(2026, 10, 25, 12, 0, tzinfo=timezone.utc)
+KEY = "uploads/42/u/x.webm"
+
+
+def test_head_object_sends_a_signed_head_to_the_object(monkeypatch):
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, headers={"Content-Length": "1000", "Content-Type": "video/webm"})
+
+    repo = make_repository(monkeypatch, handler)
+    assert asyncio.run(repo.head_object("viva-dev-recordings", KEY, NOW)) == (1000, "video/webm")
+    [request] = calls
+    assert request.method == "HEAD"
+    assert str(request.url).startswith(f"https://acct.r2.cloudflarestorage.com/viva-dev-recordings/{KEY}?")
+    assert "X-Amz-Signature" in request.url.params
+
+
+def test_head_object_missing_is_none(monkeypatch):
+    repo = make_repository(monkeypatch, lambda r: httpx.Response(404))
+    assert asyncio.run(repo.head_object("b", KEY, NOW)) is None
+
+
+@pytest.mark.parametrize("response", [
+    httpx.Response(403),
+    httpx.Response(500, text="secret detail"),
+    httpx.Response(200, headers={"Content-Type": "video/webm"}),
+])
+def test_head_object_unexpected_replies_are_503(monkeypatch, response):
+    repo = make_repository(monkeypatch, lambda r: response)
+    with pytest.raises(CodedHTTPException) as caught:
+        asyncio.run(repo.head_object("b", KEY, NOW))
+    assert (caught.value.status_code, caught.value.code) == (503, "storage_unavailable")
+    assert "secret" not in str(caught.value.detail)
+
+
+def test_head_object_transport_error_is_503(monkeypatch):
+    def handler(request):
+        raise httpx.ConnectError("down")
+
+    repo = make_repository(monkeypatch, handler)
+    with pytest.raises(CodedHTTPException) as caught:
+        asyncio.run(repo.head_object("b", KEY, NOW))
+    assert (caught.value.status_code, caught.value.code) == (503, "storage_unavailable")
+
+
+def test_head_object_without_r2_settings_is_503(monkeypatch):
+    calls = []
+    repo = make_repository(monkeypatch, lambda r: calls.append(r) or httpx.Response(200), R2_SECRET_ACCESS_KEY=None)
+    with pytest.raises(CodedHTTPException) as caught:
+        asyncio.run(repo.head_object("b", KEY, NOW))
+    assert (caught.value.status_code, caught.value.code) == (503, "storage_unavailable")
+    assert calls == []
+
+
+class HeadOnly:
+    def __init__(self, result):
+        self.result = result
+
+    async def head_object(self, bucket, key, now):
+        return self.result
+
+
+@pytest.mark.parametrize("result, code", [
+    (None, "object_missing"),
+    ((0, "video/webm"), "object_size_mismatch"),
+    ((999, "video/webm"), "object_size_mismatch"),
+    ((1000, "video/mp4"), "object_type_mismatch"),
+])
+def test_verify_object_failures(result, code):
+    with pytest.raises(CodedHTTPException) as caught:
+        asyncio.run(UploadsService(HeadOnly(result)).verify_object("b", KEY, "video/webm", 1000, NOW))
+    assert (caught.value.status_code, caught.value.code) == (422, code)
+
+
+def test_verify_object_accepts_a_match():
+    asyncio.run(UploadsService(HeadOnly((1000, "video/webm"))).verify_object("b", KEY, "video/webm", 1000, NOW))

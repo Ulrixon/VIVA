@@ -7,6 +7,7 @@ from fastapi import HTTPException, Request
 from httpx import AsyncClient, HTTPError
 
 from core.errors import CodedHTTPException
+from storage.presign import presign_url, r2_object_url
 
 
 class UploadsRepository:
@@ -57,6 +58,30 @@ class UploadsRepository:
     async def load_upload(self, upload_id: str) -> dict[str, Any]:
         # shortcut: no pending-upload storage until contract C1 is decided (schema owner); replace with the C1 RPC.
         raise CodedHTTPException(503, "Upload storage is not available yet", "storage_unavailable")
+
+    async def head_object(self, bucket: str, key: str, now: datetime) -> tuple[int, str] | None:
+        # The R2 object's real size and type; None if it does not exist.
+        unavailable = CodedHTTPException(503, "Upload storage is unavailable", "storage_unavailable")
+        if not (self.account_id and self.access_key_id and self.secret_access_key):
+            raise unavailable
+        url = presign_url(
+            "HEAD", r2_object_url(self.account_id, bucket, key),
+            access_key_id=self.access_key_id, secret_access_key=self.secret_access_key,
+            expires_in=60, now=now.replace(microsecond=0),
+        )
+        try:
+            async with AsyncClient(timeout=10) as client:
+                response = await client.head(url)
+        except HTTPError:
+            raise unavailable from None
+        if response.status_code == 404:
+            return None
+        try:
+            if response.status_code == 200:
+                return int(response.headers["content-length"]), response.headers.get("content-type", "")
+        except (KeyError, ValueError):
+            pass
+        raise unavailable
 
 
 def uploads_repository(request: Request) -> UploadsRepository:
