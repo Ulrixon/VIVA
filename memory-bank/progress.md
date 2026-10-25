@@ -1,5 +1,10 @@
 # Progress
 
+## Update 2026-10-25 — Task 9.1 R2 upload setup
+
+Draft PR #35 (`feat/r2-upload-setup`, head `566a740`) declares browser-upload CORS for both R2 buckets in Terraform, binds `viva-dev-recordings` as `RECORDINGS_BUCKET`, and adds a stdlib SigV4 presigner (7 unit tests, AWS reference vector) plus a live R2 check script. Local evidence: 588 backend tests pass, `terraform validate` passes (Docker linux/amd64), and `pywrangler dev` lists the binding. A fresh review found 2 Important issues: non-UTC signing time is fixed with tests, and the live script now covers the preview origin and expired-link CORS. Remote CI was unverified at PR creation. Not yet done: Terraform apply, R2 token, live check run, Worker secrets, backend pre-PR check. Contract V1 is still open until the live check passes; the Pyodide call is left to 9.3.
+
+
 ## Update 2026-10-24 — New/Edit settings and sidebar student upload
 
 Implemented the user's navigation corrections on PR #33's branch. Exams→New/Edit owns inline settings and automatic saved-ID binding; `/instructor/students` is a separate left-sidebar page with its own roster picker/CSV workflow. Mobile header navigation mirrors desktop. Stable settings slot outside the content form preserves drafts/controller through receipts; sidebar roundtrips preserve independent roster recovery; new exams reset prior IDs/settings. Root/API/component guides and PR navigation instructions updated.

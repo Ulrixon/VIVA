@@ -1,5 +1,14 @@
 # Active Context
 
+## Update 2026-10-25 — Task 9.1 R2 upload setup (draft PR #35)
+
+- Branch `feat/r2-upload-setup` from main `90e883a`; draft [PR #35](https://github.com/Ulrixon/VIVA/pull/35). Sprint 2 sheet: 9.1 "Create the R2 bucket, CORS rules, and Worker binding"; 9.3 `GET /UploadUrl` (contract uses `POST`); 9.4 save the submission record. Order 9.1 → 9.3 → 9.4.
+- Done in code: Terraform `cloudflare_r2_bucket_cors` for `viva-dev-recordings` and `viva-dev-reports`; Wrangler `RECORDINGS_BUCKET` binding and `R2_ACCOUNT_ID` var; stdlib SigV4 presigner `backend/src/storage/presign.py`, which matches AWS's documented signature; live check `backend/scripts/r2_presign_check.py`. 588 backend tests pass; `terraform validate` passes.
+- Not done: CORS is not applied (live `wrangler r2 bucket cors list` returned 10059 for both buckets on 2026-10-25). The live check has not run. The Worker secrets are not set. The backend pre-PR check has not run.
+- Next: Cheng-Shun Chuang applies Terraform (expect 2 to add). Someone with token rights creates an R2 API token. Rahil puts the keys in `backend/.dev.vars` and runs the live check (expect 7 PASS). After authorization, `wrangler secret put` both keys. Then 9.3.
+- Before 9.3 and 9.4: schema gaps C1 (pending upload state) and C2 (report/verified metadata in `submissions`) need the schema owner.
+
+
 ## Update 2026-10-24 — Settings belong to New/Edit; roster belongs to sidebar
 
 - Published `dd80a58` on existing PR #33. Backend `40147931839`, Frontend `40147931824`, Pages `40147931829` all SUCCESS. Hosted `https://pr-33.viva-dev.pages.dev/previews/exam-builder/` passes the new5 comprehensive flows (inline New binding, revision/draft through receipt, separate roster partial response, unknown-outcome sidebar recovery, fresh New/mobile retention); zero external requests/errors. GitHub MERGEABLE against current main, Anil requested, review still required. Updated PR title/body include exact sidebar and New/Edit navigation, mock/real/local links and explicit two-save/hosted-write limits. Final docs follow-up must have its own CI read-back.
