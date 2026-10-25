@@ -1,5 +1,9 @@
 # Progress
 
+## Update 2026-10-25 — AssemblyAI probe split from #11
+
+2026-10-25 — AssemblyAI probe and Worker key sync split out of PR #11 into PR #38 (`feat/assemblyai-probe`, from main) so they can merge independently of the open LLM provider decision (ARC #11 vs Workers AI #34). Only `ASSEMBLYAI_API_KEY` is synced; the ARC key stays in #11.
+
 ## Update 2026-10-24 — New/Edit settings and sidebar student upload
 
 Implemented the user's navigation corrections on PR #33's branch. Exams→New/Edit owns inline settings and automatic saved-ID binding; `/instructor/students` is a separate left-sidebar page with its own roster picker/CSV workflow. Mobile header navigation mirrors desktop. Stable settings slot outside the content form preserves drafts/controller through receipts; sidebar roundtrips preserve independent roster recovery; new exams reset prior IDs/settings. Root/API/component guides and PR navigation instructions updated.
