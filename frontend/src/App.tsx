@@ -5,6 +5,7 @@ import AppShell from './components/AppShell'
 import RequireRole from './components/RequireRole'
 import AdminHome from './pages/AdminHome'
 import InstructorHome from './pages/InstructorHome'
+import InstructorNavigation from './components/InstructorNavigation'
 import LoginPage from './pages/LoginPage'
 import SignupPage from './pages/SignupPage'
 import StudentHome from './pages/StudentHome'
@@ -19,6 +20,7 @@ export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [notice, setNotice] = useState<string | null>(null)
   const [showSignup, setShowSignup] = useState(false)
+  const [instructorBusy, setInstructorBusy] = useState(false)
 
   useEffect(() => {
     // Fires once right away with the saved session (INITIAL_SESSION),
@@ -53,7 +55,7 @@ export default function App() {
   if (!role) return null
 
   return (
-    <AppShell>
+    <AppShell navigation={role === 'instructor' ? <InstructorNavigation disabled={instructorBusy} /> : undefined}>
       <div className="rounded-lg border border-slate-200 bg-white p-6">
         <p className="text-slate-700">
           Signed in as <strong>{session.user.email}</strong> ({role})
@@ -71,7 +73,7 @@ export default function App() {
           <Route path="/student" element={<StudentHome key={session.user.id} studentId={session.user.id} />} />
         </Route>
         <Route element={<RequireRole allow="instructor" role={role} />}>
-          <Route path="/instructor" element={<InstructorHome key={session.user.id} instructorId={session.user.id} />} />
+          <Route path="/instructor/*" element={<InstructorHome key={session.user.id} instructorId={session.user.id} onBusyChange={setInstructorBusy} />} />
         </Route>
         <Route element={<RequireRole allow="admin" role={role} />}>
           <Route path="/admin" element={<AdminHome />} />

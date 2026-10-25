@@ -8,7 +8,7 @@ const props: StudentListUploadProps = {
   examId: '9007199254740993',
   roster: [
     { email: 'synthetic.existing@vt.edu', full_name: 'Synthetic existing', status: 'active' },
-    { email: 'synthetic.invited@vt.edu', status: 'invited' },
+    { email: 'synthetic.invited@vt.edu', full_name: null, status: 'invited' },
   ],
   rosterStatus: 'ready',
   api: { upload: vi.fn() },
@@ -17,10 +17,12 @@ const props: StudentListUploadProps = {
 const render = (overrides: Partial<StudentListUploadProps> = {}) => renderToStaticMarkup(createElement(StudentListUpload, { ...props, ...overrides }))
 
 describe('StudentListUpload initial accessible rendering', () => {
-  it('labels provisional format, file control and explicit confirmation', () => {
+  it('labels the reviewed format, ignored optional metadata and explicit confirmation', () => {
     const html = render()
     expect(html).toContain('Student list upload')
-    expect(html).toContain('Provisional mock contract')
+    expect(html).not.toContain('Provisional mock contract')
+    expect(html).toContain('accepted but not stored')
+    expect(html).toContain('save eligible rows and reject others')
     expect(html).toContain('Required column: <code>email</code>')
     expect(html).toContain('type="file"')
     expect(html).toContain('accept=".csv,text/csv"')
@@ -76,5 +78,11 @@ describe('StudentListUpload initial accessible rendering', () => {
   it('distinguishes a loaded-empty roster from an unavailable roster', () => {
     expect(render({ roster: [] })).toContain('No students are currently rostered.')
     expect(render({ roster: [], rosterStatus: 'loading' })).toContain('roster is not available yet')
+  })
+  it('keeps a parent-owned unknown-outcome gate locked without hiding existing roster rows', () => {
+    const html = render({ uncertain: true, reconciliationKey: 'last-read-before-write' })
+    expect(html).toContain('synthetic.existing@vt.edu')
+    expect(html).toContain('Importing again is disabled')
+    expect(html).toMatch(/type="file"[^>]*disabled/)
   })
 })

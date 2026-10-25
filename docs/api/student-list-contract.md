@@ -2,6 +2,8 @@
 
 Status (2026-10-21): contract by Rahil Desai (task 7.1), reviewed by Anil Kommineni. Implemented in tasks 7.3 and 7.4 (PR #27): `backend/src/*/student_list.py` and the roster block of section 12 in `database/viva_schema.sql`. Still needed: the 7.5 form changes listed under [Differences from the 7.5 mock](#differences-from-the-75-mock).
 
+Frontend integration update (2026-10-24): **Student List Upload** in the instructor sidebar (`/instructor/students`) consumes this GET/POST contract, including revision, nullable profile names and partial200/rejected-index mapping. The older mock differences below explain why adaptation was needed; the current [7.5 handoff](student-list-upload.md) and [navigation guide](../frontend/instructor-exam-setup.md) describe the mounted behavior. Hosted write/authorization acceptance remains separate.
+
 ## Sources
 
 - `docs/Roles and Permissions.pdf` (PR #7): §3 four-step check, §4.2 matrix, §5 and §6.5 roster process, §7 cases 15–18.

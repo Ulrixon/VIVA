@@ -2,9 +2,11 @@
 
 The VIVA web application: React 19, TypeScript, Vite, and Tailwind CSS v4. Reviewed `main` pushes are built and uploaded to [viva-dev.pages.dev](https://viva-dev.pages.dev) by the committed [Pages deployment workflow](../.github/workflows/deploy-frontend.yml). See the [infrastructure handoff](../infra/terraform/README.md#deployment-and-cicd-handoff) for deployment details.
 
+Current integration (2026-10-24): **Exams → + New Exam/Edit** opens the Builder with **Exam Settings & Publish** in its right column, bound automatically to the verified saved exam. **Student List Upload** is a separate left-sidebar page at `/instructor/students`, with course/exam selection and CSV preview/confirmation. Mobile navigation appears in the header. Sidebar roundtrips retain drafts and recovery state; a new exam starts fresh. Existing authenticated APIs, explicit reloads, revision guards and partial roster feedback remain. The [setup/navigation guide](../docs/frontend/instructor-exam-setup.md) covers real and mock flows. PR #32's rubric editor is preserved; no backend/SQL/cloud resources are added. Older dated snapshots below retain their historical scopes.
+
 Repository status (2026-10-19): task-14.1 branch `feat/task-14-1-push-to-talk` integrates main `23590a4`, preserving signup/login, role routes, **My Exams** at `/student`, PDF/settings controls, student-list mocks and test/deploy workflows. The instructor's `/instructor` page now mounts the **Exam Builder** from PR #28, with scoped course loading and a proposed create-exam API; the admin home remains a placeholder. This branch adds reusable speech capture and a PR-only/local grader-input preview with typed fallback. A production grader is still unavailable, so grader integration and real microphone/provider acceptance remain pending. Signed-out users see login/signup; signed-in users keep their role route and Sign out. Backend contracts/hosted eligibility and exam creation require separate verification; sample previews do not establish them.
 
-The PDF, settings and `StudentListUpload.tsx` controls remain reusable and unmounted in the real setup screen. Student-list CSV/API details are provisional mocks; settings use a proposed saved-exam API. Review previews do not prove hosted persistence or team agreement. See the [speech capture guide](../docs/frontend/speech-capture.md), [student exams handoff](../docs/api/student-exams.md), [student-list handoff](../docs/api/student-list-upload.md), [settings handoff](../docs/api/exam-settings-contract.md) and [PDF handoff](../docs/api/exam-document-upload.md).
+The PDF control remains reusable and unmounted; settings/student-list are now mounted. The roster adapter follows the reviewed response (nullable names, revision, partial200/rejected indices), and settings use the existing saved-exam API. Review previews do not prove hosted persistence. See the [speech guide](../docs/frontend/speech-capture.md), [student exams handoff](../docs/api/student-exams.md), [student-list handoff](../docs/api/student-list-upload.md), [settings handoff](../docs/api/exam-settings-contract.md) and [PDF handoff](../docs/api/exam-document-upload.md).
 
 ## Prerequisites
 
@@ -35,11 +37,13 @@ To sign in, use one of the test accounts created by `database/seed_dev_data.py` 
 
 Then open the local URL Vite prints (by default http://localhost:5173).
 
-## Task 6.5 Exam Builder form and mock preview
+## Tasks 6.5 and 6.6: Exam Builder, rubric editor and mock preview
 
-Signed-in instructor route: **`/instructor`**. The form follows the "01 Exam Builder" design: Exam Title, Course, Instructions and a list of questions (add, remove). The Course menu lists the courses where you are enrolled as instructor, read directly from Supabase under RLS. **Create Exam** validates the form, then sends `POST /UploadAssignment` through `VITE_API_BASE_URL`. That endpoint is Anil's task 6.4 and does not exist yet, so a real submit currently shows "This API endpoint is not ready". The proposed request and response are in the [Exam Builder contract](../docs/api/exam-builder-contract.md). Rubrics and per-question sample answers are task 6.6; due date, graders and publishing are the task 6.7 panel, which needs a saved exam.
+Signed-in instructor route: **`/instructor`**. It opens on **Your Exams**, which lists each of your courses' exams (`GET /exams?course_id=`) with **Edit**, plus **+ New Exam**. The Course menu lists the courses where you are enrolled as instructor, read directly from Supabase under RLS.
 
-To try it without a login or backend, run `npm run dev` and open **http://localhost:5173/previews/exam-builder/**. Courses are synthetic and the POST is answered in memory. Choose a course scenario (two courses, loading, load failed, none) and a create response (201, 422, 403, network, malformed 201). The panel at the bottom shows the request body that would be sent.
+The Builder follows the "01 Exam Builder" design: Exam Title, Course, Instructions, questions with an optional sample answer each, and a **Rubric** of up to 20 criteria. Each criterion has a name, max points, an optional description and 1 to 10 score levels (label, points, optional description). Points are typed as text such as `7.5` and sent as `"7.50"`. **Create Exam** validates the form, then sends `POST /UploadAssignment`. **Edit** loads the stored exam (`GET /exams/{exam_id}/content`); the course is then fixed, and **Save Changes** sends `PUT /UpdateAssignment` with the loaded `updated_at`. Once a student has submitted, questions and rubric are read-only and only the title and instructions are sent. Requests go through `VITE_API_BASE_URL`; the rules are in the [6.4 contract](../docs/api/upload-assignment-contract.md). Due date, graders and publishing are the task 6.7 panel.
+
+To try it without a login or backend, run `npm run dev` and open **http://localhost:5173/previews/exam-builder/**. Courses are synthetic, and the create and update requests are answered in memory. After creating an exam, **Edit Exam** reopens it so you can change the rubric and save again. Choose a course scenario (two courses, loading, load failed, none) and a save response (success, 422, 403, 409, network, malformed). The panel at the bottom shows the last request body. The exam list needs a signed-in instructor, so it is not part of the preview.
 
 ```bash
 VIVA_EXAM_BUILDER_PREVIEW=true npm run build
@@ -81,7 +85,7 @@ The reusable hook is `src/hooks/useSpeechRecognition.ts`; `PushToTalkButton.tsx`
 
 Run `npm run dev` and open **http://localhost:5173/previews/student-list/**. No `.env`, login or backend is required for this independent entry. Download the synthetic valid/invalid CSV samples, select a file, inspect row-level errors, then Confirm. Existing saved roster rows are always visible. Test success, 403, 422, network interruption, malformed success and loading/unsaved contexts using the mock controls. Only confirmed complete results update the mock roster; unknown outcomes lock retry until a roster reload. Refresh/Reset clears synthetic memory, not real records.
 
-Provisional format: UTF-8 `.csv`, required `email`, optional `full_name` / `sis_user_id`, up to 1 MiB and 1,000 students. No partial imports or automatic removals. The user authorized mocks; Rahil has **not** agreed to this format/payload. The typed adapter targets `POST /UploadStudentList` but the preview intercepts it in memory, never sending HTTP or accessing Supabase. Real `PUT /UpdateStudentList` add/remove behavior and Builder integration remain separate gates.
+Existing format: UTF-8 `.csv`, required `email`, optional `full_name` / `sis_user_id`, up to 1 MiB/1,000 students. Local validation blocks malformed files; the reviewed server JSON contract permits partial200 with rejected indices. The adapter handles revisions, nullable names and partial counts; names/SIS are accepted but not stored. Real `/instructor` uses authenticated GET/POST, while this preview intercepts them in memory. Use **Reload mock roster** after uncertainty. No automatic removal; PUT add/remove editing remains separate. Product-level file format changes still require team agreement.
 
 Built mock review artifact:
 
@@ -130,6 +134,7 @@ The panel is a task-scoped functional adaptation of [Figma node 10:149](https://
 - `src/lib/authenticatedApiClient.ts`, `studentExamsApi.ts`, `studentExamsTypes.ts` — read-only authenticated GET transport and proposed identity/publication-bound response validator
 - `previews/student-exams/` and `src/preview/studentExams*` — review-only sample entry/eligible fixture model; no production sample fallback
 - `src/components/AppShell.tsx` — shared dashboard layout
+- `src/components/InstructorNavigation.tsx` — active Exams/Student List Upload destinations in the desktop sidebar and mobile header, disabled during pending writes
 - `src/components/RequireRole.tsx` — route guard that shows its nested routes only to one role
 - `src/hooks/useSpeechRecognition.ts`, `src/lib/speechRecognition.ts` — user-started browser recognition and cancel-safe lifecycle; no app audio storage or grading commands
 - `src/components/PushToTalkButton.tsx`, `src/lib/pushToTalkHold.ts` — held pointer/keyboard control, visible words/status and single-owner gesture safeguards
@@ -137,9 +142,13 @@ The panel is a task-scoped functional adaptation of [Figma node 10:149](https://
 - `src/preview/VoiceCommandConfirmationPreview.tsx` — sample-command/rejection/reconciliation demo beside local keyboard controls; included only with the speech-review flag
 - `previews/speech-capture/`, `src/preview/SpeechCapturePreview.tsx` — PR-only/local browser-speech and typed-grading demonstration, not a real grader or grade API
 - `src/lib/roles.ts` — account roles and each role's home path
-- `src/pages/InstructorHome.tsx` — account-keyed Exam Builder and instructor-course loading; create-exam backend remains separate
+- `src/pages/InstructorHome.tsx` — account-keyed own-course loading, exam list, content/rubric create/edit, and saved-exam settings/roster mount; shared write lock and revision coordination
+- `src/components/InstructorExamSetup.tsx`, `src/lib/instructorExamSetupState.ts` — mounted settings/roster owner, independent reads, explicit reconciliation/navigation locks
+- `src/lib/instructorExamSetupApi.ts` — validated own-course saved-exam list and identity-bound settings/graders adapter
+
+- `src/components/InstructorExamList.tsx` — task 6.6 list of each course's exams with Edit and New Exam
 - `src/pages/AdminHome.tsx` — remaining placeholder home page
-- `src/components/StudentListUpload.tsx` — reusable student CSV selection/preview/confirmation section; current roster stays parent-owned, provisional mock contract
+- `src/components/StudentListUpload.tsx` — mounted CSV preview/confirmation with reviewed partial-response contract and parent-owned roster/recovery
 - `src/lib/studentListCsv.ts`, `studentListApi.ts`, `studentListTypes.ts`, `studentListUploadState.ts` — bounded provisional parsing, authenticated/injectable POST adapter, types and defensive roster-preservation checks
 - `previews/student-list/` and `src/preview/StudentListUploadPreview.tsx` — synthetic CSV samples and mock-only setup review entry; excluded from normal production
 - `src/components/ExamDocumentUpload.tsx` — task 6.3's reusable, authenticated PDF attachment control for an already saved exam; not mounted until Exam Builder integration is available
