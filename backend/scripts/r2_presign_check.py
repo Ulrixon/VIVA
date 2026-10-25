@@ -91,6 +91,11 @@ def main():
         allow = {k.lower(): v for k, v in headers.items()}.get("access-control-allow-origin")
         check("preflight", allow == ALLOWED_ORIGIN, f"{status} allow-origin={allow}")
 
+        preview = "https://abc123.viva-dev.pages.dev"
+        status, headers, _ = preflight(preview)
+        allow = {k.lower(): v for k, v in headers.items()}.get("access-control-allow-origin")
+        check("preview_origin", allow == preview, f"{status} allow-origin={allow}")
+
         status, headers, _ = preflight("https://evil.example")
         allow = {k.lower(): v for k, v in headers.items()}.get("access-control-allow-origin")
         check("foreign_origin", allow is None, f"{status} allow-origin={allow}")
@@ -99,8 +104,13 @@ def main():
         written.append(expired_key)
         expired_url = sign("PUT", expired_key, expires_in=1, headers=upload_headers)
         time.sleep(2)
-        status, _, body = send("PUT", expired_url, BODY, {"Content-Type": "text/plain"})
+        status, headers, body = send(
+            "PUT", expired_url, BODY, {"Content-Type": "text/plain", "Origin": ALLOWED_ORIGIN}
+        )
         check("expired", status == 403 and b"ExpiredRequest" in body, status)
+        # Informational: the contract says this 403 carries no CORS headers.
+        allow = {k.lower(): v for k, v in headers.items()}.get("access-control-allow-origin")
+        print(f"INFO expired_cors allow-origin={allow}")
     finally:
         statuses = [send("DELETE", sign("DELETE", k))[0] for k in written]
         check("cleanup", all(s == 204 for s in statuses), statuses)

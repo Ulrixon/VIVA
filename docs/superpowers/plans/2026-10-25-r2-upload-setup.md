@@ -180,7 +180,7 @@ It reads `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` from `backend/.dev.vars` 
 Expected: `!! backend/.dev.vars`.
 
 - [ ] **Step 5: Run the live check.** `cd backend && uv run python scripts/r2_presign_check.py --account-id 9e218d6992d11d516d1047fae094426d`
-Expected: 6 PASS lines and exit 0. If `length_mismatch` returns 200, stop: R2 does not enforce the signed length, and the contract's section 6 step 7 needs a change. Report it to Rahil before going on.
+Expected: 7 PASS lines (including `preview_origin`), one `INFO expired_cors` line, and exit 0. If `length_mismatch` returns 200, stop: R2 does not enforce the signed length, and the contract's section 6 step 7 needs a change. Report it to Rahil before going on.
 
 - [ ] **Step 6: Store the secrets on the Worker. Ask Rahil first, because this deploys a new version of `viva-dev-api`.** Run `npx wrangler secret put R2_ACCESS_KEY_ID` and `npx wrangler secret put R2_SECRET_ACCESS_KEY` (interactive prompt), then `npx wrangler secret list`.
 Expected: both names are listed, and `/health` on the dev Worker is still 200.

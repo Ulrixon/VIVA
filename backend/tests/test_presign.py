@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -67,3 +67,20 @@ def test_rejects_out_of_range_expiry(seconds):
             expires_in=seconds,
             now=NOW,
         )
+
+
+def test_non_utc_now_is_signed_as_utc():
+    local = datetime(2013, 5, 23, 20, tzinfo=timezone(timedelta(hours=-4)))
+    as_local = presign_url("GET", "https://examplebucket.s3.amazonaws.com/test.txt",
+                           access_key_id=AWS_KEY, secret_access_key=AWS_SECRET,
+                           expires_in=86400, now=local, region="us-east-1")
+    assert query(as_local)["X-Amz-Date"] == "20130524T000000Z"
+    assert query(as_local)["X-Amz-Signature"] == (
+        "aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404"
+    )
+
+
+def test_rejects_naive_now():
+    with pytest.raises(ValueError):
+        presign_url("PUT", "https://h/b/k", access_key_id=AWS_KEY, secret_access_key=AWS_SECRET,
+                    expires_in=60, now=datetime(2013, 5, 24))

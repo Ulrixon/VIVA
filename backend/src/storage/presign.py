@@ -3,7 +3,7 @@
 import hashlib
 import hmac
 from collections.abc import Mapping
-from datetime import datetime
+from datetime import datetime, timezone
 from urllib.parse import quote, urlsplit
 
 MAX_EXPIRES = 604800  # SigV4's limit: seven days.
@@ -32,6 +32,9 @@ def presign_url(
 ) -> str:
     if not 1 <= expires_in <= MAX_EXPIRES:
         raise ValueError(f"expires_in must be 1-{MAX_EXPIRES} seconds")
+    if now.tzinfo is None:
+        raise ValueError("now must be timezone-aware")
+    now = now.astimezone(timezone.utc)
     parts = urlsplit(url)
     headers = {k.lower(): str(v).strip() for k, v in (signed_headers or {}).items()}
     headers["host"] = parts.netloc
