@@ -1,5 +1,11 @@
 # Decisions and Open Questions
 
+## 2026-10-25 — Open: LLM provider for grading
+
+- Open decision: which LLM provider VIVA grades with — ARC, Workers AI, or ARC through a VT-network relay. Context: ARC returned 403 off the VT network on 2026-10-07, so the deployed Worker may not reach it; Workers AI is reached through the Worker's binding. Interim: the Workers AI client exists on `feat/workers-ai-client`; nothing calls either provider in production code.
+- Open decision: who approves sending real transcripts to the chosen provider — course instructor, or instructor plus VT privacy office. Interim: synthetic, team-written content only (2026-10-14 rule).
+- Open decision: Workers Paid — stay within 10,000 Neurons/day, or upgrade with a budget alert. Interim: free allocation only.
+
 ## 2026-10-24 — User-directed instructor navigation
 
 Confirmed: settings should be integrated with New Exam/Edit, while student-list upload opens through the left sidebar. Keep existing settings API's saved-ID requirement: new content is explicitly created first, then the matching settings panel enables automatically. No second picker in the Builder; no change to create payload or claim of an atomic content/settings transaction. Roster course/exam selection belongs only to `/instructor/students`. Show the same flows in the isolated preview and explain navigation in the existing PR #33.

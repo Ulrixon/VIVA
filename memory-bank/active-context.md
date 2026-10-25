@@ -1,5 +1,12 @@
 # Active Context
 
+## Update 2026-10-25 — Workers AI client (`feat/workers-ai-client`)
+
+- `backend/src/llm/workers_ai.py` calls Cloudflare Workers AI through the `AI` binding (`backend/wrangler.jsonc`) with JSON Mode. Default model `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, `max_tokens` 1024. Errors: `WorkersAIUnavailable` (no binding or call failed), `WorkersAIOutputError` (reply not a JSON object, or the service reports the schema was not met). Nothing calls it yet. Plan: `docs/superpowers/plans/2026-10-21-workers-ai-client.md`.
+- Local live check 2026-10-25 through `pywrangler dev` on the VIVA Cloudflare account: 3/3 schema-valid replies in 2.7–3.3 s for a 1,335-word synthetic transcript. Details in `docs/integrations/llm-provider-comparison.md`.
+- Not verified: the deployed Worker; whether the deploy token (Workers Scripts: Edit) can deploy the `ai` binding; Neurons per call from the dashboard (estimated about 85).
+- PR #11 (ARC) is untouched; the provider choice is open (see decisions).
+
 ## Update 2026-10-24 — Settings belong to New/Edit; roster belongs to sidebar
 
 - Published `dd80a58` on existing PR #33. Backend `40147931839`, Frontend `40147931824`, Pages `40147931829` all SUCCESS. Hosted `https://pr-33.viva-dev.pages.dev/previews/exam-builder/` passes the new5 comprehensive flows (inline New binding, revision/draft through receipt, separate roster partial response, unknown-outcome sidebar recovery, fresh New/mobile retention); zero external requests/errors. GitHub MERGEABLE against current main, Anil requested, review still required. Updated PR title/body include exact sidebar and New/Edit navigation, mock/real/local links and explicit two-save/hosted-write limits. Final docs follow-up must have its own CI read-back.
