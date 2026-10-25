@@ -10,7 +10,7 @@ Status on 2026-10-01: the existing Supabase project is imported and all seven Cl
 | API Worker | `viva-dev-api` / `https://viva-dev-api.cchengshun.workers.dev` | Manually deployed task-1.3 FastAPI scaffold; `/health` HTTP 200 with version `2e842aa`, unknown route JSON 404 |
 | Transcription Worker record | `viva-dev-transcription` | Exists; no queue handler deployed |
 | Transcription Queue and dead-letter Queue | `viva-dev-transcription`, `viva-dev-transcription-dlq` | Exist; consumer intentionally absent |
-| Private R2 buckets | `viva-dev-recordings`, `viva-dev-reports` | Exist; `r2.dev` disabled and no custom domains |
+| Private R2 buckets | `viva-dev-recordings`, `viva-dev-reports` | Exist; `r2.dev` disabled and no custom domains. Browser-upload CORS (task 9.1: `PUT` from Pages, its previews and `localhost:5173`) is declared in `main.tf` but **not applied yet**; none existed on 2026-10-25 |
 | Supabase project | `mrfgptvywxcdxqyczxwh` | Existing `VIVA` project imported without changes |
 | Postgres connection-check login | `viva_native_probe` | Native TLS PostgreSQL connection verified through the session pooler; no application-data grants |
 | Cloudflare budget alerts | `$1`, `$5`, `$10` to `cchengshun@vt.edu` | Enabled, API-managed policies; IDs below |
@@ -165,7 +165,7 @@ Cloudflare checks account-wide **usage-based** spend and sends a notification af
 
 - Terraform does not upload application releases. The Pages shell and reviewed API health scaffold have been deployed manually with Wrangler; feature API routes, database integration, and the transcription handler are not implemented.
 - The transcription Queue has **no consumer by default** so jobs cannot be delivered to an empty Worker. After deploying and testing a queue handler, set `enable_transcription_consumer = true` and apply again. The configured consumer then gets up to three retries and a dead-letter Queue.
-- R2 buckets have no public access. Presigned-upload flow, origin-specific CORS, retention/deletion policy, object limits, and access controls still need design and implementation.
+- R2 buckets have no public access. Origin-specific upload CORS is declared (task 9.1); the presigned-upload endpoints (tasks 9.3, 9.4), retention/deletion policy, and object limits still need implementation.
 - Supabase schema, row-level security, Auth configuration, secrets, backups, and application integration remain separate tasks. Do not store real student data before those are complete and approved.
 - GitHub Actions deployment workflows are not yet implemented; the credential-free Terraform validation workflow only checks configuration. The frontend and API health scaffold are ready for deploy-job integration, while a transcription job still requires a tested handler.
 

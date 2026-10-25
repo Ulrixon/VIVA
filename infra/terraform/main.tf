@@ -1,11 +1,18 @@
 locals {
   api_worker_name           = "${var.project_prefix}-api"
   transcription_worker_name = "${var.project_prefix}-transcription"
+
+  # Pages production, its PR previews, and the Vite dev server.
+  upload_cors_origins = [
+    "https://${var.project_prefix}.pages.dev",
+    "https://*.${var.project_prefix}.pages.dev",
+    "http://localhost:5173",
+  ]
 }
 
 # R2 buckets are private by default. Standard is intentional: it is the only
 # storage class with an included free tier and has no minimum storage duration.
-# Signed upload URLs and restrictive CORS belong in the later app/deploy slice.
+# Task 9.1: browsers upload with presigned PUT URLs, allowed by the CORS below.
 resource "cloudflare_r2_bucket" "recordings" {
   account_id    = var.cloudflare_account_id
   name          = "${var.project_prefix}-recordings"
@@ -26,6 +33,38 @@ resource "cloudflare_r2_bucket" "reports" {
   lifecycle {
     prevent_destroy = true
   }
+}
+
+# Viewing links are plain GET navigations and need no CORS. Content-Length is
+# set by the browser and is not a request header the page can choose.
+resource "cloudflare_r2_bucket_cors" "recordings" {
+  account_id  = var.cloudflare_account_id
+  bucket_name = cloudflare_r2_bucket.recordings.name
+  rules = [{
+    id = "browser-upload"
+    allowed = {
+      methods = ["PUT"]
+      origins = local.upload_cors_origins
+      headers = ["Content-Type"]
+    }
+    expose_headers  = ["ETag"]
+    max_age_seconds = 3600
+  }]
+}
+
+resource "cloudflare_r2_bucket_cors" "reports" {
+  account_id  = var.cloudflare_account_id
+  bucket_name = cloudflare_r2_bucket.reports.name
+  rules = [{
+    id = "browser-upload"
+    allowed = {
+      methods = ["PUT"]
+      origins = local.upload_cors_origins
+      headers = ["Content-Type"]
+    }
+    expose_headers  = ["ETag"]
+    max_age_seconds = 3600
+  }]
 }
 
 # No source block: this is a Direct Upload project for GitHub Actions.
