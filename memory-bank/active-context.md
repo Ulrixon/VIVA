@@ -1,5 +1,9 @@
 # Active Context
 
+## Update 2026-10-25 — Task 9.1 live R2 check
+
+- 2026-10-25 — Task 9.1 live R2 check (`backend/scripts/r2_presign_check.py`, Object Read & Write account token `viva-dev-upload-presign` scoped to both buckets): 5 PASS (upload, length_mismatch, foreign_origin, expired, cleanup), 2 FAIL (preflight, preview_origin) because CORS is not applied yet. Signer and signed-length enforcement are confirmed live; CORS waits on the Terraform apply (Cheng-Shun Chuang). Worker secrets are still not set.
+
 ## Update 2026-10-25 — Task 9.1 R2 upload setup (draft PR #35)
 
 - Branch `feat/r2-upload-setup` from main `90e883a`; draft [PR #35](https://github.com/Ulrixon/VIVA/pull/35). Sprint 2 sheet: 9.1 "Create the R2 bucket, CORS rules, and Worker binding"; 9.3 `GET /UploadUrl` (contract uses `POST`); 9.4 save the submission record. Order 9.1 → 9.3 → 9.4.
