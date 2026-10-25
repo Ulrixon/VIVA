@@ -43,11 +43,13 @@ export function examBuilderMockUpdateResponse(previous: SavedExam, payload: Upda
   if (payload.expected_updated_at !== previous.updated_at) {
     return Response.json({ detail: 'Exam changed; reload before saving your changes', code: 'exam_changed' }, { status: 409 })
   }
-  return Response.json(mockSavedExam({
+  const next = mockSavedExam({
     course_id: previous.course_id, title: payload.title, instructions: payload.instructions,
     questions: payload.questions ?? previous.questions.map(({ question_number, prompt, sample_answer }) => ({ question_number, prompt, sample_answer })),
     rubric: payload.rubric ?? previous.rubric.map(({ position, name, description, max_points, levels }) => ({
       position, name, description, max_points, levels: levels.map(({ label, points, description: text }) => ({ label, points, description: text })),
     })),
-  }, examId, version))
+  }, examId, version)
+  // Content updates do not publish/unpublish an exam or undo a submission lock.
+  return Response.json({ ...next, is_published: previous.is_published, content_locked: previous.content_locked })
 }

@@ -16,13 +16,40 @@ const payload: CreateExamPayload = {
 }
 
 describe('Exam Builder mock preview', () => {
-  it('reuses the real form, labels itself mock-only and lists synthetic courses', () => {
+  it('starts on the real exam list with mock-only disclosure and a New Exam action', () => {
     const html = renderToStaticMarkup(createElement(ExamBuilderPreview))
     expect(html).toContain('Task 6.5 · mock-only Exam Builder preview')
-    expect(html).toContain('Create Oral Exam')
-    expect(html).toContain('<legend>Rubric</legend>')
+    expect(html).toContain('Your Exams')
+    expect(html).toContain('+ New Exam')
+    expect(html).not.toContain('Create Oral Exam')
     expect(html).toContain('CS 4520 – Synthetic Data Structures')
+    expect(html).toContain('in-memory API responses')
+    expect(html).toContain('Student list upload')
     expect(html).toContain('No mock request yet.')
+  })
+
+  it('supplies accessible responsive navigation and keeps the roster screen mounted but hidden initially', () => {
+    const html = renderToStaticMarkup(createElement(ExamBuilderPreview))
+    expect(html.match(/<nav aria-label="Primary"/g)).toHaveLength(2)
+    expect(html.match(/<button[^>]*aria-current="page"[^>]*>Exams<\/button>/g)).toHaveLength(2)
+    expect(html.match(/>Student List Upload<\/button>/g)).toHaveLength(2)
+    expect(html).toContain('data-preview-screen="exams"')
+    expect(html).not.toContain('data-preview-screen="exams" hidden=')
+    expect(html).toContain('data-preview-screen="students" hidden=""')
+    expect(html).toContain('Navigation preserves local drafts.')
+  })
+
+  it('keeps the saved-exam picker and CSV controls on the separate roster screen', () => {
+    const html = renderToStaticMarkup(createElement(ExamBuilderPreview))
+    const exams = html.slice(html.indexOf('data-preview-screen="exams"'), html.indexOf('data-preview-screen="students"'))
+    const students = html.slice(html.indexOf('data-preview-screen="students"'), html.indexOf('<aside class="exam-builder-preview__notes"'))
+    expect(exams).not.toContain('Setup course')
+    expect(exams).not.toContain('Student list CSV')
+    expect(students).toContain('instructor-setup--roster')
+    expect(students).toContain('Setup course')
+    expect(students).toContain('Student list CSV')
+    expect(students).not.toContain('Exam Settings &amp; Publish')
+    expect(students).not.toContain('Due Date')
   })
 
   it('returns a stored exam the real adapter accepts, with its total points', async () => {
@@ -34,7 +61,7 @@ describe('Exam Builder mock preview', () => {
   })
 
   it('answers an update against the saved version, keeping fields that were not sent', async () => {
-    const previous = mockSavedExam(payload, 42)
+    const previous = { ...mockSavedExam(payload, 42), is_published: true, content_locked: true }
     const update: UpdateExamPayload = {
       exam_id: '42', expected_updated_at: previous.updated_at, title: 'Renamed', instructions: null,
       rubric: [{ ...payload.rubric[0], levels: [...payload.rubric[0].levels, { label: 'Beginning', points: '0.00', description: null }] }],
@@ -43,6 +70,8 @@ describe('Exam Builder mock preview', () => {
     expect(exam.title).toBe('Renamed')
     expect(exam.questions.map((question) => question.prompt)).toEqual(['First?', 'Second?'])
     expect(exam.rubric[0].levels.map((level) => level.label)).toEqual(['Proficient', 'Beginning'])
+    expect(exam.is_published).toBe(true)
+    expect(exam.content_locked).toBe(true)
     expect(exam.updated_at).not.toBe(previous.updated_at)
     expect(examBuilderMockUpdateResponse(previous, { ...update, expected_updated_at: '2020-01-01T00:00:00Z' }, 'success', 1).status).toBe(409)
   })

@@ -19,6 +19,7 @@ if (mode === 'preview') {
     assert(!code.includes('Only the mock exam-builder requests are allowed.'), 'Build must exclude the Exam Builder mock provider without its flag')
     assert(!code.includes('Task 6.5 · mock-only'), 'Production must exclude demo UI')
     assert(!code.includes('Synthetic Data Structures'), 'Production must exclude synthetic course fixtures')
+    assert(!code.includes('Saved exam integration mock never calls external services.'), 'Production must exclude the saved-exam mock provider')
   }
 }
 console.log(`${mode}: Exam Builder mock preview ${mode === 'preview' ? 'included' : 'excluded'}`)
