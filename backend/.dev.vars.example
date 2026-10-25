@@ -4,3 +4,6 @@
 SUPABASE_SECRET_KEY=replace-with-project-secret-key
 # Legacy alternative supported by existing seed tooling:
 # SUPABASE_SERVICE_ROLE_KEY=replace-with-project-service-role-key
+
+# Team AssemblyAI key (shared by team agreement; see docs/integrations/assemblyai.md).
+ASSEMBLYAI_API_KEY=

@@ -58,6 +58,21 @@ jobs:
       - name: Run tests
         run: uv run pytest
 
+      - name: Sync API keys to the Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
+          ASSEMBLYAI_API_KEY: ${{ secrets.ASSEMBLYAI_API_KEY }}
+        # Skip an unset secret so the Worker never gets a blank key.
+        # stdin keeps each key out of the command line and logs.
+        run: |
+          for name in ASSEMBLYAI_API_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::warning::$name secret not set; skipping"
+              continue
+            fi
+            printf '%s' "${!name}" | uv run pywrangler secret put "$name"
+          done
+
       - name: Deploy to Cloudflare
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
