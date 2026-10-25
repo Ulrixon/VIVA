@@ -1,5 +1,9 @@
 # Progress
 
+## Update 2026-10-25 — Task 9.4 POST /CompleteUpload (first slice)
+
+2026-10-25 — Task 9.4: `feat/complete-upload` (stacked on `feat/upload-url`) adds `POST /CompleteUpload` (auth + `uploadId` validation, 503 `storage_unavailable` until C1) and a signed-HEAD R2 object check for contract §8 step 5 (not wired until C1). Waits on Anil for C1/C2. Not checked: a presigned HEAD against live R2.
+
 ## Update 2026-10-25 — Task 9.3 POST /UploadUrl
 
 2026-10-25 — Task 9.3: `feat/upload-url` (stacked on PR #35) adds `POST /UploadUrl` with schema section 17 `viva_upload_eligibility` (not applied to hosted). It returns 503 `storage_unavailable` until C1 pending-upload storage exists (asked of Anil). The signer runs under local Pyodide. Open: the error shape (§4 envelope vs `{"detail","code"}`). Next: C1 from Anil, then 9.4.
