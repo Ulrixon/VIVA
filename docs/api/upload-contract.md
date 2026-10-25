@@ -206,6 +206,8 @@ Each call creates new pending state, so a client should not repeat it blindly; a
 
 Implementation status (2026-10-25, task 9.3): the endpoint runs the section 5 checks and steps 2, 3, 6 and 7. Steps 4 and 5 wait on C1, so until pending upload state has storage it returns `503 storage_unavailable` instead of a URL. Issuing a URL that `POST /CompleteUpload` could not verify would leave untracked objects in R2. Open decision: should URLs be issued before pending state can be saved? Options: keep the 503, or issue untracked URLs. Interim: the 503.
 
+It also differs from section 4. Errors use the existing backend shape, `{"detail", "code", ...}` with `details` where listed, not the `{"error": {...}}` envelope, and there is no `X-Request-Id` header. `docs/api/upload-assignment-contract.md` (D7) notes that the team still has to pick one error shape for new endpoints. Open decision: which error shape do the upload endpoints use? Options: the section 4 envelope, or the existing `{"detail", "code"}` shape. Interim: the existing shape. Clients branch on HTTP status plus `code`.
+
 ### `200 OK`
 
 ```json
