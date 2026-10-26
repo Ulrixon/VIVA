@@ -1,5 +1,57 @@
 # Progress
 
+## Update 2026-10-26 — PR #25 conflicts resolved
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Merge main `90e883a` into `feat/sample-rubrics-roster` | Done locally; push pending (user runs it) | Conflicts only in four memory-bank files |
+| PR #25 review/merge | Pending | |
+
+## Update 2026-10-24 — New/Edit settings and sidebar student upload
+
+Implemented the user's navigation corrections on PR #33's branch. Exams→New/Edit owns inline settings and automatic saved-ID binding; `/instructor/students` is a separate left-sidebar page with its own roster picker/CSV workflow. Mobile header navigation mirrors desktop. Stable settings slot outside the content form preserves drafts/controller through receipts; sidebar roundtrips preserve independent roster recovery; new exams reset prior IDs/settings. Root/API/component guides and PR navigation instructions updated.
+
+Current local frontend: **1,267 tests**, lint/TS, production/all-five artifact guards pass. Unchanged backend581/SQL93 remain previously verified. Compiled actual-route7 grouped checks and comprehensive mock5 flows pass at1280/375/320 with intercepted synthetic writes/no external requests/errors. A real instructor sign-in and read-only navigation check also pass after restarting stale local Vite5173; no application data writes sent, and no credential values preserved. New PR head still needs push/CI/Pages/conflict read-back. Existing hosted-write/SQL acceptance limits remain; no main merge or provisioning.
+
+Publication evidence: implementation `dd80a58` pushed to PR #33; Backend/Frontend/Pages CI all pass. Hosted Builder navigation preview5 broad flows pass at1280/375/320 without external requests/errors. Independent settings/My Exams/speech20 regressions pass; route/mode/lifecycle audit has no blocker. PR title/body now give exact navigation; still MERGEABLE/review required with Anil requested. Final docs-only head needs independent CI read-back; hosted application-data writes remain untested.
+
+## Update 2026-10-24 — Integration with merged main PR #32
+
+Normal merge of main `c30f9f4` preserves list/create/edit/rubric/sample-answer functionality alongside mounted settings and roster. Local main is fast-forwarded too. Added synchronous shared write/navigation locks, exact matching settings revision handoff without draft replacement, fresh content GET before PUT (including submission-lock checks), and content-save invalidation requiring explicit settings reload. Old handoffs cannot block a newly reopened editor; blocked cached settings retain edits through exam switches. Preview uses the same components and preserves publication/roster across content updates.
+
+Merged-tree local suites: **1,249 frontend + 581 backend + 93 SQL = 1,923 passes**; lint/TypeScript and normal production/all-five PR artifact guards pass. Compiled integration11steps passed with synthetic Auth/intercepted bearer responses on actual/instructor, exact settings→content revision handoff, retained dirty values, freshGET/noPUT on lock change, URL reload and partial/error/unknown roster flows. Existing settings/My Exams/speech20/Builder9/roster regressions pass at1280/375/320 with no external requests/page errors/mic. No hosted SQL/data/resources/secrets or main merge; upstream hosted reports below are attributed history. Human guide: `docs/frontend/instructor-exam-setup.md`. Final dev eight-step flow on port5198 passes too; confirm process availability before reuse.
+
+Published implementation `7ad006b` as open/non-draft PR #33 to main, Anil requested. GitHub reports MERGEABLE against main `c30f9f4` at creation; review still required. CI/Pages running at this documentation checkpoint; read back the final pushed head and verify its hosted mock after deployment. This is publication of frontend code/review fixtures, not real database/cloud acceptance or permission to merge main.
+
+Later head `1353f10`: Backend/Frontend/Pages CI all green, hosted PR33 Builder/settings/roster mock eight-step browser flow passes, and independent compiled fresh-editor-remount variant12steps passes with no external requests/page errors. Local server moved from temporary5198 to CORS-supported5173; mock eight steps and actual signed-out login pass. Ignored public frontend configuration added locally; no secret values retained in memory. Final documentation follow-up still requires latest-head CI read-back.
+
+## Update 2026-10-24 — Real instructor settings/roster integration checkpoint
+
+On new main-based `feat/instructor-settings-roster-integration` (main pulled first to `c779524`), implemented actual/instructor setup with independent saved settings/graders/roster reads, exact revision PUT, reviewed partial roster POST, retained data/dirty drafts on failure, safe explicit GET reconciliation and stale/pending/context guards. Create callback opens setup only after verified creation; saved picker/URL IDs enable reopening. Existing Builder review entry now reuses setup with synthetic in-memory success/failure/partial/lost-reply fixtures; normal production excludes it. No backend/schema/cloud/dependency/secret or hosted-data change.
+
+Verified before incoming PR #32 main sync: **1,155frontend +581backend +93SQL =1,829 passes**, lint/typecheck, normal/combinedfive guards; compiled actualroute + integratedpreview9steps and all older preview regressions pass1280/375/320, no real HTTP/Auth/mic/storage calls or page errors. Actualroute automation intercepts APIs using synthetic SDK session, not real users/Supabase persistence. No main merge or remote publication yet. Current main changed to `c30f9f4` (rubric/editor PR #32) during work; checkpoint, integrate its full editor/list flow and revalidate rather than publishing a conflicting/stale PR. Human guidance updated outside AI-only bank.
+
+## Update 2026-10-24 — Tasks 7.6, 8.5 and hosted roster
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| 7.6 roster-upload tests | 298/298 pass locally (SQL 32, backend 21, frontend 245) | Local runs on `7ecfca6` |
+| 8.5 exam-retrieval tests | 254/254 pass locally (SQL 13, backend 32 + 13, frontend 196) | Local runs on `7ecfca6` |
+| Hosted exam 1 roster: synth01–60 active, exam published | Done by user via SQL Editor | Read-back 60 rows; RPC returns exam for synth01 |
+| Hosted `GET /Exams` as a real student in the browser | Done for synth01 (200, exam 1 shown) | Playwright screenshots 1280/375 px, 2026-10-24 |
+| Hosted roster write through the API | Not verified | — |
+| `StudentListUpload` mounted in Exam Builder | Pending at that upstream checkpoint; implemented by later instructor integration above | Source/tests, separate from hosted-write proof |
+
+## Update 2026-10-21 — Task 6.6 rubric editor
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Rubric editor: add/remove criteria and levels, points, descriptions | Done locally | Vitest + Playwright on built preview |
+| Per-question sample answers in the form | Done locally | Form view tests; Playwright payload check |
+| Reopen: `/instructor` exam list → `GET /exams/{id}/content` → edit → `PUT /UpdateAssignment` | Done locally; list/read unit-tested only | No signed-in browser run |
+| Acceptance: three criteria, edit levels, reopen | Passed on mock preview (1280, 375 px) | Hosted run pending SQL 13–16 install |
+| Commit / push / PR | Pending (user) | Branch `feat/rubric-editor` |
+
 ## Update 2026-10-21 — Task 5.2 PR #25 rebased
 
 | Item | Status | Evidence |

@@ -1,5 +1,41 @@
 # Decisions and Open Questions
 
+## 2026-10-24 — User-directed instructor navigation
+
+Confirmed: settings should be integrated with New Exam/Edit, while student-list upload opens through the left sidebar. Keep existing settings API's saved-ID requirement: new content is explicitly created first, then the matching settings panel enables automatically. No second picker in the Builder; no change to create payload or claim of an atomic content/settings transaction. Roster course/exam selection belongs only to `/instructor/students`. Show the same flows in the isolated preview and explain navigation in the existing PR #33.
+
+Keep both sidebar screens mounted to preserve drafts/recovery, but reset settings context on a deliberate new exam. Keep settings outside the content form with a stable sidebar ancestor so Enter cannot create again and receipt transitions cannot discard settings edits. Scope Builder input CSS to its content form to preserve settings control sizing. Use existing role guard and shared write locks; no backend/API/schema extension required.
+
+The supplied instructor credential authorizes sign-in/read-only UI verification, not hosted exam/roster writes or password resets. Temporary harness blocks application-data writes. Never persist supplied credentials in Git, PR text, logs or AI memory. Local dev stale UI must be rechecked after a server restart rather than inferred from source/compiled results.
+
+## 2026-10-24 — Coordinate content/settings revisions and preserve current main
+
+Confirmed implementation: preserve merged PR #32 through a normal main-to-feature merge, including the new instructor list and rubric editor. Use one synchronous page lock for content/settings/import operations. A verified settings handoff may advance only an exactly matching content revision without replacing dirty fields; a fresh full content GET before PUT also detects submission-lock changes that do not advance `updated_at`. Mismatch means retain the draft, no PUT, explicit reopen. After content writes, retain settings drafts but require explicit reload before settings writes; do not silently overwrite drafts with automatic GETs. Reason: content/settings share an exam timestamp, while first submissions and roster revisions have independent behavior.
+
+Local dev URLs are requested only after implementation/verification. The real authenticated route uses existing services, while the Builder review entry remains wholly synthetic and resets on refresh. No hosted data/schema/key/provisioning write, main merge, teammate approval or end-to-end hosted acceptance is inferred. The requested PR stays subject to normal teammate review.
+
+## 2026-10-24 — Real saved-exam setup, not another disconnected preview
+
+Confirmed user request: show existing6.7 settings and7.5 roster controls on actual/instructor and open a PR; explicit addition: update main before starting. Main was fast-forwarded first to `c779524`, then fresh integration branch created. Reuse existing saved-exam APIs, reviewed partial roster JSON and current CSV parser; no backend/schema/cloud/credential expansion. Reason: mounting old mock envelopes would fail real requests, and both controls require verified saved IDs/revisions. Keep product-level CSV changes/team agreement separate from adapting existing reviewed JSON.
+
+Use explicit create-then-setup, not unapproved extra fields on POST/create or an atomic whole-form claim. Parent owns controlled settings, canonical roster and per-exam uncertainty; fresh actor-bound tokens, exact saved revisions, strict success DTOs, no automatic write retry, no inferred rollback. Unknown/409 settings saves and unknown imports require explicit authoritative GET after pending settles; array identity, POSTrevision or outer remount is not reconciliation. Real `/instructor` never falls back to fixtures. PR previews remain synthetic-only, ordinary builds exclude them, and no actual hosted write/SQL installation is authorized by wiring UI.
+
+New main PR #32 merged during work (`c30f9f4`), after this request started. Preserve/checkpoint tested implementation before normal merge; retain its list/edit/rubric/sample-answer behavior and add setup through a minimal saved-reference hook rather than overwrite it. Recheck revision interaction: settings PUT advances updated_at, so content editor must refresh/rebase safely and not silently discard dirty content. No force push, main merge/auto-merge, teammate approval or hosted acceptance is inferred.
+
+## 2026-10-24 — Hosted test roster for exam retrieval
+
+- **Synthetic students rostered by direct SQL, on a PR #25 sample exam, and published.** Chosen by the user over the `POST /UploadStudentList` path and a seed-script change, for speed. Reason: give 8.5 a hosted student with a visible exam. Consequence: no audit log, not a 7.6 API write check, and not reproducible from the repo.
+- Resolved by the later instructor integration: mount `StudentListUpload` on `/instructor` and adapt the reviewed partial-success response. Hosted API write verification remains separate.
+
+## 2026-10-21 — Task 6.6 rubric editor decisions
+
+- **Reopen through an exam list on `/instructor`.** Chosen by the user over a save-screen-only reopen, because instructors must find an exam again after leaving the page.
+- **Rubric sent in the same POST and replaced as a whole by PUT.** Follows the 6.4 contract (D9, D12); the form always sends the full rubric it shows.
+- **Points kept as typed text in the draft and compared in hundredths.** Reason: inputs can hold partial text, and integer hundredths avoid float rounding; payload uses two-decimal strings as NUMERIC(5,2) expects.
+- **Locked exams send only title and instructions,** and the form shows questions and rubric read-only (D11). Validation errors on locked fields are ignored.
+- **Client limits stay stricter than the server** (20 questions, 5,000-character sample answers vs. 50 and 10,000). Open: an exam created elsewhere above those limits can't be saved from the form until trimmed; align the limits if that happens.
+- **The client shows one generic 409 message** because `authenticatedApiClient` never reads error bodies; `exam_changed` and `content_locked` are not distinguished.
+
 ## 2026-10-18 — Task 5.2 seed data decisions
 
 - **Rubrics load as sample exams.** Reason: the schema has no standalone rubric table; criteria require an `exam_id`. Exams are unpublished so they do not appear on student My Exams.
