@@ -1,5 +1,9 @@
 # Intended Architecture
 
+## Implemented task9.5 boundary — 2026-10-26
+
+StudentHome binds existing authenticated eligibility to a visibly mocked recording metadata adapter. Exact student real-exam routes recheck eligible published/no-submission records; explicit practice is separate and never an error fallback. Actor/exam/mode keys isolate the page. useExamRecorder wraps a subscribable native media lifecycle controller; page/controls share its latest RecordedExamTake (original File + MIME/bytes/duration/time/ephemeralURL) for later9.6. No recording persistence, upload credentials, R2/API writes or submission is introduced; existing Supabase Auth session storage is independent. Unmount/pagehide/visibility releases tracks/AudioContext/RAF/timers/URLs and stops late permission streams. These are implemented facts, not planned9.6/11.4 behavior.
+
 This file summarizes the architecture proposed in the documents. Nothing here should be treated as implemented unless `progress.md` confirms it.
 
 ## Verified current-main architecture — 2026-10-21, `3cf3f48`

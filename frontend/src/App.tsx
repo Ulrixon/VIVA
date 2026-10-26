@@ -9,6 +9,7 @@ import InstructorNavigation from './components/InstructorNavigation'
 import LoginPage from './pages/LoginPage'
 import SignupPage from './pages/SignupPage'
 import StudentHome from './pages/StudentHome'
+import StudentNavigation from './components/StudentNavigation'
 import { homePathFor, parseRole } from './lib/roles'
 import { supabase } from './lib/supabase'
 
@@ -55,7 +56,8 @@ export default function App() {
   if (!role) return null
 
   return (
-    <AppShell navigation={role === 'instructor' ? <InstructorNavigation disabled={instructorBusy} /> : undefined}>
+    <AppShell navigation={role === 'instructor' ? <InstructorNavigation disabled={instructorBusy} />
+      : role === 'student' ? <StudentNavigation /> : undefined}>
       <div className="rounded-lg border border-slate-200 bg-white p-6">
         <p className="text-slate-700">
           Signed in as <strong>{session.user.email}</strong> ({role})
@@ -71,6 +73,8 @@ export default function App() {
       <Routes>
         <Route element={<RequireRole allow="student" role={role} />}>
           <Route path="/student" element={<StudentHome key={session.user.id} studentId={session.user.id} />} />
+          <Route path="/student/recording-demo" element={<StudentHome key={session.user.id} studentId={session.user.id} recordingExamId="practice" />} />
+          <Route path="/student/exams/:examId/record" element={<StudentHome key={session.user.id} studentId={session.user.id} />} />
         </Route>
         <Route element={<RequireRole allow="instructor" role={role} />}>
           <Route path="/instructor/*" element={<InstructorHome key={session.user.id} instructorId={session.user.id} onBusyChange={setInstructorBusy} />} />

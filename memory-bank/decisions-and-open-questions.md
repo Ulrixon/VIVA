@@ -1,5 +1,9 @@
 # Decisions and Open Questions
 
+## 2026-10-26 —9.5 first, native recording and mock question content
+
+Confirmed user scope:9.5 before9.6/11.4, team Figma visually and functional acceptance criteria, real student login and mocked backend. Actual exam routes retain authenticated eligibility and never fall back to samples; separate explicit signed-in practice needs no resource claim. No instructor-only content endpoint is reused. Use native browser capture/RMS, whole-exam single take, actual File metadata and matching500MiB limit. Re-record discards old selection before new permission, while leaving/hiding clears media/resources; late permission streams must close. Stop supersedes illustrative Pause; no fake report/Submitted controls or unagreed3min budget. Native synthetic-device proof is distinct from physical hardware/hosted submission. Do not preserve any credentials, recordings or student data in memory.
+
 ## 2026-10-24 — User-directed instructor navigation
 
 Confirmed: settings should be integrated with New Exam/Edit, while student-list upload opens through the left sidebar. Keep existing settings API's saved-ID requirement: new content is explicitly created first, then the matching settings panel enables automatically. No second picker in the Builder; no change to create payload or claim of an atomic content/settings transaction. Roster course/exam selection belongs only to `/instructor/students`. Show the same flows in the isolated preview and explain navigation in the existing PR #33.
