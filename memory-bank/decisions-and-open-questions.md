@@ -36,6 +36,16 @@ New main PR #32 merged during work (`c30f9f4`), after this request started. Pres
 - **Client limits stay stricter than the server** (20 questions, 5,000-character sample answers vs. 50 and 10,000). Open: an exam created elsewhere above those limits can't be saved from the form until trimmed; align the limits if that happens.
 - **The client shows one generic 409 message** because `authenticatedApiClient` never reads error bodies; `exam_changed` and `content_locked` are not distinguished.
 
+## 2026-10-18 — Task 5.2 seed data decisions
+
+- **Rubrics load as sample exams.** Reason: the schema has no standalone rubric table; criteria require an `exam_id`. Exams are unpublished so they do not appear on student My Exams.
+- **60 new synthetic students, not 58 + existing.** Confirmed by user. Course student total is therefore 62.
+- **Existing six test accounts are never modified by the seed** (created only if missing). Confirmed by user because teammates already use them. Reason: rerunning previously reset their passwords and roles.
+- **Hosted seeding runs `seed_dev_data.py` directly, not `init_db.sh --remote --seed`.** Reason: the latter runs `supabase db push`, which would apply unreviewed migrations to the shared database.
+- **Hosted password chosen by the user** (same value as the repo's local dev password) via SEED_PASSWORD; code still refuses to default it for hosted. Repo is private (checked 2026-10-18); the password in code lets repo readers log in as synthetic students in dev.
+- **Verification screenshots go in the PR, acceptance SQL goes in `database/README.md`.** Reason: screenshots are point-in-time evidence; queries stay reusable.
+- Open: no `exam_assignments` were created for the sample exams; add only if a later grading task needs students assigned.
+
 ## 2026-10-21 — Refresh current-main facts without merging the speech PR
 
 Confirmed addition: user asks to update main's current state while resolving this memory bank. Interpretation stated to user: refresh the dated current-main summary, not merge PR #29, push directly to main or apply hosted SQL. Main advanced during the work from `7dc9872` to `3cf3f48` (Exams API PR #30); integrate it unchanged into the existing feature branch and record actual endpoints/contracts/SQL, keeping both prior histories and the distinction between main's1,441-test CI evidence and the speech branch's extra tests. Reason: stale missing-endpoint, local-only and deployed-state claims must not obscure new merged implementation or falsely close hosted acceptance gates.
