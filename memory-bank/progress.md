@@ -2,6 +2,8 @@
 
 ## Update 2026-10-26 — Task9.5 browser recording
 
+Publication: implementation `9dc6687` pushed to draft PR #39. Backend/Frontend/Pages CI green; MERGEABLE at publication. Hosted HTTPS native12 groups pass (15.749s VP9+non-silentOpus, real browser capture/encoding/analyser/playback with synthetic devices, placeholder/mobile checks) with Auth/API intercepted and zero unexpected requests/errors. Local5173 restarted, physical-device walkthrough/team review pending, no real media/data or main merge. Docs follow-up needs own CI read-back.
+
 New `feat/task-9-5-exam-recorder` from pulled main `ced14ab` (merged #33/#25). Signed-in practice and eligible-exam recording routes, clear mock questions, native camera/audio capture, RMS meter, timer, Stop/Re-record/preview/download, original File metadata handoff and device/URL cleanup implemented. Real exam access retains authenticated eligibility; practice never masks errors. No9.6 upload/submission,11.4 player, backend/schema/dependency/infra changes or real student/media/credential preservation.
 
 **1,391 frontend tests**, lint/TS, production/all-five artifact guards pass. Native-media12 groups prove real encoding/playback of15.68s VP9+non-silentOpus, replacement/oldURL revocation, races/permission/capability/resource cleanup. Additional routing6 groups prove auth/roles/eligibility/context/error/practice isolation and zero prompts on mount.1280/375/320 captures inspected, zero outbound requests/errors. Physical-device/manual and hosted persistence not claimed. Guide: `docs/frontend/exam-recording.md`. Publication/CI/local server status to record after verification.

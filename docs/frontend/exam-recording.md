@@ -1,5 +1,7 @@
 # Student browser recording — task 9.5
 
+Review build: [draft PR #39](https://github.com/Ulrixon/VIVA/pull/39), [HTTPS student practice recorder](https://pr-39.viva-dev.pages.dev/student/recording-demo). Student sign-in is required; the preview supplies no password/session. Source remains on the feature branch until reviewed and merged. Implementation `9dc6687` passed Backend/Frontend/Pages CI and all12 HTTPS native-browser groups, including a15.749second VP9+non-silentOpus recording, secure context, exact local SVG and mobile button/layout checks. Tests use synthetic devices and intercepted Auth/API; physical-device review remains manual.
+
 Sign in as a **student**, then choose **Practice recording** in the sidebar (mobile: header navigation). This opens `/student/recording-demo` with sample questions. It uses the real recorder and no exam backend. Alternatively choose **My Exams → Record response** on an eligible exam with no existing submission; `/student/exams/:examId/record` rechecks the student's real authenticated `GET /Exams` before showing mock questions.
 
 The two routes are distinct. Failure to load a real exam never falls back to practice. Student-only role guards and actor/exam/mode keys prevent the previous account or exam's recording from being reused. The page visibly labels the mock content; it does not call the instructor-only content endpoint or show its sample answers/rubric.
