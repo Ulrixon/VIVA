@@ -24,6 +24,8 @@ Sign out is available only after opening the account dropdown. Escape closes it 
 
 ## Review navigation
 
+[PR #40](https://github.com/Ulrixon/VIVA/pull/40) publishes [the signed-in instructor page](https://pr-40.viva-dev.pages.dev/instructor), [Student List Upload](https://pr-40.viva-dev.pages.dev/instructor/students), and [the no-login Builder demo](https://pr-40.viva-dev.pages.dev/previews/exam-builder/) after its Pages check succeeds.
+
 1. Open the PR Pages preview at `/instructor` and sign in with an instructor account. Use an account provided by the team; no password is stored in this guide.
 2. Choose **Student List Upload** in the left sidebar. Below 768px its visible label is **Students**, with the full accessible name **Student List Upload**. It opens `/instructor/students`.
 3. Scroll a long exam list: the sidebar stays in view. Switch back to **Exams** to continue the existing Builder flow.
