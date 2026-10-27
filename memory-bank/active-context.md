@@ -1,5 +1,11 @@
 # Active Context
 
+## Update 2026-10-26 — PR #25 merged with main `90e883a`
+
+- PR #25 (`feat/sample-rubrics-roster`, task 5.2) was CONFLICTING. Merged main `90e883a` (after PR #32 and PR #33) into it with a normal merge, no rebase or force push. Conflicts were only at the top of the four memory-bank files; both sides were kept, main's newer entries first. `database/` and code merged without conflicts.
+- The 2026-10-18 note that no `exam_assignments` exist for the sample exams is outdated for hosted dev: on 2026-10-24 the user put `viva.synth01`–`60` on exam 1's roster and published exam 1 by SQL (see the 2026-10-24 upstream report below). The seed script itself still creates no roster rows and leaves exams unpublished.
+- Push and PR read-back are pending (user runs git publish commands).
+
 ## Update 2026-10-25 — AssemblyAI probe split from #11
 
 - 2026-10-25 — AssemblyAI probe and Worker key sync split out of PR #11 into PR #38 (`feat/assemblyai-probe`, from main) so they can merge independently of the open LLM provider decision (ARC #11 vs Workers AI #34). Only `ASSEMBLYAI_API_KEY` is synced; the ARC key stays in #11.
@@ -53,6 +59,23 @@
 - Verified locally 2026-10-21: tsc clean, oxlint clean, 1,000 frontend Vitest tests pass; production and all-five preview builds pass all five guard scripts. Playwright (scratchpad only) on the built preview at 1280 and 375 px: empty criterion blocks save and focuses it with no request; three criteria (total 16.50) saved by POST; Edit Exam reopens with values; level points edited, a level added, a criterion removed; PUT carries `expected_updated_at`, no `course_id`; a second save uses the new revision; no horizontal scroll, page errors or external requests.
 - Not verified: the `/instructor` exam list and GET-content reopen in a real browser with a signed-in instructor (unit-tested only), and anything against hosted Supabase (SQL sections 13–16 hosted install is still unverified). Seeded `Sample:` exams have no questions, so reopening one requires adding a question before saving.
 - Next: user reviews the diff, commits, pushes and opens the PR (user runs git publish commands).
+
+## Update 2026-10-21 — Task 5.2 PR #25 rebased onto current main
+
+- PR #25 (`feat/sample-rubrics-roster`, task 5.2) is open, not merged. Rebased onto main `c779524` (after PR #28, #29, #30, #31) on 2026-10-21; conflicts were only in `database/README.md` and these memory files, resolved by keeping main's text and re-adding the task 5.2 entries below.
+- The hosted dev seed from 2026-10-18 was not rerun. PR #30 only adds SQL functions (sections 13–16), no table or column changes, so the seeded rows are unaffected; the three `Sample:` rubrics also satisfy PR #30's rubric rules (positions 1..n, levels within `max_points`, unique labels). The sample exams have no questions because they bypass `POST /UploadAssignment`.
+- PR #30 added `database/seed_test_data.sql` (six accounts, course, enrollments only). `seed_dev_data.py` additionally loads the roster and rubrics; `database/README.md` now says so.
+
+## Update 2026-10-18 — Task 5.2 sample rubrics and 60-student synthetic roster
+
+- Task 5.2 (owner Wei-Ju Li). Acceptance: seed script enrolls 60 students in a test course; every loaded rubric criterion has at least two score levels.
+- Local repo synced 2026-10-18: main fast-forwarded to `6c35f9d` (PR #23 student-exam-list is now merged). Merged local branches `feat/backend-deploy-workflow`, `feat/login-page`, `feat/role-route-guards` were deleted locally (remotes untouched). Work is on new branch `feat/sample-rubrics-roster`.
+- Schema fact that shaped the design: rubrics have no standalone table; `rubric_criteria` hangs off `exams`, so each sample rubric is loaded as an unpublished exam titled `Sample: ...` in `CS 4520`. `exams` has no unique key, so the seed looks exams up by course + title before inserting. Grades reference `rubric_criteria` with ON DELETE RESTRICT, so removing a graded criterion makes the seed fail instead of deleting.
+- Files: `database/seed_data/rubrics.json` (3 rubrics: BST / Software Testing / ML model evaluation; 11 criteria, 36 levels, 2–4 levels per criterion, each rubric totals 13), `database/generate_roster.py` + `database/seed_data/roster.csv` (60 fictional students `viva.synth01..60@vt.edu`, SIS `SYNTH-0001..0060`, fixed seed 5202, `--check` mode; same columns as the task-7.5 student-list CSV), validation + loaders in `database/seed_dev_data.py`, tests in `database/tests/test_seed_data.py` (20 stdlib unittest tests, no network), and a "Seed data (task 5.2)" section in `database/README.md` with the two acceptance SQL queries.
+- User decisions: 60 brand-new synthetic students (course total 62 with existing student1/2); the six existing test accounts must not be modified (seed now uses `update_existing=False` for them); hosted SEED_PASSWORD is set by the user to the repo's existing local dev password value (not stored here). The code still requires SEED_PASSWORD explicitly for hosted runs.
+- Seed client now sends `sb_secret_` keys only in `apikey` (matching `backend/src/database.py`); legacy JWTs also go in Authorization.
+- Hosted seed (user ran it 2026-10-18 against `mrfgptvywxcdxqyczxwh` with a key they chose): six test accounts reported `kept`; course `CS 4520` id=2; 60 synthetic students enrolled; exams id 1–3 created. User-run SQL Editor checks: `synthetic=60, total_students=62`; 11 criterion rows, all `level_count >= 2`, `top_points = max_points`. Screenshots are to go in the PR description, not the README.
+- Next: show diff, commit, push, open draft PR (user drags screenshots into PR body). Not yet done at this snapshot. No schema/migration change, no `supabase db push`, no backend deploy.
 
 ## Current-main snapshot — 2026-10-21, after Exams API PR #30
 

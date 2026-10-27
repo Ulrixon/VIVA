@@ -14,6 +14,8 @@ Later verification: documentation head `1353f10` passed Backend/Frontend/Pages C
 
 Historical task 6.6 branch note (2026-10-21, before PR #32 merged): the rubric editor, per-question sample answers and instructor exam list were implemented on `feat/rubric-editor`, then committed and merged as `c30f9f4`. See the dated history in `active-context.md`.
 
+Task 5.2 branch note: 2026-10-26 — [PR #25](https://github.com/Ulrixon/VIVA/pull/25) (sample rubrics + 60-student synthetic roster, `feat/sample-rubrics-roster`) merged main `90e883a`; it is still open and not merged into main. Its hosted dev seed from 2026-10-18 is unchanged. See `active-context.md`.
+
 Last memory sync: 2026-10-21 (later) — current main is **`3cf3f48`**, including merged Exams API PR #30, roster PR #27 and hosted-read verification PR #31. Main now implements authenticated `GET /Exams`, `POST /UploadAssignment`, `PUT /UpdateAssignment` and instructor content reads, plus SQL sections13–16. Older endpoint-missing claims below are historical. Main CI: 767 frontend + 581 backend + 93 local SQL = **1,441 passes**; Backend deploy/Pages/Database runs all green. Public Pages/health200 and anonymous GET/Exams401 checked; these do not establish hosted SQL installation or authenticated acceptance. See active context/progress for evidence and gates.
 
 Branch distinction: [PR #29](https://github.com/Ulrixon/VIVA/pull/29) contains 14.1/14.3 speech/confirmation work that is **not on main**. User requests the current-main memory summary, not merging that PR or pushing main. Integrate latest main unchanged into this feature branch, retain both memory histories, and verify the resulting PR head independently. No SQL/seed/reset/secret/provisioning operation is authorized/performed.
