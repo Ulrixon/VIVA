@@ -1,0 +1,60 @@
+.push-to-talk {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 20px;
+  border: 1px solid #d9e3ef;
+  border-radius: 12px;
+  background: #fff;
+  color: #101a35;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+.push-to-talk p,
+.push-to-talk h2,
+.push-to-talk h3 { margin: 0; }
+.push-to-talk__heading { font-size: 19px; font-weight: 600; line-height: 26px; }
+.push-to-talk__privacy { padding: 12px; border: 1px solid #e6c56b; border-radius: 8px; background: #fff9e8; color: #644b0b; font-size: 14px; line-height: 21px; }
+.push-to-talk__button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 48px;
+  padding: 12px 20px;
+  border: 1px solid #0064df;
+  border-radius: 9px;
+  background: #0064df;
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.push-to-talk__button:hover:not([aria-disabled="true"]) { background: #0054bc; }
+.push-to-talk__button:focus-visible { outline: 3px solid #101a35; outline-offset: 3px; }
+.push-to-talk__button[aria-pressed="true"] { border-color: #a61d32; background: #a61d32; }
+.push-to-talk__button[aria-disabled="true"]:not([aria-pressed="true"]) { border-color: #5b6c83; background: #5b6c83; cursor: not-allowed; }
+.push-to-talk__indicator { width: 10px; height: 10px; flex: 0 0 10px; border: 2px solid currentColor; border-radius: 50%; }
+.push-to-talk__button[aria-pressed="true"] .push-to-talk__indicator { background: currentColor; }
+.push-to-talk__help { color: #53647d; font-size: 13px; line-height: 20px; }
+.push-to-talk__status { color: #233b59; font-size: 14px; line-height: 21px; }
+.push-to-talk__error { color: #a61d32; font-size: 14px; line-height: 21px; overflow-wrap: anywhere; }
+.push-to-talk__words,
+.push-to-talk__interim { display: grid; gap: 5px; padding: 12px; border: 1px solid #d9e3ef; border-radius: 8px; background: #f7faff; }
+.push-to-talk__interim { border-style: dashed; background: #fff; color: #53647d; }
+.push-to-talk__label { font-size: 13px; font-weight: 600; line-height: 20px; }
+.push-to-talk__transcript { min-height: 22px; font-size: 15px; line-height: 23px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@media (max-width: 420px) {
+  .push-to-talk { padding: 16px; }
+  .push-to-talk__button { width: 100%; }
+}

@@ -1,0 +1,20 @@
+.speech-capture-preview { max-width: 980px; min-width: 0; margin: 0 auto; padding: 32px 20px; color: #101a35; font: 15px/1.6 ui-sans-serif, system-ui, sans-serif; }
+.speech-capture-preview h1 { font-size: 30px; line-height: 1.25; margin: 12px 0; }
+.speech-capture-preview h2 { font-size: 20px; line-height: 1.35; margin: 0 0 16px; }
+.speech-capture-preview p { color: #53657c; margin: 12px 0; }
+.speech-capture-preview__eyebrow { display: inline-block; margin: 0 !important; padding: 5px 10px; color: #0060d7 !important; background: #e8f0ff; border-radius: 5px; font-weight: 650; }
+.speech-capture-preview__panel { min-width: 0; background: white; border: 1px solid #d9e3ef; border-radius: 10px; padding: 24px; margin-top: 24px; }
+.speech-capture-preview form { display: grid; gap: 12px; }
+.speech-capture-preview label { display: block; font-weight: 600; }
+.speech-capture-preview textarea, .speech-capture-preview input[type=number] { min-width: 0; width: 100%; box-sizing: border-box; border: 1px solid #b9c8da; border-radius: 6px; padding: 10px; color: #101a35; background: white; font: inherit; }
+.speech-capture-preview textarea { resize: vertical; }
+.speech-capture-preview input[type=number] { max-width: 140px; }
+.speech-capture-preview__actions button, .speech-capture-preview form button { width: fit-content; max-width: 100%; padding: 10px 16px; border: 1px solid #b9c8da; border-radius: 6px; color: #005bc9; background: white; font: inherit; cursor: pointer; overflow-wrap: anywhere; }
+.speech-capture-preview button[type=submit] { color: white; background: #0069eb; border-color: #0069eb; }
+.speech-capture-preview button:disabled { opacity: .6; cursor: not-allowed; }
+.speech-capture-preview :focus-visible { outline: 2px solid #0069eb; outline-offset: 3px; }
+.speech-capture-preview__check { display: flex !important; align-items: flex-start; gap: 8px; font-size: 13px; margin-bottom: 20px; }
+.speech-capture-preview__check input { margin-top: 5px; flex-shrink: 0; }
+.speech-capture-preview__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.speech-capture-preview pre { overflow-wrap: anywhere; white-space: pre-wrap; padding: 16px; background: #f1f5fb; border-radius: 6px; }
+@media (max-width: 600px) { .speech-capture-preview { padding: 20px 12px; } .speech-capture-preview__panel { padding: 18px; } .speech-capture-preview h1 { font-size: 26px; } }

@@ -1,6 +1,174 @@
 # Progress
 
+## Update 2026-10-26 — PR #25 conflicts resolved
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Merge main `90e883a` into `feat/sample-rubrics-roster` | Done locally; push pending (user runs it) | Conflicts only in four memory-bank files |
+| PR #25 review/merge | Pending | |
+
+## Update 2026-10-24 — New/Edit settings and sidebar student upload
+
+Implemented the user's navigation corrections on PR #33's branch. Exams→New/Edit owns inline settings and automatic saved-ID binding; `/instructor/students` is a separate left-sidebar page with its own roster picker/CSV workflow. Mobile header navigation mirrors desktop. Stable settings slot outside the content form preserves drafts/controller through receipts; sidebar roundtrips preserve independent roster recovery; new exams reset prior IDs/settings. Root/API/component guides and PR navigation instructions updated.
+
+Current local frontend: **1,267 tests**, lint/TS, production/all-five artifact guards pass. Unchanged backend581/SQL93 remain previously verified. Compiled actual-route7 grouped checks and comprehensive mock5 flows pass at1280/375/320 with intercepted synthetic writes/no external requests/errors. A real instructor sign-in and read-only navigation check also pass after restarting stale local Vite5173; no application data writes sent, and no credential values preserved. New PR head still needs push/CI/Pages/conflict read-back. Existing hosted-write/SQL acceptance limits remain; no main merge or provisioning.
+
+Publication evidence: implementation `dd80a58` pushed to PR #33; Backend/Frontend/Pages CI all pass. Hosted Builder navigation preview5 broad flows pass at1280/375/320 without external requests/errors. Independent settings/My Exams/speech20 regressions pass; route/mode/lifecycle audit has no blocker. PR title/body now give exact navigation; still MERGEABLE/review required with Anil requested. Final docs-only head needs independent CI read-back; hosted application-data writes remain untested.
+
+## Update 2026-10-24 — Integration with merged main PR #32
+
+Normal merge of main `c30f9f4` preserves list/create/edit/rubric/sample-answer functionality alongside mounted settings and roster. Local main is fast-forwarded too. Added synchronous shared write/navigation locks, exact matching settings revision handoff without draft replacement, fresh content GET before PUT (including submission-lock checks), and content-save invalidation requiring explicit settings reload. Old handoffs cannot block a newly reopened editor; blocked cached settings retain edits through exam switches. Preview uses the same components and preserves publication/roster across content updates.
+
+Merged-tree local suites: **1,249 frontend + 581 backend + 93 SQL = 1,923 passes**; lint/TypeScript and normal production/all-five PR artifact guards pass. Compiled integration11steps passed with synthetic Auth/intercepted bearer responses on actual/instructor, exact settings→content revision handoff, retained dirty values, freshGET/noPUT on lock change, URL reload and partial/error/unknown roster flows. Existing settings/My Exams/speech20/Builder9/roster regressions pass at1280/375/320 with no external requests/page errors/mic. No hosted SQL/data/resources/secrets or main merge; upstream hosted reports below are attributed history. Human guide: `docs/frontend/instructor-exam-setup.md`. Final dev eight-step flow on port5198 passes too; confirm process availability before reuse.
+
+Published implementation `7ad006b` as open/non-draft PR #33 to main, Anil requested. GitHub reports MERGEABLE against main `c30f9f4` at creation; review still required. CI/Pages running at this documentation checkpoint; read back the final pushed head and verify its hosted mock after deployment. This is publication of frontend code/review fixtures, not real database/cloud acceptance or permission to merge main.
+
+Later head `1353f10`: Backend/Frontend/Pages CI all green, hosted PR33 Builder/settings/roster mock eight-step browser flow passes, and independent compiled fresh-editor-remount variant12steps passes with no external requests/page errors. Local server moved from temporary5198 to CORS-supported5173; mock eight steps and actual signed-out login pass. Ignored public frontend configuration added locally; no secret values retained in memory. Final documentation follow-up still requires latest-head CI read-back.
+
+## Update 2026-10-24 — Real instructor settings/roster integration checkpoint
+
+On new main-based `feat/instructor-settings-roster-integration` (main pulled first to `c779524`), implemented actual/instructor setup with independent saved settings/graders/roster reads, exact revision PUT, reviewed partial roster POST, retained data/dirty drafts on failure, safe explicit GET reconciliation and stale/pending/context guards. Create callback opens setup only after verified creation; saved picker/URL IDs enable reopening. Existing Builder review entry now reuses setup with synthetic in-memory success/failure/partial/lost-reply fixtures; normal production excludes it. No backend/schema/cloud/dependency/secret or hosted-data change.
+
+Verified before incoming PR #32 main sync: **1,155frontend +581backend +93SQL =1,829 passes**, lint/typecheck, normal/combinedfive guards; compiled actualroute + integratedpreview9steps and all older preview regressions pass1280/375/320, no real HTTP/Auth/mic/storage calls or page errors. Actualroute automation intercepts APIs using synthetic SDK session, not real users/Supabase persistence. No main merge or remote publication yet. Current main changed to `c30f9f4` (rubric/editor PR #32) during work; checkpoint, integrate its full editor/list flow and revalidate rather than publishing a conflicting/stale PR. Human guidance updated outside AI-only bank.
+
+## Update 2026-10-24 — Tasks 7.6, 8.5 and hosted roster
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| 7.6 roster-upload tests | 298/298 pass locally (SQL 32, backend 21, frontend 245) | Local runs on `7ecfca6` |
+| 8.5 exam-retrieval tests | 254/254 pass locally (SQL 13, backend 32 + 13, frontend 196) | Local runs on `7ecfca6` |
+| Hosted exam 1 roster: synth01–60 active, exam published | Done by user via SQL Editor | Read-back 60 rows; RPC returns exam for synth01 |
+| Hosted `GET /Exams` as a real student in the browser | Done for synth01 (200, exam 1 shown) | Playwright screenshots 1280/375 px, 2026-10-24 |
+| Hosted roster write through the API | Not verified | — |
+| `StudentListUpload` mounted in Exam Builder | Pending at that upstream checkpoint; implemented by later instructor integration above | Source/tests, separate from hosted-write proof |
+
+## Update 2026-10-21 — Task 6.6 rubric editor
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Rubric editor: add/remove criteria and levels, points, descriptions | Done locally | Vitest + Playwright on built preview |
+| Per-question sample answers in the form | Done locally | Form view tests; Playwright payload check |
+| Reopen: `/instructor` exam list → `GET /exams/{id}/content` → edit → `PUT /UpdateAssignment` | Done locally; list/read unit-tested only | No signed-in browser run |
+| Acceptance: three criteria, edit levels, reopen | Passed on mock preview (1280, 375 px) | Hosted run pending SQL 13–16 install |
+| Commit / push / PR | Pending (user) | Branch `feat/rubric-editor` |
+
+## Update 2026-10-21 — Task 5.2 PR #25 rebased
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Rebase `feat/sample-rubrics-roster` onto main `c779524` | Done locally; push pending (user runs it) | Conflicts only in docs/memory files |
+| PR #25 review/merge | Pending | |
+
+## Update 2026-10-18 — Task 5.2 sample rubrics and synthetic roster
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Three sample CS rubrics in `database/seed_data/rubrics.json` | Done | Validated by `validate_rubrics()`; original wording, no copied rubric text |
+| 60-student synthetic roster + deterministic generator | Done | `generate_roster.py --check` passes |
+| Seed validates files before any network call; loads roster and rubrics idempotently | Done | 20 unittest tests pass locally (`python3 -m unittest discover -s database/tests -p "test_*.py"`) |
+| Existing six test accounts left unchanged | Done | Unit test asserts no PUT/PATCH; hosted run printed `kept` for all six |
+| Acceptance 1: 60 students enrolled in test course | **Passed (hosted dev, 2026-10-18)** | SQL Editor: synthetic 60, total students 62 |
+| Acceptance 2: every criterion has ≥ 2 levels | **Passed (hosted dev, 2026-10-18)** | SQL Editor: 11 rows, all ≥ 2, top level = max_points |
+| Local Supabase (`init_db.sh`) run | Not done | User seeded hosted directly; local Docker path untested for this change |
+| Commit / push / PR | Pending | Branch `feat/sample-rubrics-roster` |
+
+## Current-main state — 2026-10-21, `3cf3f48` / merged PR #30
+
+User asks to refresh main's current state in the memory bank, without merging speech PR #29. Main includes the roster implementation/read-only hosted-verification handoff plus newly merged Exams API. Source confirms `GET /Exams`, create201/update/content routes, new service/repository/strict schema modules and SQL13–16 student visibility/transactional exam-content functions. Existing student My Exams and create-only instructor Builder now have matching backend contracts; older endpoint-missing claims below are superseded, not evidence of present state. Admin remains a placeholder; grader/parser and integrated saved-exam settings/PDF/roster editing UI remain absent. Speech/confirmation stays on PR #29 only, not main.
+
+Verified main Actions: **767 frontend + 581 backend + 93 synthetic local SQL = 1,441 passes**, runs `39683592635`/`39683592638`/`39683592484` all SUCCESS. Fresh public Pages200, Worker health200/version `962f68f` (matches the main deployment's path-history smoke check), unauthenticated GET/Exams401. No credentials, authenticated student/instructor data, R2 object or SQL was used/written by these probes. Green deployment/health does not verify hosted function installation; sections13–16 hosted-installation/rollout verification and two-real-student/create/update/save-reload acceptance are pending. Source includes Anil's dated local Worker+Supabase create check; preserve attribution rather than claiming new hosted proof.
+
+Integrated latest main unchanged into existing speech branch after `2e13d59` (the previous memory conflict-resolution head, whose Backend/Frontend/Pages CI passed). Preserve main's backend/SQL/contracts exactly and all feature frontend speech sources, no force push or main merge. Local **938 frontend + 581 backend + 93 SQL = 1,612 passes**, lint/TypeScript; separate from main's1,441 CI total. Previous normal/all-five build guards apply to unchanged frontend sources. Four EOF blank-line warnings are inherited unchanged from PR #30; own memory whitespace/marker checks pass. Real microphone, parser/persistence, hosted SQL authorization, roster partial-response adapter and invite-race gates remain open. No migration/seed/reset or cloud secret/resource changes.
+
+## Update 2026-10-21 — Memory-only main-to-speech reconciliation
+
+User requests resolving memory-bank conflicts on existing PR #29. Preserved remote `e1fbe17` before integrating latest main `7dc9872`, including the upstream roster hosted-verification report from PR #31. Resolve all four shared memory files by retaining both speech/confirmation and roster histories, not choosing one side wholesale. Executable sources, SQL, workflows and dependencies match existing remote feature head; no new feature, hosted write, cloud release or main merge is performed by the local resolution. Dated approvals/CI/results below are historical; recheck the new pushed head independently.
+
+Keep the acceptance distinction: 14.1 is synthetic-browser tested, not real-microphone verified; 14.3 is sample confirmation with an injected local handler, not parser or real persistence. Main reports roster functions and GET authorization verified read-only, not hosted POST/PUT acceptance. Partial-upload `rejected` handling in task7.5 and invite-race work remain pending; old 1,231 totals predate roster tests.
+
+Resolved-tree verification: **938 frontend + 285 backend + 61 local SQL = 1,284 tests passed**, lint/TypeScript, ordinary-production all-five exclusion and combined all-five inclusion guards. Conflict/index/whitespace checks pass, independent read-only audit finds no blocker, all executable sources match `e1fbe17`, and the incoming rollout report matches main exactly. Existing Vite/Starlette warnings and PGlite target/concurrency limitations persist. No new browser/microphone/hosted-data checks. Check the pushed merge head's CI/mergeability/review status separately; local tests and old publication runs do not automatically prove it.
+
+Source-qualified follow-ups: the task7.5 adapter needs the actual `revision`, nullable-name and rejected-index/partial-count envelope, not just a single extra field. The missing tracked initial migration is not by itself a failed `init_db.sh` path: that script prepares it when needed. Hosted SQL rollout authority/documentation remains unresolved; no migration/reset/script execution is part of this resolution.
+
+## Historical speech evidence — October21, before roster sync
+
+## Update 2026-10-21 — Task 14.3 reusable confirmation and sample preview
+
+Published/verified implementation `3911c2b` in existing PR #29. Backend/Frontend/Pages runs `39642697673`/`39642697998`/`39642697965` passed; production-only reused tests skip intentionally, unchanged SQL CI path-filtered. Hosted new confirmation11 and existing speech20 synthetic checks pass at1280/375/320, zero real microphone/external HTTP/page errors; speech HTML/PNGs200 and source-byte-identical. PR read-back OPEN/non-draft/MERGEABLE against `23590a4`, REVIEW_REQUIRED, Anil/Wei-Ju/Rahil requested. No main merge or real persistence acceptance. This docs/memory follow-up records evidence; verify its newer head independently, not from old run IDs.
+
+Implemented on existing task-14.1 branch for PR #29, not a new task PR or main merge. New controlled `VoiceCommandPreview.tsx`/CSS, immutable proposal validator/lifecycle helper, 70 component/controller tests and two preview tests. Confirm alone invokes the injected reviewed-snapshot handler; Cancel/global IME-safe Escape discard before dispatch, invalid Dismiss invokes neither callback. Repeated/same-ID mutation/stale-context/async-interruption checks and per-context unknown-outcome locks are local safeguards, not exactly-once persistence or authorization. Pending callbacks cannot be undone; real parent/server must retain operation and reconciliation state across component remounts/page reloads.
+
+Extended existing speech review entry with a separately labelled synthetic command section beside keyboard grading, sample targets/outcomes/handler counters/reload. No parser14.2 integration, automatic speech actions, real grader or grading save API; actual hosted save/reload remains pending. Unchanged production App/auth/shared API/speech modules, backend/SQL/infra/workflow/dependencies. Same PR-only speech flag protects the demo; production marker guard extended. Explicit control labels corrected from actual browser observations. Human guides remain outside this AI-only bank; no credential/audio/transcript/student-data preservation.
+
+Verified locally: **938 frontend + 264 backend + 29 local SQL = 1,231 tests**, lint/TypeScript; normal all-five exclusion, speech-only isolation and all-five inclusion. New compiled confirmation11 assertion steps, old speech20 and all four other preview regressions pass at desktop1280/mobile375/narrow320, no real mic/external HTTP/page errors. Captures inspected in temporary storage only; existing speech HTML/PNGs still200 and byte-identical. Existing Vite chunk-size/Starlette warnings and PGlite target/concurrency limitations persist. Main API read-back remains `23590a4`; starting PR83head green/mergeable is historical, not proof for this addition. User authorizes same-branch push; verify new-head CI/Pages/merge state before claiming publication complete. No main merge or backend/data/cloud mutation is performed by local verification.
+
+## Update 2026-10-19 — Merge new main into the speech task
+
+User requested syncing task 14.1/PR #29 with new main `23590a4`, which merges the task-6.5 Builder. Integrated into the existing feature branch without rewriting history or merging to main. Seven shared config/doc/memory conflicts preserve both speech and Builder histories. App, InstructorHome, course loading, authenticated GET/POST client and exam-list adapter match new main; speech controller/hook/button/hold code is unchanged. All five conditional previews and PR-only workflow flags/guards/links remain independent; YAML parse/structural assertions pass. The Builder is not a grader; no new speech mounting is invented.
+
+Merged local verification: **866 frontend + 264 backend + 29 SQL = 1,159 passes**, lint/typecheck, normal all-five exclusion, speech-only and Builder-only isolation plus all-five inclusion. Compiled speech20, Builder9 and existing settings/roster/My Exams browser checks pass at 1280/375/320 with zero real mic/preflight/external requests/page errors; speech HTML/PNGs returned 200 and byte-matched source. Incoming normal bundle triggers a non-blocking 500 kB Vite warning; existing Starlette/PGlite limitations remain. Recheck pushed-head CI, hosted speech/PNGs and merge conflicts rather than using earlier green runs as evidence. Preserve reviewer requests/protection; no approval or merge is fabricated. Memory remains AI-only; human setup is in READMEs/the guide, without credentials/audio/transcripts/student data.
+
+## Verified 2026-10-19 — Task 14.1 PR #29 and public review screen
+
+Implementation `3d6c624` is pushed; [PR #29](https://github.com/Ulrixon/VIVA/pull/29) is OPEN/non-draft, MERGEABLE against main `f21cee1`, review required, with Anil/Wei-Ju requested. Backend `39320212308`, Frontend `39320212094` and Pages `39320212077` checks passed on that head. Production-only reused tests skip intentionally on PRs; unchanged SQL CI did not trigger. Local 1,102-test evidence and all build guards remain valid; no production App/backend/SQL/infra/dependency change.
+
+Verified hosted [speech preview](https://pr-29.viva-dev.pages.dev/previews/speech-capture/) passed all 20 deterministic browser steps at desktop/375/320, zero mic/preflight/external requests/page errors. HTML and three synthetic desktop/mobile/error PNGs returned 200; PNGs are image/png and byte-identical to source captures. Public Pages PNG URLs are embedded in the PR because the repository is private. Guide/README and AI memory record this verified implementation snapshot; docs-only follow-up heads need their own CI/merge checks.
+
+Real microphone/provider words/physical release and production grader mounting remain pending, not established by fake events. No teammate approval, merge/auto-merge, backend/SQL deployment, cloud provisioning/secrets or student-data mutation occurred. The only deployment is the requested normal Pages PR review artifact. AI bank remains continuity-only and stores no audio/transcript content, real student records or credentials.
+
+## Update 2026-10-19 — Task 14.1 review-preview publication preparation
+
+User explicitly requested a preview screen, then updating memory and creating a PR. The existing speech screen is now wired into Pages PR-only builds with a deployment-summary link, separate screenshot plugin and artifact guard. Three committed-intended browser PNGs show only synthetic final words, unsupported-browser mobile keyboard grading and permission-error typed-save recovery; fake recognizers exist only in the temporary harness, never in shipped preview code. Normal main artifacts exclude speech HTML/demo/captures, with existing three review entries preserved. No backend/schema/infra/dependency/secret or production App change.
+
+Rechecked 809 frontend tests, lint/typecheck and normal/speech-only/all-four build guards; fresh dev synthetic browser check passes 21 logged steps including screenshots, with no real mic/external requests/page errors. Earlier unchanged-base backend264/SQL29 passes remain dated evidence. Visual captures were inspected. Publish the reusable/frontend scope with real microphone/provider and actual grader mounting still pending; read back the new PR/head's CI, hosted preview and conflict state before marking publication verified. No merge or production/backend deployment is authorized.
+
+## Update 2026-10-19 — Task 14.1 on current merged main
+
+Created fresh local `feat/task-14-1-push-to-talk` directly from fetched/pulled main `f21cee1`. Prior local speech work is safely committed on `feat/push-to-talk-speech` at `71ec4d8`; port commit `1b21d76` retains reusable recognition/controller/hook, held pointer/key button, typed-grading local preview and 99 tests. Resolved shared documentation/AI-memory/Vite conflicts without changing new main's real My Exams/auth/routes, three existing previews/plugins/guards, backend refactor, consolidated SQL, workflows or dependencies. Main includes PR #23 and October 18 API proposals; earlier separate/draft/no-contract snapshots below are dated history, not current facts.
+
+Current-base verification passed: **809 Vitest + 264 pytest + 29 SQL = 1,102 local tests**, lint/typecheck and normal/speech-only/all-four-preview build guards. Compiled synthetic browser checks passed 20 speech assertion steps, all three existing preview regression scripts, standard/prefixed/unsupported capture, normal release versus cancel, delayed startup/stale events, permission/service errors and independent typing/save at 1280/375/320px. Zero real mic/preflight/external requests/page errors; temporary synthetic PNGs visually inspected, not committed. SQL remains PGlite PG18.6/WASM/single connection, and one existing Starlette warning persists.
+
+Human guide/READMEs now describe the fresh branch and current verification. AI bank records only status/decisions, never audio/transcripts/student records/secrets. Manual dev preview left on loopback 5196 and HTTP 200 checked; recheck process availability later. No production grader exists: real supported-browser microphone/provider acceptance and actual grader integration remain pending, not proved by fake recognition. No push/PR/deployment or backend/SQL/infra/secret/cloud/data mutation is authorized/performed by this request; the branch is local only.
+
+## Update 2026-10-15 — Task 8.4 review status only
+
+At user request, PR #23 is marked ready for review (OPEN/non-draft), unchanged source head `589cf72`. GitHub read-back confirms Anil/Rahil requested, MERGEABLE/no conflicts against main `b6a9f14`, review required, and existing Backend/Frontend/Pages checks green. Skipped production-only reused tests remain intentional. Description now removes keep-draft language while preserving real endpoint/DTO/hosted-account gates and backend-before-merge sequencing. No approval or merge is claimed; protection remains in force.
+
+No PR source commit/push, deployment, cloud/data or task-14.1 speech-code change occurred. Remained on dirty/local `feat/push-to-talk-speech` and preserved all its work, updating AI memory locally for continuity. Earlier draft-ready/clean-checkout claims retain publication dates, not current status authority.
+
+## Update 2026-10-15 — Task 14.1 local speech capture
+
+Pulled main `b6a9f14` and created `feat/push-to-talk-speech` at user request, without copying separate task-8.4 PR #23. Main now includes signup, role guards, settings/PDF and student-list PR #22; a real grader screen is absent. Scope: reusable speech controller/hook/button plus a local manual preview with independent typed notes/sample score/save, not a fake production grading screen or command interpreter.
+
+Implemented dependency-free speech lifecycle controller, React hook, held pointer/keyboard button, pure hold-ownership helper and independent final/interim/status/error output. Supports standard/prefixed detection, normal release/late finalization, cancel-before-permission/start, stale-event suppression and lifecycle cleanup without auto-restart. Browser-provider privacy notice precedes start; capture has no commands/grade edits/app audio persistence. Local preview reuses actual code with typed notes, explicit final-text insertion, sample score and React-only save. User confirmed no grader branch for now; actual integration is deferred.
+
+Verified local **517 frontend + 264 backend + 29 SQL = 810 tests** (99 new frontend), warning-free lint/typecheck, normal production build with all exclusion guards, speech-only build with the other demos excluded, and combined existing/settings/roster/speech preview guards. Compiled browser script passed standard/prefixed/unsupported modes, primary pointer/focused key holds, repeat/modifier/composition guards, final/interim/release/explicit insertion, keyboard draft/score/save, cancellation/lifecycle loss, delayed permission/stale callbacks, error fallback and 1280/375/320 layouts. Zero external requests/mic preflights/page errors; screenshots with synthetic UI data were visually inspected in temporary storage only. Existing settings/roster compiled regression scripts passed too. Independent lifecycle/UI audits found no concrete blocker. One existing Starlette warning persists; SQL tests remain PGlite/PG18.6/WASM/single-connection. Existing App/auth/backend/schema/infra/dependencies/Actions workflow stay unchanged. Fake events are not real microphone, provider accuracy or production grading proof.
+
+Human guide: `docs/frontend/speech-capture.md`. AI bank preserves only dated decisions/status, not recordings/transcripts/credentials/student data. No push/PR/deployment or cloud/data writes are performed by this task.
+
+Final clean dev and compiled browser reruns each passed 20 deterministic assertion steps without mic preflight/external requests/page errors. Compiled test server stopped, local manual dev preview left on loopback5194. Physical microphone/vendor transcription and actual grader integration remain unverified/deferred. Work is local/uncommitted on the new branch, not published.
+
 Memory status updated: 2026-10-15 (task 8.4 draft PR #23/hosted sample preview verified). AI memory only; current implementation/tests/Git/live read-back take precedence.
+
+Memory status updated: 2026-10-19 (task 6.5 Exam Builder form, local). AI memory only; current implementation/tests/Git/live read-back take precedence.
+
+Incoming upstream memory status: 2026-10-21 (roster API merged; hosted read path verified, main/PR #31 report). AI memory only; source/tests/Git/live read-back take precedence. The resolution did not rerun hosted checks.
+
+## Update 2026-10-21 — Roster API merged and verified on hosted (tasks 7.3, 7.4)
+
+PR #27 merged 2026-10-21 (`03e33b2`), and the Backend deploy run succeeded. On hosted, the roster functions match merged main, the `auth.users` grant check passed, and `GET /StudentList` returned 200/403/401 for instructor/student/no token. No SQL was applied; the functions were already installed. Not done: hosted write checks for POST/PUT, the 7.5 adapter update for `rejected`, and Anil's `claim_roster_invites` race fix.
+
+## Historical update 2026-10-19 — Task 6.5 Exam Builder form (before merged PR #28)
+
+Implemented locally on `feat/exam-builder-form` (from main `f21cee1`), not yet committed. The `/instructor` home now shows the Exam Builder (title, course menu from the instructor's own enrollments, instructions, add/remove questions) with client validation and a `POST /UploadAssignment` adapter. The endpoint does not exist yet (Anil, task 6.4), so a real submit currently fails with "endpoint is not ready". A PR-only mock preview at `/previews/exam-builder/` demonstrates the acceptance flow. 767 frontend tests, typecheck, lint, all four build guards and a Playwright desktop/mobile flow passed on 2026-10-19. Full acceptance (a real exam row with two questions) waits on task 6.4 and a hosted instructor check.
+
+## Update 2026-10-19 (later) — Roster partial upload; PR #27 rebased
+
+Rebased `feat/roster-api` onto main `23590a4` after PR #24/#26/#28 merged, then implemented the VIVA team decision that `POST /UploadStudentList` saves valid rows and returns `200` with `rejected` (PUT stays all-or-nothing). Local verification at `22e9cf4`: **61/61 SQL + 285 pytest**. Final whole-branch review: no Critical; one test gap fixed test-first. Not done: CI on the pushed head, hosted SQL rollout, hosted `auth.users` grant check, Anil's approvals, Cheng-Shun's 7.5 adapter update for `rejected`.
+
+## Update 2026-10-19 — Roster API draft PR #27 (tasks 7.3, 7.4)
+
+Implemented on `feat/roster-api` (stacked on PR #24, contract from PR #26), published as draft [PR #27](https://github.com/Ulrixon/VIVA/pull/27) at `7af2f52`. Local verification: **59/59 SQL (PGlite, single connection) + 283 pytest**. Final whole-branch review: no Critical; trimming and REVOKE-placement findings fixed test-first. Not done: CI result, hosted SQL rollout, hosted `auth.users` grant check, Anil's approvals, rebase after PR #24 merges.
 
 ## Update 2026-10-15 — Integrated and published draft PR #23
 

@@ -8,14 +8,30 @@ The proposed upload contract (`/UploadUrl`, recommended as `POST` pending team c
 
 ## Layout
 
-- `src/app.py` – the FastAPI app. It has no Workers imports, so tests can load it with plain Python.
-- `src/auth.py` – FastAPI dependencies that check the Supabase access token and the account role.
-- `src/exam_settings.py` – authenticated settings, eligible graders, and visibility-filtered exam routes.
-- `src/exam_settings_repository.py` – server-only HTTP/PostgREST RPC calls; permission checks and atomic saves live in the reviewed SQL migration.
-- `src/exam_documents.py` – authenticated instructor PDF route and bounded PDF validation.
-- `src/database.py` – trusted PostgREST adapter with active-profile/course-instructor checks and attachment metadata writes.
-- `src/storage.py` – private R2 binding `put`/`delete` helper with binary-safe Workers conversion.
+Requests flow controller → service → repository/storage. Each layer has one file per feature (`exam_documents.py`, `exam_settings.py`), and each module exposes a FastAPI dependency provider so tests can override it.
+
+- `src/app.py` – the FastAPI app: CORS and router registration. It has no Workers imports, so tests can load it with plain Python.
 - `src/entry.py` – the Workers entry point that wraps the app as an ASGI handler.
+- `src/core/auth.py` – FastAPI dependencies that check the Supabase access token and the account role.
+- `src/controllers/` – HTTP routes and request parsing.
+  - `health.py` – public `GET /health`.
+  - `exam_settings.py` – authenticated settings, eligible graders, and visibility-filtered exam routes; BIGINT path/query ID checks.
+  - `exam_documents.py` – authenticated instructor PDF route, filename header parsing, and bounded PDF validation.
+  - `student_exams.py` – `GET /Exams` for student accounts; `Cache-Control: no-store`.
+  - `exams.py` – `POST /UploadAssignment`, `PUT /UpdateAssignment` and `GET /exams/{exam_id}/content` for instructor accounts; reads the JSON body (256 KiB limit) only after the role check.
+- `src/services/` – workflow and response validation between controllers and data access.
+  - `exam_settings.py` – maps each operation to its SQL RPC and validates the reply.
+  - `exam_documents.py` – authorize, store in R2, record the attachment, and clean up on failure.
+  - `student_exams.py` – validates the student exam list and refuses a reply for another account.
+  - `exams.py` – sends the validated exam or changes to `viva_exam_create` / `viva_exam_update` and checks the reply.
+- `src/repositories/` – server-only PostgREST access.
+  - `exam_settings.py` – RPC calls; permission checks and atomic saves live in the reviewed SQL migration.
+  - `exam_documents.py` – active-profile/course-instructor checks and attachment metadata writes.
+  - `student_exams.py` – calls `viva_student_exams_list` (schema section 13), which does the visibility filtering.
+  - `exams.py` – calls `viva_exam_create` (schema section 14), `viva_exam_update` (section 15) and `viva_exam_read_content` (section 16).
+- `src/schemas/` – Pydantic request and response models (`exam_settings.py`, `student_exams.py`, `exams.py`).
+- `src/core/errors.py` – `CodedHTTPException`, for errors whose body carries a contract `code` beside `detail`.
+- `src/storage/exam_documents.py` – private R2 binding `put`/`delete` helper with binary-safe Workers conversion.
 - `src/llm/` – async client for the VT ARC LLM API (see "ARC LLM client"). No route uses it yet.
 - `wrangler.jsonc` – Worker configuration. It deploys to the existing `viva-dev-api` Worker.
 - `scripts/arc_probe.py` – manual ARC access check for task 5.3.
@@ -67,7 +83,8 @@ uv run python scripts/arc_probe.py   # dry run: lists checks, sends nothing
 
 Both features use backend-only `SUPABASE_SECRET_KEY` with service-role access (the upload adapter also accepts legacy `SUPABASE_SERVICE_ROLE_KEY`). Set a Worker Secret interactively for an authorized release, or use Git-ignored `.dev.vars` locally. Never use the root `.env` Management PAT, connection-probe login, or a frontend `VITE_*` variable for this. Worker Secrets are encrypted configuration bindings, not Terraform-managed credentials. Unit tests use synthetic HTTP responses and need no real credentials. No secret values belong in Git or the memory bank.
 
-The migration is `database/migrations/20261012_exam_settings.sql`; review it with Anil and the database owner. Existing `exams` and `exam_graders` columns are reused. No migration is automatically applied by the current backend deployment workflow, so merging code alone does not activate working database routes. The proposed endpoint names, shared Builder transaction, and hosted acceptance remain pending.
+The SQL functions are section 12 of `database/viva_schema.sql`; review them with Anil and the database owner. Existing `exams` and `exam_graders` columns are reused. No migration is automatically applied by the current backend deployment workflow, so merging code alone does not activate working database routes. The proposed endpoint names, shared Builder transaction, and hosted acceptance remain pending.
+The roster routes (`GET /StudentList`, `POST /UploadStudentList`, `PUT /UpdateStudentList`; tasks 7.3 and 7.4, contract in `docs/api/student-list-contract.md`) call `viva_roster_read` and `viva_roster_write`, also in section 12, through the same service-role RPC client. Like the settings functions, they must be applied to the hosted database by hand before release; until then these routes return 503.
 `EXAM_DOCUMENTS_BUCKET` binds the existing private `viva-dev-reports` bucket; local `pywrangler dev` uses local emulated R2, not the hosted bucket. The [upload handoff](../docs/api/exam-document-upload.md) explains permission checks, partial-write recovery, limits, and required live acceptance.
 
 On 2026-10-12, the user-authorized setup installed `SUPABASE_SECRET_KEY` on `viva-dev-api` using a dedicated Supabase key named `viva_dev_api`. A zero-row Data API read and secret-name read-back succeeded; the existing health/build version remained unchanged at that time. No key value is stored here or in Git. Task 6.3 subsequently reached main through PR #19; this conflict-resolution work does not independently deploy/upload or verify its hosted acceptance.

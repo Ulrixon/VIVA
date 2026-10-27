@@ -77,6 +77,24 @@ describe('authenticated GET transport', () => {
     expect(fetcher).not.toHaveBeenCalled()
   })
 
+  it('adds plain query parameters without percent encoding', async () => {
+    const { api, fetcher } = setup()
+    await api.get('/exams', undefined, { course_id: '9007199254740993' })
+    expect(fetcher.mock.calls[0][0]).toBe(`${ORIGIN}/exams?course_id=9007199254740993`)
+    await api.get('/exams', undefined, {})
+    expect(fetcher.mock.calls[1][0]).toBe(`${ORIGIN}/exams`)
+  })
+
+  it.each<Record<string, string>>([
+    { course_id: '1&token=private' }, { course_id: '1#x' }, { course_id: '' }, { course_id: '1 2' }, { course_id: '%2e' },
+    { 'Course-ID': '1' }, { 'course_id&x': '1' }, { course_id: 1 as unknown as string },
+  ])('rejects unsafe query parameters before looking up a token: %j', async (query) => {
+    const { api, token, fetcher } = setup()
+    await expect(api.get('/exams', undefined, query)).rejects.toMatchObject({ name: 'ApiClientError', status: 400 })
+    expect(token).not.toHaveBeenCalled()
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
   it.each([null, '', ' ', ' leading', 'trailing ', 'token\n', 'token\r\nX-Header: private',
     'token\u0000', 'token\u007f', 'token\u0085', 'token\u00a0', 'token:header', 'bad=token'])('rejects an invalid session without network calls: %j', async (value) => {
     const { api, token, fetcher } = setup()
@@ -187,5 +205,104 @@ describe('authenticated GET transport', () => {
     fetcher.mockResolvedValue(new Response('PRIVATE invalid JSON', { status: 200 }))
     await expect(api.get('/Exams')).rejects.toMatchObject({ status: 503, message: 'The API response could not be verified. Try loading again later.' })
     expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('authenticated POST transport', () => {
+  const body = { course_id: '2', title: 'Synthetic exam' }
+
+  it('sends one JSON POST with a fresh bearer token and no cookies, cache or redirects', async () => {
+    const created = { exam_id: '7' }
+    const { token, fetcher, api } = setup()
+    fetcher.mockResolvedValue(Response.json(created, { status: 201 }))
+    const controller = new AbortController()
+    expect(await api.post('/UploadAssignment', body, controller.signal)).toEqual(created)
+    expect(token).toHaveBeenCalledTimes(1)
+    expect(fetcher).toHaveBeenCalledWith(`${ORIGIN}/UploadAssignment`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${TOKEN}`, Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(body), credentials: 'omit', cache: 'no-store', redirect: 'error', signal: controller.signal,
+    })
+  })
+
+  it('requires 201 Created; a 200 or 202 is not proof the record was stored', async () => {
+    const { fetcher, api } = setup()
+    fetcher.mockResolvedValueOnce(Response.json({}, { status: 200 }))
+    await expect(api.post('/UploadAssignment', body)).rejects.toMatchObject({ status: 200 })
+    fetcher.mockResolvedValueOnce(new Response(null, { status: 202 }))
+    await expect(api.post('/UploadAssignment', body)).rejects.toMatchObject({ status: 202 })
+  })
+
+  it.each([
+    [403, 'You do not have permission to make this change.'],
+    [409, 'This change conflicts with newer data. Reload and try again.'],
+    [422, 'The server rejected some of the submitted fields. Check the form and try again.'],
+    [400, 'The change was not saved. Try again later.'],
+  ] as const)('gives write-specific feedback for %s without echoing the body', async (status, message) => {
+    const { fetcher, api } = setup()
+    fetcher.mockResolvedValue(new Response('PRIVATE detail', { status }))
+    await expect(api.post('/UploadAssignment', body)).rejects.toMatchObject({ status, message })
+  })
+
+  it.each([
+    ['a network failure', () => Promise.reject(new TypeError('PRIVATE'))],
+    ['a server error', () => Promise.resolve(new Response('PRIVATE', { status: 502 }))],
+    ['an unreadable 201 body', () => Promise.resolve(new Response('not json', { status: 201 }))],
+  ])('treats %s as an unknown result and never retries the write', async (_name, outcome) => {
+    const { fetcher, api } = setup()
+    fetcher.mockImplementation(outcome)
+    await expect(api.post('/UploadAssignment', body)).rejects.toMatchObject({ message: expect.stringContaining('The save result is unknown') })
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not ask for a token or send anything when the body cannot be serialized', async () => {
+    const { token, fetcher, api } = setup()
+    await expect(api.post('/UploadAssignment', { id: 1n })).rejects.toThrow(TypeError)
+    expect(token).not.toHaveBeenCalled()
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  it('requires a session before writing', async () => {
+    const { token, fetcher, api } = setup()
+    token.mockResolvedValue(null)
+    await expect(api.post('/UploadAssignment', body)).rejects.toMatchObject({ status: 401, message: 'Sign in before saving this information.' })
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+})
+
+describe('authenticated PUT transport', () => {
+  const body = { exam_id: '7', expected_updated_at: '2026-10-21T12:00:00Z', title: 'Synthetic exam' }
+
+  it('sends one JSON PUT with a fresh bearer token and requires 200 with the stored record', async () => {
+    const updated = { exam_id: '7' }
+    const { token, fetcher, api } = setup()
+    fetcher.mockResolvedValue(Response.json(updated, { status: 200 }))
+    const controller = new AbortController()
+    expect(await api.put('/UpdateAssignment', body, controller.signal)).toEqual(updated)
+    expect(token).toHaveBeenCalledTimes(1)
+    expect(fetcher).toHaveBeenCalledWith(`${ORIGIN}/UpdateAssignment`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${TOKEN}`, Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(body), credentials: 'omit', cache: 'no-store', redirect: 'error', signal: controller.signal,
+    })
+  })
+
+  it('treats 201, 202 and 204 as not proof of a completed update', async () => {
+    const { fetcher, api } = setup()
+    fetcher.mockResolvedValueOnce(Response.json({}, { status: 201 }))
+    await expect(api.put('/UpdateAssignment', body)).rejects.toMatchObject({ status: 201 })
+    fetcher.mockResolvedValueOnce(new Response(null, { status: 202 }))
+    await expect(api.put('/UpdateAssignment', body)).rejects.toMatchObject({ status: 202 })
+    fetcher.mockResolvedValueOnce(new Response(null, { status: 204 }))
+    await expect(api.put('/UpdateAssignment', body)).rejects.toMatchObject({ status: 204 })
+  })
+
+  it('gives write feedback for a conflict and an unknown result for a server error, without retrying', async () => {
+    const { fetcher, api } = setup()
+    fetcher.mockResolvedValueOnce(new Response('PRIVATE detail', { status: 409 }))
+    await expect(api.put('/UpdateAssignment', body)).rejects.toMatchObject({ status: 409, message: 'This change conflicts with newer data. Reload and try again.' })
+    fetcher.mockResolvedValueOnce(new Response('PRIVATE', { status: 503 }))
+    await expect(api.put('/UpdateAssignment', body)).rejects.toMatchObject({ message: expect.stringContaining('The save result is unknown') })
+    expect(fetcher).toHaveBeenCalledTimes(2)
   })
 })

@@ -1,5 +1,117 @@
 # Decisions and Open Questions
 
+## 2026-10-24 — User-directed instructor navigation
+
+Confirmed: settings should be integrated with New Exam/Edit, while student-list upload opens through the left sidebar. Keep existing settings API's saved-ID requirement: new content is explicitly created first, then the matching settings panel enables automatically. No second picker in the Builder; no change to create payload or claim of an atomic content/settings transaction. Roster course/exam selection belongs only to `/instructor/students`. Show the same flows in the isolated preview and explain navigation in the existing PR #33.
+
+Keep both sidebar screens mounted to preserve drafts/recovery, but reset settings context on a deliberate new exam. Keep settings outside the content form with a stable sidebar ancestor so Enter cannot create again and receipt transitions cannot discard settings edits. Scope Builder input CSS to its content form to preserve settings control sizing. Use existing role guard and shared write locks; no backend/API/schema extension required.
+
+The supplied instructor credential authorizes sign-in/read-only UI verification, not hosted exam/roster writes or password resets. Temporary harness blocks application-data writes. Never persist supplied credentials in Git, PR text, logs or AI memory. Local dev stale UI must be rechecked after a server restart rather than inferred from source/compiled results.
+
+## 2026-10-24 — Coordinate content/settings revisions and preserve current main
+
+Confirmed implementation: preserve merged PR #32 through a normal main-to-feature merge, including the new instructor list and rubric editor. Use one synchronous page lock for content/settings/import operations. A verified settings handoff may advance only an exactly matching content revision without replacing dirty fields; a fresh full content GET before PUT also detects submission-lock changes that do not advance `updated_at`. Mismatch means retain the draft, no PUT, explicit reopen. After content writes, retain settings drafts but require explicit reload before settings writes; do not silently overwrite drafts with automatic GETs. Reason: content/settings share an exam timestamp, while first submissions and roster revisions have independent behavior.
+
+Local dev URLs are requested only after implementation/verification. The real authenticated route uses existing services, while the Builder review entry remains wholly synthetic and resets on refresh. No hosted data/schema/key/provisioning write, main merge, teammate approval or end-to-end hosted acceptance is inferred. The requested PR stays subject to normal teammate review.
+
+## 2026-10-24 — Real saved-exam setup, not another disconnected preview
+
+Confirmed user request: show existing6.7 settings and7.5 roster controls on actual/instructor and open a PR; explicit addition: update main before starting. Main was fast-forwarded first to `c779524`, then fresh integration branch created. Reuse existing saved-exam APIs, reviewed partial roster JSON and current CSV parser; no backend/schema/cloud/credential expansion. Reason: mounting old mock envelopes would fail real requests, and both controls require verified saved IDs/revisions. Keep product-level CSV changes/team agreement separate from adapting existing reviewed JSON.
+
+Use explicit create-then-setup, not unapproved extra fields on POST/create or an atomic whole-form claim. Parent owns controlled settings, canonical roster and per-exam uncertainty; fresh actor-bound tokens, exact saved revisions, strict success DTOs, no automatic write retry, no inferred rollback. Unknown/409 settings saves and unknown imports require explicit authoritative GET after pending settles; array identity, POSTrevision or outer remount is not reconciliation. Real `/instructor` never falls back to fixtures. PR previews remain synthetic-only, ordinary builds exclude them, and no actual hosted write/SQL installation is authorized by wiring UI.
+
+New main PR #32 merged during work (`c30f9f4`), after this request started. Preserve/checkpoint tested implementation before normal merge; retain its list/edit/rubric/sample-answer behavior and add setup through a minimal saved-reference hook rather than overwrite it. Recheck revision interaction: settings PUT advances updated_at, so content editor must refresh/rebase safely and not silently discard dirty content. No force push, main merge/auto-merge, teammate approval or hosted acceptance is inferred.
+
+## 2026-10-24 — Hosted test roster for exam retrieval
+
+- **Synthetic students rostered by direct SQL, on a PR #25 sample exam, and published.** Chosen by the user over the `POST /UploadStudentList` path and a seed-script change, for speed. Reason: give 8.5 a hosted student with a visible exam. Consequence: no audit log, not a 7.6 API write check, and not reproducible from the repo.
+- Resolved by the later instructor integration: mount `StudentListUpload` on `/instructor` and adapt the reviewed partial-success response. Hosted API write verification remains separate.
+
+## 2026-10-21 — Task 6.6 rubric editor decisions
+
+- **Reopen through an exam list on `/instructor`.** Chosen by the user over a save-screen-only reopen, because instructors must find an exam again after leaving the page.
+- **Rubric sent in the same POST and replaced as a whole by PUT.** Follows the 6.4 contract (D9, D12); the form always sends the full rubric it shows.
+- **Points kept as typed text in the draft and compared in hundredths.** Reason: inputs can hold partial text, and integer hundredths avoid float rounding; payload uses two-decimal strings as NUMERIC(5,2) expects.
+- **Locked exams send only title and instructions,** and the form shows questions and rubric read-only (D11). Validation errors on locked fields are ignored.
+- **Client limits stay stricter than the server** (20 questions, 5,000-character sample answers vs. 50 and 10,000). Open: an exam created elsewhere above those limits can't be saved from the form until trimmed; align the limits if that happens.
+- **The client shows one generic 409 message** because `authenticatedApiClient` never reads error bodies; `exam_changed` and `content_locked` are not distinguished.
+
+## 2026-10-18 — Task 5.2 seed data decisions
+
+- **Rubrics load as sample exams.** Reason: the schema has no standalone rubric table; criteria require an `exam_id`. Exams are unpublished so they do not appear on student My Exams.
+- **60 new synthetic students, not 58 + existing.** Confirmed by user. Course student total is therefore 62.
+- **Existing six test accounts are never modified by the seed** (created only if missing). Confirmed by user because teammates already use them. Reason: rerunning previously reset their passwords and roles.
+- **Hosted seeding runs `seed_dev_data.py` directly, not `init_db.sh --remote --seed`.** Reason: the latter runs `supabase db push`, which would apply unreviewed migrations to the shared database.
+- **Hosted password chosen by the user** (same value as the repo's local dev password) via SEED_PASSWORD; code still refuses to default it for hosted. Repo is private (checked 2026-10-18); the password in code lets repo readers log in as synthetic students in dev.
+- **Verification screenshots go in the PR, acceptance SQL goes in `database/README.md`.** Reason: screenshots are point-in-time evidence; queries stay reusable.
+- Open: no `exam_assignments` were created for the sample exams; add only if a later grading task needs students assigned.
+
+## 2026-10-21 — Refresh current-main facts without merging the speech PR
+
+Confirmed addition: user asks to update main's current state while resolving this memory bank. Interpretation stated to user: refresh the dated current-main summary, not merge PR #29, push directly to main or apply hosted SQL. Main advanced during the work from `7dc9872` to `3cf3f48` (Exams API PR #30); integrate it unchanged into the existing feature branch and record actual endpoints/contracts/SQL, keeping both prior histories and the distinction between main's1,441-test CI evidence and the speech branch's extra tests. Reason: stale missing-endpoint, local-only and deployed-state claims must not obscure new merged implementation or falsely close hosted acceptance gates.
+
+Main now implements GET/Exams and create/update/content APIs; do not leave their absence as a current blocker. Remaining gates: authorized targeted SQL rollout/hosted grant checks for13–16, real eligible-account/create/update/reload verification, actual saved-Builder control/edit integration, roster response adaptation, invite race, real microphone and later parser/grader/persistence. A successful public health/anonymous401 probe is not an authenticated data or write test. New rubric-definition CRUD is not grading persistence. Historical contradictory setup docs do not authorize rerunning full schema, migrations, seeds or resets on an existing hosted project.
+
+## 2026-10-21 — Preserve both memory histories during the PR #29 resolution
+
+Confirmed user request: resolve the memory bank on the existing feature PR. Decision: first fast-forward to remote `e1fbe17`, then merge main `7dc9872` and reconcile the four shared memory files without deleting either the speech/confirmation history or roster implementation/hosted-read handoff. Reason: preserve teammate work and distinguish dated verification from current branch state. Keep the roster partial-upload decision and unresolved hosted-SQL authority question below; neither a successful simulated speech test nor upstream read-only roster evidence establishes real microphone, parser, grading-save or hosted roster-write acceptance. No main merge/auto-merge, history rewrite, new schema/API behavior or cloud/secret/data writes are authorized by this resolution.
+
+## 2026-10-21 — Explicit confirmation before a voice-command handler
+
+Confirmed user request: implement task14.3 on existing14.1 branch and push to its PR; parser14.2 is scheduled later. Decision: add reusable temporary-proposal confirmation plus sample objects and injected handler on the existing gated speech review page. Do not invent parser agreement, a grader route or a persistence API, or connect recognized words to automatic score/save actions. Reason: the preview can be reviewed/tested now without misrepresenting end-to-end grading. No additional preview build flag/cloud resource/workflow or backend/schema/dependency change is needed.
+
+Provisional UI-only shape: readonly ID/context/kind/criterion ID+label/from/to/max points, finite range validation and frozen reviewed copy. A context key must identify grader, target, criterion and authoritative revision; changed meaning requires a new ID. Confirm alone dispatches the injected callback; Cancel or global non-composing Escape before dispatch never saves. Invalid proposals can be locally dismissed without forwarding malformed data, and disabled confirmation does not disable safe cancellation. Reason: prevent stale-target, accidental keyboard and repeated-action hazards while preserving ordinary grading inputs.
+
+Async decision: once sent, Cancel/Escape cannot promise undo. One local attempt and unknown-outcome context locks persist for the mounted review owner; the real parent/server must preserve operation identity/reconciliation across full remounts/sessions and enforce auth/revisions/idempotency. Synthetic explicit reload only changes in-memory revision; it is neither a remote rollback nor save/reload acceptance. Real parser contract, grader interface, approved save handler and hosted confirmation/reload verification remain open dependencies. Same-PR publication does not authorize approval/merge/auto-merge, real grades/accounts, backend/SQL release or secrets/provisioning. Memory remains AI-only and excludes credentials/audio/transcripts/student data.
+
+## 2026-10-19 — Keep speech and newly merged Builder independent
+
+Confirmed user request: update task 14.1 with new main. Decision: merge `origin/main` `23590a4` (Builder PR #28) into the existing speech branch/PR #29, keep all upstream App/course/GET+POST behavior and all five preview configurations, and resolve shared docs/memory explicitly without destructive resets, history rewrite or force-push. Reason: preserve both reviewed features and teammate history while removing PR conflicts.
+
+The new frontend is exam creation, not a grader. Do not mount speech in it or expand backend/API/schema work to manufacture task acceptance; the previously deferred real grader target and real microphone/provider acceptance remain pending. Refresh dated docs/test evidence and verify the merged head's CI/preview/conflicts; earlier green publication runs do not prove the new merge. Updating the PR authorizes its normal Pages preview only, not main merge/auto-merge, backend/SQL release, cloud provisioning/secrets or real audio/student-data writes.
+
+## 2026-10-19 — Publish the speech review screen with the task PR
+
+Confirmed follow-up: user asks for a preview screen and then memory preservation plus a PR when ready. Decision: reuse the implemented speech screen, enable it only in normal Pages PR artifacts, include actual browser-captured synthetic desktop/mobile/error evidence and request frontend/grader integration review. Reason: teammates can inspect and exercise the real controls without running locally; production must not publish the sample grading screen or screenshots. This supersedes only the previous no-push/no-PR/local-only scope, not no-merge/no-backend-or-data-write boundaries.
+
+Speech is live/native only after explicit hold; automated screenshots/acceptance use a harness-only fake provider and no microphone or third-party speech calls. Keep provider privacy notice, independent typed grading, manual real-microphone gate and missing production-grader integration explicit. Ready for review does not mean full task acceptance, team approval, merge permission or guaranteed browser/provider support. Memory is AI-only continuity and contains no audio/transcript content, credentials or student data; human preview instructions remain in the existing guide/READMEs.
+
+## 2026-10-19 — Preserve earlier speech work on a fresh main-based branch
+
+Confirmed user request: create a new branch from newly merged main for task 14.1. Decision: checkpoint prior dirty speech work on its original local branch (`71ec4d8`), fast-forward local main to fetched `f21cee1`, then create a distinct `feat/task-14-1-push-to-talk` directly from that base and port only the speech feature. Reason: meet the fresh-base request while preserving uncommitted work and new main's My Exams/backend/SQL/contracts. Resolve shared docs/config/memory conflicts explicitly; do not overwrite upstream feature sources, force-push or merge into main.
+
+Main still has no grader, so retain the previously user-approved reusable/local-preview scope. Verify current-base tests/builds/browser behavior before reusing October 15 claims; current 809 frontend/264 backend/29 SQL and deterministic browser checks pass. Keep the production grader and real microphone/provider acceptance gates explicit. Local preview uses native speech only after explicit hold and vendor-processing notice; synthetic automation must not open a microphone or send content to third parties. No new dependency, cloud/database/secret mutation, external publication, PR or deployment is implied by this branch/build request. Human instructions stay outside this AI-only bank.
+
+## 2026-10-15 — Task 8.4 ready for frontend/API review, not merge approval
+
+Confirmed user request: make 8.4 ready for review. Decision: remove PR #23's draft state, request Anil/Rahil's relevant endpoint/contract reviews, and update its description to retain full-task/backend/hosted-account and rollout gates. Reason: user now requests teammate review of the implemented frontend/sample scope despite missing integration dependencies. Supersedes only the earlier keep-draft instruction, not task acceptance, approval/protection, no-merge boundary or the need to sequence the real endpoint before production rollout.
+
+Read-back: source `589cf72` unchanged, non-draft, checks green, conflict-free/MERGEABLE, review required, both requests present. Keep local uncommitted task-14.1 code on its existing branch; no switching, source push, merge, auto-merge or cloud/backend/SQL mutation is authorized/performed by this status request. Local AI memory records the new state without mixing speech work into PR #23.
+
+## 2026-10-15 — Task 14.1 held speech capture and independent typing
+
+Confirmed user request: branch from current main and implement reusable held speech capture, visible words, unsupported/permission handling and keyboard fallback. Branch is `feat/push-to-talk-speech` from pulled main `b6a9f14`, not unmerged task-8.4 PR #23. Main lacks a grader target; request its branch if available, but proceed with reusable hook/control and local input preview rather than invent grading APIs or production integration.
+
+Confirmed follow-up October 15: the user answered "no for now" when asked whether a grader branch/PR exists. Continue reusable/local-preview delivery; actual grader mounting is explicitly deferred, not fabricated or a reason to stop the reusable scope.
+
+Implementation choices: browser-native standard/prefixed recognition, language default en-US, explicit user hold only, stop on normal release, abort on cancel/late-start/lifecycle loss, one fresh recognizer per hold and no auto-restart. Keep final/interim capture separate from the parent's typed grading draft; only an explicit insertion can copy finalized words into the demo notes. Never interpret voice as commands/score changes or submit a grade automatically. Reason: task 14.1 is capture, not the subsequent grading-command workflow, and speech failure must not make grading inaccessible.
+
+Privacy decision: display vendor-processing notice before use, no permission preflight, no app audio/transcript logging/storage/upload, test only synthetic/approved material. MDN confirms some browser services process audio remotely; this is not guaranteed offline/on-device. Tests may inject deterministic recognizers, but no real microphone/transcription accuracy or production grading acceptance is claimed without a human browser check. No new dependency, backend, schema, secrets, hosted resource/account/data write, branch push, PR or deployment is part of this local request.
+
+## 2026-10-21 — Open: who may apply SQL to the hosted project
+
+Open decision: who may apply schema changes to the hosted Supabase project? `database/README.md` requires approval from "a maintainer" without naming one. Options: Anil Kommineni (schema owner) applies; another contributor applies with his written approval. Interim: no hosted SQL is applied without explicit approval. Context: the roster functions were found already installed on 2026-10-21, and no record says who installed them.
+
+## 2026-10-19 — Roster upload saves valid rows; PUT stays all-or-nothing
+
+VIVA team decision, 2026-10-19: `POST /UploadStudentList` saves the valid entries and returns `200` with the rest in `rejected: [{index, code}]`, also when every entry is rejected. `PUT /UpdateStudentList` stays all-or-nothing (`422 invalid_rows`). Reasons: the contract reads Roles §6.5 literally as saving valid rows; the 7.5 form already blocks malformed and duplicate emails, so server-side rejections are mostly `ineligible_student` (course TAs or instructors in an exported list), which should not block the whole roster; a PUT is one edit tied to a revision. Replaces the interim all-or-nothing upload in `docs/api/student-list-contract.md`. Dependency: the 7.5 adapter must accept `rejected` — Cheng-Shun Chuang. Anil Kommineni has not yet confirmed the §6.5 reading.
+
+## 2026-10-19 — Task 6.5 is frontend-only; follow the "01 Exam Builder" design
+
+Confirmed with the user: task 6.5 builds only the form. Reason: the create-exam endpoint is Anil's task 6.4 (`POST /UploadAssignment`, pydantic validation) and its tests are task 6.8; building them here would collide with his tasks. The user chose a course dropdown limited to the instructor's courses. Decision: read it from Supabase under existing RLS (`enrollments_select_self`, `courses_select_enrolled`) instead of adding an endpoint; the server must still check the course role. The user supplied the design image mid-task; per-question sample answers and rubrics are left to task 6.6, and settings/publish stay with the task 6.7 panel for saved exams.
+
+Open (for Anil, listed in `docs/api/exam-builder-contract.md`): text/question limits, whether the server renumbers questions, and whether the rubric is part of the same POST.
+
 ## 2026-10-15 — Publish task 8.4 draft with images and conflict verification
 
 Confirmed user request: yes to pushing/opening the draft PR; include preview images, check/update the AI memory bank, and check for merge conflicts after creating the PR. Decision: publish the reviewable frontend/sample scope as draft because the agreed DTO/real endpoint/hosted account acceptance remain missing; preserve both prior feature histories by merging latest main `b6a9f14` into this branch, not main into the feature through destructive resets or a force-push. Main now merges student-list PR #22 and Sprint-1 memory PR #18, superseding earlier separate/unmerged snapshots.

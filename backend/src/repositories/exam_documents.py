@@ -6,10 +6,10 @@ a server-only secret; route authorization is mandatory before any write.
 
 from dataclasses import dataclass
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from httpx import AsyncClient, HTTPError
 
-from auth import CurrentUser
+from core.auth import CurrentUser
 
 
 class DatabaseUnavailable(Exception):
@@ -157,3 +157,10 @@ class ExamDocumentRepository:
             "content_type": "application/pdf",
             "size_bytes": size,
         }
+
+
+def exam_document_repository(request: Request) -> ExamDocumentRepository:
+    try:
+        return ExamDocumentRepository(request.scope.get("env"))
+    except DatabaseUnavailable:
+        raise HTTPException(503, "Exam document service is not configured") from None

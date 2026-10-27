@@ -1,8 +1,14 @@
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
-from exam_documents import router as exam_documents_router
-from exam_settings import router as exam_settings_router
+from controllers.exam_documents import router as exam_documents_router
+from controllers.exam_settings import router as exam_settings_router
+from controllers.exams import router as exams_router
+from controllers.health import router as health_router
+from controllers.student_list import router as student_list_router
+from core.errors import CodedHTTPException
+from controllers.student_exams import router as student_exams_router
 
 app = FastAPI(title="VIVA API")
 app.add_middleware(
@@ -15,11 +21,12 @@ app.add_middleware(
 )
 app.include_router(exam_settings_router)
 app.include_router(exam_documents_router)
+app.include_router(student_exams_router)
+app.include_router(exams_router)
+app.include_router(health_router)
+app.include_router(student_list_router)
 
 
-@app.get("/health")
-def health(request: Request):
-    # Worker bindings live in the ASGI scope; they are absent in local tests.
-    env = request.scope.get("env")
-    version = getattr(env, "BUILD_VERSION", None) or "dev"
-    return {"status": "ok", "version": version}
+@app.exception_handler(CodedHTTPException)
+async def coded_error(request, exc: CodedHTTPException):
+    return JSONResponse({"detail": exc.detail, "code": exc.code, **exc.extra}, exc.status_code, headers=exc.headers)

@@ -16,11 +16,11 @@ from fastapi.testclient import TestClient
 from pypdf import PdfWriter
 
 from app import app
-import auth
-from auth import CurrentUser, current_user
-import database
-import exam_documents
-from storage import StorageUnavailable
+from core import auth
+from core.auth import CurrentUser, current_user
+import repositories.exam_documents as database
+import controllers.exam_documents as exam_documents
+from storage.exam_documents import StorageUnavailable, exam_document_storage
 
 
 USER_ID = "00000000-0000-4000-8000-000000000001"
@@ -148,7 +148,7 @@ def harness(monkeypatch):
     monkeypatch.setattr(auth, "AsyncClient", client_factory)
     old_overrides = app.dependency_overrides.copy()
     app.dependency_overrides[current_user] = lambda: state.user
-    app.dependency_overrides[exam_documents.document_storage] = lambda: state.storage
+    app.dependency_overrides[exam_document_storage] = lambda: state.storage
 
     async def with_env(scope, receive, send):
         scope["env"] = ENV

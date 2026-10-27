@@ -81,10 +81,12 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
           VITE_BUILD_VERSION: ${{ env.COMMIT_SHA }}
-          # Include mock-only component demos in PR previews, not main releases.
+          # Include isolated review demos in PR previews, not main releases.
           VIVA_EXAM_SETTINGS_PREVIEW: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
           VIVA_STUDENT_EXAMS_PREVIEW: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
           VIVA_STUDENT_LIST_PREVIEW: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
+          VIVA_SPEECH_CAPTURE_PREVIEW: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
+          VIVA_EXAM_BUILDER_PREVIEW: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
         run: npm run build
 
       - name: Check preview entry is restricted to PR artifacts
@@ -98,6 +100,14 @@ jobs:
       - name: Check student-list mock is restricted to PR artifacts
         working-directory: frontend
         run: node scripts/check-student-list-preview-build.mjs ${{ github.event_name == 'pull_request' && 'preview' || 'production' }}
+
+      - name: Check speech review is restricted to PR artifacts
+        working-directory: frontend
+        run: node scripts/check-speech-preview-build.mjs ${{ github.event_name == 'pull_request' && 'preview' || 'production' }}
+
+      - name: Check Exam Builder mock is restricted to PR artifacts
+        working-directory: frontend
+        run: node scripts/check-exam-builder-preview-build.mjs ${{ github.event_name == 'pull_request' && 'preview' || 'production' }}
 
       - name: Deploy to Cloudflare Pages
         id: deploy
@@ -123,4 +133,6 @@ jobs:
             echo "- Task 6.7 mock settings preview: ${DEPLOYMENT_URL%/}/previews/exam-settings/" >> "$GITHUB_STEP_SUMMARY"
             echo "- Task 8.4 sample student exams preview: ${DEPLOYMENT_URL%/}/previews/student-exams/" >> "$GITHUB_STEP_SUMMARY"
             echo "- Task 7.5 mock student-list preview: ${DEPLOYMENT_URL%/}/previews/student-list/" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Task 14.1 speech capture preview: ${DEPLOYMENT_URL%/}/previews/speech-capture/" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Task 6.5 mock Exam Builder preview: ${DEPLOYMENT_URL%/}/previews/exam-builder/" >> "$GITHUB_STEP_SUMMARY"
           fi
