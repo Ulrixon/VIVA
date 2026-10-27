@@ -9,9 +9,9 @@ Implementation rulings:
 - Secret names are `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`; `R2_ACCOUNT_ID` is a public Wrangler var.
 - Presigning uses a stdlib SigV4 signer (no boto3) so it runs on Pyodide.
 
-Dependencies: Terraform apply — Cheng-Shun Chuang (sole state holder). R2 API token with Object Read & Write on both buckets — an account member with token-creation rights.
+Dependencies: Terraform apply — Cheng-Shun Chuang (sole state holder). On 2026-10-27 the same CORS rule was set on both buckets with Wrangler instead, with his agreement in team chat; his next `apply` writes the same rule. R2 API token with Object Read & Write on both buckets — an account member with token-creation rights.
 
-Fact from R2 docs (not yet observed live): expired presigned URLs return 403 without CORS headers, so the contract tells clients to treat a failed `PUT` at or after `expiresAt` as expired.
+Fact from R2 docs (observed live 2026-10-27): expired presigned URLs return 403 without CORS headers, so the contract tells clients to treat a failed `PUT` at or after `expiresAt` as expired.
 
 
 ## 2026-10-24 — User-directed instructor navigation

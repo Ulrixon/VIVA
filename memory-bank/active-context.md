@@ -1,5 +1,9 @@
 # Active Context
 
+## Update 2026-10-27 — Task 9.1 CORS applied
+
+- 2026-10-27 — The `main.tf` upload CORS rule was set on `viva-dev-recordings` and `viva-dev-reports` with `wrangler r2 bucket cors set` (neither bucket had CORS before); Cheng-Shun Chuang, the Terraform state holder, agreed in team chat. `r2_presign_check.py` then passed 7/7 (upload, length_mismatch, preflight, preview_origin, foreign_origin, expired, cleanup). Terraform state does not record the rule yet. Worker secrets are still not set.
+
 ## Update 2026-10-26 — PR #25 merged with main `90e883a`
 
 - PR #25 (`feat/sample-rubrics-roster`, task 5.2) was CONFLICTING. Merged main `90e883a` (after PR #32 and PR #33) into it with a normal merge, no rebase or force push. Conflicts were only at the top of the four memory-bank files; both sides were kept, main's newer entries first. `database/` and code merged without conflicts.
