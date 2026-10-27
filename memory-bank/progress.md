@@ -1,5 +1,12 @@
 # Progress
 
+## Update 2026-10-26 — PR #25 conflicts resolved
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Merge main `90e883a` into `feat/sample-rubrics-roster` | Done locally; push pending (user runs it) | Conflicts only in four memory-bank files |
+| PR #25 review/merge | Pending | |
+
 ## Update 2026-10-25 — Task 9.1 live R2 check
 
 2026-10-25 — Task 9.1 live R2 check (`backend/scripts/r2_presign_check.py`, Object Read & Write account token `viva-dev-upload-presign` scoped to both buckets): 5 PASS (upload, length_mismatch, foreign_origin, expired, cleanup), 2 FAIL (preflight, preview_origin) because CORS is not applied yet. Signer and signed-length enforcement are confirmed live; CORS waits on the Terraform apply (Cheng-Shun Chuang). Worker secrets are still not set.
@@ -11,7 +18,6 @@
 ## Update 2026-10-25 — Task 9.1 R2 upload setup
 
 Draft PR #35 (`feat/r2-upload-setup`, head `566a740`) declares browser-upload CORS for both R2 buckets in Terraform, binds `viva-dev-recordings` as `RECORDINGS_BUCKET`, and adds a stdlib SigV4 presigner (7 unit tests, AWS reference vector) plus a live R2 check script. Local evidence: 588 backend tests pass, `terraform validate` passes (Docker linux/amd64), and `pywrangler dev` lists the binding. A fresh review found 2 Important issues: non-UTC signing time is fixed with tests, and the live script now covers the preview origin and expired-link CORS. Remote CI was unverified at PR creation. Not yet done: Terraform apply, R2 token, live check run, Worker secrets, backend pre-PR check. Contract V1 is still open until the live check passes; the Pyodide call is left to 9.3.
-
 
 ## Update 2026-10-24 — New/Edit settings and sidebar student upload
 
@@ -57,6 +63,26 @@ Verified before incoming PR #32 main sync: **1,155frontend +581backend +93SQL =1
 | Reopen: `/instructor` exam list → `GET /exams/{id}/content` → edit → `PUT /UpdateAssignment` | Done locally; list/read unit-tested only | No signed-in browser run |
 | Acceptance: three criteria, edit levels, reopen | Passed on mock preview (1280, 375 px) | Hosted run pending SQL 13–16 install |
 | Commit / push / PR | Pending (user) | Branch `feat/rubric-editor` |
+
+## Update 2026-10-21 — Task 5.2 PR #25 rebased
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Rebase `feat/sample-rubrics-roster` onto main `c779524` | Done locally; push pending (user runs it) | Conflicts only in docs/memory files |
+| PR #25 review/merge | Pending | |
+
+## Update 2026-10-18 — Task 5.2 sample rubrics and synthetic roster
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Three sample CS rubrics in `database/seed_data/rubrics.json` | Done | Validated by `validate_rubrics()`; original wording, no copied rubric text |
+| 60-student synthetic roster + deterministic generator | Done | `generate_roster.py --check` passes |
+| Seed validates files before any network call; loads roster and rubrics idempotently | Done | 20 unittest tests pass locally (`python3 -m unittest discover -s database/tests -p "test_*.py"`) |
+| Existing six test accounts left unchanged | Done | Unit test asserts no PUT/PATCH; hosted run printed `kept` for all six |
+| Acceptance 1: 60 students enrolled in test course | **Passed (hosted dev, 2026-10-18)** | SQL Editor: synthetic 60, total students 62 |
+| Acceptance 2: every criterion has ≥ 2 levels | **Passed (hosted dev, 2026-10-18)** | SQL Editor: 11 rows, all ≥ 2, top level = max_points |
+| Local Supabase (`init_db.sh`) run | Not done | User seeded hosted directly; local Docker path untested for this change |
+| Commit / push / PR | Pending | Branch `feat/sample-rubrics-roster` |
 
 ## Current-main state — 2026-10-21, `3cf3f48` / merged PR #30
 
