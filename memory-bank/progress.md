@@ -1,5 +1,13 @@
 # Progress
 
+## Update 2026-10-27 — Sidebar/account fix on separate current-main branch
+
+Implemented on `fix/persistent-instructor-sidebar`, based on fetched main `ced14ab`: always-left/sticky instructor sidebar, compact mobile Exams/Students labels, single accessible Primary navigation, top-right account email/role and dropdown-only Sign out. Native disclosure supports keyboard/Escape/outside dismissal; pending request guard prevents duplicate logout calls. Existing role guards, settings/roster draft retention and pending-write navigation locks remain. Review Builder also has compact navigation. Recorder PR #39 is isolated and unchanged.
+
+Local checks: **1,281 frontend tests**, lint/TS, production/all-five review build guards; compiled real-route12 grouped browser checks plus Builder preview at1280/375/320 pass. Actual-route widths include768/767/320, sticky2000px, normal synthetic Auth form submission, reload, draft/CSV retention, pending locks, role isolation and successful/error-response sign-out. Auth SDK clears the local session on logout400, so login appears even on that error; generic callback rejection/retry UI is not browser-verified. All browser responses were intercepted and contain synthetic data; no hosted application writes or credential changes. Backend/SQL unchanged; no new local run claimed.
+
+Original main `ced14ab` and updated screenshots are committed with matched1280×1000 and375×1000 fixtures in `docs/previews/sidebar/`; the README there explains navigation and comparison. Publication/CI/Pages/mergeability pending this checkpoint, no main merge. Earlier PR #25 pending notes below predate current main and are historical.
+
 ## Update 2026-10-26 — PR #25 conflicts resolved
 
 | Item | Status | Evidence |
