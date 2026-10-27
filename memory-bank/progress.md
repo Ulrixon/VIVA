@@ -1,5 +1,9 @@
 # Progress
 
+## Update 2026-10-27 — LLM provider: Workers AI
+
+- 2026-10-27 — The team chose Workers AI over ARC (team discussion). PR #34's comparison doc and backend README record it; the ARC client in PR #11 is no longer needed for grading. Still open: who approves real transcripts going to the provider, and whether to pay for Workers Paid. Nothing calls the client yet.
+
 ## Update 2026-10-26 — PR #25 conflicts resolved
 
 | Item | Status | Evidence |

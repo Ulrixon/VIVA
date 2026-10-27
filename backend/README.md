@@ -66,7 +66,7 @@ One CORS middleware serves both routers: GET/PUT/POST, Authorization/Content-Typ
 
 ## Workers AI
 
-`llm/workers_ai.py` calls Cloudflare Workers AI through the Worker's `AI` binding (`wrangler.jsonc`); there is no API key. Nothing calls it yet: AI grading will be its first caller, and the choice between Workers AI and ARC is still open (see [the provider comparison](../docs/integrations/llm-provider-comparison.md)).
+`llm/workers_ai.py` calls Cloudflare Workers AI through the Worker's `AI` binding (`wrangler.jsonc`); there is no API key. Nothing calls it yet: AI grading will be its first caller, and the team chose Workers AI over ARC on 2026-10-27 (see [the provider comparison](../docs/integrations/llm-provider-comparison.md)).
 
 - `WorkersAIClient(env.AI).chat_json(messages, schema)` sends the messages with JSON Mode (`response_format` of type `json_schema`) and returns the reply as a dict. Routes get the client from the `workers_ai` dependency, which returns `503` when the binding is missing.
 - The default model is `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, which is on Cloudflare's JSON Mode list. The client sends `max_tokens` 1024, because Workers AI's own default of 256 is too short for grading.

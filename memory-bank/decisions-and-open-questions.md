@@ -1,8 +1,12 @@
 # Decisions and Open Questions
 
+## 2026-10-27 — LLM provider: Workers AI
+
+Decision (team discussion, 2026-10-27): VIVA grades with Cloudflare Workers AI (`backend/src/llm/workers_ai.py`, PR #34), not ARC (PR #11). The transcript-approval and Workers Paid questions below stay open.
+
 ## 2026-10-25 — Open: LLM provider for grading
 
-- Open decision: which LLM provider VIVA grades with — ARC, Workers AI, or ARC through a VT-network relay. Context: ARC returned 403 off the VT network on 2026-10-07, so the deployed Worker may not reach it; Workers AI is reached through the Worker's binding. Interim: the Workers AI client exists on `feat/workers-ai-client`; nothing calls either provider in production code.
+- Settled 2026-10-27 (see above). Was: which LLM provider VIVA grades with — ARC, Workers AI, or ARC through a VT-network relay. Context: ARC returned 403 off the VT network on 2026-10-07, so the deployed Worker may not reach it; Workers AI is reached through the Worker's binding. Interim: the Workers AI client exists on `feat/workers-ai-client`; nothing calls either provider in production code.
 - Open decision: who approves sending real transcripts to the chosen provider — course instructor, or instructor plus VT privacy office. Interim: synthetic, team-written content only (2026-10-14 rule).
 - Open decision: Workers Paid — stay within 10,000 Neurons/day, or upgrade with a budget alert. Interim: free allocation only.
 

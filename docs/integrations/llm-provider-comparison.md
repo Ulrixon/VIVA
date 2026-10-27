@@ -1,6 +1,6 @@
 # LLM Provider Comparison: ARC vs Cloudflare Workers AI
 
-Status (2026-10-21): draft for team discussion. Teammates have raised replacing the ARC LLM API with Cloudflare Workers AI. **No decision has been made.** This page compares the two against the task 5.3 questions (access, models, limits, JSON output) plus data handling and cost.
+Status (2026-10-27): **the team chose Workers AI** in team discussion on 2026-10-27. Teammates first raised replacing the ARC LLM API on 2026-10-21. This page compares the two against the task 5.3 questions (access, models, limits, JSON output) plus data handling and cost.
 
 ARC facts come from the 5.3 findings on the open PR #11 branch (`docs/integrations/arc-llm.md`, checked 2026-10-07). Workers AI facts come from Cloudflare's docs, checked 2026-10-21 (sources at the end). Neither provider has been tested from the deployed `viva-dev-api` Worker.
 
@@ -23,13 +23,13 @@ ARC facts come from the 5.3 findings on the open PR #11 branch (`docs/integratio
 - **Cost and limits change with Workers AI.** The free 10,000 Neurons/day may not cover grading many transcripts. A paid plan adds a bill and Cloudflare has no hard spending cap in this setup (`infra/terraform/README.md`).
 - **Student data moves outside VT.** Real transcripts are already blocked from ARC until the instructor (and possibly the VT privacy office) approves. Moving to a commercial provider needs the same approval.
 
-## Open decisions
+## Decisions
 
-- Open decision: which LLM provider does VIVA grade with? Options: ARC; Workers AI; ARC with a VT-network relay. Interim: neither is wired into grading; only synthetic, team-written content is sent to any provider.
+- Decided 2026-10-27 (team discussion): VIVA grades with Workers AI. Nothing is wired into grading yet; only synthetic, team-written content is sent to any provider.
 - Open decision: who approves sending real transcripts to the chosen provider? Options: course instructor; instructor plus VT privacy office. Interim: synthetic content only (existing 2026-10-14 rule).
-- Open decision: if Workers AI, does the team accept a Workers Paid plan? Options: stay within the free daily Neurons; upgrade with a budget alert. Interim: free allocation only.
+- Open decision: does the team accept a Workers Paid plan? Options: stay within the free daily Neurons; upgrade with a budget alert. Interim: free allocation only.
 
-## Checks before deciding
+## Checks
 
 1. From the deployed `viva-dev-api` Worker, send one synthetic chat request to ARC and record the status (confirms or rules out the 403).
 2. From a test Worker, call Workers AI through the binding with JSON Mode on a candidate model, using a synthetic transcript of realistic length. Record latency, Neurons used, and whether the JSON matched the schema.
