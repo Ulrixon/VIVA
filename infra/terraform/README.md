@@ -10,7 +10,7 @@ Status on 2026-10-01: the existing Supabase project is imported and all seven Cl
 | API Worker | `viva-dev-api` / `https://viva-dev-api.cchengshun.workers.dev` | Manually deployed task-1.3 FastAPI scaffold; `/health` HTTP 200 with version `2e842aa`, unknown route JSON 404 |
 | Transcription Worker record | `viva-dev-transcription` | Exists; no queue handler deployed |
 | Transcription Queue and dead-letter Queue | `viva-dev-transcription`, `viva-dev-transcription-dlq` | Exist; consumer intentionally absent |
-| Private R2 buckets | `viva-dev-recordings`, `viva-dev-reports` | Exist; `r2.dev` disabled and no custom domains. Browser-upload CORS (task 9.1: `PUT` from Pages, its previews and `localhost:5173`) is declared in `main.tf` but **not applied yet**; none existed on 2026-10-25 |
+| Private R2 buckets | `viva-dev-recordings`, `viva-dev-reports` | Exist; `r2.dev` disabled and no custom domains. Browser-upload CORS (task 9.1: `PUT` from Pages, its previews and `localhost:5173`) is declared in `main.tf`. On 2026-10-27 the same rule was set on both buckets with `wrangler r2 bucket cors set`, with the agreement of Cheng-Shun Chuang (state holder); Terraform state does not record it yet, so the state holder's next `apply` writes the same rule |
 | Supabase project | `mrfgptvywxcdxqyczxwh` | Existing `VIVA` project imported without changes |
 | Postgres connection-check login | `viva_native_probe` | Native TLS PostgreSQL connection verified through the session pooler; no application-data grants |
 | Cloudflare budget alerts | `$1`, `$5`, `$10` to `cchengshun@vt.edu` | Enabled, API-managed policies; IDs below |
