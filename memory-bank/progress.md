@@ -1,5 +1,12 @@
 # Progress
 
+## Update 2026-10-26 — PR #25 conflicts resolved
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Merge main `90e883a` into `feat/sample-rubrics-roster` | Done locally; push pending (user runs it) | Conflicts only in four memory-bank files |
+| PR #25 review/merge | Pending | |
+
 ## Update 2026-10-25 — Workers AI client
 
 Added `backend/src/llm/workers_ai.py` and the `AI` binding on `feat/workers-ai-client`, with a provider comparison against ARC. 593 backend tests pass locally. A local live check on 2026-10-25 returned schema-valid JSON 3/3. Not done: deployed check, Neurons from the dashboard, the provider decision.
@@ -48,6 +55,26 @@ Verified before incoming PR #32 main sync: **1,155frontend +581backend +93SQL =1
 | Reopen: `/instructor` exam list → `GET /exams/{id}/content` → edit → `PUT /UpdateAssignment` | Done locally; list/read unit-tested only | No signed-in browser run |
 | Acceptance: three criteria, edit levels, reopen | Passed on mock preview (1280, 375 px) | Hosted run pending SQL 13–16 install |
 | Commit / push / PR | Pending (user) | Branch `feat/rubric-editor` |
+
+## Update 2026-10-21 — Task 5.2 PR #25 rebased
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Rebase `feat/sample-rubrics-roster` onto main `c779524` | Done locally; push pending (user runs it) | Conflicts only in docs/memory files |
+| PR #25 review/merge | Pending | |
+
+## Update 2026-10-18 — Task 5.2 sample rubrics and synthetic roster
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Three sample CS rubrics in `database/seed_data/rubrics.json` | Done | Validated by `validate_rubrics()`; original wording, no copied rubric text |
+| 60-student synthetic roster + deterministic generator | Done | `generate_roster.py --check` passes |
+| Seed validates files before any network call; loads roster and rubrics idempotently | Done | 20 unittest tests pass locally (`python3 -m unittest discover -s database/tests -p "test_*.py"`) |
+| Existing six test accounts left unchanged | Done | Unit test asserts no PUT/PATCH; hosted run printed `kept` for all six |
+| Acceptance 1: 60 students enrolled in test course | **Passed (hosted dev, 2026-10-18)** | SQL Editor: synthetic 60, total students 62 |
+| Acceptance 2: every criterion has ≥ 2 levels | **Passed (hosted dev, 2026-10-18)** | SQL Editor: 11 rows, all ≥ 2, top level = max_points |
+| Local Supabase (`init_db.sh`) run | Not done | User seeded hosted directly; local Docker path untested for this change |
+| Commit / push / PR | Pending | Branch `feat/sample-rubrics-roster` |
 
 ## Current-main state — 2026-10-21, `3cf3f48` / merged PR #30
 

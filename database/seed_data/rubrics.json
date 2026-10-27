@@ -1,0 +1,147 @@
+[
+  {
+    "exam_title": "Sample: Binary Search Trees Oral Exam",
+    "course_context": "CS 3114 Data Structures and Algorithms",
+    "source": "Written for VIVA; structure adapted from common CS oral-exam rubrics",
+    "criteria": [
+      {
+        "position": 1,
+        "name": "Conceptual Accuracy",
+        "description": "Explains the BST ordering invariant and how search, insert, and delete preserve it.",
+        "max_points": 4,
+        "levels": [
+          { "label": "Proficient", "points": 4, "description": "States the invariant precisely and correctly traces search, insert, and delete, including the two-child delete case." },
+          { "label": "Developing", "points": 2, "description": "States the invariant but makes a minor error or omits the two-child delete case." },
+          { "label": "Beginning", "points": 0, "description": "Invariant is incorrect or missing, or operations are described in a way that would break it." }
+        ]
+      },
+      {
+        "position": 2,
+        "name": "Complexity Analysis",
+        "description": "Derives the time cost of BST operations in terms of tree height and relates height to n for balanced and degenerate trees.",
+        "max_points": 4,
+        "levels": [
+          { "label": "Proficient", "points": 4, "description": "Gives O(h) cost, explains O(log n) for balanced and O(n) worst case, and identifies the insertion order that causes it." },
+          { "label": "Developing", "points": 2, "description": "Gives correct average-case cost but does not explain the worst case or why it occurs." },
+          { "label": "Beginning", "points": 0, "description": "Complexity is incorrect or stated without any justification." }
+        ]
+      },
+      {
+        "position": 3,
+        "name": "Edge Cases",
+        "description": "Identifies and handles boundary situations such as an empty tree, a single node, duplicate keys, and deleting the root.",
+        "max_points": 3,
+        "levels": [
+          { "label": "Proficient", "points": 3, "description": "Raises at least three relevant edge cases unprompted and explains how each is handled." },
+          { "label": "Developing", "points": 1.5, "description": "Handles some edge cases, or only when prompted by the examiner." },
+          { "label": "Beginning", "points": 0, "description": "Does not consider edge cases, or the proposed handling is incorrect." }
+        ]
+      },
+      {
+        "position": 4,
+        "name": "Communication",
+        "description": "Answers are organized, use correct terminology, and stay focused on the question.",
+        "max_points": 2,
+        "levels": [
+          { "label": "Proficient", "points": 2, "description": "Clear, well-structured explanation using correct terms such as subtree, successor, and height." },
+          { "label": "Developing", "points": 1, "description": "Understandable but disorganized, or uses terminology loosely." },
+          { "label": "Beginning", "points": 0, "description": "Hard to follow; key terms are misused or missing." }
+        ]
+      }
+    ]
+  },
+  {
+    "exam_title": "Sample: Software Testing Oral Exam",
+    "course_context": "CS 3704 Intermediate Software Design and Engineering",
+    "source": "Written for VIVA; structure adapted from common CS oral-exam rubrics",
+    "criteria": [
+      {
+        "position": 1,
+        "name": "Test Strategy",
+        "description": "Proposes a test plan for a given component that combines appropriate levels of testing (unit, integration, end-to-end) and techniques such as equivalence partitioning and boundary values.",
+        "max_points": 5,
+        "levels": [
+          { "label": "Exemplary", "points": 5, "description": "Plan covers multiple test levels, applies partitioning and boundary analysis, and prioritizes tests by risk." },
+          { "label": "Proficient", "points": 4, "description": "Plan is sound and uses at least one systematic technique, with minor gaps in coverage of test levels." },
+          { "label": "Developing", "points": 2, "description": "Lists individual test cases without a clear strategy or technique." },
+          { "label": "Beginning", "points": 0, "description": "No coherent plan, or tests would not exercise the component's behavior." }
+        ]
+      },
+      {
+        "position": 2,
+        "name": "Coverage Reasoning",
+        "description": "Explains what statement, branch, and path coverage measure, and why high coverage does not guarantee correctness.",
+        "max_points": 4,
+        "levels": [
+          { "label": "Exemplary", "points": 4, "description": "Distinguishes coverage criteria with an example and explains a defect that 100% statement coverage can miss." },
+          { "label": "Proficient", "points": 3, "description": "Distinguishes coverage criteria correctly but gives no concrete example of their limits." },
+          { "label": "Developing", "points": 1.5, "description": "Describes coverage only as a percentage of lines run, without distinguishing criteria." },
+          { "label": "Beginning", "points": 0, "description": "Coverage concepts are incorrect or missing." }
+        ]
+      },
+      {
+        "position": 3,
+        "name": "Trade-off Justification",
+        "description": "Justifies testing decisions such as mocking versus real dependencies, test cost versus confidence, and when to stop testing.",
+        "max_points": 4,
+        "levels": [
+          { "label": "Exemplary", "points": 4, "description": "Weighs at least two concrete trade-offs and defends a choice with reasons tied to the scenario." },
+          { "label": "Proficient", "points": 3, "description": "Identifies a relevant trade-off and makes a reasonable choice with brief justification." },
+          { "label": "Developing", "points": 1.5, "description": "Names a trade-off but does not justify a choice." },
+          { "label": "Beginning", "points": 0, "description": "Does not recognize any trade-off." }
+        ]
+      }
+    ]
+  },
+  {
+    "exam_title": "Sample: Model Evaluation and Overfitting Oral Exam",
+    "course_context": "CS 4824 Machine Learning",
+    "source": "Written for VIVA; structure adapted from common CS oral-exam rubrics",
+    "criteria": [
+      {
+        "position": 1,
+        "name": "Bias-Variance Understanding",
+        "description": "Explains underfitting and overfitting in terms of bias and variance, and how model complexity and training data size affect each.",
+        "max_points": 4,
+        "levels": [
+          { "label": "Proficient", "points": 4, "description": "Correctly links complexity and data size to bias and variance and reads a learning curve to diagnose the problem." },
+          { "label": "Developing", "points": 2, "description": "Defines overfitting and underfitting but cannot connect them to bias, variance, or a learning curve." },
+          { "label": "Beginning", "points": 0, "description": "Confuses overfitting with underfitting, or the explanation is missing." }
+        ]
+      },
+      {
+        "position": 2,
+        "name": "Evaluation Methodology",
+        "description": "Describes a sound evaluation setup: train/validation/test splits, cross-validation, and avoiding data leakage.",
+        "max_points": 4,
+        "levels": [
+          { "label": "Exemplary", "points": 4, "description": "Describes a leakage-free protocol, explains when to use k-fold cross-validation, and keeps the test set untouched until the end." },
+          { "label": "Proficient", "points": 3, "description": "Uses separate splits correctly but misses a subtle leakage source such as preprocessing before splitting." },
+          { "label": "Developing", "points": 1.5, "description": "Uses a train/test split but tunes hyperparameters on the test set." },
+          { "label": "Beginning", "points": 0, "description": "Evaluates on training data or describes no evaluation protocol." }
+        ]
+      },
+      {
+        "position": 3,
+        "name": "Metric Selection",
+        "description": "Chooses an evaluation metric that fits the problem, for example precision and recall for an imbalanced classification task.",
+        "max_points": 3,
+        "levels": [
+          { "label": "Meets", "points": 3, "description": "Chooses an appropriate metric and explains why accuracy can be misleading for the given scenario." },
+          { "label": "Does Not Meet", "points": 0, "description": "Chooses an unsuitable metric or cannot justify the choice." }
+        ]
+      },
+      {
+        "position": 4,
+        "name": "Communication",
+        "description": "Explains reasoning clearly and uses correct machine learning terminology.",
+        "max_points": 2,
+        "levels": [
+          { "label": "Proficient", "points": 2, "description": "Clear, well-organized answers with accurate terminology." },
+          { "label": "Developing", "points": 1, "description": "Understandable but imprecise or disorganized." },
+          { "label": "Beginning", "points": 0, "description": "Hard to follow; key terms are misused." }
+        ]
+      }
+    ]
+  }
+]
