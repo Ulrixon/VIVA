@@ -1,5 +1,15 @@
 # Progress
 
+## Update 2026-10-27 — Sidebar/account fix on separate current-main branch
+
+Implemented on `fix/persistent-instructor-sidebar`, based on fetched main `ced14ab`: always-left/sticky instructor sidebar, compact mobile Exams/Students labels, single accessible Primary navigation, top-right account email/role and dropdown-only Sign out. Native disclosure supports keyboard/Escape/outside dismissal; pending request guard prevents duplicate logout calls. Existing role guards, settings/roster draft retention and pending-write navigation locks remain. Review Builder also has compact navigation. Recorder PR #39 is isolated and unchanged.
+
+Local checks: **1,281 frontend tests**, lint/TS, production/all-five review build guards; compiled real-route12 grouped browser checks plus Builder preview at1280/375/320 pass. Actual-route widths include768/767/320, sticky2000px, normal synthetic Auth form submission, reload, draft/CSV retention, pending locks, role isolation and successful/error-response sign-out. Auth SDK clears the local session on logout400, so login appears even on that error; generic callback rejection/retry UI is not browser-verified. All browser responses were intercepted and contain synthetic data; no hosted application writes or credential changes. Backend/SQL unchanged; no new local run claimed.
+
+Original main `ced14ab` and updated screenshots are committed with matched1280×1000 and375×1000 fixtures in `docs/previews/sidebar/`; the README there explains navigation and comparison. Implementation `8857a07` published in open/non-draft [PR #40](https://github.com/Ulrixon/VIVA/pull/40), images embedded in PR body. GitHub MERGEABLE against current main, review required. Live preview `https://pr-40.viva-dev.pages.dev/instructor`, separate roster `/instructor/students`, mock `/previews/exam-builder/`. No main merge. Earlier PR #25 pending notes below predate current main and are historical.
+
+Publication head `c1ca2f4`: Backend `40568484232`, Frontend `40568484223`, Pages `40568484369` all SUCCESS, exact Pages head confirmed. Hosted actual-route12 synthetic groups and Builder1280/375/320 retention regression pass without page errors/unexpected Auth/API requests; all service responses intercepted. Six embedded PR screenshots and corresponding GitHub files verified. Final documentation-only head requires its own CI/mergeability read-back; no additional runtime/source change or hosted data verification.
+
 ## Update 2026-10-26 — Task9.5 browser recording
 
 Publication: implementation `9dc6687` pushed to draft PR #39. Backend/Frontend/Pages CI green; MERGEABLE at publication. Hosted HTTPS native12 groups pass (15.749s VP9+non-silentOpus, real browser capture/encoding/analyser/playback with synthetic devices, placeholder/mobile checks) with Auth/API intercepted and zero unexpected requests/errors. Local5173 restarted, physical-device walkthrough/team review pending, no real media/data or main merge. Docs follow-up needs own CI read-back.
