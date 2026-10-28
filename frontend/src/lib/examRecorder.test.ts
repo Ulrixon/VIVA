@@ -147,6 +147,39 @@ describe('actual local recorder lifecycle', () => {
     expect(recorder.start).toHaveBeenCalledExactlyOnceWith(1000)
     value.controller.cancel()
   })
+  it('uses exact camera/microphone choices for the next capture and cannot switch mid-recording', async () => {
+    const value = setup()
+    expect(value.controller.start({ videoDeviceId: 'camera-b', audioDeviceId: 'mic-b' })).toBe(true)
+    await settle(); Recorder.instances[0].started()
+    expect(value.getUserMedia).toHaveBeenCalledExactlyOnceWith({ video: { deviceId: { exact: 'camera-b' } }, audio: { deviceId: { exact: 'mic-b' } } })
+    expect(value.controller.start({ videoDeviceId: 'camera-c' })).toBe(false)
+    expect(value.controller.reRecord({ audioDeviceId: 'mic-c' })).toBe(false)
+    expect(value.getUserMedia).toHaveBeenCalledOnce()
+    value.controller.cancel()
+  })
+  it('preserves the current take until an explicit rerecord, which uses the new device choices', async () => {
+    const value = setup(); await ready(value)
+    const previous = value.controller.getSnapshot().take
+    expect(value.controller.start({ videoDeviceId: 'camera-b' })).toBe(false)
+    expect(value.controller.getSnapshot().take).toBe(previous)
+    expect(value.controller.reRecord({ videoDeviceId: 'camera-b', audioDeviceId: 'mic-b' })).toBe(true)
+    expect(value.controller.getSnapshot().take).toBeNull()
+    expect(value.getUserMedia).toHaveBeenLastCalledWith({ video: { deviceId: { exact: 'camera-b' } }, audio: { deviceId: { exact: 'mic-b' } } })
+    await settle(); value.controller.cancel()
+  })
+  it('fails an unplugged selected source actionably without exposing device identifiers', async () => {
+    const value = setup(async () => { throw new DOMException('PRIVATE source ID', 'OverconstrainedError') })
+    value.controller.start({ videoDeviceId: 'PRIVATE-camera-id' }); await settle()
+    expect(value.controller.getSnapshot().status).toBe('error')
+    expect(value.controller.getSnapshot().error).toContain('Refresh devices')
+    expect(value.controller.getSnapshot().error).not.toContain('PRIVATE')
+    expect(Audio.instances[0].close).toHaveBeenCalledOnce()
+  })
+  it('rejects malformed device selection before permission or audio construction', () => {
+    const value = setup()
+    expect(value.controller.start({ audioDeviceId: 42 as unknown as string })).toBe(false)
+    expect(value.getUserMedia).not.toHaveBeenCalled(); expect(Audio.instances).toHaveLength(0)
+  })
   it('samples actual PCM RMS, clamps the meter, and never connects to speakers', async () => {
     const value = setup(); await begin(value)
     const context = Audio.instances[0]

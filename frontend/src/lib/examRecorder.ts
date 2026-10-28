@@ -1,3 +1,7 @@
+import { examCaptureConstraints } from './examMediaDevices'
+import type { ExamRecorderDeviceSelection } from './examMediaDevices'
+export type { ExamRecorderDeviceSelection } from './examMediaDevices'
+
 export interface RecordedExamTake {
   readonly file: File
   readonly previewUrl: string
@@ -16,9 +20,9 @@ export interface ExamRecorderSnapshot {
   readonly error: string | null
 }
 export interface ExamRecorderControls extends ExamRecorderSnapshot {
-  start(): boolean
+  start(selection?: ExamRecorderDeviceSelection): boolean
   stop(): void
-  reRecord(): boolean
+  reRecord(selection?: ExamRecorderDeviceSelection): boolean
   discard(): void
   cancel(): void
 }
@@ -67,9 +71,9 @@ export interface ExamRecorderController {
   getSnapshot(): ExamRecorderSnapshot
   getServerSnapshot(): ExamRecorderSnapshot
   subscribe(listener: () => void): () => void
-  start(): boolean
+  start(selection?: ExamRecorderDeviceSelection): boolean
   stop(): void
-  reRecord(): boolean
+  reRecord(selection?: ExamRecorderDeviceSelection): boolean
   discard(): void
   cancel(): void
   activate(): void
@@ -280,8 +284,12 @@ export function createExamRecorderController(options: ExamRecorderOptions = {}):
       recorder.start(1000)
     } catch (error) { fail(session, deviceError(error)) }
   }
-  function start(): boolean {
+  function start(selection?: ExamRecorderDeviceSelection): boolean {
     if (!usable || !active || current || snapshot.take) return false
+    let constraints: MediaStreamConstraints
+    try { constraints = examCaptureConstraints(selection) } catch {
+      update({ status: 'error', error: 'Choose an available camera and microphone, or use the default devices.' }); return false
+    }
     let mimeType: string | undefined
     try { mimeType = EXAM_RECORDING_MIME_TYPES.find((type) => environment!.MediaRecorder.isTypeSupported(type)) } catch { /* Unsupported format API. */ }
     if (!mimeType) { update({ status: 'unsupported', error: 'This browser cannot record supported WebM or MP4 video. Use another supported browser.' }); return false }
@@ -301,7 +309,7 @@ export function createExamRecorderController(options: ExamRecorderOptions = {}):
         if (audio.state !== 'running') { fail(session, 'The microphone meter is blocked. Allow audio in this browser and try recording again.'); return }
         session.audioReady = true; prepare(session, mimeType!)
       }, () => fail(session, 'The microphone meter could not start. Allow audio in this browser and try recording again.'))
-      void environment!.getUserMedia({ video: true, audio: true }).then((stream) => {
+      void environment!.getUserMedia(constraints).then((stream) => {
         if (current !== session || !active) { stopStream(stream); return }
         session.stream = stream
         for (const track of stream.getTracks()) {
@@ -316,7 +324,11 @@ export function createExamRecorderController(options: ExamRecorderOptions = {}):
         }
         update({ stream, microphoneMuted: microphoneMuted(session) })
         prepare(session, mimeType!)
-      }, (error: unknown) => fail(session, deviceError(error))).catch(() => fail(session, 'The camera or microphone stream could not be read. Record a new take.'))
+      }, (error: unknown) => {
+        const unavailable = error && typeof error === 'object' && 'name' in error && (error.name === 'NotFoundError' || error.name === 'OverconstrainedError')
+        fail(session, unavailable && (selection?.videoDeviceId || selection?.audioDeviceId)
+          ? 'The selected camera or microphone is unavailable. Refresh devices, choose another source or Default, and record again.' : deviceError(error))
+      }).catch(() => fail(session, 'The camera or microphone stream could not be read. Record a new take.'))
     } catch (error) { fail(session, deviceError(error)); return false }
     return current === session
   }
@@ -338,7 +350,7 @@ export function createExamRecorderController(options: ExamRecorderOptions = {}):
     getSnapshot: () => snapshot, getServerSnapshot: () => SERVER,
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener) } },
     start, stop, discard, cancel: discard,
-    reRecord() { if (current || !active) return false; discard(); return start() },
+    reRecord(selection) { if (current || !active) return false; discard(); return start(selection) },
     activate() { active = true },
     deactivate() { active = false; discard() },
   }

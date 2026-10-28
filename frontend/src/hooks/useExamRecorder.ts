@@ -2,7 +2,7 @@ import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { createExamRecorderController } from '../lib/examRecorder'
 import type { ExamRecorderController, ExamRecorderControls } from '../lib/examRecorder'
 
-export type { ExamRecorderControls, ExamRecorderSnapshot, RecordedExamTake } from '../lib/examRecorder'
+export type { ExamRecorderControls, ExamRecorderSnapshot, RecordedExamTake, ExamRecorderDeviceSelection } from '../lib/examRecorder'
 
 /** Separate browser-event binding so cleanup/BFCache behavior is testable without a DOM emulator. */
 export function attachExamRecorderLifecycle(controller: Pick<ExamRecorderController, 'activate' | 'deactivate'>,

@@ -31,4 +31,13 @@
 .exam-recorder .exam-recorder__cancel { padding: 4px; min-height: 30px; border: 0; background: transparent; font-size: 13px; font-weight: 500; }
 .exam-recorder :focus-visible { outline: 3px solid #0069eb; outline-offset: 3px; }
 .exam-recorder .exam-recorder__error { margin-top: 16px; padding: 12px; border: 1px solid #f1c7cc; border-radius: 8px; background: #fff6f6; color: #a02035; }
+.exam-recorder__devices { min-width: 0; margin: 0 0 16px; padding: 12px; border: 1px solid var(--rec-border); border-radius: 8px; }
+.exam-recorder__devices legend { padding: 0 4px; font-weight: 600; }
+.exam-recorder__device-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.exam-recorder__devices label, .exam-recorder__speaker { display: grid; min-width: 0; gap: 6px; font-size: 13px; font-weight: 600; }
+.exam-recorder__devices select, .exam-recorder__speaker select { width: 100%; min-width: 0; max-width: 100%; padding: 8px; border: 1px solid var(--rec-border); border-radius: 6px; background: #fff; color: var(--rec-ink); font: inherit; }
+.exam-recorder__devices > button { margin-top: 12px; }
+.exam-recorder__devices p, .exam-recorder__device-message, .exam-recorder__speaker span { margin-top: 8px; color: var(--rec-muted); font-size: 12px; font-weight: 400; }
+.exam-recorder__device-message { margin-bottom: 12px !important; }
+@media (max-width: 500px) { .exam-recorder__device-inputs { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 1200px) { .exam-recorder__layout { grid-template-columns: minmax(0, 1fr); } }
