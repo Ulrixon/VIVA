@@ -1,5 +1,15 @@
 # Decisions and Open Questions
 
+## 2026-10-27 — Main-based sidebar fix, account dropdown and comparison evidence
+
+Confirmed user direction: create a new branch from latest main for this fix, keep the instructor sidebar present, move login info to the top right, expose sign-out only through a dropdown, test and open a PR with both original and improved screenshots. Use isolated `fix/persistent-instructor-sidebar` from main `ced14ab`, preserving the unrelated recorder branch/PR #39; do not merge main or bypass review.
+
+Use a sticky240px desktop/64px compact mobile left rail rather than the old below768px header navigation. Keep Student List Upload a separate destination and preserve shared controller/draft/write-lock behavior. Full accessible link names remain despite short mobile labels. Shared account header applies to every authenticated role without changing route authorization. Native details/summary keeps Sign out hidden and unfocusable until opened; Escape/outside dismissal and guarded async sign-out need no new UI dependency.
+
+Verified Supabase Auth SDK behavior: non-ignored logout400 removes local session before returning its error; retain that fail-closed behavior and test login/nav removal, not an impossible in-menu retry on that path. Component supports a safe retry message if an injected sign-out callback rejects while still mounted, but browser tests do not verify that generic fallback. Never expose Auth failure details or persist credentials.
+
+Screenshot comparisons use unchanged main vs. updated build, identical synthetic normal-login/API fixtures and matching viewports/scroll. Publish both originals and improvements in the PR/docs, with explicit synthetic/no-hosted-write limits. Real account sign-in was read-only verification only; no hosted exam/roster/SQL/key/resource mutation is authorized by this UI fix.
+
 ## 2026-10-27 — LLM provider: Workers AI
 
 Decision (team discussion, 2026-10-27): VIVA grades with Cloudflare Workers AI (`backend/src/llm/workers_ai.py`, PR #34), not ARC (PR #11). The transcript-approval and Workers Paid questions below stay open.

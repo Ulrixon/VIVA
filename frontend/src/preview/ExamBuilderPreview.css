@@ -12,6 +12,7 @@
 .exam-builder-preview__nav-button:hover { background: #f1f5f9; }
 .exam-builder-preview__nav-button--active { background: #e0f2fe; color: #075985; }
 .exam-builder-preview__nav-button:disabled { cursor: wait; opacity: .6; }
+@media (max-width: 767px) { .exam-builder-preview__nav-button { min-height: 44px; padding: 8px 2px; font-size: 11px; text-align: center; } }
 .exam-builder-preview__student-heading { margin: 24px 0 8px; font-size: 24px; font-weight: 600; }
 .exam-builder-preview__notes { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; padding: 20px; border: 1px solid #d9e3ef; border-radius: 8px; background: white; }
 .exam-builder-preview__notes h2 { margin: 0; font-size: 17px; font-weight: 600; }
