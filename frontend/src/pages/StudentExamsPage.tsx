@@ -12,17 +12,19 @@ export type StudentExamsViewState =
 export interface StudentExamsPageProps {
   studentId: string | null
   api: StudentExamsApi | null
+  /** Supplied by the real student route; sample previews need no router. */
+  onRecordExam?: (examId: string) => void
 }
 
 /** Real UI; network/auth boundary injected so previews never need a real student session. */
-export default function StudentExamsPage({ studentId, api }: StudentExamsPageProps) {
+export default function StudentExamsPage({ studentId, api, onRecordExam }: StudentExamsPageProps) {
   if (!studentId) return <StudentExamsContent state={{ status: 'error', message: 'Sign in with a student account to view My Exams.' }} onRetry={null} />
   if (!api) return <StudentExamsContent state={{ status: 'error', message: 'The exam service is not configured. Ask the project maintainer to configure VITE_API_BASE_URL.' }} onRetry={null} />
   // Account changes must remove the previous student's list immediately, before effects run.
-  return <StudentExamsSession key={studentId} studentId={studentId} api={api} />
+  return <StudentExamsSession key={studentId} studentId={studentId} api={api} onRecordExam={onRecordExam} />
 }
 
-function StudentExamsSession({ studentId, api }: { studentId: string; api: StudentExamsApi }) {
+function StudentExamsSession({ studentId, api, onRecordExam }: { studentId: string; api: StudentExamsApi; onRecordExam?: (examId: string) => void }) {
   const [attempt, setAttempt] = useState(0)
   const [response, setResponse] = useState<{ api: StudentExamsApi; attempt: number; state: StudentExamsViewState; loadedAt: number } | null>(null)
 
@@ -47,12 +49,12 @@ function StudentExamsSession({ studentId, api }: { studentId: string; api: Stude
   // No stale list is displayed during retry/API-context changes or a failed refresh.
   const state: StudentExamsViewState = response?.api === api && response.attempt === attempt
     ? response.state : { status: 'loading' }
-  return <StudentExamsContent state={state} now={response?.loadedAt} onRetry={() => setAttempt((value) => value + 1)} />
+  return <StudentExamsContent state={state} now={response?.loadedAt} onRetry={() => setAttempt((value) => value + 1)} onRecordExam={onRecordExam} />
 }
 
 /** Pure view for state tests; it does not make requests or infer eligibility on the client. */
-export function StudentExamsContent({ state, onRetry, now }: {
-  state: StudentExamsViewState; onRetry: (() => void) | null; now?: number;
+export function StudentExamsContent({ state, onRetry, now, onRecordExam }: {
+  state: StudentExamsViewState; onRetry: (() => void) | null; now?: number; onRecordExam?: (examId: string) => void;
 }) {
   return (
     <section className="student-exams" aria-labelledby="student-exams-heading" aria-busy={state.status === 'loading'}>
@@ -75,10 +77,17 @@ export function StudentExamsContent({ state, onRetry, now }: {
                 <div><dt>Submission</dt><dd><span className={`student-exams__badge${exam.submission?.status === 'error' ? ' student-exams__badge--error' : exam.submission === null ? ' student-exams__badge--pending' : ''}`}>{studentSubmissionLabel(exam.submission)}</span></dd></div></dl>
               {overdue && <p className="student-exams__past-due">Deadline has passed. Submission availability is determined by the exam service.</p>}
               {exam.submission?.status === 'error' && <p className="student-exams__processing-error">Your uploaded response could not be processed. Contact your instructor before re-uploading; this status does not prove final submission failed.</p>}
+              {onRecordExam && exam.submission === null && <>
+                <button type="button" className="student-exams__primary student-exams__record" aria-label={'Record response for ' + exam.title}
+                  onClick={() => onRecordExam(exam.exam_id)}>Record response</button>
+                <p className="student-exams__record-notice">Local recording preview with mock exam content. Upload and final submission are not available yet.</p>
+              </>}
             </li>
           })}
         </ul>
-        <p className="student-exams__footnote">This page shows status only. Exam taking and approved feedback access are separate features.</p>
+        <p className="student-exams__footnote">{onRecordExam
+          ? 'Record response opens a local recording preview. Upload, final submission and approved feedback access are separate features.'
+          : 'This page shows status only. Exam taking and approved feedback access are separate features.'}</p>
       </>}
     </section>
   )
