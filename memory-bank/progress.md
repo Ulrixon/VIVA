@@ -1,5 +1,24 @@
 # Progress
 
+## Update 2026-11-02 — Task 10.6 speaker-label accuracy
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| WhisperX transcription + diarization, 10 logs | Done locally | `work/*/utterances.json` (Git-ignored) |
+| ARC role labels, 10 logs × 3 runs | Done | `work/*/roles-gpt-oss-120b-run*.json` |
+| Accuracy report | Done: 99.1% end to end at ±1 s, 138/139 turns | `eval/speaker_labels/RESULTS.md` |
+| Commit / PR | Pending (user) | Branch `feat/speaker-label-eval` |
+
+## Update 2026-11-02 — Task 9.7 large-file upload test
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| A: 60-roster eligibility (PGlite, #36 schema) | 6/6 pass | Scratchpad test, local |
+| A: 60 students × 500 MiB through #36 `/UploadUrl` + #39 adapter to fake R2 | 60/60 verified, hashes match, Chromium ≤ 537 MiB | Local Playwright run |
+| A: boundaries (500 MiB + 1, not rostered, size-mismatched link, cancel/retry) | Behave as contract expects | Same run |
+| A: 60 simultaneous `/UploadUrl` | 60 distinct links in 106 ms | Local burst |
+| B: hosted R2 500 MB upload | Blocked | #35–#37 unmerged, C1, R2 CORS/token, SQL 17 |
+
 ## Update 2026-10-27 — Sidebar/account fix on separate current-main branch
 
 Implemented on `fix/persistent-instructor-sidebar`, based on fetched main `ced14ab`: always-left/sticky instructor sidebar, compact mobile Exams/Students labels, single accessible Primary navigation, top-right account email/role and dropdown-only Sign out. Native disclosure supports keyboard/Escape/outside dismissal; pending request guard prevents duplicate logout calls. Existing role guards, settings/roster draft retention and pending-write navigation locks remain. Review Builder also has compact navigation. Recorder PR #39 is isolated and unchanged.

@@ -1,0 +1,16 @@
+[project]
+name = "viva-speaker-label-eval"
+version = "0.1.0"
+description = "Task 10.6: speaker-label accuracy of WhisperX + ARC against the mock-exam speaker logs"
+requires-python = ">=3.12,<3.14"
+# scoring.py needs only the standard library; the groups below are for the
+# transcription (asr) and role-labeling (llm) steps.
+dependencies = []
+
+[dependency-groups]
+asr = ["whisperx==3.8.6", "yt-dlp==2026.10.26"]
+llm = ["httpx==0.28.1"]
+logs = ["openpyxl==3.1.5"]
+
+[tool.uv]
+package = false

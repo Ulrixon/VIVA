@@ -1,5 +1,12 @@
 # Decisions and Open Questions
 
+## 2026-11-02 — Task 10.6 speaker labels: WhisperX + ARC, no AssemblyAI
+
+- **The user confirmed the public YouTube mock-exam videos may be used** for 10.6 (who approved was not recorded; earlier interim rule was synthetic content only for ARC/AssemblyAI). Ask before extending this to recordings of real testers.
+- **AssemblyAI will not be used; the team uses VT ARC.** ARC has no speech-to-text, so the user chose WhisperX (Whisper + pyannote diarization) for transcription and speaker turns, and ARC only to map utterances to Interviewer/Candidate. Reason: keep providers inside VT; the backend is expected to move to CS Launch, where a WhisperX container can be self-hosted (GPU only on Endeavour, which needs a faculty-created project).
+- Evaluation choices (Claude's, adjustable): ±0/1/2 s collars because log boundaries are caption-based estimates; diarizer told 2 speakers; ARC temperature 0 × 3 runs; unscored turns lacking an end time.
+- Open: Whisper model size for a CPU-only Discovery deployment; whether CS Launch can host the diarization model's Hugging Face download.
+
 ## 2026-10-27 — Main-based sidebar fix, account dropdown and comparison evidence
 
 Confirmed user direction: create a new branch from latest main for this fix, keep the instructor sidebar present, move login info to the top right, expose sign-out only through a dropdown, test and open a PR with both original and improved screenshots. Use isolated `fix/persistent-instructor-sidebar` from main `ced14ab`, preserving the unrelated recorder branch/PR #39; do not merge main or bypass review.
