@@ -1,0 +1,32 @@
+.submission-video { min-width: 0; width: 100%; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; background: white; color: #0f172a; }
+.submission-video__header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px; }
+.submission-video__eyebrow { margin: 0 0 4px; color: #64748b; font-size: 12px; font-weight: 600; }
+.submission-video h2 { margin: 0; font-size: 19px; font-weight: 650; }
+.submission-video__student { margin: 5px 0 0; color: #475569; overflow-wrap: anywhere; font-size: 14px; }
+.submission-video__header button { border: 1px solid #cbd5e1; border-radius: 7px; padding: 9px 12px; background: #f8fafc; color: #075985; font-size: 13px; font-weight: 600; cursor: pointer; }
+.submission-video__header button:disabled { opacity: .5; cursor: default; }
+.submission-video button:focus-visible { outline: 2px solid #0369a1; outline-offset: 3px; }
+.submission-video__media { background: #0f172a; }
+.submission-video__media > div { width: 100%; min-width: 0; }
+.submission-video .video-js { width: 100%; color: white; font-family: inherit; font-size: 11px; }
+.submission-video .vjs-control-bar { background: rgba(15, 23, 42, .93); }
+.submission-video .vjs-big-play-button { border-radius: 50%; width: 64px; height: 64px; margin-top: -32px; margin-left: -32px; line-height: 60px; border: 2px solid white; background: rgba(3, 105, 161, .8); }
+.submission-video .vjs-play-progress, .submission-video .vjs-volume-level { background: #38bdf8; }
+.submission-video .vjs-menu-content { background: #0f172a; }
+.submission-video .vjs-menu li.vjs-selected { background: #075985; color: white; }
+.submission-video .vjs-playback-rate { display: flex !important; }
+.submission-video .video-js .vjs-volume-control.vjs-volume-vertical { display: block !important; }
+.submission-video__media--blocked { position: relative; }
+.submission-video__media--blocked .vjs-big-play-button { display: none; }
+.submission-video__error { margin: 0; padding: 14px 20px 0; color: #b91c1c; font-size: 14px; }
+.submission-video__status { margin: 0; padding: 12px 20px 0; color: #475569; font-size: 13px; min-height: 28px; }
+.submission-video__help { margin: 0; padding: 10px 20px 18px; color: #64748b; font-size: 12px; line-height: 1.6; }
+@media (max-width: 480px) {
+  .submission-video__header { padding: 13px 12px; }
+  .submission-video h2 { font-size: 17px; }
+  .submission-video .video-js { font-size: 10px; }
+  .submission-video .video-js .vjs-progress-control { display: flex !important; flex: 1 1 auto; min-width: 40px; }
+  .submission-video .video-js .vjs-remaining-time { display: none; }
+  .submission-video__error, .submission-video__status { padding-left: 12px; padding-right: 12px; }
+  .submission-video__help { padding: 9px 12px 14px; }
+}

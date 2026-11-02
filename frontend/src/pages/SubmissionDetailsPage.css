@@ -1,0 +1,14 @@
+.submission-details { max-width: 1000px; margin: 0 auto; color: #0f172a; }
+.submission-details__heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; }
+.submission-details__heading h1 { margin: 0; font-size: 1.65rem; font-weight: 650; }
+.submission-details__heading a { color: #0369a1; text-decoration: underline; font-size: .875rem; }
+.submission-details__eyebrow { margin: 0 0 6px; font-size: .75rem; color: #64748b; text-transform: uppercase; letter-spacing: .1em; }
+.submission-details__intro, .submission-details__help { font-size: .925rem; line-height: 1.65; color: #475569; margin: 16px 0; }
+.submission-details__open { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 18px; margin: 22px 0; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; }
+.submission-details__open > div { flex: 1 1 180px; min-width: 0; }
+.submission-details__open label { display: block; font-size: .875rem; font-weight: 600; margin-bottom: 7px; }
+.submission-details__open input { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; }
+.submission-details__open button { min-height: 44px; border: 0; border-radius: 6px; padding: 10px 18px; background: #0369a1; color: white; font-size: .875rem; font-weight: 600; cursor: pointer; }
+.submission-details__open button:disabled { cursor: wait; opacity: .6; }
+.submission-details__open :focus-visible { outline: 2px solid #0369a1; outline-offset: 3px; }
+.submission-details__open [role=alert], .submission-details > [role=alert] { color: #b91c1c; font-size: .875rem; margin: 6px 0 0; }
