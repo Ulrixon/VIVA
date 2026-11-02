@@ -1,5 +1,11 @@
 # Decisions and Open Questions
 
+## 2026-11-02 — Preserve both histories when main advances during task 11.4
+
+Main advanced from `613fcaa` to `ca0f831` while PR #44 was being verified, merging PR #43 (speaker-label evaluation) and PR #34 (Workers AI client). Fetch and merge main normally into `feat/task-11-4-submission-video-player`; resolve only the three memory-bank conflicts by retaining both the player and incoming evaluation/large-file-test histories. No rebase, force push or remote-main merge. The earlier GitHub/base discrepancy was a stale comparison while main advanced, not evidence that source changes could be discarded.
+
+Task 11.4 has 1,737 frontend tests and 24 local browser groups (13 native playback, 9 authenticated-route, 2 mobile). Real hosted `/IndividualSubmission` and R2 acceptance remain pending; local synthetic checks and incoming 9.7/10.6 results must not be reclassified as real exam completion. Preserve the incoming scoped provider/evaluation decisions as dated upstream context; this merge runs no evaluation, changes no secrets and performs no application-data or infrastructure writes.
+
 ## 2026-11-02 — Keep the hosted playback demo seekable without changing real storage
 
 ObservedthisPagespreviewreturns200forRange requests and Chromium reportszero seekablerange evenfullybuffered. KeeprealHTTPS/R2playback unchanged and require realR2GETRange/CORS. OnlythePRdemo fetchessmallsyntheticfixtures into cachedBlobs andowns freshobjectURLspermockgrant, revokedonpreviewunmount. Aninvalidsyntheticmedia outcome exercisesnativeerror+boundedreauthorization; actualHTTP403media remainscoveredthroughinterceptedsignedHTTPSURLsintheauthharness. Do notcallBlobdemoURLsrealsignedlinks orclaimlivebackend/R2acceptance.
@@ -13,6 +19,13 @@ TA is a course role while globalroles remain student/instructor/admin. Keep inst
 Video.js8 React wrapper owns a created child and disposes it on unmount/StrictMode replay; controller cancels all authorization/timer/listener work. Refresh preserves currenttime/rate/play-pause, enforces one automatic recovery per incident and requires explicit retry after failure.401/403 removes source and stopsretries; late metadata/promise/pause callbacks may not revive a failed/replaced source. Keep signedURLs transient, sanitize per-player diagnostics, no global logger changes, bearer only to API and anonymouscrossoriginmedia to storage (requires GETCORS). Pause expiry waits for Play/seek/manualrefresh to limit unused requests.
 
 No-login demo uses local synthetic media/mock viewing grants with real Video.js/native playback, isolated by a sixth PR-only buildflag and artifactguard. This demonstrates frontend behavior without claiming hosted signing/authorization. RealAPI/GETCORS/authorizedinstructor+TA acceptance and team contract agreement remain pending. No full rubric/transcript workspace is added before Sprint4.
+
+## 2026-11-02 — Task 10.6 speaker labels: WhisperX + ARC, no AssemblyAI
+
+- **The user confirmed the public YouTube mock-exam videos may be used** for 10.6 (who approved was not recorded; earlier interim rule was synthetic content only for ARC/AssemblyAI). Ask before extending this to recordings of real testers.
+- **AssemblyAI will not be used; the team uses VT ARC.** ARC has no speech-to-text, so the user chose WhisperX (Whisper + pyannote diarization) for transcription and speaker turns, and ARC only to map utterances to Interviewer/Candidate. Reason: keep providers inside VT; the backend is expected to move to CS Launch, where a WhisperX container can be self-hosted (GPU only on Endeavour, which needs a faculty-created project).
+- Evaluation choices (Claude's, adjustable): ±0/1/2 s collars because log boundaries are caption-based estimates; diarizer told 2 speakers; ARC temperature 0 × 3 runs; unscored turns lacking an end time.
+- Open: Whisper model size for a CPU-only Discovery deployment; whether CS Launch can host the diarization model's Hugging Face download.
 
 ## 2026-10-28 — User expands recording to per-question videos, drafts and9.6
 
@@ -33,6 +46,16 @@ Use a sticky240px desktop/64px compact mobile left rail rather than the old belo
 Verified Supabase Auth SDK behavior: non-ignored logout400 removes local session before returning its error; retain that fail-closed behavior and test login/nav removal, not an impossible in-menu retry on that path. Component supports a safe retry message if an injected sign-out callback rejects while still mounted, but browser tests do not verify that generic fallback. Never expose Auth failure details or persist credentials.
 
 Screenshot comparisons use unchanged main vs. updated build, identical synthetic normal-login/API fixtures and matching viewports/scroll. Publish both originals and improvements in the PR/docs, with explicit synthetic/no-hosted-write limits. Real account sign-in was read-only verification only; no hosted exam/roster/SQL/key/resource mutation is authorized by this UI fix.
+
+## 2026-10-27 — LLM provider: Workers AI
+
+Decision (team discussion, 2026-10-27): VIVA grades with Cloudflare Workers AI (`backend/src/llm/workers_ai.py`, PR #34), not ARC (PR #11). The transcript-approval and Workers Paid questions below stay open.
+
+## 2026-10-25 — Open: LLM provider for grading
+
+- Settled 2026-10-27 (see above). Was: which LLM provider VIVA grades with — ARC, Workers AI, or ARC through a VT-network relay. Context: ARC returned 403 off the VT network on 2026-10-07, so the deployed Worker may not reach it; Workers AI is reached through the Worker's binding. Interim: the Workers AI client exists on `feat/workers-ai-client`; nothing calls either provider in production code.
+- Open decision: who approves sending real transcripts to the chosen provider — course instructor, or instructor plus VT privacy office. Interim: synthetic, team-written content only (2026-10-14 rule).
+- Open decision: Workers Paid — stay within 10,000 Neurons/day, or upgrade with a budget alert. Interim: free allocation only.
 
 ## 2026-10-26 —9.5 first, native recording and mock question content
 

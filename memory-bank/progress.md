@@ -1,5 +1,13 @@
 # Progress
 
+## Update 2026-11-02 — PR #44 memory conflicts resolved with current main
+
+Fetched main `ca0f831`, which merges PR #43 (speaker-label evaluation) and PR #34 (Workers AI client), after task 11.4 started from `613fcaa`. The conflict was limited to `active-context.md`, `progress.md`, and `decisions-and-open-questions.md`; both sides are preserved below. Player, recorder, evaluation and Workers AI source changes have no merge conflicts. The earlier apparent GitHub/base discrepancy is explained by main advancing during verification; old base/CI snapshots remain dated history.
+
+Current task 11.4 source includes Video.js controls and six rates, state-preserving refresh, authenticated instructor/TA readers, extensionless MP4/WebM support, mobile seek/volume controls, and a PR-only synthetic demo. Final pre-merge checks: **1,737 frontend tests**, lint/TypeScript/builds and **24 local browser groups** (13 playback + 9 authenticated-route + 2 mobile). A hosted Pages range issue was fixed only in synthetic fixture delivery; real HTTPS/R2 playback is unchanged. New merge-head CI, Pages and hosted checks must pass before claiming this PR is verified. `/IndividualSubmission` still has no backend implementation on incoming main, so actual hosted instructor/TA signing and access acceptance remain pending.
+
+Incoming 9.7 and 10.6 evidence below is attributed upstream history. No real media, student records, credentials, evaluation run, SQL change, backend deployment or cloud-resource mutation is performed to resolve these conflicts. Normal merge preserves both histories; PR #44 remains subject to teammate review and is not merged into main. This bank is AI-session continuity only, not live service authority.
+
 Final compatibility2026-11-02: source-selection helper supports extensionless signedURLswithnoMIME percontract, preferringexplicitMIME/path extension/nativecanPlayType hint. ActualVideo.jsHtml5handlerpassesonlysrc tovideo; no URLrewrite/HEAD/extratransfer. Finalfullsuite **1,737tests/69files**,43targetedplayer/source, lint/TS pass. Compiledauth9groups prove extensionlessHTTPSMP4+WebM nativeplay/seek/1.5x aswellaspermissions/retry/TA; combinedcurrentlocalbrowser24groups13+9+2. GitHubunexpectedlyreportsremotehead e57a362CONFLICTINGwhilebase613fcaa isancestorandlocalmerge-treeexactlyequalsHEAD; resetcomparison/newheadstatusmustbeverified, no fakeconflictresolution or forcepush.
 
 Fixture-delivery fix verified locally2026-11-02: rebuiltcompiledpreview passes13native+2mobilegroups usingBlobfixtures; authharness expandedto8groups and passeshostedagainstunchangedrealplayer/adapter, including genuineHTTP403signed-media reauthorization/looplimit. Finalexpected23browsergroups (13+8+2); exactnewheadhostedreadback remainsrequired. Normalproductiondoesnotincludefixtureloader. No newrealcloudservice/datawrite.
@@ -17,6 +25,25 @@ Verified final frontend **1,731 tests**, clean lint/TS/productionbuild; native b
 Final local verification2026-11-02: normalproduction/all-sixreview builds and12artifactguards pass; compiled **13nativeplayback+7authenticatedroute groups** pass with synthetic media/accounts/interceptedAPI and no pageerrors/unexpectedrequests. Includesactual5secondexpiry, native media403 reauthorization boundedonce, allspeeds, playbackstate, disposal, actor/TA permission and token boundaries. Browser found duplicate React siblingkeys; unique form/player prefixes fix repeatedIDnavigation, verified oneform/oneplayer through valid/403/404/missing/network states. Five inspected synthetic screenshots committed under `docs/previews/submission-video/`; no realAuth/R2/data claim. Mainre-fetched unchanged613fcaa.
 
 Mobile follow-up: two final compiled375/320groups pass actualpointer/keyboardseek+volume, play/mute/fullscreen and speedchoices with nooverflow/errors. ResponsiveCSS retains those controls despite Video.js default hiding; updated phone screenshots inspected. Final totals20functionalbrowsergroups+2targetedmobilegroups, no realservicewrite.
+
+## Update 2026-11-02 — Task 10.6 speaker-label accuracy
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| WhisperX transcription + diarization, 10 logs | Done locally | `work/*/utterances.json` (Git-ignored) |
+| ARC role labels, 10 logs × 3 runs | Done | `work/*/roles-gpt-oss-120b-run*.json` |
+| Accuracy report | Done: 99.1% end to end at ±1 s, 138/139 turns | `eval/speaker_labels/RESULTS.md` |
+| Commit / PR | Committed `137aaec`; PR #43 open | Branch `feat/speaker-label-eval` |
+
+## Update 2026-11-02 — Task 9.7 large-file upload test
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| A: 60-roster eligibility (PGlite, #36 schema) | 6/6 pass | Scratchpad test, local |
+| A: 60 students × 500 MiB through #36 `/UploadUrl` + #39 adapter to fake R2 | 60/60 verified, hashes match, Chromium ≤ 537 MiB | Local Playwright run |
+| A: boundaries (500 MiB + 1, not rostered, size-mismatched link, cancel/retry) | Behave as contract expects | Same run |
+| A: 60 simultaneous `/UploadUrl` | 60 distinct links in 106 ms | Local burst |
+| B: hosted R2 500 MB upload | Blocked | #35–#37 unmerged, C1, R2 CORS/token, SQL 17 |
 
 ## Update 2026-10-28 —9.5/9.6 expanded student flow on PR39 branch
 
@@ -38,6 +65,10 @@ Original main `ced14ab` and updated screenshots are committed with matched1280×
 
 Publication head `c1ca2f4`: Backend `40568484232`, Frontend `40568484223`, Pages `40568484369` all SUCCESS, exact Pages head confirmed. Hosted actual-route12 synthetic groups and Builder1280/375/320 retention regression pass without page errors/unexpected Auth/API requests; all service responses intercepted. Six embedded PR screenshots and corresponding GitHub files verified. Final documentation-only head requires its own CI/mergeability read-back; no additional runtime/source change or hosted data verification.
 
+## Update 2026-10-27 — LLM provider: Workers AI
+
+- 2026-10-27 — The team chose Workers AI over ARC (team discussion). PR #34's comparison doc and backend README record it; the ARC client in PR #11 is no longer needed for grading. Still open: who approves real transcripts going to the provider, and whether to pay for Workers Paid. Nothing calls the client yet.
+
 ## Update 2026-10-26 — Task9.5 browser recording
 
 Publication: implementation `9dc6687` pushed to draft PR #39. Backend/Frontend/Pages CI green; MERGEABLE at publication. Hosted HTTPS native12 groups pass (15.749s VP9+non-silentOpus, real browser capture/encoding/analyser/playback with synthetic devices, placeholder/mobile checks) with Auth/API intercepted and zero unexpected requests/errors. Local5173 restarted, physical-device walkthrough/team review pending, no real media/data or main merge. Docs follow-up needs own CI read-back.
@@ -52,6 +83,10 @@ New `feat/task-9-5-exam-recorder` from pulled main `ced14ab` (merged #33/#25). S
 | --- | --- | --- |
 | Merge main `90e883a` into `feat/sample-rubrics-roster` | Done locally; push pending (user runs it) | Conflicts only in four memory-bank files |
 | PR #25 review/merge | Pending | |
+
+## Update 2026-10-25 — Workers AI client
+
+Added `backend/src/llm/workers_ai.py` and the `AI` binding on `feat/workers-ai-client`, with a provider comparison against ARC. 593 backend tests pass locally. A local live check on 2026-10-25 returned schema-valid JSON 3/3. Not done: deployed check, Neurons from the dashboard, the provider decision.
 
 ## Update 2026-10-24 — New/Edit settings and sidebar student upload
 

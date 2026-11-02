@@ -64,6 +64,15 @@ On 2026-10-12, the user-authorized setup installed `SUPABASE_SECRET_KEY` on `viv
 
 One CORS middleware serves both routers: GET/PUT/POST, Authorization/Content-Type/X-Filename, production Pages/local origins and `pr-N.viva-dev.pages.dev`, without cookie credentials. Keep this union when adding routes; two separately restrictive CORS layers can reject an otherwise valid upload or settings preflight.
 
+## Workers AI
+
+`llm/workers_ai.py` calls Cloudflare Workers AI through the Worker's `AI` binding (`wrangler.jsonc`); there is no API key. Nothing calls it yet: AI grading will be its first caller, and the team chose Workers AI over ARC on 2026-10-27 (see [the provider comparison](../docs/integrations/llm-provider-comparison.md)).
+
+- `WorkersAIClient(env.AI).chat_json(messages, schema)` sends the messages with JSON Mode (`response_format` of type `json_schema`) and returns the reply as a dict. Routes get the client from the `workers_ai` dependency, which returns `503` when the binding is missing.
+- The default model is `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, which is on Cloudflare's JSON Mode list. The client sends `max_tokens` 1024, because Workers AI's own default of 256 is too short for grading.
+- `WorkersAIUnavailable`: no binding, or the call failed (for example, the daily free Neurons are used up). `WorkersAIOutputError`: the service reported that the model could not satisfy the schema, or the reply was not a JSON object. JSON Mode is not guaranteed and the client does not check the schema itself, so callers handle this error and check the keys they read. Neither error repeats the prompt, the reply or the binding's error text.
+- `uv run pywrangler dev` needs a Cloudflare login and calls the real Workers AI service on the account you are logged into, using that account's Neurons (10,000 free per day). Send only synthetic, team-written content; real transcripts need approval first.
+
 ## Deployment
 
 Merging a change under `backend/` into `main` deploys it automatically. The [Backend deploy](../.github/workflows/backend-deploy.yml) workflow installs dependencies with `uv sync --locked`, runs pytest, runs `scripts/deploy.sh`, and then checks that `/health` reports the new version. Failing tests stop the deploy. The run's summary page shows the deployed version.
