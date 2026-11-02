@@ -1,0 +1,275 @@
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import type { ChangeEvent } from 'react'
+import type { RecordingAnswer, RecordingMode } from '../lib/recordingSubmission'
+import { createSubmissionUploadController, validateSubmissionFile } from '../lib/submissionUpload'
+import type { SubmissionUploadApi, SubmissionUploadContext, SubmissionUploadInput, SubmissionUploadReceipt, SubmissionVideo } from '../lib/submissionUpload'
+import { createMockSubmissionUploadApi } from '../lib/submissionApi'
+import { recordingSize } from '../lib/examRecorderPresentation'
+import './SubmissionUpload.css'
+
+export interface SubmissionUploadSelection {
+  report: File | null
+  externalVideo: File | null
+  videoSource: 'recording' | 'file'
+}
+export interface SubmissionUploadProps {
+  context: SubmissionUploadContext
+  mode: RecordingMode
+  recordings: readonly RecordingAnswer[]
+  api?: SubmissionUploadApi
+  disabled?: boolean
+  initialSelection?: Partial<SubmissionUploadSelection>
+  onSelectionChange?: (selection: SubmissionUploadSelection) => void
+  onBusyChange?: (busy: boolean) => void
+  onSubmitted?: (receipt: SubmissionUploadReceipt) => void
+}
+
+type SelectedAsset = { id: string; kind: 'video' | 'report'; file: File; questionNumber?: number; phase: string; loadedBytes: number; error: string | null; retryable: boolean }
+const INITIAL_SELECTION: SubmissionUploadSelection = { report: null, externalVideo: null, videoSource: 'recording' }
+function sameInput(left: SubmissionUploadInput | null, right: SubmissionUploadInput): boolean {
+  return left !== null && left.studentId === right.studentId && left.examId === right.examId && left.mode === right.mode &&
+    left.report === right.report && left.questionIds.length === right.questionIds.length &&
+    left.questionIds.every((id, index) => id === right.questionIds[index]) && left.videos.length === right.videos.length &&
+    left.videos.every((video, index) => {
+      const other = right.videos[index]
+      return video.id === other.id && video.questionId === other.questionId && video.file === other.file &&
+        video.transcript === other.transcript && video.durationMs === other.durationMs
+    })
+}
+
+/** Actor/exam changes remount local selection; no upload begins during render or loading a draft. */
+export default function SubmissionUpload(props: SubmissionUploadProps) {
+  return <SubmissionUploadSession key={JSON.stringify([props.context.studentId, props.context.examId, props.context.questionIds])} {...props} />
+}
+
+function SubmissionUploadSession({ context, mode, recordings, api, disabled = false, initialSelection,
+  onSelectionChange, onBusyChange, onSubmitted }: SubmissionUploadProps) {
+  const contextKey = JSON.stringify([context.studentId, context.examId, context.questionIds])
+  const bound = useMemo<SubmissionUploadContext>(() => {
+    const [studentId, examId, questionIds] = JSON.parse(contextKey) as [string, string, string[]]
+    return { studentId, examId, questionIds }
+  }, [contextKey])
+  const mockApi = useMemo(() => createMockSubmissionUploadApi(), [])
+  const controller = useMemo(() => createSubmissionUploadController({ context: bound, api: api ?? mockApi }), [bound, api, mockApi])
+  const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot)
+  const [selection, setSelection] = useState<SubmissionUploadSelection>(() => ({ ...INITIAL_SELECTION, ...initialSelection,
+    videoSource: initialSelection?.videoSource ?? (initialSelection?.externalVideo ? 'file' : 'recording') }))
+  const [localBusy, setLocalBusy] = useState(false)
+  const [localError, setLocalError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [lastInput, setLastInput] = useState<SubmissionUploadInput | null>(null)
+  const [verifiedInput, setVerifiedInput] = useState<SubmissionUploadInput | null>(null)
+  const [reviewedInput, setReviewedInput] = useState<SubmissionUploadInput | null>(null)
+  const operation = useRef(false)
+  const mounted = useRef(false)
+  const request = useRef<AbortController | null>(null)
+  const callbacks = useRef({ onSelectionChange, onBusyChange, onSubmitted })
+  useLayoutEffect(() => { callbacks.current = { onSelectionChange, onBusyChange, onSubmitted } }, [onSelectionChange, onBusyChange, onSubmitted])
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false; request.current?.abort(); controller.cancel() }
+  }, [controller])
+  const videos: SubmissionVideo[] = mode === 'whole-exam' && selection.videoSource === 'file'
+    ? selection.externalVideo ? [{ id: 'whole', questionId: null, file: selection.externalVideo, transcript: '', durationMs: null }] : []
+    : recordings.map((answer) => ({ id: answer.questionId ?? 'whole', questionId: answer.questionId,
+      file: answer.take.file, transcript: answer.transcript, durationMs: answer.take.durationMs }))
+  const input: SubmissionUploadInput = { ...bound, mode, videos, report: selection.report }
+  const busy = localBusy || ['validating', 'uploading', 'finalizing'].includes(snapshot.status)
+  const isCurrent = sameInput(lastInput, input)
+  const reviewed = sameInput(reviewedInput, input)
+  const assets: SelectedAsset[] = [...videos.map((video) => ({ id: video.id, kind: 'video' as const, file: video.file,
+    questionNumber: video.questionId === null ? undefined : bound.questionIds.indexOf(video.questionId) + 1 })),
+    ...(selection.report ? [{ id: 'report', kind: 'report' as const, file: selection.report }] : [])].map((asset) => {
+      const prior = lastInput?.mode === mode && controller.matchesAsset(asset.id, asset.file) ? snapshot.assets.find((row) => row.id === asset.id) : undefined
+      return { ...asset, phase: prior?.phase ?? 'idle', loadedBytes: prior?.loadedBytes ?? 0, error: prior?.error ?? null, retryable: prior?.retryable ?? false }
+    })
+  const expectedVideos = mode === 'whole-exam' ? 1 : bound.questionIds.length
+  const complete = videos.length === expectedVideos && selection.report !== null
+  const currentVerified = isCurrent && sameInput(verifiedInput, input) &&
+    (snapshot.status === 'uploaded' || snapshot.status === 'submitted' || snapshot.errorStage === 'finalization')
+  const allVerified = currentVerified && complete && assets.every((asset) => asset.phase === 'verified')
+  const receipt = currentVerified ? snapshot.receipt : null
+
+  async function run(action: () => Promise<void>) {
+    if (disabled || operation.current) return
+    operation.current = true
+    let acquired = false
+    try {
+      try { callbacks.current.onBusyChange?.(true); acquired = true } catch {
+        if (mounted.current) setLocalError('Another operation is pending. No upload was started; wait and try again.')
+        return
+      }
+      setLocalBusy(true); setLocalError(''); setNotice('')
+      await action()
+    } catch (failure) {
+      if (mounted.current && ((failure instanceof DOMException && failure.name === 'AbortError') || controller.getSnapshot().status === 'cancelled')) {
+        setNotice('Upload cancelled. Your selected files and verified uploads are kept. Cancelling does not undo an operation that already completed.')
+      } else if (mounted.current && !controller.getSnapshot().error) {
+        setLocalError('The operation could not finish. Your selected files are retained. Review the file status and try again.')
+      }
+    } finally {
+      operation.current = false
+      if (mounted.current) setLocalBusy(false)
+      if (acquired) {
+        try { callbacks.current.onBusyChange?.(false) } catch {
+          if (mounted.current) setLocalError('The screen could not release its operation lock. Reload before another upload.')
+        }
+      }
+    }
+  }
+  function replaceSelection(next: SubmissionUploadSelection) {
+    if (disabled || operation.current || busy) return
+    try { callbacks.current.onSelectionChange?.({ ...next }) } catch {
+      setLocalError('The draft selection could not be updated. Your previous files are retained. Try selecting the file again.'); return
+    }
+    setSelection(next); setReviewedInput(null); setLocalError(''); setNotice('')
+  }
+  function chooseFile(kind: 'video' | 'report', event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0]
+    event.currentTarget.value = ''
+    if (!file || disabled || operation.current || busy) return
+    setReviewedInput(null)
+    void run(async () => {
+      const validation = new AbortController(); request.current = validation
+      try {
+        await validateSubmissionFile(file, kind, validation.signal)
+        if (!mounted.current || validation.signal.aborted) return
+        const next = kind === 'report' ? { ...selection, report: file } : { ...selection, externalVideo: file, videoSource: 'file' as const }
+        try { callbacks.current.onSelectionChange?.({ ...next }) } catch {
+          setLocalError('The draft selection could not be updated. Your previous files are retained. Try selecting the file again.'); return
+        }
+        setSelection(next)
+      } catch {
+        if (mounted.current && !validation.signal.aborted) setLocalError(kind === 'report'
+          ? 'Choose a non-empty PDF report up to 25 MiB with a valid PDF header. Your previous selection is retained.'
+          : 'Choose a non-empty MP4 or WebM video up to 500 MiB. Your previous selection is retained.')
+      } finally { if (request.current === validation) request.current = null }
+    })
+  }
+  function upload() {
+    void run(async () => {
+      const sent = { ...input, questionIds: [...input.questionIds], videos: input.videos.map((video) => ({ ...video })) }
+      setLastInput(sent); setReviewedInput(null)
+      await controller.upload(sent)
+      if (mounted.current) setVerifiedInput(sent)
+    })
+  }
+  function retry() {
+    if (!isCurrent || !lastInput) return
+    const sent = lastInput
+    void run(async () => { await controller.retry(); if (mounted.current) setVerifiedInput(sent) })
+  }
+  function submit() {
+    if (!isCurrent || !allVerified || !reviewed) return
+    void run(async () => {
+      const result = await controller.finalize()
+      if (!mounted.current) return
+      try { callbacks.current.onSubmitted?.(result) } catch {
+        setNotice('Submission was confirmed, but the screen could not refresh. Keep this receipt and do not submit again.')
+      }
+    })
+  }
+
+  return <SubmissionUploadView mode={mode} demo={(api ?? mockApi).demo} selection={selection} assets={assets} expectedVideos={expectedVideos}
+    busy={busy} disabled={disabled} error={localError || (isCurrent ? snapshot.error ?? '' : '')} notice={notice}
+    receipt={receipt} reviewed={reviewed} canUpload={complete && !busy && !disabled && receipt === null}
+    canRetry={isCurrent && snapshot.errorStage === 'upload' && assets.some((asset) => asset.retryable) && !busy && !disabled}
+    canFinalize={isCurrent && allVerified && reviewed && !busy && !disabled && receipt === null}
+    canReview={isCurrent && allVerified && !busy && !disabled && receipt === null}
+    canCancel={['validating', 'uploading'].includes(snapshot.status)}
+    onVideoFile={(event) => chooseFile('video', event)} onReportFile={(event) => chooseFile('report', event)}
+    onSource={(videoSource) => replaceSelection({ ...selection, videoSource })}
+    onRemoveVideo={() => replaceSelection({ ...selection, externalVideo: null, videoSource: 'recording' })}
+    onRemoveReport={() => replaceSelection({ ...selection, report: null })}
+    onUpload={upload} onRetry={retry} onSubmit={submit} onCancel={() => controller.cancel()}
+    onReview={(checked) => { if (!busy && !disabled) setReviewedInput(checked ? input : null) }} />
+}
+
+export interface SubmissionUploadViewProps {
+  mode: RecordingMode
+  demo: boolean
+  selection: SubmissionUploadSelection
+  assets: readonly SelectedAsset[]
+  expectedVideos: number
+  busy: boolean
+  disabled: boolean
+  error: string
+  notice: string
+  receipt: SubmissionUploadReceipt | null
+  reviewed: boolean
+  canUpload: boolean
+  canRetry: boolean
+  canFinalize: boolean
+  canReview: boolean
+  canCancel: boolean
+  onVideoFile(event: ChangeEvent<HTMLInputElement>): void
+  onReportFile(event: ChangeEvent<HTMLInputElement>): void
+  onSource(source: 'recording' | 'file'): void
+  onRemoveVideo(): void
+  onRemoveReport(): void
+  onUpload(): void
+  onRetry(): void
+  onSubmit(): void
+  onCancel(): void
+  onReview(checked: boolean): void
+}
+const phaseLabel = (phase: string) => phase === 'verified' ? 'Uploaded and verified' : phase === 'verifying' ? 'Verifying upload'
+  : phase === 'uploading' ? 'Uploading' : phase === 'requesting' ? 'Requesting upload access' : phase === 'error' ? 'Upload failed' : 'Waiting to upload'
+
+/** Pure semantic view; all transfers/finalization require the explicit owning actions. */
+export function SubmissionUploadView(props: SubmissionUploadViewProps) {
+  const id = useId(), locked = props.busy || props.disabled
+  const videos = props.assets.filter((asset) => asset.kind === 'video')
+  const report = props.assets.find((asset) => asset.kind === 'report')
+  return <section className="submission-upload" aria-labelledby={id + '-heading'} aria-busy={props.busy}>
+    <header><h2 id={id + '-heading'}>Upload and submit answers</h2>
+      <p>Upload your selected videos and PDF report, review the verified files, then submit answers.</p></header>
+    <p className="submission-upload__demo" role="note">{props.demo
+      ? 'Demo upload workflow: transfers are simulated locally and the final receipt does not change your hosted exam status.'
+      : 'Upload verifies each selected file before the separate Submit answers confirmation.'}
+      {props.mode === 'per-question' && ' Per-question uploads are a demo extension; the current hosted workflow accepts one exam video.'}</p>
+    {props.mode === 'whole-exam' && <fieldset className="submission-upload__selection" disabled={locked}>
+      <legend>Video source</legend>
+      <label><input type="radio" name={id + '-source'} checked={props.selection.videoSource === 'recording'} onChange={() => props.onSource('recording')} /> Use current recording</label>
+      <label><input type="radio" name={id + '-source'} checked={props.selection.videoSource === 'file'} onChange={() => props.onSource('file')} /> Use selected video file</label>
+      <label htmlFor={id + '-video'}>Existing video file <span>(optional · MP4/WebM · up to 500 MiB)</span></label>
+      <input id={id + '-video'} type="file" accept="video/mp4,video/webm,.mp4,.webm" onChange={props.onVideoFile} />
+      {props.selection.externalVideo && <div className="submission-upload__chosen"><span>Selected video: {props.selection.externalVideo.name}</span>
+        <button type="button" onClick={props.onRemoveVideo}>Remove selected video file</button></div>}
+      <p>Both choices are kept until you remove or replace them. Only the chosen source is uploaded.</p>
+    </fieldset>}
+    <fieldset className="submission-upload__selection" disabled={locked}>
+      <legend>PDF report</legend><label htmlFor={id + '-report'}>PDF report <span>(required · up to 25 MiB)</span></label>
+      <input id={id + '-report'} type="file" accept="application/pdf,.pdf" onChange={props.onReportFile} />
+      {props.selection.report && <div className="submission-upload__chosen"><span>Selected report: {props.selection.report.name}</span>
+        <button type="button" onClick={props.onRemoveReport}>Remove report</button></div>}
+    </fieldset>
+    <ul className="submission-upload__checklist" aria-label="Upload checklist">
+      <li>{videos.length === props.expectedVideos ? '✓' : '○'} {videos.length} of {props.expectedVideos} required videos selected</li>
+      <li>{report ? '✓ PDF report selected' : '○ Select a PDF report'}</li>
+      <li>{props.assets.length > 0 && props.assets.every((asset) => asset.phase === 'verified') ? '✓ Selected files verified' : '○ Upload and verify every selected file'}</li>
+    </ul>
+    {props.assets.length > 0 && <ul className="submission-upload__files" aria-label="Selected upload files">
+      {props.assets.map((asset) => <li key={asset.id}>
+        <div><strong>{asset.kind === 'report' ? 'PDF report' : props.mode === 'per-question' ? 'Question ' + (asset.questionNumber ?? videos.findIndex((video) => video.id === asset.id) + 1) + ' video' : 'Whole-exam video'}</strong>
+          <span>{asset.file.name} · {recordingSize(asset.file.size)}</span></div>
+        <p role="status">{phaseLabel(asset.phase)}</p>
+        <progress aria-label={'Upload progress for ' + (props.mode === 'per-question' && asset.kind === 'video' ? 'question ' + (asset.questionNumber ?? videos.findIndex((video) => video.id === asset.id) + 1) + ' video: ' : '') + asset.file.name}
+          max={Math.max(1, asset.file.size)} value={asset.phase === 'verified' ? asset.file.size : Math.max(0, Math.min(asset.file.size, asset.loadedBytes))} />
+        {asset.error && <p role="alert">{asset.error}</p>}
+      </li>)}
+    </ul>}
+    <div className="submission-upload__actions"><button type="button" disabled={!props.canUpload} onClick={props.onUpload}>{props.busy ? 'Working…' : 'Upload files'}</button>
+      {props.canRetry && <button type="button" onClick={props.onRetry}>Retry failed files</button>}
+      {props.canCancel && <button type="button" onClick={props.onCancel}>Cancel upload</button>}
+    </div>
+    <p className="submission-upload__help">Uploads start only when you choose Upload files. Failed files and verified successes remain selected. Retry failed files after reconnecting; cancelling does not undo a file already verified.</p>
+    <label className="submission-upload__review"><input type="checkbox" checked={props.reviewed} disabled={!props.canReview} onChange={(event) => props.onReview(event.currentTarget.checked)} /> I reviewed the uploaded videos and report.</label>
+    <button type="button" className="submission-upload__submit" disabled={!props.canFinalize} onClick={props.onSubmit}>Submit answers</button>
+    {props.error && <p className="submission-upload__error" role="alert">{props.error}</p>}
+    {props.notice && <p role="status">{props.notice}</p>}
+    {props.receipt && <section className="submission-upload__receipt" aria-label="Submission receipt"><h3>{props.receipt.demo ? 'Demo submission confirmed' : 'Submission confirmed'}</h3>
+      <p>{props.receipt.submissionId}</p><p>{props.receipt.demo ? 'No files were uploaded to hosted storage and the hosted exam status is unchanged.' : 'The upload service confirmed the selected files.'}</p>
+    </section>}
+  </section>
+}

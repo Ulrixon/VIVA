@@ -1,5 +1,15 @@
 # Decisions and Open Questions
 
+## 2026-10-28 — User expands recording to per-question videos, drafts and9.6
+
+Confirmed user requests override the earlier9.5-only/whole-exam-only choice: support both recording modes, camera/mic/output selection, live transcript/typing, explicit temporary Save, all working screen controls,9.6 upload/report/progress/retry/submission and final screenshots in existingPR39. Backend mocking remains the stated scope; implement honest mock confirmation plus an unactivated real adapter, no fabricated cloud Submitted state/endpoint. Merge latestmain6483392 normally into feature to preserve mergedsidebarPR40; no forcepush or featuremerge into main.
+
+Use per-answer native capture/URL/speech owners, one synchronous capture lease and shared save/upload locks. Switching modes/questions preserves stopped takes; changing capture inputs is allowed between takes. Save only through explicit localIndexedDB drafts, scoped to actor/exam/questionlist, and clearly disclose local media retention/deletion. Demo submitted metadata is separately committed before confirmation and reloaded after refresh; neither store holds tokens, signedURLs or Auth state. No media/transcripts/studentdata belong in AI memory.
+
+Live recognition is optional/off by default, uses existing browser recognition with safe fallback and disclosure of browser processing/defaultmic. Native recordedvideo always uses chosen MediaRecorder devices. Do not promise selected speechmic, physical-device verification or provider accuracy from injected test speech events. Stop/cancel cleanup always remains available.
+
+Follow reviewed POST/UploadUrl and POST/CompleteUpload HTTP200 contract despite older GETbacklog text; preserve existing201-only create transport via separatepost200. Real R2PUT uses signedURL/Content-Type only, no appBearer. A completed transfer/verified upload is not final submission; finalizer must be injected from an approved backend contract. Per-question real uploads are rejected pending schema/API agreement; mock supports them visibly. RequirePDF in this UI per9.6 request while noting backendoptionalreport disagreement. No invented final endpoint, backendrollout, R2write, SQL/keys/resources or real account recording is authorized/performed here. SinglePUT retry starts failedfileover; successfulfiles/verification are reused, no multipart-resumeclaim.
+
 ## 2026-10-27 — Main-based sidebar fix, account dropdown and comparison evidence
 
 Confirmed user direction: create a new branch from latest main for this fix, keep the instructor sidebar present, move login info to the top right, expose sign-out only through a dropdown, test and open a PR with both original and improved screenshots. Use isolated `fix/persistent-instructor-sidebar` from main `ced14ab`, preserving the unrelated recorder branch/PR #39; do not merge main or bypass review.
@@ -19,6 +29,10 @@ Decision (team discussion, 2026-10-27): VIVA grades with Cloudflare Workers AI (
 - Settled 2026-10-27 (see above). Was: which LLM provider VIVA grades with — ARC, Workers AI, or ARC through a VT-network relay. Context: ARC returned 403 off the VT network on 2026-10-07, so the deployed Worker may not reach it; Workers AI is reached through the Worker's binding. Interim: the Workers AI client exists on `feat/workers-ai-client`; nothing calls either provider in production code.
 - Open decision: who approves sending real transcripts to the chosen provider — course instructor, or instructor plus VT privacy office. Interim: synthetic, team-written content only (2026-10-14 rule).
 - Open decision: Workers Paid — stay within 10,000 Neurons/day, or upgrade with a budget alert. Interim: free allocation only.
+
+## 2026-10-26 —9.5 first, native recording and mock question content
+
+Confirmed user scope:9.5 before9.6/11.4, team Figma visually and functional acceptance criteria, real student login and mocked backend. Actual exam routes retain authenticated eligibility and never fall back to samples; separate explicit signed-in practice needs no resource claim. No instructor-only content endpoint is reused. Use native browser capture/RMS, whole-exam single take, actual File metadata and matching500MiB limit. Re-record discards old selection before new permission, while leaving/hiding clears media/resources; late permission streams must close. Stop supersedes illustrative Pause; no fake report/Submitted controls or unagreed3min budget. Native synthetic-device proof is distinct from physical hardware/hosted submission. Do not preserve any credentials, recordings or student data in memory.
 
 ## 2026-10-24 — User-directed instructor navigation
 
