@@ -1,5 +1,7 @@
 # Active Context
 
+Publication checkpoint2026-11-02: implementation `f45c075` pushed as open/non-draft [PR #44](https://github.com/Ulrixon/VIVA/pull/44) to main. Screenshot/guide links and explicit backend gate are in the PR. Pages target `https://pr-44.viva-dev.pages.dev/previews/submission-video/`; latest-head CI/deployment/mergeability must be read back before claiming hosted success. Review/approval and real backend acceptance remain separate; no main merge.
+
 ## Update 2026-11-02 — Task 11.4 submission video player
 
 - User requests task11.4 on a new branch after updating main. Fetched and fast-forwarded local main to `613fcaa`, then created `feat/task-11-4-submission-video-player`. Main now includes merged recorder/submission PR39 and sidebar PR40; older pending/draft snapshots remain dated history. No direct remote-main push/merge.

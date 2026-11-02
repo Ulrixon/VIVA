@@ -1,6 +1,6 @@
 # Submission video playback — task 11.4
 
-Task 11.4 adds a reusable Video.js player and an authenticated submission reader. It supports play/pause, seeking, volume, fullscreen and **0.5, 0.75, 1, 1.25, 1.5 and 2×** playback. The rubric workspace and synchronized transcript are separate Sprint 4 features.
+[PR #44](https://github.com/Ulrixon/VIVA/pull/44) adds a reusable Video.js player and an authenticated submission reader. It supports play/pause, seeking, volume, fullscreen and **0.5, 0.75, 1, 1.25, 1.5 and 2×** playback. The rubric workspace and synchronized transcript are separate Sprint 4 features.
 
 ## Open a submission
 
@@ -24,7 +24,7 @@ Signed URLs and API error bodies are not logged, persisted in browser storage or
 
 ## Local and PR preview
 
-Run `npm ci` and `npm run dev` in `frontend/`, then open **http://localhost:5173/previews/submission-video/**. The preview needs no account or backend and uses two small, locally generated synthetic MP4s with audible tones. Playback is genuine Video.js/native media; viewing-link responses are mocked, so this is not proof of hosted authorization or R2 signing.
+Run `npm ci` and `npm run dev` in `frontend/`, then open **http://localhost:5173/previews/submission-video/**. The [hosted PR preview](https://pr-44.viva-dev.pages.dev/previews/submission-video/) is available after its Pages deployment succeeds. The preview needs no account or backend and uses two small, locally generated synthetic MP4s with audible tones. Playback is genuine Video.js/native media; viewing-link responses are mocked, so this is not proof of hosted authorization or R2 signing.
 
 For a compiled preview:
 

@@ -1,5 +1,7 @@
 # Progress
 
+Publication checkpoint2026-11-02: implementation `f45c075` pushed as open/non-draft [PR #44](https://github.com/Ulrixon/VIVA/pull/44) to main. Screenshot/guide links and explicit backend gate are in the PR. Pages target `https://pr-44.viva-dev.pages.dev/previews/submission-video/`; latest-head CI/deployment/mergeability must be read back before claiming hosted success. Review/approval and real backend acceptance remain separate; no main merge.
+
 ## Update 2026-11-02 — Task 11.4 player and authenticated readers
 
 New branch `feat/task-11-4-submission-video-player` from freshly updated main `613fcaa` (recorderPR39 now merged). Implemented Video.js8 player standardcontrols/sixspeeds, signed-link renewal preserving position/rate/play-pause, bounded recovery/error states, full lifecycle disposal/staleevent protection and currenttime/seek refs. Authenticated GET IndividualSubmission adapter follows proposedcontract, instructor Submissions sidebar/openID route and shared signed-in courseTA reader; no mock fallback on real routes. Player loads on demand. PR-only synthetic native-video recovery demo and sixth inclusion/exclusion guard added; human guide/READMEs explain navigation and backend dependency.
