@@ -8,17 +8,19 @@ const dist = resolve(process.argv[3] ?? 'dist')
 assert(existsSync(resolve(dist, 'index.html')), 'The authenticated app must still be built')
 const directory = resolve(dist, 'previews/submission-video')
 const assets = readdirSync(resolve(dist, 'assets'))
+// The user-requested instructor mock backend owns these shared sample videos
+// in both builds. Only the isolated recovery/fault controls are PR-only.
+assert(assets.some((name) => /^demo-response-a-.*\.mp4$/.test(name)), 'Instructor mock review must include its local sample video')
+assert(assets.some((name) => /^demo-response-b-.*\.mp4$/.test(name)), 'Instructor mock review must include its second sample video')
 if (mode === 'preview') {
   const html = readFileSync(resolve(directory, 'index.html'), 'utf8')
   assert(/<script[^>]+src="\/assets\//.test(html), 'Video preview must use compiled assets')
   assert(!html.includes('/src/'), 'Video preview must not reference source')
-  assert(assets.some((name) => /^synthetic-response-.*\.mp4$/.test(name)), 'Video preview must include its local synthetic media')
 } else {
   assert(!existsSync(directory), 'Production must exclude the synthetic video preview')
-  assert(!assets.some((name) => name.startsWith('synthetic-response-')), 'Production must exclude synthetic media')
   for (const name of assets.filter((name) => name.endsWith('.js'))) {
     const code = readFileSync(resolve(dist, 'assets', name), 'utf8')
-    assert(!code.includes('Synthetic video preview. Playback is real'), 'Production must exclude the mock playback service')
+    assert(!code.includes('Synthetic video preview. Playback is real'), 'Production must exclude the isolated recovery demo')
     assert(!code.includes('Use a 5-second viewing link'), 'Production must exclude test controls')
   }
 }

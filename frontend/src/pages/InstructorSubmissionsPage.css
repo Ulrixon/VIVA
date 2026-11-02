@@ -1,0 +1,73 @@
+.instructor-submissions { max-width: 1160px; margin: 0 auto; color: #0f172a; min-width: 0; }
+.instructor-submissions__header, .instructor-submissions__exam-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+.instructor-submissions h1 { margin: 0; font-size: 1.7rem; font-weight: 650; }
+.instructor-submissions h2 { margin: 0; font-size: 1.2rem; font-weight: 650; }
+.instructor-submissions h3 { margin: 0 0 8px; font-weight: 650; }
+.instructor-submissions__header p, .instructor-submissions__exam-heading p { margin: 8px 0 0; color: #64748b; font-size: .9rem; line-height: 1.55; }
+.instructor-submissions__header .instructor-submissions__eyebrow { margin: 0 0 7px; text-transform: uppercase; letter-spacing: .1em; font-size: .72rem; font-weight: 600; }
+.instructor-submissions__header a { color: #0369a1; text-decoration: underline; font-size: .875rem; }
+.instructor-submissions__demo { padding: 13px 16px; margin: 22px 0; border: 1px solid #bae6fd; border-radius: 8px; background: #f0f9ff; color: #075985; font-size: .875rem; line-height: 1.6; }
+.instructor-submissions__exam { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; padding: 18px; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; margin: 20px 0 24px; }
+.instructor-submissions__exam > div { flex: 1 1 240px; min-width: 0; }
+.instructor-submissions__exam label, .instructor-submissions__filters label, .instructor-submissions__advanced label { display: block; margin: 0 0 6px; font-size: .825rem; font-weight: 600; }
+.instructor-submissions__exam select, .instructor-submissions__filters select, .instructor-submissions__filters input,
+.instructor-submissions__advanced input { min-height: 44px; width: 100%; min-width: 0; border: 1px solid #cbd5e1; border-radius: 6px; background: white; color: #0f172a; padding: 9px 11px; font-size: .875rem; }
+.instructor-submissions__exam button, .instructor-submissions__exam-heading button, .instructor-submissions__table button,
+.instructor-submissions__error button, .instructor-submissions__advanced button { min-height: 42px; border: 1px solid #cbd5e1; border-radius: 6px; background: white; padding: 9px 13px; color: #0369a1; font-size: .825rem; font-weight: 600; cursor: pointer; }
+.instructor-submissions__exam button:hover, .instructor-submissions__exam-heading button:hover,
+.instructor-submissions__error button:hover, .instructor-submissions__advanced button:hover { background: #f0f9ff; }
+.instructor-submissions__exam button:disabled, .instructor-submissions__exam-heading button:disabled, .instructor-submissions__table button:disabled,
+.instructor-submissions__error button:disabled, .instructor-submissions__advanced button:disabled { opacity: .55; cursor: wait; }
+.instructor-submissions :focus-visible { outline: 2px solid #0369a1; outline-offset: 3px; }
+.instructor-submissions__counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 20px 0; }
+.instructor-submissions__counts > div { padding: 15px 18px; background: white; border: 1px solid #e2e8f0; border-radius: 9px; }
+.instructor-submissions__counts dt { color: #64748b; font-size: .8rem; }
+.instructor-submissions__counts dd { margin: 4px 0 0; font-size: 1.7rem; font-weight: 650; }
+.instructor-submissions__filters { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; margin: 20px 0 14px; }
+.instructor-submissions__filters > div:first-child { flex: 1 1 230px; min-width: 0; }
+.instructor-submissions__filters > div { flex: 0 1 190px; }
+.instructor-submissions__filters p { margin: 0 0 10px; font-size: .8rem; color: #64748b; }
+.instructor-submissions__table-wrap { overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 9px; background: white; }
+.instructor-submissions__table { width: 100%; border-collapse: collapse; text-align: left; font-size: .825rem; }
+.instructor-submissions__table th, .instructor-submissions__table td { padding: 16px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
+.instructor-submissions__table thead { background: #f8fafc; color: #475569; font-size: .75rem; }
+.instructor-submissions__table tbody tr:last-child > * { border-bottom: 0; }
+.instructor-submissions__table tbody th { font-weight: 400; min-width: 180px; }
+.instructor-submissions__name { display: block; font-weight: 600; }
+.instructor-submissions__email { display: block; margin-top: 4px; font-size: .75rem; color: #64748b; overflow-wrap: anywhere; }
+.instructor-submissions__table td small { display: block; margin-top: 5px; font-size: .72rem; color: #64748b; }
+.instructor-submissions__table td time { white-space: nowrap; font-size: .75rem; color: #475569; }
+.instructor-submissions__status { display: inline-block; border-radius: 20px; padding: 4px 9px; background: #e0f2fe; color: #075985; font-size: .73rem; white-space: nowrap; }
+.instructor-submissions__status--absent { color: #475569; background: #f1f5f9; }
+.instructor-submissions__status--error { color: #b91c1c; background: #fef2f2; }
+.instructor-submissions__status--graded, .instructor-submissions__status--approved { color: #047857; background: #ecfdf5; }
+.instructor-submissions__awaiting { color: #64748b; font-size: .75rem; }
+.instructor-submissions__table button { white-space: nowrap; color: white; border-color: #0369a1; background: #0369a1; }
+.instructor-submissions__table button:hover { background: #075985; }
+.instructor-submissions__loading, .instructor-submissions__empty, .instructor-submissions__error { padding: 24px; margin: 20px 0; border: 1px solid #e2e8f0; border-radius: 9px; background: white; color: #475569; font-size: .9rem; line-height: 1.6; }
+.instructor-submissions__error { border-color: #fecaca; color: #991b1b; }
+.instructor-submissions__advanced { margin-top: 25px; padding-top: 18px; border-top: 1px solid #e2e8f0; color: #64748b; font-size: .8rem; }
+.instructor-submissions__advanced summary { cursor: pointer; }
+.instructor-submissions__advanced .submission-details__open { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; margin: 15px 0; }
+.instructor-submissions__advanced .submission-details__open > div { flex: 1 1 180px; min-width: 0; }
+@media(max-width: 640px) {
+  .instructor-submissions h1 { font-size: 1.4rem; }
+  .instructor-submissions__counts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .instructor-submissions__counts > div { padding: 12px; }
+  .instructor-submissions__exam { padding: 12px; }
+  .instructor-submissions__filters > div { flex: 1 1 100%; }
+  .instructor-submissions__table th, .instructor-submissions__table td { padding: 12px; }
+  .instructor-submissions__table-wrap { max-width: 100%; }
+  .instructor-submissions__table-wrap { border: 0; overflow: visible; background: transparent; }
+  .instructor-submissions__table { display: block; }
+  .instructor-submissions__table thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .instructor-submissions__table tbody { display: grid; gap: 12px; }
+  .instructor-submissions__table tbody tr { display: grid; min-width: 0; border: 1px solid #e2e8f0; border-radius: 9px; background: white; }
+  .instructor-submissions__table tbody th, .instructor-submissions__table tbody td { display: block; border: 0; padding: 5px 12px; min-width: 0; }
+  .instructor-submissions__table tbody th { padding-top: 13px; }
+  .instructor-submissions__table tbody td:last-child { padding-bottom: 13px; }
+  .instructor-submissions__table td time { white-space: normal; }
+  .instructor-submissions__table td:nth-child(3)::before { content: 'Uploaded: '; color: #64748b; font-size: .75rem; }
+  .instructor-submissions__table td:nth-child(4)::before { content: 'Report: '; color: #64748b; font-size: .75rem; }
+  .instructor-submissions__table button { width: 100%; }
+}

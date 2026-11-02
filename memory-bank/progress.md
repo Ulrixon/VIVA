@@ -1,5 +1,15 @@
 # Progress
 
+## Update 2026-11-02 — Instructor roster and submitted-work review, backend mocked
+
+User extends task11.4/PR44: instructors must see every rostered student's status, select submitted work, and identify missing submissions; backend explicitly mocked for now. Implemented `/instructor/submissions` exam selector, complete roster, counts, search/status filters, loading/error/retry/empty states, and selected video/PDF detail with Back to actual exam. Missing work has no fabricated submission/action. Failed roster/submission reads never infer that everyone is unsubmitted. Submitted processing-error records still count as submitted. Mobile cards keep Review buttons visible.
+
+Default instructor provider is intentionally synthetic/read-only, rather than fallback after a real API error. Shared `/grader/submissions` still exercises the authenticated real adapter; actualbackend endpoints remain absent/pending. Mock work is independent of student9.6 local receipts and is not real class data. Video/PDF viewing, download, expired-link refresh and cleanup are functional; PDF download is bounded/validated/cancellable, with busy leases released even if a request ignores abort. Context and access-denial guards prevent stale student's report/video from surviving a switch.
+
+New user direction means ordinary authenticated builds now include shared synthetic sample media for this instructor mock flow. Only the standalone overview/recovery stress entry and fault controls remain PR-only; artifact guard updated deliberately. No-login demo is `/previews/submission-video/#overview`, normal login → Instructor → Submissions. No backend/data/schema/secret or infrastructure operation performed.
+
+Main advanced again to `954e13f` (PR42 exam error handling), incorporated normally as9f01784 without conflicts; prior three-memory conflict resolution and both upstream histories are retained. Current verified local totals: **1,823 frontend tests/75files**, lint0warnings/TypeScript, production/all-six review builds and12artifactguards, **37 compiled browser groups** (13 overview/report,13player,9real-adapter,2mobile). Native video/seek/speed/fullscreen, PDF navigation/download/independent validity, roster states/offline/retry/timeouts/expiry, Back/actor/context and mobile cards pass with synthetic/intercepted services and no pageerrors/unexpectedrequests. Seven new inspected screenshots supplement the existing five. This expanded head still needs GitHub CI/Pages/hosted readback; previous fbe861d's24hostedgroups remain attributed earlier evidence. No main merge/forcepush.
+
 ## Update 2026-11-02 — PR #44 memory conflicts resolved with current main
 
 Fetched main `ca0f831`, which merges PR #43 (speaker-label evaluation) and PR #34 (Workers AI client), after task 11.4 started from `613fcaa`. The conflict was limited to `active-context.md`, `progress.md`, and `decisions-and-open-questions.md`; both sides are preserved below. Player, recorder, evaluation and Workers AI source changes have no merge conflicts. The earlier apparent GitHub/base discrepancy is explained by main advancing during verification; old base/CI snapshots remain dated history.

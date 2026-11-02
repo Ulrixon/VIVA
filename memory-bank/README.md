@@ -1,5 +1,7 @@
 # VIVA Memory Bank
 
+Latest user expansion2026-11-02: PR44nowadds full instructor roster/submitted-work review with explicitmockbackend, video+PDF viewing/download/renewal and missing-submission states. Main954e13f incorporated, memoryhistoriespreserved. **1,823frontendtests +37localbrowsergroups**, cleanlint/TS/buildguards; finalexpandedhead CI/hosted checks remain toverify. Sharedsamplemedia intentionallyincludedinordinaryauthenticatedmockflow, standalonefaultentryPR-only. Realclassbackend/student-to-instructorpersistence remainpending; AI memory contains no records/secrets.
+
 Conflict update2026-11-02: task11.4/PR44 incorporates newly fetched main `ca0f831` (PR43 speaker-label evaluation + PR34 Workers AI). Resolved three AI-memory conflicts by retaining both histories and adding a current integration checkpoint; source code has no conflicts. Final player source has1,737frontendtests and24localbrowsergroups; merge-head CI/Pages/hosted read-back still required. Backend IndividualSubmission remains a dependency. Older base/draft/CI notes retain their dates; never infer live completion from this bank.
 
 Publication checkpoint2026-11-02: implementation `f45c075` pushed as open/non-draft [PR #44](https://github.com/Ulrixon/VIVA/pull/44) to main. Screenshot/guide links and explicit backend gate are in the PR. Pages target `https://pr-44.viva-dev.pages.dev/previews/submission-video/`; latest-head CI/deployment/mergeability must be read back before claiming hosted success. Review/approval and real backend acceptance remain separate; no main merge.
