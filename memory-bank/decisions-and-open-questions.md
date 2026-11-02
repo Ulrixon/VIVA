@@ -1,5 +1,9 @@
 # Decisions and Open Questions
 
+## 2026-11-02 — Keep the hosted playback demo seekable without changing real storage
+
+ObservedthisPagespreviewreturns200forRange requests and Chromium reportszero seekablerange evenfullybuffered. KeeprealHTTPS/R2playback unchanged and require realR2GETRange/CORS. OnlythePRdemo fetchessmallsyntheticfixtures into cachedBlobs andowns freshobjectURLspermockgrant, revokedonpreviewunmount. Aninvalidsyntheticmedia outcome exercisesnativeerror+boundedreauthorization; actualHTTP403media remainscoveredthroughinterceptedsignedHTTPSURLsintheauthharness. Do notcallBlobdemoURLsrealsignedlinks orclaimlivebackend/R2acceptance.
+
 ## 2026-11-02 — Task 11.4 on a separate updated-main branch
 
 Confirmed user request: update main before creating the task11.4 branch, implement Video.js speeds/control/state-preserving viewing-link recovery and prepare currenttime/seek methods. Preserve merged recorder/sidebar work; no remote-main merge, backenddeployment, SQL/key/resource or studentdata mutation is inferred. Use existing GET IndividualSubmission contract for both reads/refreshes, rather than invent a refresh endpoint. Main613fcaa has no implementation and no current openAPI PR supplies it; surface that as a real acceptance dependency rather than mock-success the production reader.

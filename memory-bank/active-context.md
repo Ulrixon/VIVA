@@ -1,5 +1,9 @@
 # Active Context
 
+Fixture-delivery fix verified locally2026-11-02: rebuiltcompiledpreview passes13native+2mobilegroups usingBlobfixtures; authharness expandedto8groups and passeshostedagainstunchangedrealplayer/adapter, including genuineHTTP403signed-media reauthorization/looplimit. Finalexpected23browsergroups (13+8+2); exactnewheadhostedreadback remainsrequired. Normalproductiondoesnotincludefixtureloader. No newrealcloudservice/datawrite.
+
+Hosted follow-up2026-11-02: PR44head22e1626 passed Backend41544188950/Frontend41544188965/Pages41544188936, exactGitHubdeploymentsha confirmed. Hostedauth7groupspassed, but syntheticpreviewHTTPmedia onPagesreturned200forRange and Chromiumseekable0evenfullybuffered; seekgroupscorrectlyfailed. Fix onlyPRdemo fixture delivery: cache fetchedsmallsyntheticBlobs, freshownedobjectURLpermockgrant, revokeonpreviewunmount; realHTTPS/R2adapter unchanged. Add invalidsyntheticmedia scenario to exercise native error/retry without pretendingBlobURLsareHTTP403. Re-run hostedacceptance onnewhead beforeclaimingpass.
+
 Publication checkpoint2026-11-02: implementation `f45c075` pushed as open/non-draft [PR #44](https://github.com/Ulrixon/VIVA/pull/44) to main. Screenshot/guide links and explicit backend gate are in the PR. Pages target `https://pr-44.viva-dev.pages.dev/previews/submission-video/`; latest-head CI/deployment/mergeability must be read back before claiming hosted success. Review/approval and real backend acceptance remain separate; no main merge.
 
 ## Update 2026-11-02 — Task 11.4 submission video player

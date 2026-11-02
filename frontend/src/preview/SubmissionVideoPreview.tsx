@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import AppShell from '../components/AppShell'
 import SubmissionVideoPlayer from '../components/SubmissionVideoPlayer'
 import type { SubmissionVideoPlayerHandle } from '../components/SubmissionVideoPlayer'
@@ -8,7 +8,7 @@ import fixture from './submission-video-assets/synthetic-response.mp4'
 import fixtureB from './submission-video-assets/synthetic-response-b.mp4'
 import './SubmissionVideoPreview.css'
 
-type Outcome = 'ready' | 'forbidden' | 'not-found' | 'network' | 'missing'
+type Outcome = 'ready' | 'forbidden' | 'not-found' | 'network' | 'missing' | 'media-error'
 
 /** Local synthetic service, excluded from ordinary production builds. */
 export default function SubmissionVideoPreview() {
@@ -21,7 +21,14 @@ export default function SubmissionVideoPreview() {
   const nextOutcome = useRef<Outcome>('ready')
   const shortLink = useRef(false)
   const sequence = useRef(0)
+  const fixtureBlobs = useRef(new Map<string, Blob>())
+  const fixtureUrls = useRef(new Set<string>())
   const [position, setPosition] = useState<number | null>(null)
+  useEffect(() => () => {
+    for (const url of fixtureUrls.current) URL.revokeObjectURL(url)
+    fixtureUrls.current.clear()
+    fixtureBlobs.current.clear()
+  }, [])
   const loadPlayback = useCallback<SubmissionPlaybackLoader>(async (id, signal) => {
     signal?.throwIfAborted()
     await new Promise<void>((resolve, reject) => {
@@ -39,11 +46,33 @@ export default function SubmissionVideoPreview() {
     if (nextOutcome.current === 'network') throw new PlaybackApiError(503, 'unavailable', 'The video information could not be loaded. Check your connection and try again.')
     const seconds = shortLink.current ? 5 : 900
     shortLink.current = false
+    let url: string | null = null
+    if (nextOutcome.current !== 'missing') {
+      // Pages does not consistently serve ranged media. Only this synthetic
+      // demo uses local object URLs; production keeps the signed HTTPS source.
+      let blob: Blob
+      if (nextOutcome.current === 'media-error') blob = new Blob(['Unavailable synthetic video'], { type: 'video/mp4' })
+      else {
+        const asset = id === '21' ? fixture : fixtureB
+        const cached = fixtureBlobs.current.get(asset)
+        if (cached) blob = cached
+        else {
+          const response = await fetch(asset, { signal, credentials: 'omit', redirect: 'error' })
+          if (!response.ok) throw new PlaybackApiError(503, 'unavailable', 'The synthetic video could not be loaded. Check your connection and retry.')
+          blob = await response.blob()
+          signal?.throwIfAborted()
+          fixtureBlobs.current.set(asset, blob)
+        }
+      }
+      signal?.throwIfAborted()
+      url = URL.createObjectURL(blob)
+      fixtureUrls.current.add(url)
+    }
     return {
       submissionId: id, examId: '7', studentName: id === '21' ? 'Synthetic Student A' : 'Synthetic Student B',
       status: 'uploaded', durationMs: id === '21' ? 24_000 : 18_000,
-      video: nextOutcome.current === 'missing' ? null : {
-        url: `${new URL(id === '21' ? fixture : fixtureB, window.location.href).href}?synthetic_grant=${grant}&submission=${id}`,
+      video: url === null ? null : {
+        url,
         expiresAt: new Date(Date.now() + seconds * 1000).toISOString(), mimeType: 'video/mp4',
       },
     }
@@ -71,6 +100,7 @@ export default function SubmissionVideoPreview() {
             <option value="ready">Available video</option><option value="forbidden">Access denied (403)</option>
             <option value="not-found">Submission missing (404)</option><option value="network">Network failure (503)</option>
             <option value="missing">No video attached</option>
+            <option value="media-error">Video transfer/playback failure</option>
           </select></label>
           <p>Select a response, then press Refresh viewing link in the player. Permission denial stops automatic retries. To start a new authorized session, select Available video and reopen the player.</p>
           <p role="status">Viewing-link requests: <strong>{requestCount}</strong></p><p className="submission-video-preview__request">{lastRequest}</p>
