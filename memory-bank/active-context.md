@@ -47,6 +47,10 @@
 - Original main and improved screenshots use identical synthetic fixtures/viewport/scroll; committed comparison guide is `docs/previews/sidebar/README.md`. Human navigation/root/frontend docs updated. Implementation `8857a07` published in open/non-draft [PR #40](https://github.com/Ulrixon/VIVA/pull/40), original+updated comparison images embedded in its body. GitHub MERGEABLE against `ced14ab`, review still required. Preview is `https://pr-40.viva-dev.pages.dev/instructor`, roster `/instructor/students`, no-login Builder `/previews/exam-builder/`. No main merge or direct production deployment. This bank is AI-only continuity, never current cloud authority.
 - Head `c1ca2f4` verified on GitHub: Backend `40568484232`, Frontend `40568484223`, Pages `40568484369` all SUCCESS; Pages exact head confirmed. Hosted PR40 passes the same12 synthetic normal-login/sidebar/account groups and Builder1280/375/320 draft-retention regression with zero page errors/unexpected requests and all Auth/API intercepted. Six PR screenshots rendered and their committed GitHub files verified. Documentation-only follow-up head needs independent CI/mergeability read-back; no hosted-data acceptance is inferred.
 
+## Update 2026-10-27 — LLM provider: Workers AI
+
+- 2026-10-27 — The team chose Workers AI over ARC (team discussion). PR #34's comparison doc and backend README record it; the ARC client in PR #11 is no longer needed for grading. Still open: who approves real transcripts going to the provider, and whether to pay for Workers Paid. Nothing calls the client yet.
+
 ## Update 2026-10-26 — Task9.5 browser recorder
 
 - Published implementation `9dc6687` as draft PR #39, main-based/MERGEABLE at publication; no review request/approval/main merge. Backend `40416847497`, Frontend `40416847574`, Pages `40416847394` all SUCCESS. HTTPS `https://pr-39.viva-dev.pages.dev/student/recording-demo`200 and native12 groups pass on secure context with synthetic devices/intercepted Auth/API:1,728,696bytes/15.749s VP9+Opus, RMS−26.41dB, meter0–11; exact414×190 idle SVG and nowrap mobile buttons verified. No unexpected requests/errors or physical-device/real-Auth/data claim. Final docs-only head needs own CI read-back.
@@ -63,6 +67,13 @@
 - PR #25 (`feat/sample-rubrics-roster`, task 5.2) was CONFLICTING. Merged main `90e883a` (after PR #32 and PR #33) into it with a normal merge, no rebase or force push. Conflicts were only at the top of the four memory-bank files; both sides were kept, main's newer entries first. `database/` and code merged without conflicts.
 - The 2026-10-18 note that no `exam_assignments` exist for the sample exams is outdated for hosted dev: on 2026-10-24 the user put `viva.synth01`–`60` on exam 1's roster and published exam 1 by SQL (see the 2026-10-24 upstream report below). The seed script itself still creates no roster rows and leaves exams unpublished.
 - Push and PR read-back are pending (user runs git publish commands).
+
+## Update 2026-10-25 — Workers AI client (`feat/workers-ai-client`)
+
+- `backend/src/llm/workers_ai.py` calls Cloudflare Workers AI through the `AI` binding (`backend/wrangler.jsonc`) with JSON Mode. Default model `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, `max_tokens` 1024. Errors: `WorkersAIUnavailable` (no binding or call failed), `WorkersAIOutputError` (reply not a JSON object, or the service reports the schema was not met). Nothing calls it yet. Plan: `docs/superpowers/plans/2026-10-21-workers-ai-client.md`.
+- Local live check 2026-10-25 through `pywrangler dev` on the VIVA Cloudflare account: 3/3 schema-valid replies in 2.7–3.3 s for a 1,335-word synthetic transcript. Details in `docs/integrations/llm-provider-comparison.md`.
+- Not verified: the deployed Worker; whether the deploy token (Workers Scripts: Edit) can deploy the `ai` binding; Neurons per call from the dashboard (estimated about 85).
+- PR #11 (ARC) is untouched; the provider choice is open (see decisions).
 
 ## Update 2026-10-24 — Settings belong to New/Edit; roster belongs to sidebar
 
