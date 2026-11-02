@@ -195,6 +195,8 @@ Errors use FastAPI's standard body, `{"detail": ...}`, like the existing exam se
 | `422` | Body isn't valid JSON, or fails any rule in section 3 | `"Request body is not valid JSON"`; FastAPI's list of field errors for shape and type problems (each with `loc` and `msg`, without echoing the rejected value); or a single message for cross-field rules (numbering, duplicate names, points above `max_points`) |
 | `503` | Database unavailable, misconfigured, or an unexpected reply | `"Exam service unavailable"` |
 
+**Database 422s.** The database repeats some checks. When it refuses a request, `detail` is its own message when that is one of its fixed messages (for example `"An exam needs questions and a rubric array"`, which usually means the database has an older version of the schema), and `"Invalid question numbering or rubric"` otherwise. Database text is never echoed beyond those fixed messages.
+
 **Unknown outcome.** After a network failure, a timeout or a `503`, the exam may or may not have been saved. The Builder must **not** retry automatically. It should reload the course's exams (`GET /exams?course_id=...`), check for the new title, and let the instructor decide (D8). The Builder should also disable the Save button while a request is in flight, so a double click can't create two exams.
 
 ## 7. How 6.4 implements it

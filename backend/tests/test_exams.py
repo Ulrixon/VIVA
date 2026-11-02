@@ -469,3 +469,35 @@ def test_read_content_is_for_instructor_accounts(client, monkeypatch, role):
     no_database(monkeypatch)
     assert client.get("/exams/42/content").status_code == 403
 
+
+@pytest.mark.parametrize("message", sorted(module.PT422_MESSAGES))
+@pytest.mark.parametrize("method,path,body", [
+    ("POST", "/UploadAssignment", BODY), ("PUT", "/UpdateAssignment", UPDATE),
+])
+def test_known_database_422_messages_are_passed_on(client, monkeypatch, message, method, path, body):
+    install_transport(monkeypatch, lambda request: httpx.Response(422, json={"code": "PT422", "message": message}))
+    response = client.request(method, path, json=body)
+    assert response.status_code == 422
+    assert response.json() == {"detail": message}
+
+
+@pytest.mark.parametrize("message", [
+    "invalid input syntax for type numeric: \"secret\"",
+    "Invalid question numbering or rubric for synthetic.student@vt.edu",
+    None,
+])
+def test_other_database_422_messages_stay_generic(client, monkeypatch, message):
+    install_transport(monkeypatch, lambda request: httpx.Response(422, json={"code": "PT422", "message": message}))
+    response = client.post("/UploadAssignment", json=BODY)
+    assert response.status_code == 422
+    assert response.json() == {"detail": "Invalid question numbering or rubric"}
+
+
+
+def test_passed_on_messages_match_the_schema():
+    import re
+    from pathlib import Path
+    schema = (Path(__file__).parents[2] / "database" / "viva_schema.sql").read_text()
+    exam_sections = schema[schema.index("-- 14. SERVER-ONLY EXAM CREATION"):]
+    raised = set(re.findall(r"ERRCODE = 'PT422', MESSAGE = '([^']*)'", exam_sections))
+    assert raised == module.PT422_MESSAGES
