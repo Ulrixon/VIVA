@@ -1,5 +1,24 @@
 # Progress
 
+## Update 2026-11-02 — Task 10.6 speaker-label accuracy
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| WhisperX transcription + diarization, 10 logs | Done locally | `work/*/utterances.json` (Git-ignored) |
+| ARC role labels, 10 logs × 3 runs | Done | `work/*/roles-gpt-oss-120b-run*.json` |
+| Accuracy report | Done: 99.1% end to end at ±1 s, 138/139 turns | `eval/speaker_labels/RESULTS.md` |
+| Commit / PR | Committed `137aaec`; PR #43 open | Branch `feat/speaker-label-eval` |
+
+## Update 2026-11-02 — Task 9.7 large-file upload test
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| A: 60-roster eligibility (PGlite, #36 schema) | 6/6 pass | Scratchpad test, local |
+| A: 60 students × 500 MiB through #36 `/UploadUrl` + #39 adapter to fake R2 | 60/60 verified, hashes match, Chromium ≤ 537 MiB | Local Playwright run |
+| A: boundaries (500 MiB + 1, not rostered, size-mismatched link, cancel/retry) | Behave as contract expects | Same run |
+| A: 60 simultaneous `/UploadUrl` | 60 distinct links in 106 ms | Local burst |
+| B: hosted R2 500 MB upload | Blocked | #35–#37 unmerged, C1, R2 CORS/token, SQL 17 |
+
 ## Update 2026-10-28 —9.5/9.6 expanded student flow on PR39 branch
 
 Main6483392 incorporated normally (e245327); merged sidebar/account/menu preserved with compact student labels. Implemented whole-exam/per-question take ownership, camera/mic/speaker source controls, opt-in live speech/typed fallback, actual local IndexedDB Save/Load/Delete drafts with media/transcripts/report/external selection, and9.6 Uploadfiles → per-fileprogress/verification → review → Submitanswers. Mockservice default; metadata-only demo confirmation persists after refresh, failed report/verification/finalization preserves successes, expiry/cancel/retry/duplicate/context guards implemented. Real adapter uses reviewed POST/UploadUrl+POST/CompleteUpload and signedR2PUT without appBearer but is not wired to live services; requires approved finalizer and rejects unsupported real per-question/practice flow.

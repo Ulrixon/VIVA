@@ -1,5 +1,12 @@
 # Decisions and Open Questions
 
+## 2026-11-02 — Task 10.6 speaker labels: WhisperX + ARC, no AssemblyAI
+
+- **The user confirmed the public YouTube mock-exam videos may be used** for 10.6 (who approved was not recorded; earlier interim rule was synthetic content only for ARC/AssemblyAI). Ask before extending this to recordings of real testers.
+- **AssemblyAI will not be used; the team uses VT ARC.** ARC has no speech-to-text, so the user chose WhisperX (Whisper + pyannote diarization) for transcription and speaker turns, and ARC only to map utterances to Interviewer/Candidate. Reason: keep providers inside VT; the backend is expected to move to CS Launch, where a WhisperX container can be self-hosted (GPU only on Endeavour, which needs a faculty-created project).
+- Evaluation choices (Claude's, adjustable): ±0/1/2 s collars because log boundaries are caption-based estimates; diarizer told 2 speakers; ARC temperature 0 × 3 runs; unscored turns lacking an end time.
+- Open: Whisper model size for a CPU-only Discovery deployment; whether CS Launch can host the diarization model's Hugging Face download.
+
 ## 2026-10-28 — User expands recording to per-question videos, drafts and9.6
 
 Confirmed user requests override the earlier9.5-only/whole-exam-only choice: support both recording modes, camera/mic/output selection, live transcript/typing, explicit temporary Save, all working screen controls,9.6 upload/report/progress/retry/submission and final screenshots in existingPR39. Backend mocking remains the stated scope; implement honest mock confirmation plus an unactivated real adapter, no fabricated cloud Submitted state/endpoint. Merge latestmain6483392 normally into feature to preserve mergedsidebarPR40; no forcepush or featuremerge into main.

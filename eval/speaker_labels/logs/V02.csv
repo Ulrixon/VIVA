@@ -1,0 +1,10 @@
+Video ID,Turn,Speaker,Start (h:mm:ss),End (h:mm:ss),Duration (s),Boundary precision,Utterance (opening words),Notes
+V02,17,Interviewer,0:06:43,0:07:22,39,Start estimated within 6:36 caption line; end estimated after 7:20 line,"Okay, thank you. This is the end of Part 1... I will give you a card... please turn your topic",
+V02,18,Silence (prep),0:07:22,0:07:36,14,Estimated; no caption text in this window,(candidate preparing),
+V02,19,Host (sponsor ad),0:07:36,0:09:04,88,Caption line boundaries,"While Olivier is preparing his answer, let me tell you about...",
+V02,20,Interviewer,0:09:04,0:09:21,17,End estimated within 9:12 caption line,"Okay, remember you have one to two minutes... please start talking now",
+V02,21,Candidate,0:09:21,0:11:18,117,Start estimated within 9:12 caption line,"Okay, so the conversation was taking place at my physics exam...",
+V02,22,Interviewer,0:11:18,0:11:28,10,End estimated within 11:18 caption line,"Okay, your time is up. Thank you. In a conversation, do you prefer listening or talking?",
+V02,23,Candidate,0:11:28,0:11:57,29,Both ends estimated mid-line,"Um, I would say that I'm typically more a listener...",
+V02,24,Interviewer,0:11:57,0:12:23,26,Start estimated within 11:55 caption line; end beyond pasted excerpt,Thank you. I think it's time to move to Part 3...,
+https://youtu.be/9vLn6q5H9v8?si=paPQHKbaOrjJ6im_&t=411,,,,,,,,
