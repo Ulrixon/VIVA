@@ -1,6 +1,6 @@
 # Instructor submissions and video playback — task 11.4
 
-[PR #44](https://github.com/Ulrixon/VIVA/pull/44) adds an instructor submissions overview, individual video/PDF review, and a reusable Video.js player. **The instructor review backend is intentionally mocked for now, as requested.** Its exams, students, status records and work samples are synthetic, read-only examples. They are independent of the student recorder’s local demo receipts; actual student-to-instructor persistence needs the backend.
+[PR #45](https://github.com/Ulrixon/VIVA/pull/45), built on the merged player PR #44, adds an instructor submissions overview, individual video/PDF review, and a reusable Video.js player. **The instructor review backend is intentionally mocked for now, as requested.** Its exams, students, status records and work samples are synthetic, read-only examples. They are independent of the student recorder’s local demo receipts; actual student-to-instructor persistence needs the backend.
 
 ## Instructor navigation
 
@@ -17,7 +17,7 @@ The demo service has no real student-data reads, storage writes, grades or submi
 
 ## Preview without login
 
-Open the [hosted class overview](https://pr-44.viva-dev.pages.dev/previews/submission-video/#overview), or the [player recovery demo](https://pr-44.viva-dev.pages.dev/previews/submission-video/), after the latest Pages run succeeds. The overview reuses the actual instructor page inside an isolated router; no account or backend is needed.
+Open the [hosted class overview](https://pr-45.viva-dev.pages.dev/previews/submission-video/#overview), or the [player recovery demo](https://pr-45.viva-dev.pages.dev/previews/submission-video/), after the latest Pages run succeeds. The overview reuses the actual instructor page inside an isolated router; no account or backend is needed.
 
 Locally, run `npm ci` and `npm run dev` in `frontend/`, then open **http://localhost:5173/previews/submission-video/#overview**. To review the compiled artifact:
 
@@ -55,7 +55,7 @@ The [submission read contract](../api/submissions-contract.md) defines `GET /Ind
 
 The shared signed-in reader at `/grader/submissions` and `/grader/submissions/:id` retains the authenticated real adapter. TA is a course role rather than a separate global login role; backend checks decide instructor, assigned-TA or owning-student access. There is no mock fallback on that real reader. The instructor overview instead deliberately selects the mock adapter at its composition boundary.
 
-Current main `954e13f` still has no `/IndividualSubmission` or `/ClassSubmissions` implementation. To activate real class review, provide authorized exam/roster/active-submission reads, wire the `SubmissionReviewApi` interface to the agreed class/roster endpoints, and inject the work adapter with the current actor’s token. The backend must enforce course and submission access on every viewing-link issue/refresh, and private R2 must support signed GET, byte ranges and the correct CORS origins. Verify instructor/TA permission boundaries, real report linkage and fresh hosted reads before calling the real workflow complete. This PR deploys no backend/SQL changes or student media.
+Current main `332ae4e` still has no `/IndividualSubmission` or `/ClassSubmissions` implementation. To activate real class review, provide authorized exam/roster/active-submission reads, wire the `SubmissionReviewApi` interface to the agreed class/roster endpoints, and inject the work adapter with the current actor’s token. The backend must enforce course and submission access on every viewing-link issue/refresh, and private R2 must support signed GET, byte ranges and the correct CORS origins. Verify instructor/TA permission boundaries, real report linkage and fresh hosted reads before calling the real workflow complete. This PR deploys no backend/SQL changes or student media.
 
 ## Verification and screenshots
 

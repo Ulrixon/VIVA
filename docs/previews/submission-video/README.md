@@ -1,6 +1,6 @@
 # Task 11.4 — instructor review and playback previews
 
-Open the [class submissions overview](https://pr-44.viva-dev.pages.dev/previews/submission-video/#overview) without login, or sign in as an instructor at the [PR application](https://pr-44.viva-dev.pages.dev/instructor/submissions) and choose **Submissions**. The [player recovery demo](https://pr-44.viva-dev.pages.dev/previews/submission-video/) is a second tab in the independent preview. Use the latest successful PR deployment.
+Open the [class submissions overview](https://pr-45.viva-dev.pages.dev/previews/submission-video/#overview) without login, or sign in as an instructor at the [PR application](https://pr-45.viva-dev.pages.dev/instructor/submissions) and choose **Submissions**. The [player recovery demo](https://pr-45.viva-dev.pages.dev/previews/submission-video/) is a second tab in the independent preview. Use the latest successful PR deployment.
 
 The instructor backend is intentionally mocked. Exams, roster members, statuses and work samples are synthetic, read-only data, independent of the student recorder’s local demo receipts. Video playback and PDF opening/downloading work in the browser. No real student records, grades or storage objects are loaded or changed.
 

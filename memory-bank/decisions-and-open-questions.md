@@ -1,5 +1,9 @@
 # Decisions and Open Questions
 
+## 2026-11-02 — Follow up after the original player PR merges
+
+Original PR44 merged into main332ae4e while the user-requested instructor overview was being built. Preserve that merged history and use newbranch `feat/task-11-4-instructor-review`/PR45 for the additional work rather than trying to update a closed/mergedPR. Mergecurrentmainnormally; onlynewoverview/report/mock scope appears in the follow-up diff. KeepPR45 reviewrequired and distinguish workingmockbrowserflow from pending realclassbackend/student-to-instructorpersistence.
+
 ## 2026-11-02 — Explicit instructor mock overview and all submitted work
 
 User requests roster-wide instructor work review, individual selection and missing-submission visibility, with backend mocked for now. Deliberately select a mock provider at the instructor review composition boundary; do not fall back to samples when a real request fails. Keep real authenticated shared-reader adapters for later integration. All data/media are labelled synthetic and independent of student9.6 local demo receipts. No real grade/submission mutation.
