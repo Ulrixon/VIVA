@@ -6,6 +6,7 @@ import type { SubmissionPlaybackLoader } from '../lib/submissionPlaybackApi'
 import { createSubmissionPlaybackController, SUBMISSION_PLAYBACK_RATES } from '../lib/submissionPlayback'
 import type { SubmissionPlaybackController, SubmissionPlaybackState, SubmissionVideoAdapter } from '../lib/submissionPlayback'
 import { sanitizeVideoPlayerErrors } from '../lib/videoPlayerErrors'
+import { videoPlayerSource } from '../lib/videoPlayerSource'
 import './SubmissionVideoPlayer.css'
 
 export interface SubmissionVideoPlayerHandle {
@@ -27,7 +28,10 @@ function mediaAdapter(player: Player): SubmissionVideoAdapter {
   return {
     on: (event, callback) => { player.on(event, callback) },
     off: (event, callback) => { player.off(event, callback) },
-    setSource: (url, mimeType) => { player.src(mimeType ? { src: url, type: mimeType } : { src: url }) },
+    setSource: (url, mimeType) => {
+      const video = player.el().querySelector('video')
+      player.src(videoPlayerSource(url, mimeType, (type) => video?.canPlayType(type) ?? ''))
+    },
     getSource: () => {
       // Video.js8's bundled declaration calls this Tech, while the runtime
       // method returns a source object (src/type).
