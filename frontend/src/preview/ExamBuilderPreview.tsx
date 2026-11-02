@@ -189,11 +189,15 @@ export default function ExamBuilderPreview() {
     setSettingsEpoch((value) => value + 1); setListRevision((value) => value + 1)
     setSaveOutcome('success'); setImportOutcome('success')
   }
-  const navigation = <ul className="flex flex-wrap gap-1 md:flex-col">
-    {([{ name: 'exams', label: 'Exams' }, { name: 'students', label: 'Student List Upload' }] as const).map((item) =>
+  const navigation = <ul className="flex flex-col gap-1">
+    {([{ name: 'exams', label: 'Exams', shortLabel: 'Exams' }, { name: 'students', label: 'Student List Upload', shortLabel: 'Students' }] as const).map((item) =>
       <li key={item.name}><button type="button" disabled={busy} aria-current={screen === item.name ? 'page' : undefined}
+        aria-label={item.label} title={item.label}
         className={'exam-builder-preview__nav-button' + (screen === item.name ? ' exam-builder-preview__nav-button--active' : '')}
-        onClick={() => { if (!contentLock.current && !setupLock.current && !opening) setScreen(item.name) }}>{item.label}</button></li>)}
+        onClick={() => { if (!contentLock.current && !setupLock.current && !opening) setScreen(item.name) }}>
+        <span className="md:hidden" aria-hidden="true">{item.shortLabel}</span>
+        <span className="hidden md:inline" aria-hidden="true">{item.label}</span>
+      </button></li>)}
   </ul>
   const settings = <InstructorExamSetup key={'settings-' + reset + '-' + settingsEpoch} mode="settings" targetExam={boundExam}
     courses={courses} api={services.setup.setupApi} rosterApi={null} recentlySaved={recentlySaved}

@@ -19,6 +19,11 @@ export interface AuthenticatedApiClient {
   put(path: string, body: unknown, signal?: AbortSignal): Promise<unknown>
 }
 
+/** Upload contract endpoints return 200 for POST, unlike exam creation. */
+export interface AuthenticatedUploadClient extends AuthenticatedApiClient {
+  post200(path: string, body: unknown, signal?: AbortSignal): Promise<unknown>
+}
+
 const UNAVAILABLE = 'The API service is unavailable. Try loading again later.'
 // A write that may have reached the server must not be presented as failed.
 const WRITE_UNKNOWN = 'The save result is unknown. Your form is kept; check whether it was saved before submitting again.'
@@ -84,10 +89,11 @@ export function createAuthenticatedApiClient(
   baseUrl: string,
   getAccessToken: () => Promise<string | null>,
   fetcher: typeof fetch = fetch,
-): AuthenticatedApiClient {
+): AuthenticatedUploadClient {
   const origin = apiOrigin(baseUrl)
 
-  async function send(method: 'GET' | 'POST' | 'PUT', path: string, body: unknown, signal?: AbortSignal, query?: ApiQuery): Promise<unknown> {
+  async function send(method: 'GET' | 'POST' | 'PUT', path: string, body: unknown, signal?: AbortSignal, query?: ApiQuery,
+    successStatus = method === 'POST' ? 201 : 200): Promise<unknown> {
     const write = method !== 'GET'
     const endpoint = endpointPath(path) + queryString(query)
     // Serialize before any token lookup so an unserializable body sends nothing.
@@ -123,7 +129,7 @@ export function createAuthenticatedApiClient(
     checkCancellation(signal)
     // A partial/accepted response is not a completed JSON snapshot; a create
     // must report 201 Created and an update 200 OK, each with the stored record.
-    if (response.status !== (method === 'POST' ? 201 : 200)) {
+    if (response.status !== successStatus) {
       throw new ApiClientError(response.status, responseMessage(response.status, write))
     }
     let result: unknown
@@ -140,6 +146,7 @@ export function createAuthenticatedApiClient(
   return {
     get: (path, signal, query) => send('GET', path, undefined, signal, query),
     post: (path, body, signal) => send('POST', path, body, signal),
+    post200: (path, body, signal) => send('POST', path, body, signal, undefined, 200),
     put: (path, body, signal) => send('PUT', path, body, signal),
   }
 }

@@ -1,0 +1,5 @@
+# Downloaded audio, transcripts and model outputs (regenerable, not committed)
+work/
+
+# The repository root ignores logs/ (runtime logs); here logs/ holds the ground-truth speaker logs
+!logs/

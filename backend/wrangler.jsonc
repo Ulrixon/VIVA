@@ -14,6 +14,10 @@
       "bucket_name": "viva-dev-reports"
     }
   ],
+  // Workers AI (llm/workers_ai.py). Local dev also calls the real service.
+  "ai": {
+    "binding": "AI"
+  },
   // Overridden at deploy time with the Git commit SHA.
   "vars": {
     "BUILD_VERSION": "dev",

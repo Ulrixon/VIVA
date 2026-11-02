@@ -1,11 +1,66 @@
 # Progress
 
+## Update 2026-11-02 — Task 10.6 speaker-label accuracy
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| WhisperX transcription + diarization, 10 logs | Done locally | `work/*/utterances.json` (Git-ignored) |
+| ARC role labels, 10 logs × 3 runs | Done | `work/*/roles-gpt-oss-120b-run*.json` |
+| Accuracy report | Done: 99.1% end to end at ±1 s, 138/139 turns | `eval/speaker_labels/RESULTS.md` |
+| Commit / PR | Committed `137aaec`; PR #43 open | Branch `feat/speaker-label-eval` |
+
+## Update 2026-11-02 — Task 9.7 large-file upload test
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| A: 60-roster eligibility (PGlite, #36 schema) | 6/6 pass | Scratchpad test, local |
+| A: 60 students × 500 MiB through #36 `/UploadUrl` + #39 adapter to fake R2 | 60/60 verified, hashes match, Chromium ≤ 537 MiB | Local Playwright run |
+| A: boundaries (500 MiB + 1, not rostered, size-mismatched link, cancel/retry) | Behave as contract expects | Same run |
+| A: 60 simultaneous `/UploadUrl` | 60 distinct links in 106 ms | Local burst |
+| B: hosted R2 500 MB upload | Blocked | #35–#37 unmerged, C1, R2 CORS/token, SQL 17 |
+
+## Update 2026-10-28 —9.5/9.6 expanded student flow on PR39 branch
+
+Main6483392 incorporated normally (e245327); merged sidebar/account/menu preserved with compact student labels. Implemented whole-exam/per-question take ownership, camera/mic/speaker source controls, opt-in live speech/typed fallback, actual local IndexedDB Save/Load/Delete drafts with media/transcripts/report/external selection, and9.6 Uploadfiles → per-fileprogress/verification → review → Submitanswers. Mockservice default; metadata-only demo confirmation persists after refresh, failed report/verification/finalization preserves successes, expiry/cancel/retry/duplicate/context guards implemented. Real adapter uses reviewed POST/UploadUrl+POST/CompleteUpload and signedR2PUT without appBearer but is not wired to live services; requires approved finalizer and rejects unsupported real per-question/practice flow.
+
+Verified **1,622 frontend tests**, lint/TS, normal production/all-five review artifact guards, final compiled15 browser groups including same-tick capture/upload/load/navigation lock recovery. Native capture/encoding/playback and IndexedDB are genuine with synthetic camera/audio/accounts; speech/provider/speaker boundary mocked.1280/375/320 nooverflow; no errors/unexpected service requests. Actual Files and transcript/report/source choice restore byte-exactly, quota errors retain prior/current data,3verifiedvideos survive offline report retry without video rereads, finalization/storagefailures never showSubmitted, receipt survivesreload and clears independently ofdraft. Six final synthetic screenshots+guide committed path `docs/previews/exam-recording/`; human root/frontend/recording instructions updated. No backend/SQL/resource/key/real-user write.
+
+Task9.6 hosted acceptance is still pending backend URL/completion deployment/pendingstate, agreed finalizer, R2CORS and per-question schema/API. Currentbackend contractonevideo+optionalreport; demo requiresPDF. Physical hardware/browser speech accuracy remain manual. No main merge. Earlier noSubmit/whole-exam-only snapshots retain theirdates and are superseded for this branch.
+
+Published implementation96fd91e to existingdraftPR39, updated9.5/9.6title/body/navigation+sixembeddedPNG screenshots. Backend40776434866, Frontend40776434730 andPages40776434922 allSUCCESS; exacthead96fd91e confirmed, GitHubMERGEABLE against6483392. Hosted same15browsergroups pass with1280/375/320, genuine nativecapture/IndexedDB/syntheticmedia andinterceptedAuth/API/speech; zeroerrors/unexpectedcalls, norealhostedwrite. Finaldocs-onlyhead mustbecheckedindependently; PRstaysdraft/reviewrequired.
+
+## Update 2026-10-27 — Sidebar/account fix on separate current-main branch
+
+Implemented on `fix/persistent-instructor-sidebar`, based on fetched main `ced14ab`: always-left/sticky instructor sidebar, compact mobile Exams/Students labels, single accessible Primary navigation, top-right account email/role and dropdown-only Sign out. Native disclosure supports keyboard/Escape/outside dismissal; pending request guard prevents duplicate logout calls. Existing role guards, settings/roster draft retention and pending-write navigation locks remain. Review Builder also has compact navigation. Recorder PR #39 is isolated and unchanged.
+
+Local checks: **1,281 frontend tests**, lint/TS, production/all-five review build guards; compiled real-route12 grouped browser checks plus Builder preview at1280/375/320 pass. Actual-route widths include768/767/320, sticky2000px, normal synthetic Auth form submission, reload, draft/CSV retention, pending locks, role isolation and successful/error-response sign-out. Auth SDK clears the local session on logout400, so login appears even on that error; generic callback rejection/retry UI is not browser-verified. All browser responses were intercepted and contain synthetic data; no hosted application writes or credential changes. Backend/SQL unchanged; no new local run claimed.
+
+Original main `ced14ab` and updated screenshots are committed with matched1280×1000 and375×1000 fixtures in `docs/previews/sidebar/`; the README there explains navigation and comparison. Implementation `8857a07` published in open/non-draft [PR #40](https://github.com/Ulrixon/VIVA/pull/40), images embedded in PR body. GitHub MERGEABLE against current main, review required. Live preview `https://pr-40.viva-dev.pages.dev/instructor`, separate roster `/instructor/students`, mock `/previews/exam-builder/`. No main merge. Earlier PR #25 pending notes below predate current main and are historical.
+
+Publication head `c1ca2f4`: Backend `40568484232`, Frontend `40568484223`, Pages `40568484369` all SUCCESS, exact Pages head confirmed. Hosted actual-route12 synthetic groups and Builder1280/375/320 retention regression pass without page errors/unexpected Auth/API requests; all service responses intercepted. Six embedded PR screenshots and corresponding GitHub files verified. Final documentation-only head requires its own CI/mergeability read-back; no additional runtime/source change or hosted data verification.
+
+## Update 2026-10-27 — LLM provider: Workers AI
+
+- 2026-10-27 — The team chose Workers AI over ARC (team discussion). PR #34's comparison doc and backend README record it; the ARC client in PR #11 is no longer needed for grading. Still open: who approves real transcripts going to the provider, and whether to pay for Workers Paid. Nothing calls the client yet.
+
+## Update 2026-10-26 — Task9.5 browser recording
+
+Publication: implementation `9dc6687` pushed to draft PR #39. Backend/Frontend/Pages CI green; MERGEABLE at publication. Hosted HTTPS native12 groups pass (15.749s VP9+non-silentOpus, real browser capture/encoding/analyser/playback with synthetic devices, placeholder/mobile checks) with Auth/API intercepted and zero unexpected requests/errors. Local5173 restarted, physical-device walkthrough/team review pending, no real media/data or main merge. Docs follow-up needs own CI read-back.
+
+New `feat/task-9-5-exam-recorder` from pulled main `ced14ab` (merged #33/#25). Signed-in practice and eligible-exam recording routes, clear mock questions, native camera/audio capture, RMS meter, timer, Stop/Re-record/preview/download, original File metadata handoff and device/URL cleanup implemented. Real exam access retains authenticated eligibility; practice never masks errors. No9.6 upload/submission,11.4 player, backend/schema/dependency/infra changes or real student/media/credential preservation.
+
+**1,391 frontend tests**, lint/TS, production/all-five artifact guards pass. Native-media12 groups prove real encoding/playback of15.68s VP9+non-silentOpus, replacement/oldURL revocation, races/permission/capability/resource cleanup. Additional routing6 groups prove auth/roles/eligibility/context/error/practice isolation and zero prompts on mount.1280/375/320 captures inspected, zero outbound requests/errors. Physical-device/manual and hosted persistence not claimed. Guide: `docs/frontend/exam-recording.md`. Publication/CI/local server status to record after verification.
+
 ## Update 2026-10-26 — PR #25 conflicts resolved
 
 | Item | Status | Evidence |
 | --- | --- | --- |
 | Merge main `90e883a` into `feat/sample-rubrics-roster` | Done locally; push pending (user runs it) | Conflicts only in four memory-bank files |
 | PR #25 review/merge | Pending | |
+
+## Update 2026-10-25 — Workers AI client
+
+Added `backend/src/llm/workers_ai.py` and the `AI` binding on `feat/workers-ai-client`, with a provider comparison against ARC. 593 backend tests pass locally. A local live check on 2026-10-25 returned schema-valid JSON 3/3. Not done: deployed check, Neurons from the dashboard, the provider decision.
 
 ## Update 2026-10-25 — AssemblyAI probe split from #11
 
