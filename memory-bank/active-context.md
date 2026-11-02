@@ -51,6 +51,11 @@
 
 - 2026-10-27 — The `main.tf` upload CORS rule was set on `viva-dev-recordings` and `viva-dev-reports` with `wrangler r2 bucket cors set` (neither bucket had CORS before); Cheng-Shun Chuang, the Terraform state holder, agreed in team chat. `r2_presign_check.py` then passed 7/7 (upload, length_mismatch, preflight, preview_origin, foreign_origin, expired, cleanup). Terraform state does not record the rule yet. Worker secrets are still not set.
 
+## Update 2026-10-27 — LLM provider: Workers AI
+
+- 2026-10-27 — The team chose Workers AI over ARC (team discussion). PR #34's comparison doc and backend README record it; the ARC client in PR #11 is no longer needed for grading. Still open: who approves real transcripts going to the provider, and whether to pay for Workers Paid. Nothing calls the client yet.
+
+
 ## Update 2026-10-26 — Task9.5 browser recorder
 
 - Published implementation `9dc6687` as draft PR #39, main-based/MERGEABLE at publication; no review request/approval/main merge. Backend `40416847497`, Frontend `40416847574`, Pages `40416847394` all SUCCESS. HTTPS `https://pr-39.viva-dev.pages.dev/student/recording-demo`200 and native12 groups pass on secure context with synthetic devices/intercepted Auth/API:1,728,696bytes/15.749s VP9+Opus, RMS−26.41dB, meter0–11; exact414×190 idle SVG and nowrap mobile buttons verified. No unexpected requests/errors or physical-device/real-Auth/data claim. Final docs-only head needs own CI read-back.
@@ -80,6 +85,14 @@
 - Not done: CORS is not applied (live `wrangler r2 bucket cors list` returned 10059 for both buckets on 2026-10-25). The live check has not run. The Worker secrets are not set. The backend pre-PR check has not run.
 - Next: Cheng-Shun Chuang applies Terraform (expect 2 to add). Someone with token rights creates an R2 API token. Rahil puts the keys in `backend/.dev.vars` and runs the live check (expect 7 PASS). After authorization, `wrangler secret put` both keys. Then 9.3.
 - Before 9.3 and 9.4: schema gaps C1 (pending upload state) and C2 (report/verified metadata in `submissions`) need the schema owner.
+
+## Update 2026-10-25 — Workers AI client (`feat/workers-ai-client`)
+
+- `backend/src/llm/workers_ai.py` calls Cloudflare Workers AI through the `AI` binding (`backend/wrangler.jsonc`) with JSON Mode. Default model `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, `max_tokens` 1024. Errors: `WorkersAIUnavailable` (no binding or call failed), `WorkersAIOutputError` (reply not a JSON object, or the service reports the schema was not met). Nothing calls it yet. Plan: `docs/superpowers/plans/2026-10-21-workers-ai-client.md`.
+- Local live check 2026-10-25 through `pywrangler dev` on the VIVA Cloudflare account: 3/3 schema-valid replies in 2.7–3.3 s for a 1,335-word synthetic transcript. Details in `docs/integrations/llm-provider-comparison.md`.
+- Not verified: the deployed Worker; whether the deploy token (Workers Scripts: Edit) can deploy the `ai` binding; Neurons per call from the dashboard (estimated about 85).
+- PR #11 (ARC) is untouched; the provider choice is open (see decisions).
+
 
 ## Update 2026-10-24 — Settings belong to New/Edit; roster belongs to sidebar
 
