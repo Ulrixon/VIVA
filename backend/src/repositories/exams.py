@@ -23,6 +23,17 @@ UPDATE_CODES = AUTH | {
     "PT423": (423, 409, "Questions and rubric can't change after a student has submitted", "content_locked"),
 }
 
+# The exam functions' own PT422 messages (schema sections 14 to 16). They
+# are fixed text with no data in them, so they are passed on as the detail;
+# any other PT422 message keeps the generic detail above.
+PT422_MESSAGES = frozenset({
+    "A positive exam ID is required",
+    "An exam needs questions and a rubric array",
+    "Change at least one editable field",
+    "Changes must be an object",
+    "Invalid question numbering or rubric",
+})
+
 READ_CODES = AUTH | {
     "PT403": (403, 403, "Instructor access to this course is required", None),
     "PT404": (404, 404, "Exam not found", None),
@@ -73,6 +84,8 @@ class ExamsRepository:
         code = data.get("code") if isinstance(data, dict) else None
         if isinstance(code, str) and code in codes and response.status_code == codes[code][0]:
             _, status, message, contract_code = codes[code]
+            if code == "PT422" and data.get("message") in PT422_MESSAGES:
+                message = data["message"]
             headers = {"WWW-Authenticate": "Bearer"} if status == 401 else None
             if contract_code:
                 raise CodedHTTPException(status, message, contract_code, headers)
