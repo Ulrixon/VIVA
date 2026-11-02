@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useLocation, useSearchParams } from 'react-router'
 import ExamBuilderForm from '../components/ExamBuilderForm'
 import InstructorExamSetup from '../components/InstructorExamSetup'
@@ -17,10 +17,13 @@ type ListView = { name: 'list'; opening: string | null; openError: string | null
 type View = ListView | { name: 'create' } | { name: 'edit'; exam: SavedExam }
 
 const LIST: ListView = { name: 'list', opening: null, openError: null }
+const SubmissionDetailsPage = lazy(() => import('./SubmissionDetailsPage'))
 
 export default function InstructorHome({ instructorId, onBusyChange }: { instructorId: string; onBusyChange?: (busy: boolean) => void }) {
   const pathname = useLocation().pathname.replace(/\/$/, '')
   const rosterPage = pathname === '/instructor/students'
+  const submissionMatch = /^\/instructor\/submissions(?:\/([^/]+))?$/.exec(pathname)
+  const submissionPage = submissionMatch !== null
   const [searchParams, setSearchParams] = useSearchParams()
   const [initialSelection] = useState(() => {
     const courseId = searchParams.get('setup_course'), examId = searchParams.get('setup_exam')
@@ -139,7 +142,7 @@ export default function InstructorHome({ instructorId, onBusyChange }: { instruc
     setSearchParams((previous) => { const next = new URLSearchParams(previous); next.delete('setup_course'); next.delete('setup_exam'); return next }, { replace: true })
     setView(LIST)
   }
-  if (pathname !== '/instructor' && !rosterPage) return <Navigate to="/instructor" replace />
+  if (pathname !== '/instructor' && !rosterPage && !submissionPage) return <Navigate to="/instructor" replace />
 
   const settings = <InstructorExamSetup key={`settings-${settingsEpoch}`} mode="settings" targetExam={boundExam}
     courses={courses} api={services?.setup ?? null} rosterApi={null}
@@ -147,7 +150,10 @@ export default function InstructorHome({ instructorId, onBusyChange }: { instruc
     onBusyChange={onSetupBusy} onSettingsSaved={onSettingsSaved} />
 
   return <>
-    <div hidden={rosterPage}>
+    {submissionPage && <Suspense fallback={<p role="status">Loading submission review…</p>}>
+      <SubmissionDetailsPage actorId={instructorId} basePath="/instructor/submissions"
+        submissionId={submissionMatch[1]} disabled={contentPending || setupPending} /></Suspense>}
+    <div hidden={rosterPage || submissionPage}>
     {view.name === 'list' ? <fieldset disabled={contentPending || setupPending} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
       <InstructorExamList key={listRevision} courses={courses} onRetryCourses={onRetryCourses} api={api}
       opening={view.opening} openError={view.openError}

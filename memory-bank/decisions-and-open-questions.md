@@ -1,5 +1,15 @@
 # Decisions and Open Questions
 
+## 2026-11-02 — Task 11.4 on a separate updated-main branch
+
+Confirmed user request: update main before creating the task11.4 branch, implement Video.js speeds/control/state-preserving viewing-link recovery and prepare currenttime/seek methods. Preserve merged recorder/sidebar work; no remote-main merge, backenddeployment, SQL/key/resource or studentdata mutation is inferred. Use existing GET IndividualSubmission contract for both reads/refreshes, rather than invent a refresh endpoint. Main613fcaa has no implementation and no current openAPI PR supplies it; surface that as a real acceptance dependency rather than mock-success the production reader.
+
+TA is a course role while globalroles remain student/instructor/admin. Keep instructor-sidebar route plus shared signed-in `/grader/submissions` reader and rely on backend course/submission permission checks; do not manufacture globalTA claims or grant API access in frontend. Class-list navigation11.3 remains separate, with manual submissionID entry for now.
+
+Video.js8 React wrapper owns a created child and disposes it on unmount/StrictMode replay; controller cancels all authorization/timer/listener work. Refresh preserves currenttime/rate/play-pause, enforces one automatic recovery per incident and requires explicit retry after failure.401/403 removes source and stopsretries; late metadata/promise/pause callbacks may not revive a failed/replaced source. Keep signedURLs transient, sanitize per-player diagnostics, no global logger changes, bearer only to API and anonymouscrossoriginmedia to storage (requires GETCORS). Pause expiry waits for Play/seek/manualrefresh to limit unused requests.
+
+No-login demo uses local synthetic media/mock viewing grants with real Video.js/native playback, isolated by a sixth PR-only buildflag and artifactguard. This demonstrates frontend behavior without claiming hosted signing/authorization. RealAPI/GETCORS/authorizedinstructor+TA acceptance and team contract agreement remain pending. No full rubric/transcript workspace is added before Sprint4.
+
 ## 2026-10-28 — User expands recording to per-question videos, drafts and9.6
 
 Confirmed user requests override the earlier9.5-only/whole-exam-only choice: support both recording modes, camera/mic/output selection, live transcript/typing, explicit temporary Save, all working screen controls,9.6 upload/report/progress/retry/submission and final screenshots in existingPR39. Backend mocking remains the stated scope; implement honest mock confirmation plus an unactivated real adapter, no fabricated cloud Submitted state/endpoint. Merge latestmain6483392 normally into feature to preserve mergedsidebarPR40; no forcepush or featuremerge into main.
