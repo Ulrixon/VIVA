@@ -1,5 +1,10 @@
 # Progress
 
+## Update 2026-11-03 — Self-hosted models decision recorded
+
+- Task 10.6 (PR #43) is merged into main (`0fed347`).
+- Decision recorded: self-hosted WhisperX replaces AssemblyAI, with CS Launch deployment planned (not started). The grading provider is reopened (Workers AI is third-party). See `decisions-and-open-questions.md` 2026-11-03.
+
 ## Update 2026-11-02 — PR #44 memory conflicts resolved with current main
 
 Fetched main `ca0f831`, which merges PR #43 (speaker-label evaluation) and PR #34 (Workers AI client), after task 11.4 started from `613fcaa`. The conflict was limited to `active-context.md`, `progress.md`, and `decisions-and-open-questions.md`; both sides are preserved below. Player, recorder, evaluation and Workers AI source changes have no merge conflicts. The earlier apparent GitHub/base discrepancy is explained by main advancing during verification; old base/CI snapshots remain dated history.

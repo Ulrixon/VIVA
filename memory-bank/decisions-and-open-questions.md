@@ -1,5 +1,13 @@
 # Decisions and Open Questions
 
+## 2026-11-03 — Self-hosted models instead of third-party AI APIs
+
+Decision (user report of the professor's advice at the latest team meeting; meeting date not recorded): avoid third-party LLM/AI APIs and use self-hosted or VT-hosted models, because this is more secure for student data. The team knows this conflicts with the 2026-10-27 Workers AI decision below.
+
+- **Transcription and diarization:** self-hosted WhisperX replaces AssemblyAI. The plan is to deploy it on CS Launch. Evidence so far is the local CPU evaluation (task 10.6, PR #43, `eval/speaker_labels/`); nothing is deployed and no backend code calls WhisperX.
+- **Open:** the grading provider. Workers AI (2026-10-27) is a third-party API under this advice. VT ARC is VT-hosted but returned 403 off the VT network (2026-10-07), so a deployed Worker may not reach it. No replacement is chosen yet.
+- **Open:** CS Launch deployment details. Discovery has no GPU (WhisperX on CPU is about 2 min of processing per audio minute); Endeavour has GPUs but needs a faculty-created project. Not yet requested.
+
 ## 2026-11-02 — Preserve both histories when main advances during task 11.4
 
 Main advanced from `613fcaa` to `ca0f831` while PR #44 was being verified, merging PR #43 (speaker-label evaluation) and PR #34 (Workers AI client). Fetch and merge main normally into `feat/task-11-4-submission-video-player`; resolve only the three memory-bank conflicts by retaining both the player and incoming evaluation/large-file-test histories. No rebase, force push or remote-main merge. The earlier GitHub/base discrepancy was a stale comparison while main advanced, not evidence that source changes could be discarded.
@@ -49,7 +57,7 @@ Screenshot comparisons use unchanged main vs. updated build, identical synthetic
 
 ## 2026-10-27 — LLM provider: Workers AI
 
-Decision (team discussion, 2026-10-27): VIVA grades with Cloudflare Workers AI (`backend/src/llm/workers_ai.py`, PR #34), not ARC (PR #11). The transcript-approval and Workers Paid questions below stay open.
+Decision (team discussion, 2026-10-27): VIVA grades with Cloudflare Workers AI (`backend/src/llm/workers_ai.py`, PR #34), not ARC (PR #11). The transcript-approval and Workers Paid questions below stay open. Reopened 2026-11-03: see "Self-hosted models instead of third-party AI APIs".
 
 ## 2026-10-25 — Open: LLM provider for grading
 

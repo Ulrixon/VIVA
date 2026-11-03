@@ -1,5 +1,9 @@
 # Active Context
 
+## Update 2026-11-03 — Self-hosted models; main at `332ae4e`
+
+Main is `332ae4e` (PRs #34, #39, #42, #43, #44 merged). Per the professor's advice reported by the user, VIVA avoids third-party AI APIs: self-hosted WhisperX replaces AssemblyAI and is planned for CS Launch. The grading provider (Workers AI, chosen 2026-10-27) is reopened; the team knows about the conflict. Details: `decisions-and-open-questions.md` 2026-11-03. Memory-bank-only change on `docs/self-hosted-models`; no code, deployment or cloud change.
+
 ## Update 2026-11-02 — PR #44 memory conflicts resolved with current main
 
 Fetched main `ca0f831`, which merges PR #43 (speaker-label evaluation) and PR #34 (Workers AI client), after task 11.4 started from `613fcaa`. The conflict was limited to `active-context.md`, `progress.md`, and `decisions-and-open-questions.md`; both sides are preserved below. Player, recorder, evaluation and Workers AI source changes have no merge conflicts. The earlier apparent GitHub/base discrepancy is explained by main advancing during verification; old base/CI snapshots remain dated history.
