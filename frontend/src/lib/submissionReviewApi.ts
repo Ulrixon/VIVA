@@ -1,0 +1,140 @@
+import fixtureA from '../assets/submission-review/demo-response-a.mp4'
+import fixtureB from '../assets/submission-review/demo-response-b.mp4'
+import { isSubmissionId, PlaybackApiError } from './submissionPlaybackApi'
+import type { ReviewExam, ReviewStudent, SubmissionReviewApi, SubmissionReviewRoster } from './submissionReview'
+import type { SubmissionWorkDetail } from './submissionWorkApi'
+
+const EXAMS: readonly ReviewExam[] = Object.freeze([
+  { examId: '501', title: 'Algorithms oral exam', courseName: 'Demo CS Course' },
+  { examId: '502', title: 'Practice oral exam', courseName: 'Demo CS Course' },
+  { examId: '503', title: 'Empty roster exam', courseName: 'Demo Seminar' },
+])
+const STUDENTS: readonly ReviewStudent[] = Object.freeze(Array.from({ length: 8 }, (_, index) => ({
+  studentId: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+  fullName: `Synthetic Student ${String(index + 1).padStart(2, '0')}`,
+  email: `student${String(index + 1).padStart(2, '0')}@example.test`,
+})))
+const STATES = ['uploaded', 'transcribing', 'ready_for_grading', 'graded', 'approved', 'error'] as const
+const UPLOADED_AT = '2026-11-02T12:00:00Z'
+
+export interface MockSubmissionReviewOptions {
+  readonly delayMs?: number
+  readonly fetcher?: typeof fetch
+  readonly now?: () => number
+  readonly isOnline?: () => boolean
+  readonly failures?: { readonly exams?: number; readonly roster?: number; readonly work?: number }
+}
+
+/** A valid PDF generated locally; never derived from a real student report. */
+export function createSyntheticSubmissionReport(submissionId: string): Blob {
+  if (!isSubmissionId(submissionId)) throw new PlaybackApiError(400, 'invalid', 'Use a valid submission ID.')
+  const content = `BT /F1 18 Tf 60 730 Td (Synthetic written report) Tj 0 -30 Td /F1 12 Tf (Submission ${submissionId} - demo content only.) Tj 0 -22 Td (No real student work or grading data.) Tj ET\n`
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+    `<< /Length ${content.length} >>\nstream\n${content}endstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ]
+  let pdf = '%PDF-1.4\n'
+  const offsets = [0]
+  for (const [index, object] of objects.entries()) {
+    offsets.push(pdf.length)
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`
+  }
+  const xref = pdf.length
+  pdf += `xref\n0 6\n0000000000 65535 f \n${offsets.slice(1).map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
+  return new Blob([pdf], { type: 'application/pdf' })
+}
+
+/** User-requested mock backend for the instructor review flow; no cloud data reads. */
+export function createMockSubmissionReviewApi(actorId: string, { delayMs = 160, fetcher = fetch,
+  now = Date.now, isOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false,
+  failures = {} }: MockSubmissionReviewOptions = {}): SubmissionReviewApi & { dispose(): void } {
+  if (typeof actorId !== 'string' || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.exec(actorId)?.[0] !== actorId) {
+    throw new PlaybackApiError(401, 'unauthorized', 'Sign in before opening submission review.')
+  }
+  if (!Number.isFinite(delayMs) || delayMs < 0 || delayMs > 20_000) throw new Error('Use a valid mock response delay.')
+  const remaining = { exams: 0, roster: 0, work: 0, ...failures }
+  const blobs = new Map<string, Blob>()
+  const urls = new Set<string>()
+  let generation = 0
+  const check = (signal: AbortSignal | undefined, owner: number) => {
+    signal?.throwIfAborted()
+    if (owner !== generation) throw new DOMException('The review was closed.', 'AbortError')
+  }
+  async function delay(signal: AbortSignal | undefined, owner: number, stage: keyof typeof remaining) {
+    check(signal, owner)
+    if (!isOnline()) throw new PlaybackApiError(503, 'unavailable', 'The demo backend is offline. Reconnect and retry.')
+    if (delayMs) await new Promise<void>((resolve, reject) => {
+      const finish = () => { signal?.removeEventListener('abort', cancel); resolve() }
+      const timer = setTimeout(finish, delayMs)
+      const cancel = () => { clearTimeout(timer); reject(new DOMException('The request was cancelled.', 'AbortError')) }
+      signal?.addEventListener('abort', cancel, { once: true })
+    })
+    check(signal, owner)
+    if (!isOnline()) throw new PlaybackApiError(503, 'unavailable', 'The demo backend is offline. Reconnect and retry.')
+    if (remaining[stage] > 0) { remaining[stage]--; throw new PlaybackApiError(503, 'unavailable', 'Demo submission information could not be loaded. Retry to recover.') }
+  }
+  function link(blob: Blob) {
+    const url = URL.createObjectURL(blob)
+    urls.add(url)
+    return url
+  }
+  function roster(examId: string): SubmissionReviewRoster {
+    if (!EXAMS.some((exam) => exam.examId === examId)) throw new PlaybackApiError(404, 'not-found', 'This demo exam was not found.')
+    return {
+      examId, students: examId === '503' ? [] : STUDENTS.map((student) => ({ ...student })),
+      submissions: examId === '501' ? STATES.map((status, index) => ({
+        submissionId: String(index + 21), studentId: STUDENTS[index].studentId, status, uploadedAt: UPLOADED_AT,
+        durationMs: index % 2 ? 18_000 : 24_000, hasReport: [0, 1, 3, 4].includes(index),
+      })) : [],
+    }
+  }
+  async function loadWork(submissionId: string, signal?: AbortSignal): Promise<SubmissionWorkDetail> {
+    const owner = generation
+    await delay(signal, owner, 'work')
+    const row = roster('501').submissions.find((submission) => submission.submissionId === submissionId)
+    if (!row) throw new PlaybackApiError(404, 'not-found', 'This demo submission was not found. Students who have not submitted have no work to open.')
+    const index = Number(submissionId) - 21
+    const asset = index % 2 ? fixtureB : fixtureA
+    let blob = blobs.get(asset)
+    if (!blob) {
+      let response: Response
+      try { response = await fetcher(asset, { signal, credentials: 'omit', redirect: 'error' }) }
+      catch { check(signal, owner); throw new PlaybackApiError(503, 'unavailable', 'The demo video could not be loaded. Check your connection and retry.') }
+      if (!response.ok) throw new PlaybackApiError(503, 'unavailable', 'The demo video could not be loaded. Check your connection and retry.')
+      blob = await response.blob()
+      check(signal, owner)
+      blobs.set(asset, blob)
+    }
+    check(signal, owner)
+    const expiresAt = new Date(now() + 900_000).toISOString()
+    return {
+      playback: { submissionId, examId: '501', studentName: STUDENTS[index].fullName!, status: row.status,
+        durationMs: row.durationMs, video: { url: link(blob), expiresAt, mimeType: 'video/mp4' } },
+      uploadedAt: row.uploadedAt,
+      report: row.hasReport ? { url: link(createSyntheticSubmissionReport(submissionId)), expiresAt,
+        filename: `demo-submission-${submissionId}-report.pdf` } : null,
+    }
+  }
+  return {
+    async listExams(signal) {
+      const owner = generation
+      await delay(signal, owner, 'exams')
+      return EXAMS.map((exam) => ({ ...exam }))
+    },
+    async list(examId, signal) {
+      const owner = generation
+      await delay(signal, owner, 'roster')
+      return roster(examId)
+    },
+    loadWork,
+    async loadPlayback(submissionId, signal) { return (await loadWork(submissionId, signal)).playback },
+    dispose() {
+      generation++
+      for (const url of urls) URL.revokeObjectURL(url)
+      urls.clear(); blobs.clear()
+    },
+  }
+}

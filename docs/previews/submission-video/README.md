@@ -1,17 +1,21 @@
-# Task 11.4 — submission video preview
+# Task 11.4 — instructor review and playback previews
 
-The [playback guide](../../frontend/submission-video.md) covers local preview, authenticated instructor/TA navigation, integration and remaining backend dependencies.
+Open the [class submissions overview](https://pr-45.viva-dev.pages.dev/previews/submission-video/#overview) without login, or sign in as an instructor at the [PR application](https://pr-45.viva-dev.pages.dev/instructor/submissions) and choose **Submissions**. The [player recovery demo](https://pr-45.viva-dev.pages.dev/previews/submission-video/) is a second tab in the independent preview. Use the latest successful PR deployment.
 
-The independent `/previews/submission-video/` entry demonstrates the real Video.js player with synthetic MP4 video/audio and mocked viewing-link responses. Normal production builds exclude this entry and its media. The real `/instructor/submissions/:id` and `/grader/submissions/:id` readers call the API and never fall back to samples.
+The instructor backend is intentionally mocked. Exams, roster members, statuses and work samples are synthetic, read-only data, independent of the student recorder’s local demo receipts. Video playback and PDF opening/downloading work in the browser. No real student records, grades or storage objects are loaded or changed.
 
 | View | Screenshot |
 | --- | --- |
-| Desktop player, speed controls and recovery demo | ![Synthetic desktop player](desktop.png) |
-| Signed-in instructor submission reader, intercepted API | ![Synthetic instructor route](instructor-page.png) |
-| Access denied stops playback and automatic requests | ![Synthetic access denied state](access-denied.png) |
-| Mobile, 375px | ![Synthetic mobile player](mobile.png) |
-| Narrow mobile, 320px | ![Synthetic narrow player](narrow.png) |
+| Complete exam roster, submission counts and review actions | ![Instructor overview](overview-desktop.png) |
+| Not-submitted filter and missing-work rows | ![Missing submissions](not-submitted.png) |
+| Selected student’s video and PDF report | ![Individual submitted work](work-details.png) |
+| Mobile roster with visible Review buttons | ![Mobile overview](overview-mobile.png) |
+| Mobile video and written report | ![Mobile submitted work](work-mobile.png) |
+| Player link-renewal controls and time/seek interface | ![Player recovery demo](desktop.png) |
+| Permission denial stops playback and requests | ![Access denied](access-denied.png) |
 
-All screenshots use locally generated test-pattern videos, synthetic accounts and intercepted APIs. They contain no real students, recordings, credentials or signed storage URLs. They demonstrate frontend behavior rather than hosted authorization or R2 signing.
+Additional captures: [320px roster](overview-narrow.png), [320px detail](work-narrow.png), [375px player](mobile.png), [320px player](narrow.png), and [shared authenticated reader with intercepted API](instructor-page.png).
 
-For a short presentation: play at 1.5× → seek → use a five-second viewing link → observe automatic renewal and preserved playback → pause/manual refresh → simulate network failure and retry → show terminal access denial → switch submissions. Time/seek ref controls prepare the later transcript/evidence interface without implementing that workspace.
+For a presentation: choose Algorithms oral exam → show8students/6submitted/2missing → filter Not submitted → return All students → Review work → play at1.5× and seek → open/download the PDF → refresh its link while the video stays in place → Back → choose Practice oral exam (all8missing). Then use Player link recovery demo for a five-second grant, network retry, denied access and native media failure. The [integration guide](../../frontend/submission-video.md) explains controls and real backend dependencies.
+
+Final expanded local verification:1,823frontendtests, lint/TypeScript/buildguards and37compiledbrowsergroups with synthetic Auth/intercepted APIs. Native PDF navigation and download are checked; the downloaded PDF independently parses as a valid one-page file. A headless browser does not establish PDF viewer painting. The preview does not establish real instructor/TA authorization, R2 signing or student-to-instructor persistence.

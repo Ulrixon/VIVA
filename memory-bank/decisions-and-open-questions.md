@@ -1,5 +1,17 @@
 # Decisions and Open Questions
 
+## 2026-11-02 — Follow up after the original player PR merges
+
+Original PR44 merged into main332ae4e while the user-requested instructor overview was being built. Preserve that merged history and use newbranch `feat/task-11-4-instructor-review`/PR45 for the additional work rather than trying to update a closed/mergedPR. Mergecurrentmainnormally; onlynewoverview/report/mock scope appears in the follow-up diff. KeepPR45 reviewrequired and distinguish workingmockbrowserflow from pending realclassbackend/student-to-instructorpersistence.
+
+## 2026-11-02 — Explicit instructor mock overview and all submitted work
+
+User requests roster-wide instructor work review, individual selection and missing-submission visibility, with backend mocked for now. Deliberately select a mock provider at the instructor review composition boundary; do not fall back to samples when a real request fails. Keep real authenticated shared-reader adapters for later integration. All data/media are labelled synthetic and independent of student9.6 local demo receipts. No real grade/submission mutation.
+
+Display not-submitted only after complete valid roster plus active-submission reads; failed/partial/ambiguous responses must error, not infer absence. Join by studentID, reject duplicate/cross-exam/inconsistent rows, and bind work/report to the selected submission. Processing failure after upload remains submitted. Back follows authoritative examID. Mobile cards expose actions without horizontal scrolling.
+
+Per this new explicit scope, shared local samplevideos/PDFgenerator support the authenticated mockflow in normal builds; revise the previous synthetic-media exclusion only for these shared samples. Standalone recovery/fault controls remain PR-only. PDFOpen/Download/Refresh are explicit, same detail endpoint renews video/report, signed storage gets no appBearer/cookies, and timeout locks release even if a loader ignores cancellation. Realclasslist/roster/work endpoints and privateR2 acceptance remain pending.
+
 ## 2026-11-02 — Preserve both histories when main advances during task 11.4
 
 Main advanced from `613fcaa` to `ca0f831` while PR #44 was being verified, merging PR #43 (speaker-label evaluation) and PR #34 (Workers AI client). Fetch and merge main normally into `feat/task-11-4-submission-video-player`; resolve only the three memory-bank conflicts by retaining both the player and incoming evaluation/large-file-test histories. No rebase, force push or remote-main merge. The earlier GitHub/base discrepancy was a stale comparison while main advanced, not evidence that source changes could be discarded.

@@ -17,7 +17,7 @@ type ListView = { name: 'list'; opening: string | null; openError: string | null
 type View = ListView | { name: 'create' } | { name: 'edit'; exam: SavedExam }
 
 const LIST: ListView = { name: 'list', opening: null, openError: null }
-const SubmissionDetailsPage = lazy(() => import('./SubmissionDetailsPage'))
+const InstructorSubmissionsPage = lazy(() => import('./InstructorSubmissionsPage'))
 
 export default function InstructorHome({ instructorId, onBusyChange }: { instructorId: string; onBusyChange?: (busy: boolean) => void }) {
   const pathname = useLocation().pathname.replace(/\/$/, '')
@@ -151,7 +151,7 @@ export default function InstructorHome({ instructorId, onBusyChange }: { instruc
 
   return <>
     {submissionPage && <Suspense fallback={<p role="status">Loading submission review…</p>}>
-      <SubmissionDetailsPage actorId={instructorId} basePath="/instructor/submissions"
+      <InstructorSubmissionsPage actorId={instructorId}
         submissionId={submissionMatch[1]} disabled={contentPending || setupPending} /></Suspense>}
     <div hidden={rosterPage || submissionPage}>
     {view.name === 'list' ? <fieldset disabled={contentPending || setupPending} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>

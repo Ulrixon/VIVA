@@ -4,7 +4,7 @@
 
 VIVA is a proposed web platform for creating, taking, and grading recorded oral examinations. It is designed to reduce the time instructors spend replaying recordings while keeping every rubric decision traceable to evidence from the student's response.
 
-> **Submission video playback (task 11.4):** instructor sidebar **Submissions** opens a Video.js player with 0.5×–2× speeds, signed-link refresh and preserved playback state. Course TAs can use the shared authenticated `/grader/submissions` reader. A PR-only synthetic video preview demonstrates recovery; real hosted playback awaits the documented `/IndividualSubmission` backend endpoint. See the [playback and demo guide](docs/frontend/submission-video.md).
+> **Instructor submissions and video review (task 11.4):** **Submissions** in the instructor sidebar shows an exam roster, submitted/not-submitted counts and filters. Select each student’s work to play their video at 0.5×–2× and open/download their PDF report. The backend is intentionally mocked with labelled sample data; no real class records are changed. A separate authenticated adapter is ready for the future `/IndividualSubmission` backend. See the [review and demo guide](docs/frontend/submission-video.md).
 
 > **Student recording and submission demo (tasks 9.5/9.6, 2026-10-28):** sign in as a student for camera/microphone selection, whole-exam or per-question videos, live transcript/typing, local draft save/reload, PDF report selection, upload progress/retry and explicit submission confirmation. The default upload service is mocked; confirmed demo receipts survive refresh on this device. Hosted R2/Postgres submission is not activated. See the [demo and integration guide](docs/frontend/exam-recording.md).
 
