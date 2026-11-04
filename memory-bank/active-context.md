@@ -1,5 +1,12 @@
 # Active Context
 
+## Update 2026-11-04 — Transcription groundwork and SubmitScore contract (draft PR #49)
+
+- Branch `feat/transcription-pipeline` from main `30c1280`; draft [PR #49](https://github.com/Ulrixon/VIVA/pull/49), head `807df8b`. Follows the self-hosted-model direction in PR #46 (WhisperX replaces AssemblyAI; #46 still open). Builds only the pieces that work whatever hosting (Cloudflare or CS Launch) and trigger (Queue or poller) are chosen. Nothing is wired to a route, trigger or deployment.
+- New: `backend/src/transcripts/segments.py` (`to_segments`, 10.3), `backend/src/transcripts/pipeline.py` (`transcribe`, `process_submission`), `backend/src/repositories/transcripts.py` (calls proposed RPC `viva_transcript_save`, which does not exist), `services/transcriber/` (WhisperX FastAPI container, `POST /transcribe` with bearer token, one job at a time, 503 when busy), `docs/api/submit-score-contract.md` (12.1, proposed).
+- Next: settle the open decisions in `decisions-and-open-questions.md` 2026-11-04; schema owner to add `viva_transcript_save` and the SubmitScore RPC; manual CS Launch probe (plan Task 6: quota, egress to huggingface.co and R2, node architecture, real timing).
+- CI for the #49 head was not yet reported when this entry was written; verify before relying on it. Merging deploys `viva-dev-api` (backend path filter), though no new route or trigger becomes reachable.
+
 Publication follow-up2026-11-02: original player PR44 was merged during the new instructor-overview work as main `332ae4e` (liveGitHub merge verified). Created `feat/task-11-4-instructor-review` from the completed follow-up work and merged main332ae4e normally with no conflicts. New [PR #45](https://github.com/Ulrixon/VIVA/pull/45) contains only the user-requested instructor overview/work/PDF/mock additions relative to currentmain; PR44 is historical/merged, not reopened or amended. Seven new screenshots and guide links updated toPR45. Main332ae4estillhas noIndividualSubmission/ClassSubmissionsimplementation; actualbackendacceptance remainspending.
 
 Current source remains **1,823frontendtests +37compiledbrowsergroups**, lint/TS/builds/12guards passed. Preview target `https://pr-45.viva-dev.pages.dev/previews/submission-video/#overview`, actualinstructor route `/instructor/submissions` with explicitmockbackend. FinalPR45head CI/deployment/37hostedgroups require independentreadback. Memoryconflictresolution retains allprior histories; no credentials/studentdata/cloudstate are stored here. No newPR merge or realdatawrite is authorized/performed.

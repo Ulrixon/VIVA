@@ -1,5 +1,22 @@
 # Decisions and Open Questions
 
+## 2026-11-04 — Transcription groundwork (PR #49) and SubmitScore contract
+
+Implementation choices (PR #49, open draft; not team decisions):
+- Transcription runs as a separate self-hosted WhisperX service (`services/transcriber/`). The backend sends it a signed recording URL and receives utterances. Reason: PR #46 records the professor's advice to self-host, and ARC has no speech-to-text. The backend side is plain async Python + httpx, so it runs on Cloudflare or CS Launch.
+- Segments are saved through a server-only RPC, following the exam RPC pattern. Proposed: `viva_transcript_save(p_submission_id bigint, p_speech_model text, p_full_text text, p_segments jsonb)`, one transaction, sets `ready_for_grading`; PT404 no submission, PT409 already saved. The schema owner has not reviewed it yet.
+- The SubmitScore contract uses the implemented API conventions (snake_case, string BIGINT IDs, `{"detail","code"}`). Permissions are copied from `docs/Roles and Permissions.pdf` §4.4: TA = assigned via `submission_graders` or `exam_graders`; instructor = own course (cases 10, 19).
+
+Open:
+- Open decision: who builds and hosts the transcription service — reworked 10.2 / 10.6 / shared — interim: built in PR #49, not deployed.
+- Open decision: 10.1 trigger — Cloudflare Queue consumer / poller on `submissions.status = 'uploaded'` — interim: neither; `process_submission` works with either.
+- Open decision: synchronous `POST /transcribe` (about 2× recording length on CPU) vs async job API (job ID + poll/callback) — a Queue consumer (~15 min) and ingress read timeouts (60–100 s) can't hold a long call — interim: synchronous, decide with the trigger before deploying.
+- Open decision: backend hosting, Cloudflare vs CS Launch (the Supabase Auth hosting issue raised in team chat 2026-11-02) — interim: unchanged.
+- Open decision: SubmitScore — must `accepted` equal suggested points; must `annotated` include a comment; are intervals saved here — interim: no / optional / not here.
+- Dependency: `viva_transcript_save` and a SubmitScore RPC — schema owner.
+- Dependency: `transcripts.assemblyai_id` and `speech_model DEFAULT 'universal-3-pro'` are AssemblyAI-specific — schema owner.
+- Dependency: CS Launch quota, egress (huggingface.co, R2) and node architecture are undocumented on the wiki — verify with a Discovery project probe; an Endeavour GPU project needs CS faculty or staff to create it.
+
 ## 2026-11-02 — Follow up after the original player PR merges
 
 Original PR44 merged into main332ae4e while the user-requested instructor overview was being built. Preserve that merged history and use newbranch `feat/task-11-4-instructor-review`/PR45 for the additional work rather than trying to update a closed/mergedPR. Mergecurrentmainnormally; onlynewoverview/report/mock scope appears in the follow-up diff. KeepPR45 reviewrequired and distinguish workingmockbrowserflow from pending realclassbackend/student-to-instructorpersistence.
