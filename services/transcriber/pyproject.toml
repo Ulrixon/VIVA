@@ -1,0 +1,21 @@
+[project]
+name = "viva-transcriber"
+version = "0.1.0"
+description = "Self-hosted WhisperX transcription and speaker diarization for VIVA recordings"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "fastapi==0.121.0",
+    "httpx==0.28.1",
+    "uvicorn==0.38.0",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+# Heavy; only the Docker image installs it. Same version as eval/speaker_labels (task 10.6).
+asr = ["whisperx==3.8.6"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
