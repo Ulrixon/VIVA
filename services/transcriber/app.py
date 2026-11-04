@@ -20,7 +20,7 @@ DEVICE = os.environ.get("DEVICE", "cpu")
 MAX_BYTES = 550 * 1024 * 1024  # uploads are capped at 500 MiB (docs/api/upload-contract.md)
 
 _models: dict = {}
-_lock = threading.Lock()  # one transcription at a time keeps peak memory near the ~4 GB measured in task 10.6
+_lock = threading.Lock()  # one job at a time keeps peak memory near the ~4 GB measured in task 10.6
 
 
 class DownloadFailed(Exception):
@@ -62,9 +62,12 @@ def run_whisperx(path: str) -> list[dict]:
 
     if not _models:
         compute = "int8" if DEVICE == "cpu" else "float16"
-        _models["asr"] = whisperx.load_model(MODEL, DEVICE, compute_type=compute, language="en")
-        _models["align"] = whisperx.load_align_model(language_code="en", device=DEVICE)
-        _models["diarize"] = DiarizationPipeline(token=os.environ.get("HF_TOKEN"), device=DEVICE)
+        # Assign only after all three load, so a failed load is retried on the next request.
+        _models.update(
+            asr=whisperx.load_model(MODEL, DEVICE, compute_type=compute, language="en"),
+            align=whisperx.load_align_model(language_code="en", device=DEVICE),
+            diarize=DiarizationPipeline(token=os.environ.get("HF_TOKEN"), device=DEVICE),
+        )
     audio = whisperx.load_audio(path)
     result = _models["asr"].transcribe(audio, batch_size=4, language="en")
     align_model, align_meta = _models["align"]
@@ -74,7 +77,7 @@ def run_whisperx(path: str) -> list[dict]:
 
 
 @app.get("/health")
-def health():
+async def health():  # async: stays responsive while transcriptions fill the threadpool
     return {"ok": True}
 
 
@@ -85,11 +88,16 @@ def transcribe(body: TranscribeRequest, authorization: str = Header(default=""))
         raise HTTPException(401, "Invalid token")
     if not body.audio_url.startswith("https://"):
         raise HTTPException(422, "audio_url must be HTTPS")
-    with tempfile.NamedTemporaryFile(suffix=".media") as media:
-        try:
-            download(body.audio_url, media)
-        except DownloadFailed:
-            raise HTTPException(502, "Recording download failed") from None
-        with _lock:
+    # Busy: refuse before downloading, so waiting requests don't each hold a 550 MiB file and a thread.
+    if not _lock.acquire(blocking=False):
+        raise HTTPException(503, "Transcriber is busy", headers={"Retry-After": "60"})
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".media") as media:
+            try:
+                download(body.audio_url, media)
+            except DownloadFailed:
+                raise HTTPException(502, "Recording download failed") from None
             segments = run_whisperx(media.name)
+    finally:
+        _lock.release()
     return {"model": MODEL, "utterances": utterances_from(segments, 0)}

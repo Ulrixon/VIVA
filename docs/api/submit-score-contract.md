@@ -42,17 +42,18 @@ The grader is the caller (`grader_id` comes from the token). Any `grader_id` sen
 
 ## Server behavior
 
-Checks run in this order, before anything is read for the response:
+Checks run in this order:
 
 1. Valid token and active account, else 401.
-2. The submission exists, else 404.
-3. The caller may score it, else 403. This is the "Assigned / Own course" rule from §4.4:
+2. The body has the right shape and types (table above: required fields, ID format, `decision` value, points as a number with at most 2 decimals, `time_spent_ms` an integer), else 422. FastAPI's request validation runs this before the handler, so a malformed body gets 422 even from a caller who may not score.
+3. The submission exists, else 404.
+4. The caller may score it, else 403. This is the "Assigned / Own course" rule from §4.4:
    - The caller has course role `instructor` in the submission's course (`enrollments`, read from the database on each request). Case 19: an instructor may score a submission assigned to a TA.
    - Or the caller has course role `ta` in that course and is assigned: a `submission_graders` row for this submission, or an `exam_graders` row for its exam. Case 10: a TA scoring an unassigned submission gets 403.
    - Students and admins without one of these course roles get 403.
-4. The exam has no `grade_approvals` row, else 409 `grades_locked`.
-5. The body is valid (table above) and the criterion belongs to the exam, else 422.
-6. In one transaction: upsert `criterion_scores` on `(submission_id, criterion_id, grader_id)`, set `updated_at = now()`, and insert an `audit_logs` row with `action = score.<decision>`, `target_type = criterion_score`, the submission and criterion IDs, `old_value`/`new_value` (points, decision, comment) and `time_spent_ms`.
+5. The exam has no `grade_approvals` row, else 409 `grades_locked`.
+6. The values fit this submission: the criterion belongs to its exam, `points ≤ max_points`, and `ai_suggestion_id` is for this submission and criterion, else 422.
+7. In one transaction: upsert `criterion_scores` on `(submission_id, criterion_id, grader_id)`, set `updated_at = now()`, and insert an `audit_logs` row with `action = score.<decision>`, `target_type = criterion_score`, the submission and criterion IDs, `old_value`/`new_value` (points, decision, comment) and `time_spent_ms`.
 
 Each grader has their own row, so a second grader never overwrites the first (`criterion_scores` comment).
 
@@ -80,10 +81,10 @@ If the same request is sent again, it stores the same values, adds another audit
 | Status | `code` | When |
 |---|---|---|
 | 401 | — | missing, invalid or expired token; inactive account |
-| 403 | — | caller may not score this submission (step 3) |
+| 403 | — | caller may not score this submission (step 4) |
 | 404 | — | submission does not exist |
 | 409 | `grades_locked` | the exam's grades are approved |
-| 422 | — | invalid body, criterion not in this exam, points out of range, suggestion for another submission or criterion |
+| 422 | — | malformed body (step 2); criterion not in this exam, points over the maximum, suggestion for another submission or criterion (step 6) |
 | 503 | — | database unavailable |
 
 ## Negative authorization tests
@@ -105,5 +106,5 @@ If the same request is sent again, it stores the same values, adds another audit
 
 ## Dependencies
 
-- Dependency: a server-only RPC that does steps 2–6 in one transaction, like the exam RPCs (schema §14–16). Owner: schema owner (Anil).
+- Dependency: a server-only RPC that does steps 3–7 in one transaction, like the exam RPCs (schema §14–16). Owner: schema owner (Anil).
 - Dependency: `GET /ClassSubmissions` and `GET /IndividualSubmission` (proposed) to show graders what they may score; not in this contract.

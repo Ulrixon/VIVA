@@ -101,3 +101,47 @@ def test_download_http_error(monkeypatch, tmp_path):
     fake_stream(monkeypatch, lambda request: httpx.Response(403))
     with open(tmp_path / "m", "wb") as dest, pytest.raises(service.DownloadFailed):
         service.download("https://r2.example/a", dest)
+
+
+def test_busy_returns_503_before_download(client, calls):
+    assert service._lock.acquire(blocking=False)
+    try:
+        assert client.post("/transcribe", json=URL, headers=AUTH).status_code == 503
+    finally:
+        service._lock.release()
+    assert calls["download"] == 0
+
+
+def test_failed_model_load_is_retried(monkeypatch):
+    import sys
+    import types
+
+    attempts = {"diarize": 0}
+
+    class Diarize:
+        def __init__(self, **kw):
+            attempts["diarize"] += 1
+            if attempts["diarize"] == 1:
+                raise OSError("hub down")
+
+        def __call__(self, audio, **kw):
+            return "turns"
+
+    class Asr:
+        def transcribe(self, audio, **kw):
+            return {"segments": []}
+
+    fake = types.ModuleType("whisperx")
+    fake.load_model = lambda *a, **kw: Asr()
+    fake.load_align_model = lambda **kw: ("align", "meta")
+    fake.load_audio = lambda path: "audio"
+    fake.align = lambda segments, *a, **kw: {"segments": segments}
+    fake.assign_word_speakers = lambda turns, result: {"segments": [{"words": []}]}
+    diarize_module = types.ModuleType("whisperx.diarize")
+    diarize_module.DiarizationPipeline = Diarize
+    monkeypatch.setitem(sys.modules, "whisperx", fake)
+    monkeypatch.setitem(sys.modules, "whisperx.diarize", diarize_module)
+    monkeypatch.setattr(service, "_models", {})
+    with pytest.raises(OSError):
+        service.run_whisperx("x")
+    assert service.run_whisperx("x") == [{"words": []}]

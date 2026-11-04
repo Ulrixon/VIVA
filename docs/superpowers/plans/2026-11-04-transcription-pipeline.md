@@ -24,6 +24,7 @@
 
 - Open decision: who builds and hosts the transcription service (10.2 was "AssemblyAI"; 10.6 built the WhisperX pipeline)? Options: Rahil as reworked 10.2 / Wei-Ju / shared. Interim: built on this branch as reworked 10.2, not deployed.
 - Open decision: trigger for transcription (10.1). Options: Cloudflare Queue consumer / poller on `submissions.status = 'uploaded'` on CS Launch. Interim: neither. `process_submission` is callable from both.
+- Open decision: synchronous `POST /transcribe` (minutes long) vs an async job API (job ID + poll/callback). A Queue consumer (~15 min) and ingress read timeouts (60–100 s) can't hold a call that long. Interim: synchronous; decide together with the 10.1 trigger, before deploying (from the final review, 2026-11-04).
 - Open decision: where the backend runs (Cloudflare vs CS Launch). Owners: Anil, Cheng-Shun. Interim: this code is plain async Python + httpx and runs on either.
 - Dependency: RPC `viva_transcript_save(p_submission_id bigint, p_speech_model text, p_full_text text, p_segments jsonb)`, which inserts `transcripts` + `transcript_segments` in one transaction and sets `submissions.status = 'ready_for_grading'`. Owner: Anil (schema). Proposed payload in Task 3.
 - Dependency: schema columns `transcripts.assemblyai_id` / `speech_model DEFAULT 'universal-3-pro'` are AssemblyAI-specific. Raise with Anil; don't change them.

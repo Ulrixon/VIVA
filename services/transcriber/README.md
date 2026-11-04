@@ -7,9 +7,9 @@ Self-hosted WhisperX transcription and two-speaker diarization (replaces Assembl
 - `GET /health` → `{"ok": true}`
 - `POST /transcribe`, header `Authorization: Bearer $TRANSCRIBER_TOKEN`, body `{"audio_url": "https://..."}` →
   `{"model": "large-v3", "utterances": [{"id", "speaker", "start", "end", "text"}]}` (seconds).
-  Errors: 401 bad token, 422 non-HTTPS URL, 502 download failed or over 550 MiB.
+  Errors: 401 bad token, 422 non-HTTPS URL, 502 download failed or over 550 MiB, 503 busy (`Retry-After: 60`).
 
-One transcription runs at a time. A request blocks until it finishes (about 2× the recording length on CPU, measured in task 10.6), so callers need a long timeout.
+One transcription runs at a time; a second request gets 503 instead of waiting. A request blocks until it finishes (about 2× the recording length on CPU, measured in task 10.6), so callers need a long timeout.
 
 ## Configuration
 

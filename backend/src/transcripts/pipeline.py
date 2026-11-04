@@ -3,6 +3,11 @@
 process_submission is the single call a trigger makes: a Cloudflare Queue consumer or a poller
 on submissions.status = 'uploaded' (task 10.1; trigger not chosen yet). Retries and status
 changes on failure belong to task 10.4, so failures are raised, not handled here.
+
+Open decision: one blocking HTTP call per recording (about 2x its length on CPU) exceeds a
+Queue consumer's ~15 min wall time and typical ingress read timeouts (60-100 s). Options: async
+job API on the transcriber (POST returns a job ID; poll or callback) / run the caller next to the
+transcriber on CS Launch with long timeouts. Decide with the 10.1 trigger, before deploying.
 """
 
 from httpx import AsyncClient, HTTPError
