@@ -23,6 +23,7 @@ class UploadsRepository:
         self.reports_bucket = getattr(env, "R2_REPORTS_BUCKET", None)
         self.access_key_id = getattr(env, "R2_ACCESS_KEY_ID", None)
         self.secret_access_key = getattr(env, "R2_SECRET_ACCESS_KEY", None)
+        self.upload_token_secret = getattr(env, "UPLOAD_TOKEN_SECRET", None)
 
     async def eligibility(self, actor_id: str, exam_id: int) -> dict[str, Any]:
         # p_actor_id comes only from the verified token.
@@ -47,17 +48,6 @@ class UploadsRepository:
         if code == "PT401" and response.status_code == 401:
             raise HTTPException(401, "Account is inactive or unavailable", {"WWW-Authenticate": "Bearer"})
         raise unavailable
-
-    async def create_pending_upload(
-        self, *, upload_id: str, actor_id: str, exam_id: int, kind: str, content_type: str,
-        size_bytes: int, bucket: str, key: str, expires_at: datetime,
-    ) -> None:
-        # shortcut: no pending-upload storage until contract C1 is decided (schema owner); replace with the C1 RPC.
-        raise CodedHTTPException(503, "Upload storage is not available yet", "storage_unavailable")
-
-    async def load_upload(self, actor_id: str, upload_id: str) -> dict[str, Any]:
-        # shortcut: no pending-upload storage until contract C1 is decided (schema owner); replace with the C1 RPC.
-        raise CodedHTTPException(503, "Upload storage is not available yet", "storage_unavailable")
 
     async def head_object(self, bucket: str, key: str, now: datetime) -> tuple[int, str] | None:
         # The R2 object's real size and type; None if it does not exist.

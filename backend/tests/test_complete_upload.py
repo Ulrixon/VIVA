@@ -18,27 +18,6 @@ def complete(client, body):
     return client.post("/CompleteUpload", json=body)
 
 
-def test_load_upload_is_unavailable_until_c1(monkeypatch):
-    repo = make_repository(monkeypatch, lambda r: httpx.Response(200, json={}))
-    with pytest.raises(CodedHTTPException) as caught:
-        asyncio.run(repo.load_upload(STUDENT, "u"))
-    assert (caught.value.status_code, caught.value.code) == (503, "storage_unavailable")
-
-
-def test_the_upload_is_loaded_for_the_caller(api):
-    # The C1 lookup must scope by owner, so a replay never returns another student's upload.
-    client, repo = api
-    calls = []
-
-    async def load_upload(actor_id, upload_id):
-        calls.append((actor_id, upload_id))
-        raise CodedHTTPException(503, "Upload storage is not available yet", "storage_unavailable")
-
-    repo.load_upload = load_upload
-    complete(client, {"uploadId": UPLOAD_ID})
-    assert calls == [(STUDENT, UPLOAD_ID)]
-
-
 def test_valid_request_is_503_until_c1(api, monkeypatch):
     client, _ = api
     use(make_repository(monkeypatch, lambda r: httpx.Response(200, json={})))
