@@ -92,6 +92,12 @@
 --               passed, earlier submission, allow_multiple_attempts) in one
 --               read (section 17). No new columns or browser RLS grants;
 --               can be applied on its own like sections 12 to 16.
+--   2026-11-04  Upload completion (task 9.4): viva_upload_complete links a
+--               verified video to the student's submission in one
+--               transaction (section 18). Pending uploads live in a signed
+--               token the backend checks, so no upload table is added
+--               (approved by the schema owner, Anil Kommineni). No new
+--               columns or browser RLS grants.
 -- =====================================================================
 
 
@@ -2064,5 +2070,103 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.viva_upload_eligibility(uuid, bigint) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.viva_upload_eligibility(uuid, bigint) TO service_role;
+
+-- =====================================================================
+-- 18. SERVER-ONLY UPLOAD COMPLETION
+-- =====================================================================
+-- Backs POST /CompleteUpload for videos (task 9.4, docs/api/upload-contract.md
+-- section 8). The backend calls it only after checking the signed upload
+-- token and the R2 object's real size and type. p_actor_id comes from the
+-- verified session, p_exam_id and p_video_r2_key from the signed token.
+--
+-- Order: account, exam, course student, roster (the roster row is locked
+-- so one student's completions run one at a time), then a replay check:
+-- a submission already holding this key is returned as it is, even after
+-- the deadline. Only then are a new upload's published, deadline and
+-- single-attempt rules checked, the older active submission deactivated
+-- and the new one inserted.
+--
+-- Errors use the contract's codes as the message (fixed text, no data):
+-- PT401 inactive account; PT404 exam_not_found; PT403 not_course_student,
+-- not_rostered, not_owner, exam_not_published, exam_closed; PT409
+-- resubmission_not_allowed. Only service_role may execute it.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION public.viva_upload_complete(
+    p_actor_id uuid,
+    p_exam_id bigint,
+    p_video_r2_key text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_exam public.exams%ROWTYPE;
+    v_submission public.submissions%ROWTYPE;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+
+    SELECT * INTO v_exam FROM public.exams AS e WHERE e.id = p_exam_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'exam_not_found';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.enrollments AS en
+        WHERE en.course_id = v_exam.course_id
+          AND en.user_id = p_actor_id
+          AND en.course_role = 'student'
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'not_course_student';
+    END IF;
+    PERFORM 1 FROM public.exam_assignments AS a
+    WHERE a.exam_id = p_exam_id
+      AND a.student_id = p_actor_id
+      AND a.status = 'active'
+    FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'not_rostered';
+    END IF;
+
+    SELECT * INTO v_submission FROM public.submissions AS s WHERE s.video_r2_key = p_video_r2_key;
+    IF FOUND THEN
+        IF v_submission.student_id <> p_actor_id OR v_submission.exam_id <> p_exam_id THEN
+            RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'not_owner';
+        END IF;
+        RETURN jsonb_build_object(
+            'submission_id', v_submission.id, 'uploaded_at', v_submission.uploaded_at, 'replay', true);
+    END IF;
+
+    IF v_exam.is_published IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'exam_not_published';
+    END IF;
+    IF v_exam.due_at IS NOT NULL AND v_exam.due_at <= now() THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'exam_closed';
+    END IF;
+    IF v_exam.allow_multiple_attempts IS NOT TRUE AND EXISTS (
+        SELECT 1 FROM public.submissions AS s
+        WHERE s.exam_id = p_exam_id AND s.student_id = p_actor_id
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'resubmission_not_allowed';
+    END IF;
+
+    UPDATE public.submissions AS s
+    SET is_active = FALSE
+    WHERE s.exam_id = p_exam_id AND s.student_id = p_actor_id AND s.is_active;
+    INSERT INTO public.submissions (exam_id, student_id, video_r2_key)
+    VALUES (p_exam_id, p_actor_id, p_video_r2_key)
+    RETURNING * INTO v_submission;
+    RETURN jsonb_build_object(
+        'submission_id', v_submission.id, 'uploaded_at', v_submission.uploaded_at, 'replay', false);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_upload_complete(uuid, bigint, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_upload_complete(uuid, bigint, text) TO service_role;
 
 NOTIFY pgrst, 'reload schema';
