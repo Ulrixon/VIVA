@@ -8,6 +8,11 @@
 - Deferred minor findings: token checked after body validation; URL check is https-only; no upper bound on segment times; `isinstance` guard on RPC error codes; an untimed first word is dropped (inherited from `eval/speaker_labels`); `time_spent_ms` maximum; transcriber tests not in CI; 10.4 should treat PT409 after a timed-out save as success.
 - Not done: the backend pre-PR check (needs a deploy to the shared Worker, not authorized); CS Launch deployment; CI read-back.
 
+## Update 2026-11-03 — Task 11.3 first part (frontend, mock data)
+
+- Done locally on `feat/task-11-3-status-filters`: exact-status filters with counts, error message display, filter/search in the URL. Built on merged PR #45.
+- Pending: connect the real `GET /ClassSubmissions` and `GET /StudentList` once task 11.2 exists, then demo on the hosted demo class.
+
 Publication follow-up2026-11-02: original player PR44 was merged during the new instructor-overview work as main `332ae4e` (liveGitHub merge verified). Created `feat/task-11-4-instructor-review` from the completed follow-up work and merged main332ae4e normally with no conflicts. New [PR #45](https://github.com/Ulrixon/VIVA/pull/45) contains only the user-requested instructor overview/work/PDF/mock additions relative to currentmain; PR44 is historical/merged, not reopened or amended. Seven new screenshots and guide links updated toPR45. Main332ae4estillhas noIndividualSubmission/ClassSubmissionsimplementation; actualbackendacceptance remainspending.
 
 Current source remains **1,823frontendtests +37compiledbrowsergroups**, lint/TS/builds/12guards passed. Preview target `https://pr-45.viva-dev.pages.dev/previews/submission-video/#overview`, actualinstructor route `/instructor/submissions` with explicitmockbackend. FinalPR45head CI/deployment/37hostedgroups require independentreadback. Memoryconflictresolution retains allprior histories; no credentials/studentdata/cloudstate are stored here. No newPR merge or realdatawrite is authorized/performed.
