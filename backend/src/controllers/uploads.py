@@ -9,7 +9,7 @@ from pydantic import BaseModel, ValidationError
 
 from core.auth import CurrentUser, require_account_role
 from core.errors import CodedHTTPException
-from schemas.uploads import CompleteUploadRequest, UploadUrlRequest, UploadUrlResponse
+from schemas.uploads import CompleteUploadRequest, CompleteUploadResponse, UploadUrlRequest, UploadUrlResponse
 from services.uploads import UploadsService, uploads_service
 
 MAX_BODY_BYTES = 4096
@@ -52,7 +52,7 @@ async def create_upload_url(request: Request, user: Student, service: Service, r
     return await service.create_upload_url(user, body, datetime.now(timezone.utc))
 
 
-@router.post("/CompleteUpload")
+@router.post("/CompleteUpload", response_model=CompleteUploadResponse)
 async def complete_upload(request: Request, user: Student, service: Service):
     body = await read_request(request, CompleteUploadRequest)
     return await service.complete_upload(user, body, datetime.now(timezone.utc))

@@ -1,4 +1,4 @@
-"""Server-only data access for POST /UploadUrl (task 9.3, schema section 17)."""
+"""Server-only data access for POST /UploadUrl and POST /CompleteUpload (tasks 9.3, 9.4; schema sections 17, 18)."""
 
 from datetime import datetime
 from typing import Any
@@ -8,6 +8,15 @@ from httpx import AsyncClient, HTTPError
 
 from core.errors import CodedHTTPException
 from storage.presign import presign_url, r2_object_url
+
+# viva_upload_complete raises these fixed messages (schema section 18); each is also the contract code.
+COMPLETE_ERRORS = {
+    403: {"not_course_student": "You are not a student in this course", "not_rostered": "You are not on this exam's roster",
+          "not_owner": "This upload belongs to another user", "exam_not_published": "This exam is not published",
+          "exam_closed": "The deadline for this exam has passed"},
+    404: {"exam_not_found": "Exam not found"},
+    409: {"resubmission_not_allowed": "This exam allows one attempt"},
+}
 
 
 class UploadsRepository:
@@ -47,6 +56,36 @@ class UploadsRepository:
         code = data.get("code") if isinstance(data, dict) else None
         if code == "PT401" and response.status_code == 401:
             raise HTTPException(401, "Account is inactive or unavailable", {"WWW-Authenticate": "Bearer"})
+        raise unavailable
+
+    async def complete_video(self, actor_id: str, exam_id: int, key: str) -> dict[str, Any]:
+        # p_actor_id comes from the verified session; exam and key from the signed upload token.
+        unavailable = HTTPException(503, "Upload service unavailable")
+        try:
+            async with AsyncClient(timeout=10) as client:
+                response = await client.post(
+                    f"{self.url.rstrip('/')}/rest/v1/rpc/viva_upload_complete",
+                    headers={"apikey": self.key, "Content-Type": "application/json"},
+                    json={"p_actor_id": actor_id, "p_exam_id": exam_id, "p_video_r2_key": key},
+                )
+        except HTTPError:
+            # The link may have committed; a retry replays it instead of duplicating.
+            raise unavailable from None
+        try:
+            data = response.json()
+        except ValueError:
+            raise unavailable from None
+        if response.status_code == 200 and isinstance(data, dict):
+            return data
+        # Do not echo database messages beyond the fixed contract codes.
+        code = data.get("code") if isinstance(data, dict) else None
+        message = data.get("message") if isinstance(data, dict) else None
+        if code == "PT401" and response.status_code == 401:
+            raise HTTPException(401, "Account is inactive or unavailable", {"WWW-Authenticate": "Bearer"})
+        if isinstance(code, str) and code == f"PT{response.status_code}" and isinstance(message, str):
+            detail = COMPLETE_ERRORS.get(response.status_code, {}).get(message)
+            if detail:
+                raise CodedHTTPException(response.status_code, detail, message)
         raise unavailable
 
     async def head_object(self, bucket: str, key: str, now: datetime) -> tuple[int, str] | None:

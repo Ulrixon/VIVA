@@ -23,6 +23,18 @@ class CompleteUploadRequest(BaseModel):
     upload_id: StrictStr = Field(min_length=1)
 
 
+class CompleteUploadResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+    upload_id: str
+    submission_id: int
+    kind: Literal["video", "report"]
+    status: Literal["verified"]
+    size_bytes: int
+    content_type: str
+    verified_at: str
+
+
 class UploadUrlResponse(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 

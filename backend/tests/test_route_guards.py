@@ -71,7 +71,8 @@ REQUESTS = {
     }}),
     ("GET", "/exams/{exam_id}/content"): ("/exams/7/content", {}),
 }
-# shortcut: /CompleteUpload stops at 503 before any database call until C1 exists; drop this when it does.
+# /CompleteUpload checks its signed upload token before any database call; this harness sets no
+# UPLOAD_TOKEN_SECRET, so it stops at 503 storage_unavailable first.
 NO_DATABASE_YET = {("POST", "/CompleteUpload")}
 REPOSITORIES = (
     repositories.exam_documents, repositories.exam_settings, repositories.exams, repositories.student_exams,
