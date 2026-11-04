@@ -41,6 +41,7 @@
 .instructor-submissions__status--absent { color: #475569; background: #f1f5f9; }
 .instructor-submissions__status--error { color: #b91c1c; background: #fef2f2; }
 .instructor-submissions__status--graded, .instructor-submissions__status--approved { color: #047857; background: #ecfdf5; }
+.instructor-submissions__table td .instructor-submissions__error-message { color: #b91c1c; overflow-wrap: anywhere; }
 .instructor-submissions__awaiting { color: #64748b; font-size: .75rem; }
 .instructor-submissions__table button { white-space: nowrap; color: white; border-color: #0369a1; background: #0369a1; }
 .instructor-submissions__table button:hover { background: #075985; }
