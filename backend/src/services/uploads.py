@@ -15,10 +15,13 @@ from core.errors import CodedHTTPException
 from repositories.uploads import UploadsRepository, uploads_repository
 from schemas.uploads import UploadUrlRequest, UploadUrlResponse
 from storage.presign import presign_url, r2_object_url
+from storage.upload_token import sign_upload_token
 
 LIMITS = {"video": 524288000, "report": 26214400}
 TYPES = {"video": {"video/webm": "webm", "video/mp4": "mp4"}, "report": {"application/pdf": "pdf"}}
 URL_LIFETIME = 1800
+# shortcut: 24 h completion window after the link expires, the contract's example value (section 9); change here if the team picks another.
+COMPLETION_GRACE = 86400
 
 # Each fact that must be true, with the error raised when it is not.
 ELIGIBILITY = [
@@ -63,17 +66,18 @@ class UploadsService:
 
         repo = self.repository
         bucket = repo.recordings_bucket if body.kind == "video" else repo.reports_bucket
-        if not (repo.account_id and bucket and repo.access_key_id and repo.secret_access_key):
+        if not (repo.account_id and bucket and repo.access_key_id and repo.secret_access_key
+                and repo.upload_token_secret):
             raise storage_unavailable()
 
-        upload_id = str(uuid.uuid4())
-        key = f"uploads/{body.exam_id}/{user.id}/{upload_id}.{extension}"
+        key = f"uploads/{body.exam_id}/{user.id}/{uuid.uuid4()}.{extension}"
         signed_at = now.replace(microsecond=0)
         expires_at = signed_at + timedelta(seconds=URL_LIFETIME)
-        await repo.create_pending_upload(
-            upload_id=upload_id, actor_id=user.id, exam_id=body.exam_id, kind=body.kind,
-            content_type=body.content_type, size_bytes=body.size_bytes, bucket=bucket, key=key, expires_at=expires_at,
-        )
+        # The signed token is the pending-upload record: /CompleteUpload trusts only what it carries.
+        upload_id = sign_upload_token({
+            "sub": user.id, "exam": body.exam_id, "kind": body.kind, "type": body.content_type,
+            "size": body.size_bytes, "key": key, "exp": int(expires_at.timestamp()) + COMPLETION_GRACE,
+        }, repo.upload_token_secret)
         try:
             url = presign_url(
                 "PUT", r2_object_url(repo.account_id, bucket, key),
