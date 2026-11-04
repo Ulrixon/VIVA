@@ -25,6 +25,7 @@ if (mode === 'preview') {
     assert(!code.includes('Sample saved locally for this preview only.'), 'Ordinary builds must exclude sample grading state')
     assert(!code.includes('Task 14.3 · sample command confirmation'), 'Ordinary builds must exclude the sample command-confirmation demo')
     assert(!code.includes('Reload synthetic grade'), 'Ordinary builds must exclude synthetic command reconciliation')
+    assert(!code.includes('Task 14.2 · grading command parser'), 'Ordinary builds must exclude the sample command-parser demo')
   }
 }
 console.log(`${mode}: speech review ${mode === 'preview' ? 'included' : 'excluded'}`)

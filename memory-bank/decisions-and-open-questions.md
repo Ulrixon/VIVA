@@ -1,5 +1,13 @@
 # Decisions and Open Questions
 
+## 2026-11-04 — Task 14.2: rules first, AI fallback later
+
+Decision (user, 2026-11-04): parse grading commands with deterministic rules that accept many phrasings ("give her 4", "she gets a 4"); send only unknown commands to an AI interpreter; keep VT ARC as that interpreter for when the backend moves to CS Launch. Reason: score changes need predictable results and a confirmation step; web research found grammar-first with LLM fallback is the common practice. Also decided: commands apply to the selected criterion only; number words and speech homophones are supported; the grader corrects a misheard command by editing its text, which is re-parsed, rather than editing the proposal.
+
+- The AI interpreter must be a backend endpoint, never called from the browser (ARC keys are personal). Provider failures map to `unavailable`; the UI says only that AI interpretation is unavailable, without naming ARC, VPN or HTTP codes, and offers no retry.
+- Open: who builds the backend interpreter endpoint, and when. Interim: off (`null`).
+- Open: whether the 14.3 panel gets a comment proposal; the demo uses its own sample review for comments.
+
 ## 2026-11-02 — Follow up after the original player PR merges
 
 Original PR44 merged into main332ae4e while the user-requested instructor overview was being built. Preserve that merged history and use newbranch `feat/task-11-4-instructor-review`/PR45 for the additional work rather than trying to update a closed/mergedPR. Mergecurrentmainnormally; onlynewoverview/report/mock scope appears in the follow-up diff. KeepPR45 reviewrequired and distinguish workingmockbrowserflow from pending realclassbackend/student-to-instructorpersistence.

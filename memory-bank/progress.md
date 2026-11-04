@@ -1,5 +1,10 @@
 # Progress
 
+## Update 2026-11-04 — Task 14.2 parser (frontend, local)
+
+- Done locally: rule-based grading command parser, AI-fallback interface, and preview demo. See `docs/frontend/speech-capture.md` "Task 14.2".
+- Pending: a backend interpreter endpoint (VT ARC, once the backend can reach it, for example on CS Launch); the real grader screen; a comment proposal in the 14.3 panel.
+
 Publication follow-up2026-11-02: original player PR44 was merged during the new instructor-overview work as main `332ae4e` (liveGitHub merge verified). Created `feat/task-11-4-instructor-review` from the completed follow-up work and merged main332ae4e normally with no conflicts. New [PR #45](https://github.com/Ulrixon/VIVA/pull/45) contains only the user-requested instructor overview/work/PDF/mock additions relative to currentmain; PR44 is historical/merged, not reopened or amended. Seven new screenshots and guide links updated toPR45. Main332ae4estillhas noIndividualSubmission/ClassSubmissionsimplementation; actualbackendacceptance remainspending.
 
 Current source remains **1,823frontendtests +37compiledbrowsergroups**, lint/TS/builds/12guards passed. Preview target `https://pr-45.viva-dev.pages.dev/previews/submission-video/#overview`, actualinstructor route `/instructor/submissions` with explicitmockbackend. FinalPR45head CI/deployment/37hostedgroups require independentreadback. Memoryconflictresolution retains allprior histories; no credentials/studentdata/cloudstate are stored here. No newPR merge or realdatawrite is authorized/performed.

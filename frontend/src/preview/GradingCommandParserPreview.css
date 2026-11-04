@@ -1,0 +1,32 @@
+.grading-command-demo { margin-top: 24px; padding: 24px; border: 1px solid #d9e3ef; border-radius: 10px; background: #fff; min-width: 0; }
+.grading-command-demo header h2 { margin: 10px 0; font-size: 23px; }
+.grading-command-demo__badge { display: inline-block; padding: 4px 9px; border-radius: 5px; color: #6b3d00 !important; background: #fdf1df; font-size: 13px; font-weight: 650; }
+.grading-command-demo__controls { display: flex; flex-wrap: wrap; gap: 16px; margin: 18px 0 6px; }
+.grading-command-demo__controls > div { display: grid; gap: 7px; min-width: 0; }
+.grading-command-demo__controls label, .grading-command-demo__label { font-weight: 600; }
+.grading-command-demo select, .grading-command-demo input { box-sizing: border-box; max-width: 100%; min-width: 0; padding: 9px; font: inherit; color: #101a35; background: #fff; border: 1px solid #b9c8da; border-radius: 6px; }
+.grading-command-demo__controls input { width: 120px; }
+.grading-command-demo__hint { font-size: 13px; }
+.grading-command-demo__label { display: block; margin-top: 18px; }
+.grading-command-demo__input { display: flex; gap: 8px; margin-top: 7px; min-width: 0; }
+.grading-command-demo__input input { flex: 1 1 auto; }
+.grading-command-demo button { padding: 9px 12px; border-radius: 6px; border: 1px solid #b9c8da; background: white; color: #005bc9; font: inherit; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; }
+.grading-command-demo button:disabled { cursor: not-allowed; opacity: .6; }
+.grading-command-demo__examples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.grading-command-demo__examples button { padding: 4px 9px; border-radius: 14px; font-size: 13px; color: #334866; background: #f4f7fb; }
+.grading-command-demo__result { margin-top: 16px; padding: 14px 16px; border-radius: 8px; background: #f7f9fc; min-width: 0; overflow-wrap: anywhere; }
+.grading-command-demo__result p { margin: 4px 0; }
+.grading-command-demo__result pre { margin: 8px 0 0; padding: 10px; background: #eaf0f7; border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.grading-command-demo__error { color: #a12a1f !important; }
+.grading-command-demo__muted { font-size: 13px; }
+.grading-command-demo__ai { display: inline-block; padding: 2px 8px; border-radius: 5px; color: #5b2a86 !important; background: #f1e8fb; font-size: 13px; font-weight: 600; }
+.grading-command-demo__working button { margin-left: 8px; padding: 3px 9px; }
+.grading-command-demo__comment { margin-top: 16px; padding: 16px; border: 1px solid #d9e3ef; border-radius: 8px; }
+.grading-command-demo__comment > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.grading-command-demo .grading-command-demo__confirm { color: white; background: #0069eb; border-color: #0069eb; }
+.grading-command-demo__footer { border-top: 1px solid #e3e9f1; margin-top: 20px; padding-top: 8px; overflow-wrap: anywhere; font-size: 13px; }
+@media (max-width: 700px) {
+  .grading-command-demo { padding: 18px; }
+  .grading-command-demo__controls { display: grid; }
+  .grading-command-demo__input { flex-direction: column; }
+}
