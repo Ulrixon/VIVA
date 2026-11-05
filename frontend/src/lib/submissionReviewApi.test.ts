@@ -1,0 +1,104 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createMockSubmissionReviewApi, createSyntheticSubmissionReport } from './submissionReviewApi'
+import { buildSubmissionReviewRows, submissionReviewCounts } from './submissionReview'
+import type { SubmissionReviewApi } from './submissionReview'
+
+const actor = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+const disposables: Array<SubmissionReviewApi & { dispose(): void }> = []
+function create(options: Parameters<typeof createMockSubmissionReviewApi>[1] = {}) {
+  const fetcher = vi.fn(async () => new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'video/mp4' } }))
+  const api = createMockSubmissionReviewApi(actor, { delayMs: 0, fetcher, ...options })
+  disposables.push(api)
+  return { api, fetcher }
+}
+afterEach(() => { for (const api of disposables.splice(0)) api.dispose(); vi.restoreAllMocks() })
+
+describe('explicit instructor mock review backend', () => {
+  it('lists every roster member and derives missing work only from complete successful reads', async () => {
+    const { api, fetcher } = create()
+    expect((await api.listExams()).map((exam) => exam.examId)).toEqual(['501', '502', '503'])
+    expect(submissionReviewCounts(buildSubmissionReviewRows(await api.list('501'), '501'))).toEqual({ total: 8, submitted: 6, notSubmitted: 2, needsAttention: 1 })
+    expect(submissionReviewCounts(buildSubmissionReviewRows(await api.list('502'), '502'))).toEqual({ total: 8, submitted: 0, notSubmitted: 8, needsAttention: 0 })
+    expect(buildSubmissionReviewRows(await api.list('503'), '503')).toEqual([])
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+  it('returns independent snapshots; caller edits never change another read', async () => {
+    const { api } = create()
+    const roster = await api.list('501')
+    ;(roster.students[0] as { fullName: string }).fullName = 'Changed result'
+    ;(roster.submissions[0] as { status: string }).status = 'error'
+    const next = await api.list('501')
+    expect(next.students[0].fullName).toBe('Synthetic Student 01')
+    expect(next.submissions[0].status).toBe('uploaded')
+  })
+  it('selects the correct student and original report, and renews owned video/report URLs without reloading fixture bytes', async () => {
+    const { api, fetcher } = create({ now: () => Date.parse('2026-11-02T12:00:00Z') })
+    const first = await api.loadWork('21')
+    const refreshed = await api.loadWork('21')
+    expect(first.playback).toMatchObject({ submissionId: '21', examId: '501', studentName: 'Synthetic Student 01', durationMs: 24_000 })
+    expect(first.report?.filename).toBe('demo-submission-21-report.pdf')
+    expect(first.playback.video?.expiresAt).toBe('2026-11-02T12:15:00.000Z')
+    expect(refreshed.playback.video?.url).not.toBe(first.playback.video?.url)
+    expect(refreshed.report?.url).not.toBe(first.report?.url)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(fetcher.mock.calls[0]).toMatchObject([expect.any(String), { credentials: 'omit', redirect: 'error' }])
+    expect(await (await fetch(first.report!.url)).text()).toContain('Submission 21 - demo content only.')
+    const second = await api.loadWork('22')
+    expect(second.playback).toMatchObject({ studentName: 'Synthetic Student 02', durationMs: 18_000 })
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    expect((await api.loadWork('23')).report).toBeNull()
+  })
+  it('never fabricates work for missing submission IDs or unknown exams', async () => {
+    const { api, fetcher } = create()
+    await expect(api.list('999')).rejects.toMatchObject({ status: 404 })
+    for (const id of ['27', '0', '21\n', 'unknown']) await expect(api.loadWork(id)).rejects.toMatchObject({ status: 404 })
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+  it('models offline/errors explicitly, then retries with the same complete roster', async () => {
+    let online = false
+    const { api } = create({ isOnline: () => online, failures: { roster: 1 } })
+    await expect(api.listExams()).rejects.toMatchObject({ status: 503 })
+    online = true
+    await expect(api.list('501')).rejects.toMatchObject({ status: 503 })
+    expect((await api.list('501')).students).toHaveLength(8)
+  })
+  it('does not read fixtures after cancellation or publish a late response after disposal', async () => {
+    const abort = new AbortController(); abort.abort()
+    const { api, fetcher } = create()
+    await expect(api.loadWork('21', abort.signal)).rejects.toMatchObject({ name: 'AbortError' })
+    expect(fetcher).not.toHaveBeenCalled()
+    let finish!: (value: Response) => void
+    const deferred = create({ fetcher: () => new Promise((resolve) => { finish = resolve }) })
+    const pending = deferred.api.loadWork('21')
+    await Promise.resolve(); await Promise.resolve()
+    deferred.api.dispose()
+    finish(new Response(new Uint8Array([1, 2, 3])))
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  })
+  it('revokes all local media on cleanup and remains reusable during StrictMode replay', async () => {
+    const { api, fetcher } = create()
+    const revoke = vi.spyOn(URL, 'revokeObjectURL')
+    const work = await api.loadWork('21')
+    api.dispose()
+    expect(revoke).toHaveBeenCalledWith(work.playback.video!.url)
+    expect(revoke).toHaveBeenCalledWith(work.report!.url)
+    expect(await api.listExams()).toHaveLength(3)
+    await api.loadWork('21')
+    expect(fetcher).toHaveBeenCalledTimes(2)
+  })
+  it('returns a useful retryable error if synthetic media cannot be read', async () => {
+    const { api } = create({ fetcher: async () => new Response(null, { status: 503 }) })
+    await expect(api.loadWork('21')).rejects.toMatchObject({ status: 503, kind: 'unavailable' })
+  })
+  it('generates a standalone PDF, rejecting malformed IDs before interpolation', async () => {
+    const pdf = createSyntheticSubmissionReport('21')
+    const text = await pdf.text()
+    expect(pdf.type).toBe('application/pdf')
+    expect(text.startsWith('%PDF-1.4')).toBe(true)
+    const xref = Number(/startxref\n([0-9]+)/.exec(text)![1])
+    expect(text.slice(xref, xref + 4)).toBe('xref')
+    expect(text).toContain('%%EOF')
+    expect(() => createSyntheticSubmissionReport('21) /JS (')).toThrow()
+    expect(() => createMockSubmissionReviewApi(actor + '\n')).toThrow()
+  })
+})
