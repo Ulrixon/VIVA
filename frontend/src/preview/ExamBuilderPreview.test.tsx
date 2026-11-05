@@ -30,9 +30,10 @@ describe('Exam Builder mock preview', () => {
 
   it('supplies accessible responsive navigation and keeps the roster screen mounted but hidden initially', () => {
     const html = renderToStaticMarkup(createElement(ExamBuilderPreview))
-    expect(html.match(/<nav aria-label="Primary"/g)).toHaveLength(2)
-    expect(html.match(/<button[^>]*aria-current="page"[^>]*>Exams<\/button>/g)).toHaveLength(2)
-    expect(html.match(/>Student List Upload<\/button>/g)).toHaveLength(2)
+    expect(html.match(/<nav aria-label="Primary"/g)).toHaveLength(1)
+    expect(html.match(/<button[^>]*aria-current="page"[^>]*aria-label="Exams"/g)).toHaveLength(1)
+    expect(html.match(/aria-label="Student List Upload"/g)).toHaveLength(1)
+    expect(html).toContain('<span class="md:hidden" aria-hidden="true">Students</span>')
     expect(html).toContain('data-preview-screen="exams"')
     expect(html).not.toContain('data-preview-screen="exams" hidden=')
     expect(html).toContain('data-preview-screen="students" hidden=""')

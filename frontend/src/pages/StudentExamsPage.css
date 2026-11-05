@@ -24,6 +24,8 @@
 .student-exams__primary, .student-exams__secondary { padding: 9px 16px; border-radius: 6px; font: inherit; cursor: pointer; }
 .student-exams__primary { color: white; background: #0069eb; border: 1px solid #0069eb; }
 .student-exams__secondary { color: #0069eb; background: white; border: 1px solid #d9e3ef; }
+.student-exams__record { margin-top: 18px; }
+.student-exams__record-notice { margin-top: 10px !important; font-size: 12px; color: #60728c; }
 .student-exams :focus-visible { outline: 2px solid #0069eb; outline-offset: 3px; }
 .student-exams__spinner { width: 24px; height: 24px; border: 3px solid #d9e3ef; border-top-color: #0069eb; border-radius: 50%; animation: student-exams-spin .9s linear infinite; }
 @keyframes student-exams-spin { to { transform: rotate(360deg); } }

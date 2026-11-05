@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Navigate, Route, Routes } from 'react-router'
 import AppShell from './components/AppShell'
+import AccountMenu from './components/AccountMenu'
 import RequireRole from './components/RequireRole'
 import AdminHome from './pages/AdminHome'
 import InstructorHome from './pages/InstructorHome'
@@ -9,11 +10,13 @@ import InstructorNavigation from './components/InstructorNavigation'
 import LoginPage from './pages/LoginPage'
 import SignupPage from './pages/SignupPage'
 import StudentHome from './pages/StudentHome'
+import StudentNavigation from './components/StudentNavigation'
 import { homePathFor, parseRole } from './lib/roles'
 import { supabase } from './lib/supabase'
 
 const UNKNOWN_ROLE_NOTICE =
   'Your account role is not recognized. Contact your instructor or an administrator.'
+const SubmissionDetailsPage = lazy(() => import('./pages/SubmissionDetailsPage'))
 
 export default function App() {
   // undefined: still checking for a saved session. null: signed out.
@@ -55,22 +58,24 @@ export default function App() {
   if (!role) return null
 
   return (
-    <AppShell navigation={role === 'instructor' ? <InstructorNavigation disabled={instructorBusy} /> : undefined}>
-      <div className="rounded-lg border border-slate-200 bg-white p-6">
-        <p className="text-slate-700">
-          Signed in as <strong>{session.user.email}</strong> ({role})
-        </p>
-        <button
-          type="button"
-          onClick={() => supabase.auth.signOut()}
-          className="mt-4 rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
-        >
-          Sign out
-        </button>
-      </div>
+    <AppShell
+      navigation={role === 'instructor' ? <InstructorNavigation disabled={instructorBusy} />
+        : role === 'student' ? <StudentNavigation /> : undefined}
+      account={<AccountMenu key={session.user.id} email={session.user.email} role={role} onSignOut={async () => {
+        const { error } = await supabase.auth.signOut()
+        if (error) throw new Error('Sign out failed')
+      }} />}
+    >
       <Routes>
+        {/* TA is a course role, so the API authorizes this shared signed-in reader. */}
+        <Route path="/grader/submissions" element={<Suspense fallback={<p role="status">Loading submission review…</p>}>
+          <SubmissionDetailsPage key={session.user.id} actorId={session.user.id} basePath="/grader/submissions" /></Suspense>} />
+        <Route path="/grader/submissions/:submissionId" element={<Suspense fallback={<p role="status">Loading submission review…</p>}>
+          <SubmissionDetailsPage key={session.user.id} actorId={session.user.id} basePath="/grader/submissions" /></Suspense>} />
         <Route element={<RequireRole allow="student" role={role} />}>
           <Route path="/student" element={<StudentHome key={session.user.id} studentId={session.user.id} />} />
+          <Route path="/student/recording-demo" element={<StudentHome key={session.user.id} studentId={session.user.id} recordingExamId="practice" />} />
+          <Route path="/student/exams/:examId/record" element={<StudentHome key={session.user.id} studentId={session.user.id} />} />
         </Route>
         <Route element={<RequireRole allow="instructor" role={role} />}>
           <Route path="/instructor/*" element={<InstructorHome key={session.user.id} instructorId={session.user.id} onBusyChange={setInstructorBusy} />} />
