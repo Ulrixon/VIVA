@@ -5,7 +5,7 @@ import pytest
 
 from storage.upload_token import ExpiredUploadToken, InvalidUploadToken, read_upload_token, sign_upload_token
 
-SECRET = "synthetic-secret"
+SECRET = "synthetic-secret-0123456789abcdefghij"
 CLAIMS = {"sub": "11111111-1111-4111-8111-111111111111", "exam": 42, "kind": "video",
           "type": "video/webm", "size": 1000, "key": "uploads/42/u/abc.webm", "exp": 2000}
 
@@ -25,7 +25,7 @@ def test_expired_at_exp():
 
 def test_wrong_secret():
     with pytest.raises(InvalidUploadToken):
-        read_upload_token(sign_upload_token(CLAIMS, SECRET), "other", now=0)
+        read_upload_token(sign_upload_token(CLAIMS, SECRET), "other-secret-0123456789abcdefghij", now=0)
 
 
 def test_changed_claims_fail_signature():
@@ -52,6 +52,10 @@ def test_signed_non_object_or_bad_exp_is_invalid():
             read_upload_token(f"{payload}.{signature}", SECRET, now=0)
 
 
-def test_empty_secret_refused():
+@pytest.mark.parametrize("secret", ["", "replace-me", "x" * 31])
+def test_missing_or_short_secret_refused(secret):
+    # A guessable secret would let anyone forge an uploadId.
     with pytest.raises(ValueError):
-        sign_upload_token(CLAIMS, "")
+        sign_upload_token(CLAIMS, secret)
+    with pytest.raises(ValueError):
+        read_upload_token(sign_upload_token(CLAIMS, SECRET), secret, now=0)

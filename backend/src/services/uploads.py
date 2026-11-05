@@ -74,11 +74,11 @@ class UploadsService:
         signed_at = now.replace(microsecond=0)
         expires_at = signed_at + timedelta(seconds=URL_LIFETIME)
         # The signed token is the pending-upload record: /CompleteUpload trusts only what it carries.
-        upload_id = sign_upload_token({
-            "sub": user.id, "exam": body.exam_id, "kind": body.kind, "type": body.content_type,
-            "size": body.size_bytes, "key": key, "exp": int(expires_at.timestamp()) + COMPLETION_GRACE,
-        }, repo.upload_token_secret)
         try:
+            upload_id = sign_upload_token({
+                "sub": user.id, "exam": body.exam_id, "kind": body.kind, "type": body.content_type,
+                "size": body.size_bytes, "key": key, "exp": int(expires_at.timestamp()) + COMPLETION_GRACE,
+            }, repo.upload_token_secret)
             url = presign_url(
                 "PUT", r2_object_url(repo.account_id, bucket, key),
                 access_key_id=repo.access_key_id, secret_access_key=repo.secret_access_key,
