@@ -106,6 +106,8 @@ class UploadsService:
             raise CodedHTTPException(404, "Upload not found", "upload_not_found") from None
         except ExpiredUploadToken:
             raise CodedHTTPException(410, "The upload window has closed; request a new upload URL", "upload_expired") from None
+        except ValueError:  # secret too short to trust
+            raise storage_unavailable() from None
         if claims["sub"] != user.id:
             raise CodedHTTPException(403, "This upload belongs to another user", "not_owner")
         if claims["kind"] != "video":

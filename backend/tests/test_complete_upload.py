@@ -21,7 +21,7 @@ def complete(client, body):
     return client.post("/CompleteUpload", json=body)
 
 
-SECRET = "synthetic-token-secret"
+SECRET = "synthetic-token-secret-0123456789"
 STORED = {"submission_id": 1187, "uploaded_at": "2026-11-04T20:00:00.5+00:00", "replay": False}
 
 
@@ -130,6 +130,14 @@ def test_database_refusals_pass_through(api):
 def test_missing_settings_are_503(api, missing):
     client, _ = api
     repo = use(CompletingRepository(**{missing: None}))
+    response = complete(client, {"uploadId": token()})
+    assert (response.status_code, response.json()["code"]) == (503, "storage_unavailable")
+    assert repo.heads == repo.completions == []
+
+
+def test_short_token_secret_is_503(api):
+    client, _ = api
+    repo = use(CompletingRepository(UPLOAD_TOKEN_SECRET="replace-me"))
     response = complete(client, {"uploadId": token()})
     assert (response.status_code, response.json()["code"]) == (503, "storage_unavailable")
     assert repo.heads == repo.completions == []
