@@ -15,7 +15,7 @@ ENV = {
     "SUPABASE_URL": "https://db.example/", "SUPABASE_SECRET_KEY": "sb_secret_synthetic",
     "R2_ACCOUNT_ID": "acct", "R2_RECORDINGS_BUCKET": "viva-dev-recordings", "R2_REPORTS_BUCKET": "viva-dev-reports",
     "R2_ACCESS_KEY_ID": "synthetic-key-id", "R2_SECRET_ACCESS_KEY": "synthetic-secret",
-    "UPLOAD_TOKEN_SECRET": "synthetic-token-secret",
+    "UPLOAD_TOKEN_SECRET": "synthetic-token-secret-0123456789",
 }
 
 
@@ -84,7 +84,7 @@ def test_transport_error_is_503(monkeypatch):
 
 def test_repository_reads_the_upload_token_secret(monkeypatch):
     repo = make_repository(monkeypatch, lambda r: httpx.Response(200, json={}))
-    assert repo.upload_token_secret == "synthetic-token-secret"
+    assert repo.upload_token_secret == "synthetic-token-secret-0123456789"
     assert not hasattr(repo, "create_pending_upload")
 
 
@@ -163,7 +163,7 @@ def test_issues_a_presigned_put_for_a_video(api):
     expires = datetime.fromisoformat(body["expiresAt"].replace("Z", "+00:00"))
     assert body["expiresAt"].endswith("Z")
     assert before + timedelta(seconds=1800) <= expires <= before + timedelta(seconds=1802)
-    claims = read_upload_token(body["uploadId"], "synthetic-token-secret", now=int(expires.timestamp()))
+    claims = read_upload_token(body["uploadId"], "synthetic-token-secret-0123456789", now=int(expires.timestamp()))
     assert claims == {
         "sub": STUDENT, "exam": 42, "kind": "video", "type": "video/webm", "size": 1000,
         "key": f"uploads/42/{STUDENT}/{object_id}.webm",
@@ -184,7 +184,7 @@ def test_a_student_id_in_the_body_is_ignored(api):
     client, repo = api
     response = post(client, VIDEO | {"studentId": OTHER, "userId": OTHER})
     assert response.status_code == 200
-    assert read_upload_token(response.json()["uploadId"], "synthetic-token-secret", now=0)["sub"] == STUDENT
+    assert read_upload_token(response.json()["uploadId"], "synthetic-token-secret-0123456789", now=0)["sub"] == STUDENT
     assert f"/{STUDENT}/" in response.json()["uploadUrl"]
 
 
@@ -290,12 +290,13 @@ def test_the_real_repository_issues_a_url_without_pending_storage(api, monkeypat
     use(real)
     response = post(client, VIDEO)
     assert response.status_code == 200, response.text
-    assert read_upload_token(response.json()["uploadId"], "synthetic-token-secret", now=0)["exam"] == 42
+    assert read_upload_token(response.json()["uploadId"], "synthetic-token-secret-0123456789", now=0)["exam"] == 42
 
 
-def test_missing_token_secret_is_503_without_a_url(api):
+@pytest.mark.parametrize("secret", [None, "replace-me"])
+def test_missing_or_short_token_secret_is_503_without_a_url(api, secret):
     client, _ = api
-    use(FakeRepository(UPLOAD_TOKEN_SECRET=None))
+    use(FakeRepository(UPLOAD_TOKEN_SECRET=secret))
     response = post(client, VIDEO)
     assert (response.status_code, response.json()["code"]) == (503, "storage_unavailable")
     assert "uploadUrl" not in response.text
