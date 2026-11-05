@@ -15,6 +15,13 @@ function render(state: ReviewListState, filter: SubmissionReviewFilter = 'all', 
 }
 
 describe('instructor submission overview states', () => {
+  it('shows pending invites as a count only, and hides it when there are none', () => {
+    const html = render({ status: 'ready', rows, invited: 3 })
+    expect(html).toContain('Invited, not signed up')
+    expect(html).toMatch(/Invited, not signed up<\/dt><dd>3<\/dd>/)
+    expect(render({ status: 'ready', rows, invited: 0 })).not.toContain('Invited, not signed up')
+    expect(render({ status: 'ready', rows })).not.toContain('Invited, not signed up')
+  })
   it('shows loading without prematurely labelling students as missing', () => {
     const html = render({ status: 'loading' })
     expect(html).toContain('Loading students and submissions')

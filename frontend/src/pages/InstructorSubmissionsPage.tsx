@@ -10,7 +10,7 @@ import type { SubmissionWorkDetail } from '../lib/submissionWorkApi'
 import './InstructorSubmissionsPage.css'
 
 type ExamsState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; exams: readonly ReviewExam[] }
-export type ReviewListState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; rows: readonly SubmissionReviewRow[] }
+export type ReviewListState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; rows: readonly SubmissionReviewRow[]; invited?: number }
 
 interface InstructorSubmissionsPageProps {
   actorId: string
@@ -74,7 +74,7 @@ export default function InstructorSubmissionsPage({ actorId, submissionId, disab
     }
     Promise.resolve().then(() => api.list(selectedExam, controller.signal)).then((value) => {
       if (controller.signal.aborted) return
-      publish({ status: 'ready', rows: buildSubmissionReviewRows(value, selectedExam) })
+      publish({ status: 'ready', rows: buildSubmissionReviewRows(value, selectedExam), invited: value.invited ?? 0 })
     }).catch(() => publish({ status: 'error' }))
     return () => controller.abort()
   }, [actorId, api, chosenExam, selectedExam, rosterAttempt, submissionId])
@@ -103,7 +103,7 @@ export default function InstructorSubmissionsPage({ actorId, submissionId, disab
       {submissionId !== undefined && <Link to={backToRoster} aria-disabled={disabled || undefined}
         onClick={(event) => { if (disabled) event.preventDefault() }}>← Back to student submissions</Link>}
     </header>
-    <p className="instructor-submissions__demo" role="note"><strong>Demo backend.</strong> Exams, students and submission records below are synthetic. Video and PDF viewing work in this browser; no real student work, grades or hosted records are loaded or changed.</p>
+    {!suppliedApi && <p className="instructor-submissions__demo" role="note"><strong>Demo backend.</strong> Exams, students and submission records below are synthetic. Video and PDF viewing work in this browser; no real student work, grades or hosted records are loaded or changed.</p>}
     {submissionId !== undefined ? <>
       {!isSubmissionId(submissionId) ? <p role="alert">This submission ID is invalid. Return to the list and choose a student’s work.</p>
         : <SubmissionWorkDetails key={`work:${actorId}:${submissionId}`} submissionId={submissionId} reviewApi={api} onWorkLoaded={onWorkLoaded} />}
@@ -157,6 +157,7 @@ export function InstructorSubmissionsList({ state, filter, search, disabled = fa
     <dl className="instructor-submissions__counts" aria-label="Submission summary">
       <div><dt>Students</dt><dd>{counts.total}</dd></div><div><dt>Submitted</dt><dd>{counts.submitted}</dd></div>
       <div><dt>Not submitted</dt><dd>{counts.notSubmitted}</dd></div><div><dt>Needs attention</dt><dd>{counts.needsAttention}</dd></div>
+      {(state.invited ?? 0) > 0 && <div><dt>Invited, not signed up</dt><dd>{state.invited}</dd></div>}
     </dl>
     {state.rows.length === 0 ? <div className="instructor-submissions__empty"><h3>No students on this exam roster</h3><p>Add students to the exam before expecting submissions.</p></div> : <>
       <div className="instructor-submissions__filters"><div><label htmlFor={`${prefix}-search`}>Search students</label>
