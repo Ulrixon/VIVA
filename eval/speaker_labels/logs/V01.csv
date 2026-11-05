@@ -1,0 +1,19 @@
+Video ID,Turn,Speaker,Start (h:mm:ss),End (h:mm:ss),Duration (s),Boundary precision,Utterance (opening words),Notes
+V01,1,Interviewer,0:01:32,0:01:39,7,Start from video link (t=92); end at caption line,"So please tell me, are you from a town or a village?",Part 1 starts
+V01,2,Candidate,0:01:39,0:02:07,28,End estimated within 1:59 caption line,"Uh, that's an interesting question... I would say a town",
+V01,3,Interviewer,0:02:07,0:02:15,8,Start estimated within 1:59 caption line,"Okay, what kind of jobs do people do in this town?",
+V01,4,Candidate,0:02:15,0:02:45,30,Caption line boundaries,I don't know many people in this town to be honest...,
+V01,5,Interviewer,0:02:45,0:02:51,6,End estimated within 2:45 caption line,"Okay, thank you. Would you like to live there in the future?",
+V01,6,Candidate,0:02:51,0:03:09,18,Both ends estimated mid-line,"No, I would think it's a little bit remote...",
+V01,7,Interviewer,0:03:09,0:03:15,6,Start estimated within 3:06 caption line,Thank you. What is your favorite wild animal?,
+V01,8,Candidate,0:03:15,0:03:48,33,Caption line boundaries,"Oh, um, the fox, because I like to see them around...",
+V01,9,Interviewer,0:03:48,0:03:51,3,Caption line boundaries,What do you like about it?,
+V01,10,Candidate,0:03:51,0:04:27,36,Caption line boundaries,I find them cute...,
+V01,11,Interviewer,0:04:27,0:04:39,12,Caption line boundaries,"Okay, and do you think it's a good thing that people keep animals in zoos?",
+V01,12,Candidate,0:04:39,0:05:20,41,End estimated within 5:14 caption line,"Well, yes, provided that they are kept in good conditions...",
+V01,13,Interviewer,0:05:20,0:05:27,7,Both ends estimated mid-line,"Okay, thank you. Let's talk about the next topic. Have you ever visited a farm?",New topic: farms
+V01,14,Candidate,0:05:27,0:06:06,39,Both ends estimated mid-line,"Uh, yes, that was a very long time ago...",
+V01,15,Interviewer,0:06:06,0:06:11,5,Start estimated within 5:59 caption line,Thank you. Why is farming important?,
+V01,16,Candidate,0:06:11,0:06:43,32,End estimated within 6:36 caption line,The short answer... I would say because people need to eat...,"Opening ""the short answer"" assigned to candidate; verify by listening"
+V01,17,Interviewer,0:06:43,,,Start estimated within 6:36 caption line; end beyond pasted excerpt,"Okay, thank you. This is the end of Part 1. Now we're moving to Part 2...",Part 1 ends; fill end time when Part 2 transcript is added
+https://youtu.be/9vLn6q5H9v8?si=NDob6CEcUAaJDxn2&t=92,,,,,,,,

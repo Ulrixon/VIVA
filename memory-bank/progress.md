@@ -1,8 +1,106 @@
 # Progress
 
+## Update 2026-11-03 — Task 11.3 first part (frontend, mock data)
+
+- Done locally on `feat/task-11-3-status-filters`: exact-status filters with counts, error message display, filter/search in the URL. Built on merged PR #45.
+- Pending: connect the real `GET /ClassSubmissions` and `GET /StudentList` once task 11.2 exists, then demo on the hosted demo class.
+
+Publication follow-up2026-11-02: original player PR44 was merged during the new instructor-overview work as main `332ae4e` (liveGitHub merge verified). Created `feat/task-11-4-instructor-review` from the completed follow-up work and merged main332ae4e normally with no conflicts. New [PR #45](https://github.com/Ulrixon/VIVA/pull/45) contains only the user-requested instructor overview/work/PDF/mock additions relative to currentmain; PR44 is historical/merged, not reopened or amended. Seven new screenshots and guide links updated toPR45. Main332ae4estillhas noIndividualSubmission/ClassSubmissionsimplementation; actualbackendacceptance remainspending.
+
+Current source remains **1,823frontendtests +37compiledbrowsergroups**, lint/TS/builds/12guards passed. Preview target `https://pr-45.viva-dev.pages.dev/previews/submission-video/#overview`, actualinstructor route `/instructor/submissions` with explicitmockbackend. FinalPR45head CI/deployment/37hostedgroups require independentreadback. Memoryconflictresolution retains allprior histories; no credentials/studentdata/cloudstate are stored here. No newPR merge or realdatawrite is authorized/performed.
+
+## Update 2026-11-02 — Instructor roster and submitted-work review, backend mocked
+
+User extends task11.4/PR44: instructors must see every rostered student's status, select submitted work, and identify missing submissions; backend explicitly mocked for now. Implemented `/instructor/submissions` exam selector, complete roster, counts, search/status filters, loading/error/retry/empty states, and selected video/PDF detail with Back to actual exam. Missing work has no fabricated submission/action. Failed roster/submission reads never infer that everyone is unsubmitted. Submitted processing-error records still count as submitted. Mobile cards keep Review buttons visible.
+
+Default instructor provider is intentionally synthetic/read-only, rather than fallback after a real API error. Shared `/grader/submissions` still exercises the authenticated real adapter; actualbackend endpoints remain absent/pending. Mock work is independent of student9.6 local receipts and is not real class data. Video/PDF viewing, download, expired-link refresh and cleanup are functional; PDF download is bounded/validated/cancellable, with busy leases released even if a request ignores abort. Context and access-denial guards prevent stale student's report/video from surviving a switch.
+
+New user direction means ordinary authenticated builds now include shared synthetic sample media for this instructor mock flow. Only the standalone overview/recovery stress entry and fault controls remain PR-only; artifact guard updated deliberately. No-login demo is `/previews/submission-video/#overview`, normal login → Instructor → Submissions. No backend/data/schema/secret or infrastructure operation performed.
+
+Main advanced again to `954e13f` (PR42 exam error handling), incorporated normally as9f01784 without conflicts; prior three-memory conflict resolution and both upstream histories are retained. Current verified local totals: **1,823 frontend tests/75files**, lint0warnings/TypeScript, production/all-six review builds and12artifactguards, **37 compiled browser groups** (13 overview/report,13player,9real-adapter,2mobile). Native video/seek/speed/fullscreen, PDF navigation/download/independent validity, roster states/offline/retry/timeouts/expiry, Back/actor/context and mobile cards pass with synthetic/intercepted services and no pageerrors/unexpectedrequests. Seven new inspected screenshots supplement the existing five. This expanded head still needs GitHub CI/Pages/hosted readback; previous fbe861d's24hostedgroups remain attributed earlier evidence. No main merge/forcepush.
+
+## Update 2026-11-02 — PR #44 memory conflicts resolved with current main
+
+Fetched main `ca0f831`, which merges PR #43 (speaker-label evaluation) and PR #34 (Workers AI client), after task 11.4 started from `613fcaa`. The conflict was limited to `active-context.md`, `progress.md`, and `decisions-and-open-questions.md`; both sides are preserved below. Player, recorder, evaluation and Workers AI source changes have no merge conflicts. The earlier apparent GitHub/base discrepancy is explained by main advancing during verification; old base/CI snapshots remain dated history.
+
+Current task 11.4 source includes Video.js controls and six rates, state-preserving refresh, authenticated instructor/TA readers, extensionless MP4/WebM support, mobile seek/volume controls, and a PR-only synthetic demo. Final pre-merge checks: **1,737 frontend tests**, lint/TypeScript/builds and **24 local browser groups** (13 playback + 9 authenticated-route + 2 mobile). A hosted Pages range issue was fixed only in synthetic fixture delivery; real HTTPS/R2 playback is unchanged. New merge-head CI, Pages and hosted checks must pass before claiming this PR is verified. `/IndividualSubmission` still has no backend implementation on incoming main, so actual hosted instructor/TA signing and access acceptance remain pending.
+
+Incoming 9.7 and 10.6 evidence below is attributed upstream history. No real media, student records, credentials, evaluation run, SQL change, backend deployment or cloud-resource mutation is performed to resolve these conflicts. Normal merge preserves both histories; PR #44 remains subject to teammate review and is not merged into main. This bank is AI-session continuity only, not live service authority.
+
+Final compatibility2026-11-02: source-selection helper supports extensionless signedURLswithnoMIME percontract, preferringexplicitMIME/path extension/nativecanPlayType hint. ActualVideo.jsHtml5handlerpassesonlysrc tovideo; no URLrewrite/HEAD/extratransfer. Finalfullsuite **1,737tests/69files**,43targetedplayer/source, lint/TS pass. Compiledauth9groups prove extensionlessHTTPSMP4+WebM nativeplay/seek/1.5x aswellaspermissions/retry/TA; combinedcurrentlocalbrowser24groups13+9+2. GitHubunexpectedlyreportsremotehead e57a362CONFLICTINGwhilebase613fcaa isancestorandlocalmerge-treeexactlyequalsHEAD; resetcomparison/newheadstatusmustbeverified, no fakeconflictresolution or forcepush.
+
+Fixture-delivery fix verified locally2026-11-02: rebuiltcompiledpreview passes13native+2mobilegroups usingBlobfixtures; authharness expandedto8groups and passeshostedagainstunchangedrealplayer/adapter, including genuineHTTP403signed-media reauthorization/looplimit. Finalexpected23browsergroups (13+8+2); exactnewheadhostedreadback remainsrequired. Normalproductiondoesnotincludefixtureloader. No newrealcloudservice/datawrite.
+
+Hosted follow-up2026-11-02: PR44head22e1626 passed Backend41544188950/Frontend41544188965/Pages41544188936, exactGitHubdeploymentsha confirmed. Hostedauth7groupspassed, but syntheticpreviewHTTPmedia onPagesreturned200forRange and Chromiumseekable0evenfullybuffered; seekgroupscorrectlyfailed. Fix onlyPRdemo fixture delivery: cache fetchedsmallsyntheticBlobs, freshownedobjectURLpermockgrant, revokeonpreviewunmount; realHTTPS/R2adapter unchanged. Add invalidsyntheticmedia scenario to exercise native error/retry without pretendingBlobURLsareHTTP403. Re-run hostedacceptance onnewhead beforeclaimingpass.
+
+Publication checkpoint2026-11-02: implementation `f45c075` pushed as open/non-draft [PR #44](https://github.com/Ulrixon/VIVA/pull/44) to main. Screenshot/guide links and explicit backend gate are in the PR. Pages target `https://pr-44.viva-dev.pages.dev/previews/submission-video/`; latest-head CI/deployment/mergeability must be read back before claiming hosted success. Review/approval and real backend acceptance remain separate; no main merge.
+
+## Update 2026-11-02 — Task 11.4 player and authenticated readers
+
+New branch `feat/task-11-4-submission-video-player` from freshly updated main `613fcaa` (recorderPR39 now merged). Implemented Video.js8 player standardcontrols/sixspeeds, signed-link renewal preserving position/rate/play-pause, bounded recovery/error states, full lifecycle disposal/staleevent protection and currenttime/seek refs. Authenticated GET IndividualSubmission adapter follows proposedcontract, instructor Submissions sidebar/openID route and shared signed-in courseTA reader; no mock fallback on real routes. Player loads on demand. PR-only synthetic native-video recovery demo and sixth inclusion/exclusion guard added; human guide/READMEs explain navigation and backend dependency.
+
+Verified final frontend **1,731 tests**, clean lint/TS/productionbuild; native browser/demo and finalcompiled/publication evidence recorded next. No backend/schema/secret/resource/data writes; unchanged backend/SQL not rerun locally. Main does not implement IndividualSubmission and no matching openAPI PR was found. Actual instructor/TA authorization/R2 signedGET acceptance stays pending Anil endpoint/GETCORS, while11.3 class-list and Sprint4workspace remain outside scope. Earlier9.5/PR39 draft entries are historical, superseded by main613fcaa.
+
+Final local verification2026-11-02: normalproduction/all-sixreview builds and12artifactguards pass; compiled **13nativeplayback+7authenticatedroute groups** pass with synthetic media/accounts/interceptedAPI and no pageerrors/unexpectedrequests. Includesactual5secondexpiry, native media403 reauthorization boundedonce, allspeeds, playbackstate, disposal, actor/TA permission and token boundaries. Browser found duplicate React siblingkeys; unique form/player prefixes fix repeatedIDnavigation, verified oneform/oneplayer through valid/403/404/missing/network states. Five inspected synthetic screenshots committed under `docs/previews/submission-video/`; no realAuth/R2/data claim. Mainre-fetched unchanged613fcaa.
+
+Mobile follow-up: two final compiled375/320groups pass actualpointer/keyboardseek+volume, play/mute/fullscreen and speedchoices with nooverflow/errors. ResponsiveCSS retains those controls despite Video.js default hiding; updated phone screenshots inspected. Final totals20functionalbrowsergroups+2targetedmobilegroups, no realservicewrite.
+
+## Update 2026-11-02 — Task 10.6 speaker-label accuracy
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| WhisperX transcription + diarization, 10 logs | Done locally | `work/*/utterances.json` (Git-ignored) |
+| ARC role labels, 10 logs × 3 runs | Done | `work/*/roles-gpt-oss-120b-run*.json` |
+| Accuracy report | Done: 99.1% end to end at ±1 s, 138/139 turns | `eval/speaker_labels/RESULTS.md` |
+| Commit / PR | Committed `137aaec`; PR #43 open | Branch `feat/speaker-label-eval` |
+
+## Update 2026-11-02 — Task 9.7 large-file upload test
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| A: 60-roster eligibility (PGlite, #36 schema) | 6/6 pass | Scratchpad test, local |
+| A: 60 students × 500 MiB through #36 `/UploadUrl` + #39 adapter to fake R2 | 60/60 verified, hashes match, Chromium ≤ 537 MiB | Local Playwright run |
+| A: boundaries (500 MiB + 1, not rostered, size-mismatched link, cancel/retry) | Behave as contract expects | Same run |
+| A: 60 simultaneous `/UploadUrl` | 60 distinct links in 106 ms | Local burst |
+| B: hosted R2 500 MB upload | Blocked | #35–#37 unmerged, C1, R2 CORS/token, SQL 17 |
+
+## Update 2026-10-28 —9.5/9.6 expanded student flow on PR39 branch
+
+Main6483392 incorporated normally (e245327); merged sidebar/account/menu preserved with compact student labels. Implemented whole-exam/per-question take ownership, camera/mic/speaker source controls, opt-in live speech/typed fallback, actual local IndexedDB Save/Load/Delete drafts with media/transcripts/report/external selection, and9.6 Uploadfiles → per-fileprogress/verification → review → Submitanswers. Mockservice default; metadata-only demo confirmation persists after refresh, failed report/verification/finalization preserves successes, expiry/cancel/retry/duplicate/context guards implemented. Real adapter uses reviewed POST/UploadUrl+POST/CompleteUpload and signedR2PUT without appBearer but is not wired to live services; requires approved finalizer and rejects unsupported real per-question/practice flow.
+
+Verified **1,622 frontend tests**, lint/TS, normal production/all-five review artifact guards, final compiled15 browser groups including same-tick capture/upload/load/navigation lock recovery. Native capture/encoding/playback and IndexedDB are genuine with synthetic camera/audio/accounts; speech/provider/speaker boundary mocked.1280/375/320 nooverflow; no errors/unexpected service requests. Actual Files and transcript/report/source choice restore byte-exactly, quota errors retain prior/current data,3verifiedvideos survive offline report retry without video rereads, finalization/storagefailures never showSubmitted, receipt survivesreload and clears independently ofdraft. Six final synthetic screenshots+guide committed path `docs/previews/exam-recording/`; human root/frontend/recording instructions updated. No backend/SQL/resource/key/real-user write.
+
+Task9.6 hosted acceptance is still pending backend URL/completion deployment/pendingstate, agreed finalizer, R2CORS and per-question schema/API. Currentbackend contractonevideo+optionalreport; demo requiresPDF. Physical hardware/browser speech accuracy remain manual. No main merge. Earlier noSubmit/whole-exam-only snapshots retain theirdates and are superseded for this branch.
+
+Published implementation96fd91e to existingdraftPR39, updated9.5/9.6title/body/navigation+sixembeddedPNG screenshots. Backend40776434866, Frontend40776434730 andPages40776434922 allSUCCESS; exacthead96fd91e confirmed, GitHubMERGEABLE against6483392. Hosted same15browsergroups pass with1280/375/320, genuine nativecapture/IndexedDB/syntheticmedia andinterceptedAuth/API/speech; zeroerrors/unexpectedcalls, norealhostedwrite. Finaldocs-onlyhead mustbecheckedindependently; PRstaysdraft/reviewrequired.
+
+## Update 2026-10-27 — Sidebar/account fix on separate current-main branch
+
+Implemented on `fix/persistent-instructor-sidebar`, based on fetched main `ced14ab`: always-left/sticky instructor sidebar, compact mobile Exams/Students labels, single accessible Primary navigation, top-right account email/role and dropdown-only Sign out. Native disclosure supports keyboard/Escape/outside dismissal; pending request guard prevents duplicate logout calls. Existing role guards, settings/roster draft retention and pending-write navigation locks remain. Review Builder also has compact navigation. Recorder PR #39 is isolated and unchanged.
+
+Local checks: **1,281 frontend tests**, lint/TS, production/all-five review build guards; compiled real-route12 grouped browser checks plus Builder preview at1280/375/320 pass. Actual-route widths include768/767/320, sticky2000px, normal synthetic Auth form submission, reload, draft/CSV retention, pending locks, role isolation and successful/error-response sign-out. Auth SDK clears the local session on logout400, so login appears even on that error; generic callback rejection/retry UI is not browser-verified. All browser responses were intercepted and contain synthetic data; no hosted application writes or credential changes. Backend/SQL unchanged; no new local run claimed.
+
+Original main `ced14ab` and updated screenshots are committed with matched1280×1000 and375×1000 fixtures in `docs/previews/sidebar/`; the README there explains navigation and comparison. Implementation `8857a07` published in open/non-draft [PR #40](https://github.com/Ulrixon/VIVA/pull/40), images embedded in PR body. GitHub MERGEABLE against current main, review required. Live preview `https://pr-40.viva-dev.pages.dev/instructor`, separate roster `/instructor/students`, mock `/previews/exam-builder/`. No main merge. Earlier PR #25 pending notes below predate current main and are historical.
+
+Publication head `c1ca2f4`: Backend `40568484232`, Frontend `40568484223`, Pages `40568484369` all SUCCESS, exact Pages head confirmed. Hosted actual-route12 synthetic groups and Builder1280/375/320 retention regression pass without page errors/unexpected Auth/API requests; all service responses intercepted. Six embedded PR screenshots and corresponding GitHub files verified. Final documentation-only head requires its own CI/mergeability read-back; no additional runtime/source change or hosted data verification.
+
 ## Update 2026-10-27 — Task 9.1 CORS applied
 
 - 2026-10-27 — The `main.tf` upload CORS rule was set on `viva-dev-recordings` and `viva-dev-reports` with `wrangler r2 bucket cors set` (neither bucket had CORS before); Cheng-Shun Chuang, the Terraform state holder, agreed in team chat. `r2_presign_check.py` then passed 7/7 (upload, length_mismatch, preflight, preview_origin, foreign_origin, expired, cleanup). Terraform state does not record the rule yet. Worker secrets are still not set.
+
+## Update 2026-10-27 — LLM provider: Workers AI
+
+- 2026-10-27 — The team chose Workers AI over ARC (team discussion). PR #34's comparison doc and backend README record it; the ARC client in PR #11 is no longer needed for grading. Still open: who approves real transcripts going to the provider, and whether to pay for Workers Paid. Nothing calls the client yet.
+
+
+## Update 2026-10-26 — Task9.5 browser recording
+
+Publication: implementation `9dc6687` pushed to draft PR #39. Backend/Frontend/Pages CI green; MERGEABLE at publication. Hosted HTTPS native12 groups pass (15.749s VP9+non-silentOpus, real browser capture/encoding/analyser/playback with synthetic devices, placeholder/mobile checks) with Auth/API intercepted and zero unexpected requests/errors. Local5173 restarted, physical-device walkthrough/team review pending, no real media/data or main merge. Docs follow-up needs own CI read-back.
+
+New `feat/task-9-5-exam-recorder` from pulled main `ced14ab` (merged #33/#25). Signed-in practice and eligible-exam recording routes, clear mock questions, native camera/audio capture, RMS meter, timer, Stop/Re-record/preview/download, original File metadata handoff and device/URL cleanup implemented. Real exam access retains authenticated eligibility; practice never masks errors. No9.6 upload/submission,11.4 player, backend/schema/dependency/infra changes or real student/media/credential preservation.
+
+**1,391 frontend tests**, lint/TS, production/all-five artifact guards pass. Native-media12 groups prove real encoding/playback of15.68s VP9+non-silentOpus, replacement/oldURL revocation, races/permission/capability/resource cleanup. Additional routing6 groups prove auth/roles/eligibility/context/error/practice isolation and zero prompts on mount.1280/375/320 captures inspected, zero outbound requests/errors. Physical-device/manual and hosted persistence not claimed. Guide: `docs/frontend/exam-recording.md`. Publication/CI/local server status to record after verification.
+
 
 ## Update 2026-10-26 — PR #25 conflicts resolved
 
@@ -26,6 +124,11 @@
 ## Update 2026-10-25 — Task 9.1 R2 upload setup
 
 Draft PR #35 (`feat/r2-upload-setup`, head `566a740`) declares browser-upload CORS for both R2 buckets in Terraform, binds `viva-dev-recordings` as `RECORDINGS_BUCKET`, and adds a stdlib SigV4 presigner (7 unit tests, AWS reference vector) plus a live R2 check script. Local evidence: 588 backend tests pass, `terraform validate` passes (Docker linux/amd64), and `pywrangler dev` lists the binding. A fresh review found 2 Important issues: non-UTC signing time is fixed with tests, and the live script now covers the preview origin and expired-link CORS. Remote CI was unverified at PR creation. Not yet done: Terraform apply, R2 token, live check run, Worker secrets, backend pre-PR check. Contract V1 is still open until the live check passes; the Pyodide call is left to 9.3.
+
+## Update 2026-10-25 — Workers AI client
+
+Added `backend/src/llm/workers_ai.py` and the `AI` binding on `feat/workers-ai-client`, with a provider comparison against ARC. 593 backend tests pass locally. A local live check on 2026-10-25 returned schema-valid JSON 3/3. Not done: deployed check, Neurons from the dashboard, the provider decision.
+
 
 ## Update 2026-10-24 — New/Edit settings and sidebar student upload
 
