@@ -1,5 +1,18 @@
 # Active Context
 
+## Update 2026-11-05 — Polling WhisperX worker on PR #49
+
+- `feat/transcription-pipeline` head `a5254f6`, which is six commits on top of `2e131d6`. The spec and plan are `docs/superpowers/specs/2026-11-05-whisperx-worker-design.md` and `docs/superpowers/plans/2026-11-05-whisperx-worker.md`.
+- `services/transcriber/app.py` (synchronous `POST /transcribe`) is replaced by `worker.py`. It is a no-ingress CS Launch worker that polls `POST /internal/transcription/next`, runs WhisperX, and posts utterances to `/result`. Both routes accept only `TRANSCRIPTION_WORKER_SECRET`.
+- `next` returns 503 `storage_unavailable` until the PR #35 signer is wired into `backend/src/storage/recordings.py`.
+- Manifests are in `deploy/k8s/whisper-worker/` and have not been applied anywhere.
+- Next:
+  - The team settles polling vs. Queue (10.1).
+  - The schema owner adds `viva_transcription_claim` and the revised `viva_transcript_save`.
+  - #35 merges, then the signer is wired in.
+  - A Discovery project is created and probed.
+- CI for `a5254f6` has not been reported. Verify it before relying on it.
+
 ## Update 2026-11-04 — Transcription groundwork and SubmitScore contract (draft PR #49)
 
 - Branch `feat/transcription-pipeline` from main `30c1280`; draft [PR #49](https://github.com/Ulrixon/VIVA/pull/49), head `807df8b`. Follows the self-hosted-model direction in PR #46 (WhisperX replaces AssemblyAI; #46 still open). Builds only the pieces that work whatever hosting (Cloudflare or CS Launch) and trigger (Queue or poller) are chosen. Nothing is wired to a route, trigger or deployment.

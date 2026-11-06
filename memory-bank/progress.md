@@ -1,5 +1,20 @@
 # Progress
 
+## Update 2026-11-05 — PR #49 polling worker
+
+- Local checks on head `a5254f6`:
+  - backend `uv run pytest -q`: 672 passed;
+  - `services/transcriber` `uv run --group dev pytest -q`: 25 passed (WhisperX stubbed);
+  - `kubectl kustomize deploy/k8s/whisper-worker` renders only a Deployment and a PVC.
+- Docker: the `linux/amd64` image builds (12.8 GB) and runs as uid 1000. With no env it exits 1 (`VIVA_API_URL is not set`). No real recording has gone through the worker.
+- A fresh whole-branch review found 1 Critical issue: httpx INFO logs exposed signed URLs. It also found 2 Important issues: a systemic failure could burn every queued recording's attempts, and a single failed result post discarded the transcript. All three were fixed test-first.
+- Deferred minors:
+  - a crash outside a job restarts the pod;
+  - `TORCH_HOME` is not on the PVC;
+  - the download timeout is per read, and there is no liveness probe;
+  - after #35, a signing error after a claim costs an attempt.
+- Not done: CS Launch apply, the RPCs (schema owner), the #35 signer wiring, the backend pre-PR check (deploy not authorized), and CI read-back.
+
 ## Update 2026-11-04 — PR #49 transcription groundwork
 
 - Local checks on head `807df8b`: backend `uv run pytest -q` 636 passed (29 new); `services/transcriber` `uv run --group dev pytest -q` 14 passed, with WhisperX stubbed.

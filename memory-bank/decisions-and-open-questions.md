@@ -1,5 +1,29 @@
 # Decisions and Open Questions
 
+## 2026-11-05 — Transcription trigger: status polling (proposed, PR #49)
+
+Proposed 2026-11-05 by Rahil Desai; not yet a team decision.
+- Proposal: a CS Launch worker polls the API, and the claim RPC uses `submissions.status = 'uploaded'` and `transcripts.attempts < 3` as the queue.
+- Reasons (Cloudflare docs, read 2026-11-05):
+  - On Workers Free, Queue messages are kept 24 hours, and this cannot be configured.
+  - A pull-consumer message that reaches `max_retries` is deleted permanently, and the pull-consumer docs don't mention DLQs.
+  - A synchronous `POST /transcribe` can't fit within ingress or Queue time limits.
+  - VIVA had no Workers Paid subscription in the 2026-09-25 audit.
+- This supersedes the 2026-11-04 interim answers for the 10.1 trigger and sync vs async, if the team agrees.
+
+Implementation choices (PR #49):
+- The worker holds only a shared secret. The API validates the posted utterances with `to_segments` and owns all database writes.
+- `next` checks recording signing before claiming, so an outage doesn't use up attempts.
+- The worker sleeps after any job that wasn't stored, and retries a result post 3 times on a network error or 5xx.
+- Models load before polling; a load failure exits the pod.
+
+Open:
+- Open decision: polling vs a Queue on Workers Paid vs a Queue on Free with a sweeper. This needs team agreement because 10.1 names a Queue. Interim: polling on draft PR #49, not deployed.
+- Open decision: what a submission shows after 3 failed claims (10.4, Anil). Interim: it stays `uploaded` with `attempts = 3`, and the recording is kept.
+- Open decision: who may re-run a transcription. Interim: nobody through the API.
+- Dependency: `viva_transcription_claim()` and the revised `viva_transcript_save` (PT409 = submission not active; a replay replaces the segments). Needs the schema owner.
+- Dependency: `TRANSCRIPTION_WORKER_SECRET` on `viva-dev-api`. Deploying to the shared Worker needs authorization.
+
 ## 2026-11-04 — Transcription groundwork (PR #49) and SubmitScore contract
 
 Implementation choices (PR #49, open draft; not team decisions):
