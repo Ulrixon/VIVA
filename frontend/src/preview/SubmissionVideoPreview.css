@@ -1,0 +1,19 @@
+.submission-video-preview { max-width: 1280px; margin: 0 auto; }
+.submission-video-preview h1 { font-size: clamp(1.4rem, 3vw, 1.9rem); font-weight: 650; margin: .25rem 0 .75rem; }
+.submission-video-preview__eyebrow { color: #0369a1; font-size: .8rem; font-weight: 600; }
+.submission-video-preview__notice { padding: .8rem 1rem; background: #eff6ff; border: 1px solid #bae6fd; border-radius: .7rem; color: #334155; margin-bottom: 1.25rem; }
+.submission-video-preview__tabs { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1.25rem; }
+.submission-video-preview__tabs button { border: 1px solid #cbd5e1; border-radius: .45rem; background: #fff; color: #334155; padding: .65rem .85rem; font: inherit; font-size: .85rem; cursor: pointer; }
+.submission-video-preview__tabs button[aria-pressed=true] { border-color: #0284c7; color: #075985; background: #e0f2fe; font-weight: 600; }
+.submission-video-preview__layout { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 1.25rem; align-items: start; }
+.submission-video-preview__layout > * { min-width: 0; }
+.submission-video-preview__panel { background: #fff; border: 1px solid #e2e8f0; border-radius: .8rem; padding: 1rem; display: flex; flex-direction: column; gap: .8rem; font-size: .85rem; color: #475569; }
+.submission-video-preview__panel h2 { font-size: 1rem; font-weight: 650; color: #0f172a; }
+.submission-video-preview__panel button, .submission-video-preview__panel select { border: 1px solid #cbd5e1; border-radius: .4rem; padding: .6rem .7rem; background: #fff; color: #0f172a; font: inherit; width: 100%; }
+.submission-video-preview__panel button { cursor: pointer; text-align: left; }
+.submission-video-preview__panel button:hover { background: #f0f9ff; border-color: #0284c7; }
+.submission-video-preview__panel button:disabled { opacity: .5; cursor: default; }
+.submission-video-preview__panel label { display: flex; flex-direction: column; gap: .4rem; }
+.submission-video-preview__panel :focus-visible { outline: 2px solid #0369a1; outline-offset: 3px; }
+.submission-video-preview__request { overflow-wrap: anywhere; font-family: monospace; font-size: .75rem; }
+@media (max-width: 1050px) { .submission-video-preview__layout { grid-template-columns: minmax(0, 1fr); } }

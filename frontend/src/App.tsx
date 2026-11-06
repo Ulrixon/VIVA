@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Navigate, Route, Routes } from 'react-router'
 import AppShell from './components/AppShell'
@@ -16,6 +16,7 @@ import { supabase } from './lib/supabase'
 
 const UNKNOWN_ROLE_NOTICE =
   'Your account role is not recognized. Contact your instructor or an administrator.'
+const SubmissionDetailsPage = lazy(() => import('./pages/SubmissionDetailsPage'))
 
 export default function App() {
   // undefined: still checking for a saved session. null: signed out.
@@ -66,6 +67,11 @@ export default function App() {
       }} />}
     >
       <Routes>
+        {/* TA is a course role, so the API authorizes this shared signed-in reader. */}
+        <Route path="/grader/submissions" element={<Suspense fallback={<p role="status">Loading submission review…</p>}>
+          <SubmissionDetailsPage key={session.user.id} actorId={session.user.id} basePath="/grader/submissions" /></Suspense>} />
+        <Route path="/grader/submissions/:submissionId" element={<Suspense fallback={<p role="status">Loading submission review…</p>}>
+          <SubmissionDetailsPage key={session.user.id} actorId={session.user.id} basePath="/grader/submissions" /></Suspense>} />
         <Route element={<RequireRole allow="student" role={role} />}>
           <Route path="/student" element={<StudentHome key={session.user.id} studentId={session.user.id} />} />
           <Route path="/student/recording-demo" element={<StudentHome key={session.user.id} studentId={session.user.id} recordingExamId="practice" />} />

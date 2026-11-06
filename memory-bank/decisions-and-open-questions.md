@@ -1,5 +1,37 @@
 # Decisions and Open Questions
 
+## 2026-11-02 — Follow up after the original player PR merges
+
+Original PR44 merged into main332ae4e while the user-requested instructor overview was being built. Preserve that merged history and use newbranch `feat/task-11-4-instructor-review`/PR45 for the additional work rather than trying to update a closed/mergedPR. Mergecurrentmainnormally; onlynewoverview/report/mock scope appears in the follow-up diff. KeepPR45 reviewrequired and distinguish workingmockbrowserflow from pending realclassbackend/student-to-instructorpersistence.
+
+## 2026-11-02 — Explicit instructor mock overview and all submitted work
+
+User requests roster-wide instructor work review, individual selection and missing-submission visibility, with backend mocked for now. Deliberately select a mock provider at the instructor review composition boundary; do not fall back to samples when a real request fails. Keep real authenticated shared-reader adapters for later integration. All data/media are labelled synthetic and independent of student9.6 local demo receipts. No real grade/submission mutation.
+
+Display not-submitted only after complete valid roster plus active-submission reads; failed/partial/ambiguous responses must error, not infer absence. Join by studentID, reject duplicate/cross-exam/inconsistent rows, and bind work/report to the selected submission. Processing failure after upload remains submitted. Back follows authoritative examID. Mobile cards expose actions without horizontal scrolling.
+
+Per this new explicit scope, shared local samplevideos/PDFgenerator support the authenticated mockflow in normal builds; revise the previous synthetic-media exclusion only for these shared samples. Standalone recovery/fault controls remain PR-only. PDFOpen/Download/Refresh are explicit, same detail endpoint renews video/report, signed storage gets no appBearer/cookies, and timeout locks release even if a loader ignores cancellation. Realclasslist/roster/work endpoints and privateR2 acceptance remain pending.
+
+## 2026-11-02 — Preserve both histories when main advances during task 11.4
+
+Main advanced from `613fcaa` to `ca0f831` while PR #44 was being verified, merging PR #43 (speaker-label evaluation) and PR #34 (Workers AI client). Fetch and merge main normally into `feat/task-11-4-submission-video-player`; resolve only the three memory-bank conflicts by retaining both the player and incoming evaluation/large-file-test histories. No rebase, force push or remote-main merge. The earlier GitHub/base discrepancy was a stale comparison while main advanced, not evidence that source changes could be discarded.
+
+Task 11.4 has 1,737 frontend tests and 24 local browser groups (13 native playback, 9 authenticated-route, 2 mobile). Real hosted `/IndividualSubmission` and R2 acceptance remain pending; local synthetic checks and incoming 9.7/10.6 results must not be reclassified as real exam completion. Preserve the incoming scoped provider/evaluation decisions as dated upstream context; this merge runs no evaluation, changes no secrets and performs no application-data or infrastructure writes.
+
+## 2026-11-02 — Keep the hosted playback demo seekable without changing real storage
+
+ObservedthisPagespreviewreturns200forRange requests and Chromium reportszero seekablerange evenfullybuffered. KeeprealHTTPS/R2playback unchanged and require realR2GETRange/CORS. OnlythePRdemo fetchessmallsyntheticfixtures into cachedBlobs andowns freshobjectURLspermockgrant, revokedonpreviewunmount. Aninvalidsyntheticmedia outcome exercisesnativeerror+boundedreauthorization; actualHTTP403media remainscoveredthroughinterceptedsignedHTTPSURLsintheauthharness. Do notcallBlobdemoURLsrealsignedlinks orclaimlivebackend/R2acceptance.
+
+## 2026-11-02 — Task 11.4 on a separate updated-main branch
+
+Confirmed user request: update main before creating the task11.4 branch, implement Video.js speeds/control/state-preserving viewing-link recovery and prepare currenttime/seek methods. Preserve merged recorder/sidebar work; no remote-main merge, backenddeployment, SQL/key/resource or studentdata mutation is inferred. Use existing GET IndividualSubmission contract for both reads/refreshes, rather than invent a refresh endpoint. Main613fcaa has no implementation and no current openAPI PR supplies it; surface that as a real acceptance dependency rather than mock-success the production reader.
+
+TA is a course role while globalroles remain student/instructor/admin. Keep instructor-sidebar route plus shared signed-in `/grader/submissions` reader and rely on backend course/submission permission checks; do not manufacture globalTA claims or grant API access in frontend. Class-list navigation11.3 remains separate, with manual submissionID entry for now.
+
+Video.js8 React wrapper owns a created child and disposes it on unmount/StrictMode replay; controller cancels all authorization/timer/listener work. Refresh preserves currenttime/rate/play-pause, enforces one automatic recovery per incident and requires explicit retry after failure.401/403 removes source and stopsretries; late metadata/promise/pause callbacks may not revive a failed/replaced source. Keep signedURLs transient, sanitize per-player diagnostics, no global logger changes, bearer only to API and anonymouscrossoriginmedia to storage (requires GETCORS). Pause expiry waits for Play/seek/manualrefresh to limit unused requests.
+
+No-login demo uses local synthetic media/mock viewing grants with real Video.js/native playback, isolated by a sixth PR-only buildflag and artifactguard. This demonstrates frontend behavior without claiming hosted signing/authorization. RealAPI/GETCORS/authorizedinstructor+TA acceptance and team contract agreement remain pending. No full rubric/transcript workspace is added before Sprint4.
+
 ## 2026-11-02 — Task 10.6 speaker labels: WhisperX + ARC, no AssemblyAI
 
 - **The user confirmed the public YouTube mock-exam videos may be used** for 10.6 (who approved was not recorded; earlier interim rule was synthetic content only for ARC/AssemblyAI). Ask before extending this to recordings of real testers.
@@ -40,6 +72,20 @@ Decision (team discussion, 2026-10-27): VIVA grades with Cloudflare Workers AI (
 ## 2026-10-26 —9.5 first, native recording and mock question content
 
 Confirmed user scope:9.5 before9.6/11.4, team Figma visually and functional acceptance criteria, real student login and mocked backend. Actual exam routes retain authenticated eligibility and never fall back to samples; separate explicit signed-in practice needs no resource claim. No instructor-only content endpoint is reused. Use native browser capture/RMS, whole-exam single take, actual File metadata and matching500MiB limit. Re-record discards old selection before new permission, while leaving/hiding clears media/resources; late permission streams must close. Stop supersedes illustrative Pause; no fake report/Submitted controls or unagreed3min budget. Native synthetic-device proof is distinct from physical hardware/hosted submission. Do not preserve any credentials, recordings or student data in memory.
+
+## 2026-10-25 — Task 9.1 R2 upload setup (plan `docs/superpowers/plans/2026-10-25-r2-upload-setup.md`, PR #35)
+
+Implementation rulings:
+- CORS for development only. Allowed origins are `https://viva-dev.pages.dev`, `https://*.viva-dev.pages.dev` (PR previews) and `http://localhost:5173`. Only `PUT` is allowed, with header `Content-Type`; `ETag` is exposed; max age is 3600 s. Reason: viewing links are `GET` navigations, and `Content-Length` is set by the browser.
+- The rule is on both buckets, per upload contract section 11 (reports are also uploaded directly).
+- No second binding for `viva-dev-reports`; `EXAM_DOCUMENTS_BUCKET` already points there, and 9.4 decides whether to reuse or rename it.
+- Secret names are `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`; `R2_ACCOUNT_ID` is a public Wrangler var.
+- Presigning uses a stdlib SigV4 signer (no boto3) so it runs on Pyodide.
+
+Dependencies: Terraform apply — Cheng-Shun Chuang (sole state holder). On 2026-10-27 the same CORS rule was set on both buckets with Wrangler instead, with his agreement in team chat; his next `apply` writes the same rule. R2 API token with Object Read & Write on both buckets — an account member with token-creation rights.
+
+Fact from R2 docs (observed live 2026-10-27): expired presigned URLs return 403 without CORS headers, so the contract tells clients to treat a failed `PUT` at or after `expiresAt` as expired.
+
 
 ## 2026-10-24 — User-directed instructor navigation
 
