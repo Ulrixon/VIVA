@@ -52,9 +52,6 @@ kubectl apply -k deploy/k8s/whisper-worker
 
 The image turns off pyannote's usage telemetry (`PYANNOTE_METRICS_ENABLED=false`), which would otherwise send each file's duration and speaker count to pyannote.
 
-Status: not deployed. These are unknown until probed:
-- the Discovery project's CPU and RAM quota (the worker needs about 6 GiB);
-- outbound access to huggingface.co and R2;
-- real timing.
+Status (probed 2026-11-06, Discovery cluster): the image from `a659911` runs in a test namespace. It downloaded and loaded every model (`huggingface.co` and `download.pytorch.org` are reachable) and holds about 3.9 GiB idle. It polls `viva-dev-api`, which returns 404 until the internal routes are deployed. Still unknown: R2 egress, the memory peak on a real recording, and real timing. One node, `rb15-re-29-2`, could not mount Ceph volumes (`rbd.csi.ceph.com not found`). If the pod sticks in `ContainerCreating` there, delete it so it reschedules.
 
 A GPU needs an Endeavour project, which only CS faculty or staff can create.

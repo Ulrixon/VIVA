@@ -1,5 +1,12 @@
 # Progress
 
+## Update 2026-11-06 — Worker deployed to CS Launch
+
+- `services/transcriber` `uv run --group dev pytest -q`: 25 passed after the CPU-torch relock (no `nvidia-*` packages in `uv.lock`).
+- Workflow `Transcriber image` run 42169605028 succeeded for `a659911`; image is amd64 with telemetry off.
+- On Discovery: PVC bound (20 Gi, ceph-rbd); image pulled in 80 s; all models loaded; ~3.9 GiB idle; no restarts; `/next` returns 404 as expected (routes not deployed). Node `rb15-re-29-2` failed to mount Ceph (`rbd.csi.ceph.com not found`); the pod ran after rescheduling.
+- Not done: R2 egress, peak memory and timing on a real recording, the API secret, the RPCs, #35 wiring, CI read-back for the other PR #49 checks.
+
 ## Update 2026-11-05 — PR #49 polling worker
 
 - Local checks on head `a5254f6`:

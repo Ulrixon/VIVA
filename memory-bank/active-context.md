@@ -1,5 +1,13 @@
 # Active Context
 
+## Update 2026-11-06 — WhisperX worker running on CS Launch (PR #49)
+
+- Head `a659911`. New: `.github/workflows/transcriber-image.yml` builds `services/transcriber` on GitHub Actions and pushes `ghcr.io/ulrixon/viva-transcriber:sha-<commit>`; only `main` moves `latest`. Pushing from a laptop failed repeatedly on the large layer (Docker Desktop proxy, then `tls: bad record MAC` on the home network), which is why the build moved to Actions.
+- The image now installs CPU-only PyTorch (PyPI's Linux wheels pulled ~5 GB of CUDA; Discovery has no GPUs): 12.8 GB → 3.7 GB. `DEVICE=cuda` would need a CUDA build.
+- `PYANNOTE_METRICS_ENABLED=false`: pyannote 4.0.7 sends each diarized file's duration and speaker count to `otel.pyannote.ai` by default. `TORCH_HOME=/models/torch` puts the alignment model on the PVC (was a deferred minor).
+- Deployed to Discovery namespace `viva-rdesai` (pull secret `ghcr-pull`, Secret `whisper-worker`, both created by hand). The Deployment runs `sha-a659911…` via `kubectl set image` because `latest` exists only after merge; re-apply the kustomization after merge.
+- Next: merge #49; set `TRANSCRIPTION_WORKER_SECRET` on `viva-dev-api` (shared-environment change, needs authorization); RPCs from the schema owner; #35 signer; then a real recording through the worker.
+
 ## Update 2026-11-05 — Polling WhisperX worker on PR #49
 
 - `feat/transcription-pipeline` head `a5254f6`, which is six commits on top of `2e131d6`. The spec and plan are `docs/superpowers/specs/2026-11-05-whisperx-worker-design.md` and `docs/superpowers/plans/2026-11-05-whisperx-worker.md`.
