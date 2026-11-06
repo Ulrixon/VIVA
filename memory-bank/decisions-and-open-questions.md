@@ -114,6 +114,20 @@ Decision (team discussion, 2026-10-27): VIVA grades with Cloudflare Workers AI (
 
 Confirmed user scope:9.5 before9.6/11.4, team Figma visually and functional acceptance criteria, real student login and mocked backend. Actual exam routes retain authenticated eligibility and never fall back to samples; separate explicit signed-in practice needs no resource claim. No instructor-only content endpoint is reused. Use native browser capture/RMS, whole-exam single take, actual File metadata and matching500MiB limit. Re-record discards old selection before new permission, while leaving/hiding clears media/resources; late permission streams must close. Stop supersedes illustrative Pause; no fake report/Submitted controls or unagreed3min budget. Native synthetic-device proof is distinct from physical hardware/hosted submission. Do not preserve any credentials, recordings or student data in memory.
 
+## 2026-10-25 — Task 9.1 R2 upload setup (plan `docs/superpowers/plans/2026-10-25-r2-upload-setup.md`, PR #35)
+
+Implementation rulings:
+- CORS for development only. Allowed origins are `https://viva-dev.pages.dev`, `https://*.viva-dev.pages.dev` (PR previews) and `http://localhost:5173`. Only `PUT` is allowed, with header `Content-Type`; `ETag` is exposed; max age is 3600 s. Reason: viewing links are `GET` navigations, and `Content-Length` is set by the browser.
+- The rule is on both buckets, per upload contract section 11 (reports are also uploaded directly).
+- No second binding for `viva-dev-reports`; `EXAM_DOCUMENTS_BUCKET` already points there, and 9.4 decides whether to reuse or rename it.
+- Secret names are `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`; `R2_ACCOUNT_ID` is a public Wrangler var.
+- Presigning uses a stdlib SigV4 signer (no boto3) so it runs on Pyodide.
+
+Dependencies: Terraform apply — Cheng-Shun Chuang (sole state holder). On 2026-10-27 the same CORS rule was set on both buckets with Wrangler instead, with his agreement in team chat; his next `apply` writes the same rule. R2 API token with Object Read & Write on both buckets — an account member with token-creation rights.
+
+Fact from R2 docs (observed live 2026-10-27): expired presigned URLs return 403 without CORS headers, so the contract tells clients to treat a failed `PUT` at or after `expiresAt` as expired.
+
+
 ## 2026-10-24 — User-directed instructor navigation
 
 Confirmed: settings should be integrated with New Exam/Edit, while student-list upload opens through the left sidebar. Keep existing settings API's saved-ID requirement: new content is explicitly created first, then the matching settings panel enables automatically. No second picker in the Builder; no change to create payload or claim of an atomic content/settings transaction. Roster course/exam selection belongs only to `/instructor/students`. Show the same flows in the isolated preview and explain navigation in the existing PR #33.
