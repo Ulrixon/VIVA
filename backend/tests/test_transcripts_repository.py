@@ -127,3 +127,36 @@ def test_claim_network_error(monkeypatch):
     with pytest.raises(module.TranscriptSaveFailed) as error:
         claim()
     assert error.value.code == "unavailable"
+
+
+def fail_call(monkeypatch, status, body):
+    seen = {}
+
+    def handler(request):
+        seen.update(url=str(request.url), body=json.loads(request.content))
+        return httpx.Response(status, json=body)
+
+    install(monkeypatch, handler)
+    return seen, lambda: asyncio.run(module.TranscriptsRepository(ENV).fail("42", "download_failed"))
+
+
+def test_fail_posts_reason_and_returns_state(monkeypatch):
+    seen, call = fail_call(monkeypatch, 200, {"status": "error", "attempts": 3})
+    assert call() == {"status": "error", "attempts": 3}
+    assert seen == {"url": "https://db.example/rest/v1/rpc/viva_transcription_fail",
+                    "body": {"p_submission_id": "42", "p_reason": "download_failed"}}
+
+
+@pytest.mark.parametrize("status,body,code", [
+    (404, {"code": "PT404", "message": "Submission not found"}, "submission_not_found"),
+    (409, {"code": "PT409", "message": "Submission is not active"}, "submission_inactive"),
+    (422, {"code": "PT422", "message": "Unknown failure reason"}, "unavailable"),
+    (200, {"status": "error"}, "unavailable"),
+    (200, {"status": "deleted", "attempts": 1}, "unavailable"),
+    (200, {"status": "error", "attempts": True}, "unavailable"),
+])
+def test_fail_errors(monkeypatch, status, body, code):
+    _, call = fail_call(monkeypatch, status, body)
+    with pytest.raises(module.TranscriptSaveFailed) as error:
+        call()
+    assert error.value.code == code

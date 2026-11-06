@@ -1,6 +1,15 @@
 # Active Context
 
 
+
+## Update 2026-11-06 (evening) — Tasks 10.4 and 10.5 (Anil Kommineni, `submissions-api`)
+
+- Done locally, not committed, not on hosted: schema section 21 (`viva_transcription_claim`, `viva_transcript_save`, `viva_transcription_fail`, plus the new column `transcripts.claimed_at`) and section 22 (`viva_speakers_swap`). The first two match the signatures Rahil's PR #49 repository already calls.
+- Backend: `TranscriptsRepository.fail`; `/result` records failed attempts; new worker route `POST /internal/transcription/failure`; new `POST /SwapSpeakers` (any signed-in account; the SQL decides). The worker (`services/transcriber/worker.py`) now reports download and WhisperX failures.
+- Contract: `docs/api/transcription-jobs-contract.md`.
+- Checks: 174 database, 943 backend, 26 worker tests. The worker tests ran with the backend venv; models load lazily. A local end-to-end run through the real routes and Supabase passed: failure → retry → empty result → retry → saved → swap. The seed was removed.
+- Next: Rahil reviews the changes to his files (repository, controller, pipeline, worker). Still open: hosted sections 19–22, `TRANSCRIPTION_WORKER_SECRET`, a transcript segments read route (10.3 demo), the swap button in the UI, and the team's polling-vs-Queue decision (10.1).
+
 ## Update 2026-11-06 (later) — One main grader per submission (option A), Anil Kommineni
 
 - Merged main `0ca1466` (PR #49 transcription pipeline, PR #50 submissions-api). Only the memory-bank files conflicted; both sides were kept. Main added no schema section.

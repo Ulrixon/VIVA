@@ -1,6 +1,16 @@
 # Decisions and Open Questions
 
 
+
+## 2026-11-06 — Transcription retries and speaker mapping (tasks 10.4, 10.5), decided by Anil Kommineni
+
+- 3 attempts per recording. A failed attempt returns to `uploaded` right away. The third failure sets `error` with a fixed message per reason code (`no_speech`, `bad_transcript`, `download_failed`, `transcriber_failed`); worker or provider text is never stored. Resolves the PR #49 open decision "what a submission shows after 3 failed claims": `error`, not `uploaded`.
+- Claims set `transcribing` with a 2-hour lease (`transcripts.claimed_at`). A dead worker's job is claimed again after the lease, or given up at 3 attempts. Reason: without a lease, a crashed job would be stuck in `transcribing` forever.
+- After a transcript is saved, replays change nothing (first result wins), because grading may cite segments. A late result after `error` is still saved.
+- Speakers: most speech time = student, next = examiner, others unknown. Evidence: 10/10 of the 10.6 mock logs (first speaker = examiner held 9/10). The ARC LLM labelling from 10.6 was not used, because it needs a network call from the database path. Graders correct mistakes with `POST /SwapSpeakers`, which takes the wanted state, not a toggle.
+- Swap permission = scoring permission (instructor, or assigned TA); locked after approval.
+- Open: who may re-run a transcription after `error` (interim: nobody through the API).
+
 ## 2026-11-06 — One main grader per submission (option A), decided by Anil Kommineni
 
 The first grader to save a main score becomes the submission's main grader. Other graders cannot save main scores (409 `graded_by_another_grader`); an instructor may take over, and the claim then moves, audited as `grading.taken_over`. Second graders never claim. The export counts only the main grader. Reason: `POST /SubmitScore` lets an instructor and a TA both score the same submission, which made the export ambiguous. Rejected alternatives: the instructor's score wins at export (mixed results); the instructor overwrites the TA's row (loses who scored); assigning every main grader in advance (extra instructor work). Dependency: Rahil Desai reviews the contract addition and implements the route.

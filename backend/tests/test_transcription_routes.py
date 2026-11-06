@@ -12,7 +12,7 @@ from repositories.transcripts import TranscriptSaveFailed
 SECRET = "s3cret-synthetic"
 AUTH = {"Authorization": f"Bearer {SECRET}"}
 ENV = SimpleNamespace(TRANSCRIPTION_WORKER_SECRET=SECRET)
-NEXT, RESULT = "/internal/transcription/next", "/internal/transcription/result"
+NEXT, RESULT, FAILURE = "/internal/transcription/next", "/internal/transcription/result", "/internal/transcription/failure"
 UTTERANCES = [
     {"id": 1, "speaker": "SPEAKER_00", "start": 0.0, "end": 0.9, "text": "Explain a stack."},
     {"id": 2, "speaker": "SPEAKER_01", "start": 1.0, "end": 2.5, "text": "Last in, first out."},
@@ -21,9 +21,9 @@ BODY = {"submission_id": "42", "model": "large-v3", "utterances": UTTERANCES}
 
 
 class FakeRepository:
-    def __init__(self, job=None, claim_error=None, save_error=None):
-        self.job, self.claim_error, self.save_error = job, claim_error, save_error
-        self.claims, self.saves = 0, []
+    def __init__(self, job=None, claim_error=None, save_error=None, fail_error=None):
+        self.job, self.claim_error, self.save_error, self.fail_error = job, claim_error, save_error, fail_error
+        self.claims, self.saves, self.failures = 0, [], []
 
     async def claim_next(self):
         self.claims += 1
@@ -35,6 +35,12 @@ class FakeRepository:
         if self.save_error:
             raise TranscriptSaveFailed(self.save_error)
         self.saves.append((submission_id, speech_model, segments))
+
+    async def fail(self, submission_id, reason):
+        self.failures.append((submission_id, reason))
+        if self.fail_error:
+            raise TranscriptSaveFailed(self.fail_error)
+        return {"status": "uploaded", "attempts": 1}
 
 
 @pytest.fixture
@@ -115,6 +121,42 @@ def test_result_bad_or_empty_utterances_422(repo, utterances):
     response = post(RESULT, json={**BODY, "utterances": utterances})
     assert response.status_code == 422 and response.json()["code"] == "bad_transcript"
     assert repo.saves == []
+    assert repo.failures == [("42", "no_speech" if all(not u["text"].strip() for u in utterances) else "bad_transcript")]
+
+
+def test_result_still_422_when_recording_the_failure_fails(repo):
+    repo.fail_error = "unavailable"
+    response = post(RESULT, json={**BODY, "utterances": []})
+    assert response.status_code == 422 and response.json()["code"] == "bad_transcript"
+
+
+@pytest.mark.parametrize("reason", ["download_failed", "transcriber_failed"])
+def test_failure_is_recorded(repo, reason):
+    response = post(FAILURE, json={"submission_id": "42", "reason": reason})
+    assert response.status_code == 200 and response.json() == {"status": "uploaded", "attempts": 1}
+    assert repo.failures == [("42", reason)]
+
+
+@pytest.mark.parametrize("body", [
+    {"submission_id": "42", "reason": "no_speech"},
+    {"submission_id": "42", "reason": "Traceback (most recent call last)"},
+    {"submission_id": "0", "reason": "download_failed"},
+    {"reason": "download_failed"},
+])
+def test_failure_malformed_body_422(repo, body):
+    assert post(FAILURE, json=body).status_code == 422
+    assert repo.failures == []
+
+
+@pytest.mark.parametrize("code,status", [("submission_not_found", 404), ("submission_inactive", 409), ("unavailable", 503)])
+def test_failure_database_errors(repo, code, status):
+    repo.fail_error = code
+    assert post(FAILURE, json={"submission_id": "42", "reason": "download_failed"}).status_code == status
+
+
+def test_failure_needs_the_worker_secret(repo):
+    assert post(FAILURE, headers={"Authorization": "Bearer wrong"}, json={"submission_id": "42", "reason": "download_failed"}).status_code == 401
+    assert repo.failures == []
 
 
 @pytest.mark.parametrize("body", [

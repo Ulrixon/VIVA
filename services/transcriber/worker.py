@@ -74,6 +74,19 @@ def run_whisperx(path: str) -> list[dict]:
     return result["segments"]
 
 
+def report_failure(client: httpx.Client, base: str, headers: dict, submission_id: str, error: Exception) -> None:
+    """Tell the API the attempt failed, so it is retried now (or ends in 'error' after 3) instead of
+    waiting for the claim's lease to run out. Best effort: if this post fails, the lease still recovers."""
+    reason = "download_failed" if isinstance(error, DownloadFailed) else "transcriber_failed"
+    try:
+        reply = client.post(f"{base}/failure", headers=headers, json={"submission_id": submission_id, "reason": reason}, timeout=30)
+    except httpx.HTTPError as post_error:
+        log.warning("failure report for submission %s failed: %s", submission_id, type(post_error).__name__)
+        return
+    if reply.status_code != 200:
+        log.warning("failure report for submission %s rejected: HTTP %s", submission_id, reply.status_code)
+
+
 def poll_once(client: httpx.Client, api_url: str, secret: str) -> bool:
     """Run at most one job. True only when a transcript was stored, so main sleeps after any failure
     and a systemic fault (bad signer, save outage) cannot burn every queued recording's attempts."""
@@ -100,6 +113,7 @@ def poll_once(client: httpx.Client, api_url: str, secret: str) -> bool:
             segments = run_whisperx(media.name)
     except Exception as error:  # one bad recording must not stop the worker; the claim already counted
         log.warning("submission %s failed: %s", submission_id, type(error).__name__)
+        report_failure(client, base, headers, submission_id, error)
         return False
     body = {"submission_id": submission_id, "model": MODEL, "utterances": utterances_from(segments, 0)}
     for attempt in range(1, RESULT_TRIES + 1):

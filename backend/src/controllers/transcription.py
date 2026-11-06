@@ -3,7 +3,7 @@
 Guarded by the worker's shared secret only; user tokens never reach these routes.
 """
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
@@ -29,6 +29,15 @@ class TranscriptResult(BaseModel):
     submission_id: str = Field(pattern=r"^[1-9][0-9]{0,18}$")
     model: str = Field(min_length=1, max_length=60)
     utterances: list
+
+    def cross_field_error(self) -> None:  # required by read_body
+        return None
+
+
+class TranscriptFailure(BaseModel):
+    submission_id: str = Field(pattern=r"^[1-9][0-9]{0,18}$")
+    # Codes only: worker or provider text is never stored.
+    reason: Literal["download_failed", "transcriber_failed"]
 
     def cross_field_error(self) -> None:  # required by read_body
         return None
@@ -69,8 +78,24 @@ async def save_result(request: Request, repository: Repository):
     body = await read_body(request, TranscriptResult)
     try:
         count = await store_transcript(body.submission_id, body.model, body.utterances, save=repository.save)
-    except TranscriptionFailed:
+    except TranscriptionFailed as failure:
+        # The attempt counts (task 10.4). If recording it fails too, the claim's lease runs out and the
+        # job is claimed again, so the 422 stands either way.
+        try:
+            await repository.fail(body.submission_id, failure.reason)
+        except TranscriptSaveFailed:
+            pass
         raise CodedHTTPException(422, "Transcript is empty or malformed", "bad_transcript") from None
     except TranscriptSaveFailed as error:
         raise save_failed(error) from None
     return {"segments": count}
+
+
+@router.post("/failure")
+async def report_failure(request: Request, repository: Repository):
+    """The worker could not download or transcribe a claimed recording (task 10.4)."""
+    body = await read_body(request, TranscriptFailure)
+    try:
+        return await repository.fail(body.submission_id, body.reason)
+    except TranscriptSaveFailed as error:
+        raise save_failed(error) from None

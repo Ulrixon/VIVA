@@ -1,6 +1,12 @@
 # Progress
 
 
+
+## Update 2026-11-06 (evening) — 10.4 and 10.5 done locally
+
+- Sections 21–22, worker failure reporting and `POST /SwapSpeakers`, with a local end-to-end check. Not committed, not on hosted.
+- Remaining for the demos: apply sections 19–22 on hosted; set the worker secret and R2 secrets; a segments read route and the swap button; a real recording through the CS Launch worker.
+
 ## Update 2026-11-06 (later) — Main-grader rule and score save RPC
 
 - Done locally: schema section 20 `viva_score_submit` (main-grader claim and take-over) and the section 19 export using the main grader. 155 database and 894 backend tests pass. Not committed, not on hosted.
