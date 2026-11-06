@@ -1,14 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { MemoryRouter, Route, Routes, useParams } from 'react-router'
 import AppShell from '../components/AppShell'
 import SubmissionVideoPlayer from '../components/SubmissionVideoPlayer'
 import type { SubmissionVideoPlayerHandle } from '../components/SubmissionVideoPlayer'
 import { PlaybackApiError } from '../lib/submissionPlaybackApi'
 import type { SubmissionPlaybackLoader } from '../lib/submissionPlaybackApi'
-import fixture from './submission-video-assets/synthetic-response.mp4'
-import fixtureB from './submission-video-assets/synthetic-response-b.mp4'
+import InstructorSubmissionsPage from '../pages/InstructorSubmissionsPage'
+import fixture from '../assets/submission-review/demo-response-a.mp4'
+import fixtureB from '../assets/submission-review/demo-response-b.mp4'
 import './SubmissionVideoPreview.css'
 
 type Outcome = 'ready' | 'forbidden' | 'not-found' | 'network' | 'missing' | 'media-error'
+
+function OverviewPreviewRoute() {
+  const params = useParams()
+  return <InstructorSubmissionsPage actorId="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" submissionId={params['*'] || undefined} />
+}
 
 /** Local synthetic service, excluded from ordinary production builds. */
 export default function SubmissionVideoPreview() {
@@ -24,6 +31,7 @@ export default function SubmissionVideoPreview() {
   const fixtureBlobs = useRef(new Map<string, Blob>())
   const fixtureUrls = useRef(new Set<string>())
   const [position, setPosition] = useState<number | null>(null)
+  const [overview, setOverview] = useState(() => window.location.hash === '#overview')
   useEffect(() => () => {
     for (const url of fixtureUrls.current) URL.revokeObjectURL(url)
     fixtureUrls.current.clear()
@@ -87,8 +95,15 @@ export default function SubmissionVideoPreview() {
     account={<span className="text-xs text-slate-500">Synthetic grader · review demo</span>}>
     <div className="submission-video-preview">
       <p className="submission-video-preview__eyebrow">Task 11.4 · Video playback</p>
-      <h1>Submission video review</h1>
+      <h1>{overview ? 'Instructor submission review' : 'Submission video review'}</h1>
       <p className="submission-video-preview__notice">Synthetic video preview. Playback is real; viewing-link responses are mocked. No student data, grading changes or cloud storage requests.</p>
+      <div className="submission-video-preview__tabs" aria-label="Review demonstrations">
+        <button type="button" aria-pressed={overview} onClick={() => { setOverview(true); window.history.replaceState(null, '', '#overview') }}>Student submissions overview</button>
+        <button type="button" aria-pressed={!overview} onClick={() => { setOverview(false); window.history.replaceState(null, '', window.location.pathname) }}>Player link recovery demo</button>
+      </div>
+      {overview ? <MemoryRouter initialEntries={['/instructor/submissions']}><Routes>
+        <Route path="/instructor/submissions/*" element={<OverviewPreviewRoute />} />
+      </Routes></MemoryRouter> : <>
       <div className="submission-video-preview__layout">
         <div>{mounted ? <SubmissionVideoPlayer ref={player} submissionId={submissionId} loadPlayback={loadPlayback} />
           : <section className="submission-video-preview__panel"><h2>Player closed</h2><p>The player and its media resources have been disposed.</p></section>}</div>
@@ -114,6 +129,7 @@ export default function SubmissionVideoPreview() {
           <p>This preview does not implement the rubric, transcript synchronization or grading workspace.</p>
         </aside>
       </div>
+      </>}
     </div>
   </AppShell>
 }

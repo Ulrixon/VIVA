@@ -1,7 +1,8 @@
-import { useId, useMemo, useState } from 'react'
-import type { FormEvent } from 'react'
+import { useMemo } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import SubmissionVideoPlayer from '../components/SubmissionVideoPlayer'
+import SubmissionOpenForm from '../components/SubmissionOpenForm'
+export { default as SubmissionOpenForm } from '../components/SubmissionOpenForm'
 import { createAuthenticatedApiClient } from '../lib/authenticatedApiClient'
 import { createSubmissionPlaybackApi, isSubmissionId } from '../lib/submissionPlaybackApi'
 import type { SubmissionPlaybackLoader } from '../lib/submissionPlaybackApi'
@@ -47,28 +48,4 @@ export default function SubmissionDetailsPage({ actorId, submissionId, basePath,
       : <p role="alert">The submission service is not configured. Ask the project maintainer to configure the API connection.</p>)}
     {!id && <p className="submission-details__help">Enter the submission ID supplied by your class submissions list or instructor. Class-list navigation is a separate feature; this page does not invent a submission or grant access.</p>}
   </section>
-}
-
-export function SubmissionOpenForm({ initialId = '', disabled = false, onOpen }: {
-  initialId?: string; disabled?: boolean; onOpen: (submissionId: string) => void
-}) {
-  const inputId = useId()
-  const [value, setValue] = useState(initialId)
-  const [invalid, setInvalid] = useState(false)
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (disabled) return
-    const candidate = value.trim()
-    if (!isSubmissionId(candidate)) { setInvalid(true); return }
-    setInvalid(false)
-    onOpen(candidate)
-  }
-  return <form className="submission-details__open" onSubmit={submit} noValidate>
-    <div><label htmlFor={inputId}>Submission ID</label>
-      <input id={inputId} value={value} inputMode="numeric" autoComplete="off" maxLength={19}
-        disabled={disabled} aria-invalid={invalid || undefined} aria-describedby={invalid ? `${inputId}-error` : undefined}
-        onChange={(event) => { setValue(event.target.value); setInvalid(false) }} placeholder="e.g. 21" />
-      {invalid && <p id={`${inputId}-error`} role="alert">Enter a positive submission ID, using digits only.</p>}</div>
-    <button type="submit" disabled={disabled}>Open submission</button>
-  </form>
 }

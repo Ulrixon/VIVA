@@ -11,13 +11,15 @@ import { COURSES_UNAVAILABLE, loadInstructorCourses } from '../lib/instructorCou
 import { createInstructorExamSetupApi } from '../lib/instructorExamSetupApi'
 import type { InstructorExamReference } from '../lib/instructorExamSetupApi'
 import { createStudentListApi } from '../lib/studentListApi'
+import type { SubmissionReviewApi } from '../lib/submissionReview'
+import { createSubmissionReviewApi, unavailableSubmissionReviewApi } from '../lib/submissionReviewLiveApi'
 import { supabase } from '../lib/supabase'
 
 type ListView = { name: 'list'; opening: string | null; openError: string | null; courseId?: string }
 type View = ListView | { name: 'create' } | { name: 'edit'; exam: SavedExam }
 
 const LIST: ListView = { name: 'list', opening: null, openError: null }
-const SubmissionDetailsPage = lazy(() => import('./SubmissionDetailsPage'))
+const InstructorSubmissionsPage = lazy(() => import('./InstructorSubmissionsPage'))
 
 export default function InstructorHome({ instructorId, onBusyChange }: { instructorId: string; onBusyChange?: (busy: boolean) => void }) {
   const pathname = useLocation().pathname.replace(/\/$/, '')
@@ -66,8 +68,10 @@ export default function InstructorHome({ instructorId, onBusyChange }: { instruc
         return data.session.access_token
       }
       const baseUrl = import.meta.env.VITE_API_BASE_URL ?? ''
+      const client = createAuthenticatedApiClient(baseUrl, getAccessToken)
       return {
-        builder: createExamBuilderApi(createAuthenticatedApiClient(baseUrl, getAccessToken)),
+        client,
+        builder: createExamBuilderApi(client),
         setup: createInstructorExamSetupApi(baseUrl, getAccessToken),
         roster: createStudentListApi(baseUrl, getAccessToken),
       }
@@ -100,6 +104,9 @@ export default function InstructorHome({ instructorId, onBusyChange }: { instruc
 
   // A retry shows loading rather than the previous failure.
   const courses = useMemo<CoursesState>(() => loaded?.attempt === attempt ? loaded.state : { status: 'loading' }, [loaded, attempt])
+  const reviewApi = useMemo<SubmissionReviewApi>(() => services && courses.status === 'ready'
+    ? createSubmissionReviewApi({ client: services.client, setup: services.setup, courses: courses.courses })
+    : unavailableSubmissionReviewApi(services !== null && courses.status === 'loading'), [services, courses])
   const onRetryCourses = () => setAttempt((value) => value + 1)
   const [view, setView] = useState<View>(() => !rosterPage && initialSelection
     ? { ...LIST, opening: initialSelection.examId, courseId: initialSelection.courseId } : LIST)
@@ -151,7 +158,7 @@ export default function InstructorHome({ instructorId, onBusyChange }: { instruc
 
   return <>
     {submissionPage && <Suspense fallback={<p role="status">Loading submission review…</p>}>
-      <SubmissionDetailsPage actorId={instructorId} basePath="/instructor/submissions"
+      <InstructorSubmissionsPage actorId={instructorId} api={reviewApi}
         submissionId={submissionMatch[1]} disabled={contentPending || setupPending} /></Suspense>}
     <div hidden={rosterPage || submissionPage}>
     {view.name === 'list' ? <fieldset disabled={contentPending || setupPending} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>

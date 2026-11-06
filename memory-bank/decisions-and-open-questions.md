@@ -1,5 +1,76 @@
 # Decisions and Open Questions
 
+## 2026-11-06 — Transcription retries and speaker mapping (tasks 10.4, 10.5), decided by Anil Kommineni
+
+- 3 attempts per recording. A failed attempt returns to `uploaded` right away. The third failure sets `error` with a fixed message per reason code (`no_speech`, `bad_transcript`, `download_failed`, `transcriber_failed`); worker or provider text is never stored. Resolves the PR #49 open decision "what a submission shows after 3 failed claims": `error`, not `uploaded`.
+- Claims set `transcribing` with a 2-hour lease (`transcripts.claimed_at`). A dead worker's job is claimed again after the lease, or given up at 3 attempts. Reason: without a lease, a crashed job would be stuck in `transcribing` forever.
+- After a transcript is saved, replays change nothing (first result wins), because grading may cite segments. A late result after `error` is still saved.
+- Speakers: most speech time = student, next = examiner, others unknown. Evidence: 10/10 of the 10.6 mock logs (first speaker = examiner held 9/10). The ARC LLM labelling from 10.6 was not used, because it needs a network call from the database path. Graders correct mistakes with `POST /SwapSpeakers`, which takes the wanted state, not a toggle.
+- Swap permission = scoring permission (instructor, or assigned TA); locked after approval.
+- Open: who may re-run a transcription after `error` (interim: nobody through the API).
+
+## 2026-11-06 — One main grader per submission (option A), decided by Anil Kommineni
+
+The first grader to save a main score becomes the submission's main grader. Other graders cannot save main scores (409 `graded_by_another_grader`); an instructor may take over, and the claim then moves, audited as `grading.taken_over`. Second graders never claim. The export counts only the main grader. Reason: `POST /SubmitScore` lets an instructor and a TA both score the same submission, which made the export ambiguous. Rejected alternatives: the instructor's score wins at export (mixed results); the instructor overwrites the TA's row (loses who scored); assigning every main grader in advance (extra instructor work). Dependency: Rahil Desai reviews the contract addition and implements the route.
+Also confirmed by Anil (2026-11-06): only the active submission of an actively rostered student can be scored; older (replaced) attempts and removed students get 403. Rescoring the active submission stays allowed until approval. Reason: the export and class list use only the active submission, so scores on a replaced attempt would never count.
+
+## 2026-11-06 — Grade export rules (task 15.2), confirmed by Anil Kommineni
+
+1. Approved means both levels: the exam needs a `grade_approvals` row and the submission needs status `approved` (active submission, actively rostered student). Reason: the schema says approval enables the export, and the demo checks that unapproved grades are left out.
+2. Final score = sum of `criterion_scores.points` on the exam's criteria from graders not marked `is_second_grader` in `submission_graders`. Second graders are never exported. Reason: there is one score row per grader per criterion. Dependency: Rahil's `POST /SubmitScore` (12.1) must keep this model.
+3. Incomplete grades (missing or duplicate final scores, or no rubric) stop the whole export with 409 `grades_incomplete`. Reason: a partial total in Canvas looks real.
+4. The exported comment is `submissions.final_comment`, written to a separate `format=comments` CSV, because Canvas CSV import cannot import comments. Per-criterion comments are not exported.
+- Only course instructors may export; TAs cannot.
+- Open: VT `SIS Login ID` is assumed to be the PID (email local part). Not verified against a real VT Canvas export.
+
+## 2026-11-04 — Submission reads (task 11.2; contract says 11.1), decided by Anil Kommineni
+
+1. "Assigned" TA = listed in `exam_graders` for the exam, with course role `ta` checked on each call; `submission_graders` is for later grading routes.
+2. Work of students removed from the roster is hidden from everyone, staff and student alike. Students can read their own earlier attempts.
+3. Class list pages hold 100 rows; view links are created only when one submission is opened, and last 15 minutes.
+4. Roster-first class list (option C): one SQL read returns every actively rostered student with their submission or null, plus whole-exam counts. Pending invites are counted, never listed. `GET /StudentList` stays instructor-only and unchanged; the review page no longer calls it. Reason: one consistent read, no join by email in the browser, and TAs never see invitee emails.
+
+## 2026-11-05 — Transcription trigger: status polling (proposed, PR #49)
+
+Proposed 2026-11-05 by Rahil Desai; not yet a team decision.
+- Proposal: a CS Launch worker polls the API, and the claim RPC uses `submissions.status = 'uploaded'` and `transcripts.attempts < 3` as the queue.
+- Reasons (Cloudflare docs, read 2026-11-05):
+  - On Workers Free, Queue messages are kept 24 hours, and this cannot be configured.
+  - A pull-consumer message that reaches `max_retries` is deleted permanently, and the pull-consumer docs don't mention DLQs.
+  - A synchronous `POST /transcribe` can't fit within ingress or Queue time limits.
+  - VIVA had no Workers Paid subscription in the 2026-09-25 audit.
+- This supersedes the 2026-11-04 interim answers for the 10.1 trigger and sync vs async, if the team agrees.
+
+Implementation choices (PR #49):
+- The worker holds only a shared secret. The API validates the posted utterances with `to_segments` and owns all database writes.
+- `next` checks recording signing before claiming, so an outage doesn't use up attempts.
+- The worker sleeps after any job that wasn't stored, and retries a result post 3 times on a network error or 5xx.
+- Models load before polling; a load failure exits the pod.
+
+Open:
+- Open decision: polling vs a Queue on Workers Paid vs a Queue on Free with a sweeper. This needs team agreement because 10.1 names a Queue. Interim: polling on draft PR #49, not deployed.
+- Open decision: what a submission shows after 3 failed claims (10.4, Anil). Interim: it stays `uploaded` with `attempts = 3`, and the recording is kept.
+- Open decision: who may re-run a transcription. Interim: nobody through the API.
+- Dependency: `viva_transcription_claim()` and the revised `viva_transcript_save` (PT409 = submission not active; a replay replaces the segments). Needs the schema owner.
+- Dependency: `TRANSCRIPTION_WORKER_SECRET` on `viva-dev-api`. Deploying to the shared Worker needs authorization.
+
+## 2026-11-04 — Transcription groundwork (PR #49) and SubmitScore contract
+
+Implementation choices (PR #49, open draft; not team decisions):
+- Transcription runs as a separate self-hosted WhisperX service (`services/transcriber/`). The backend sends it a signed recording URL and receives utterances. Reason: PR #46 records the professor's advice to self-host, and ARC has no speech-to-text. The backend side is plain async Python + httpx, so it runs on Cloudflare or CS Launch.
+- Segments are saved through a server-only RPC, following the exam RPC pattern. Proposed: `viva_transcript_save(p_submission_id bigint, p_speech_model text, p_full_text text, p_segments jsonb)`, one transaction, sets `ready_for_grading`; PT404 no submission, PT409 already saved. The schema owner has not reviewed it yet.
+- The SubmitScore contract uses the implemented API conventions (snake_case, string BIGINT IDs, `{"detail","code"}`). Permissions are copied from `docs/Roles and Permissions.pdf` §4.4: TA = assigned via `submission_graders` or `exam_graders`; instructor = own course (cases 10, 19).
+
+Open:
+- Open decision: who builds and hosts the transcription service — reworked 10.2 / 10.6 / shared — interim: built in PR #49, not deployed.
+- Open decision: 10.1 trigger — Cloudflare Queue consumer / poller on `submissions.status = 'uploaded'` — interim: neither; `process_submission` works with either.
+- Open decision: synchronous `POST /transcribe` (about 2× recording length on CPU) vs async job API (job ID + poll/callback) — a Queue consumer (~15 min) and ingress read timeouts (60–100 s) can't hold a long call — interim: synchronous, decide with the trigger before deploying.
+- Open decision: backend hosting, Cloudflare vs CS Launch (the Supabase Auth hosting issue raised in team chat 2026-11-02) — interim: unchanged.
+- Open decision: SubmitScore — must `accepted` equal suggested points; must `annotated` include a comment; are intervals saved here — interim: no / optional / not here.
+- Dependency: `viva_transcript_save` and a SubmitScore RPC — schema owner.
+- Dependency: `transcripts.assemblyai_id` and `speech_model DEFAULT 'universal-3-pro'` are AssemblyAI-specific — schema owner.
+- Dependency: CS Launch quota, egress (huggingface.co, R2) and node architecture are undocumented on the wiki — verify with a Discovery project probe; an Endeavour GPU project needs CS faculty or staff to create it.
+
 ## 2026-11-03 — Self-hosted models instead of third-party AI APIs
 
 Decision (user report of the professor's advice at the latest team meeting; meeting date not recorded): avoid third-party LLM/AI APIs and use self-hosted or VT-hosted models, because this is more secure for student data. The team knows this conflicts with the 2026-10-27 Workers AI decision below.
@@ -7,6 +78,19 @@ Decision (user report of the professor's advice at the latest team meeting; meet
 - **Transcription and diarization:** self-hosted WhisperX replaces AssemblyAI. The plan is to deploy it on CS Launch. Evidence so far is the local CPU evaluation (task 10.6, PR #43, `eval/speaker_labels/`); nothing is deployed and no backend code calls WhisperX.
 - **Open:** the grading provider. Workers AI (2026-10-27) is a third-party API under this advice. VT ARC is VT-hosted but returned 403 off the VT network (2026-10-07), so a deployed Worker may not reach it. No replacement is chosen yet.
 - **Open:** CS Launch deployment details. Discovery has no GPU (WhisperX on CPU is about 2 min of processing per audio minute); Endeavour has GPUs but needs a faculty-created project. Not yet requested.
+- **Later (2026-11-06, from main):** the WhisperX worker now runs on CS Launch Discovery (CPU) via PR #49; see the 2026-11-05 and 2026-11-06 entries above. The "nothing is deployed" line reflects 2026-11-03.
+
+## 2026-11-02 — Follow up after the original player PR merges
+
+Original PR44 merged into main332ae4e while the user-requested instructor overview was being built. Preserve that merged history and use newbranch `feat/task-11-4-instructor-review`/PR45 for the additional work rather than trying to update a closed/mergedPR. Mergecurrentmainnormally; onlynewoverview/report/mock scope appears in the follow-up diff. KeepPR45 reviewrequired and distinguish workingmockbrowserflow from pending realclassbackend/student-to-instructorpersistence.
+
+## 2026-11-02 — Explicit instructor mock overview and all submitted work
+
+User requests roster-wide instructor work review, individual selection and missing-submission visibility, with backend mocked for now. Deliberately select a mock provider at the instructor review composition boundary; do not fall back to samples when a real request fails. Keep real authenticated shared-reader adapters for later integration. All data/media are labelled synthetic and independent of student9.6 local demo receipts. No real grade/submission mutation.
+
+Display not-submitted only after complete valid roster plus active-submission reads; failed/partial/ambiguous responses must error, not infer absence. Join by studentID, reject duplicate/cross-exam/inconsistent rows, and bind work/report to the selected submission. Processing failure after upload remains submitted. Back follows authoritative examID. Mobile cards expose actions without horizontal scrolling.
+
+Per this new explicit scope, shared local samplevideos/PDFgenerator support the authenticated mockflow in normal builds; revise the previous synthetic-media exclusion only for these shared samples. Standalone recovery/fault controls remain PR-only. PDFOpen/Download/Refresh are explicit, same detail endpoint renews video/report, signed storage gets no appBearer/cookies, and timeout locks release even if a loader ignores cancellation. Realclasslist/roster/work endpoints and privateR2 acceptance remain pending.
 
 ## 2026-11-02 — Preserve both histories when main advances during task 11.4
 
@@ -68,6 +152,20 @@ Decision (team discussion, 2026-10-27): VIVA grades with Cloudflare Workers AI (
 ## 2026-10-26 —9.5 first, native recording and mock question content
 
 Confirmed user scope:9.5 before9.6/11.4, team Figma visually and functional acceptance criteria, real student login and mocked backend. Actual exam routes retain authenticated eligibility and never fall back to samples; separate explicit signed-in practice needs no resource claim. No instructor-only content endpoint is reused. Use native browser capture/RMS, whole-exam single take, actual File metadata and matching500MiB limit. Re-record discards old selection before new permission, while leaving/hiding clears media/resources; late permission streams must close. Stop supersedes illustrative Pause; no fake report/Submitted controls or unagreed3min budget. Native synthetic-device proof is distinct from physical hardware/hosted submission. Do not preserve any credentials, recordings or student data in memory.
+
+## 2026-10-25 — Task 9.1 R2 upload setup (plan `docs/superpowers/plans/2026-10-25-r2-upload-setup.md`, PR #35)
+
+Implementation rulings:
+- CORS for development only. Allowed origins are `https://viva-dev.pages.dev`, `https://*.viva-dev.pages.dev` (PR previews) and `http://localhost:5173`. Only `PUT` is allowed, with header `Content-Type`; `ETag` is exposed; max age is 3600 s. Reason: viewing links are `GET` navigations, and `Content-Length` is set by the browser.
+- The rule is on both buckets, per upload contract section 11 (reports are also uploaded directly).
+- No second binding for `viva-dev-reports`; `EXAM_DOCUMENTS_BUCKET` already points there, and 9.4 decides whether to reuse or rename it.
+- Secret names are `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`; `R2_ACCOUNT_ID` is a public Wrangler var.
+- Presigning uses a stdlib SigV4 signer (no boto3) so it runs on Pyodide.
+
+Dependencies: Terraform apply — Cheng-Shun Chuang (sole state holder). On 2026-10-27 the same CORS rule was set on both buckets with Wrangler instead, with his agreement in team chat; his next `apply` writes the same rule. R2 API token with Object Read & Write on both buckets — an account member with token-creation rights.
+
+Fact from R2 docs (observed live 2026-10-27): expired presigned URLs return 403 without CORS headers, so the contract tells clients to treat a failed `PUT` at or after `expiresAt` as expired.
+
 
 ## 2026-10-24 — User-directed instructor navigation
 

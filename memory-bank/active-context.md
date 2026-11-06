@@ -1,8 +1,101 @@
 # Active Context
 
+## Update 2026-11-06 (night) — Merged main's upload completion; schema renumbered
+
+- Main (PR #37) added section 19 `viva_upload_complete` (task 9.4). Anil's sections moved up one: 20 grade export, 21 score save, 22 transcription jobs (+ `transcripts.claimed_at`), 23 speaker swap. Older entries below use the old numbers (19–22). Code, tests and contract docs now use the new numbers.
+- None of sections 19–23 are on hosted yet. Kept the `NOTIFY pgrst` after section 17 that main's merge dropped, so section 17 can still be applied on its own.
+
+## Update 2026-11-06 (evening) — Tasks 10.4 and 10.5 (Anil Kommineni, `submissions-api`)
+
+- Done locally, not committed, not on hosted: schema section 21 (`viva_transcription_claim`, `viva_transcript_save`, `viva_transcription_fail`, plus the new column `transcripts.claimed_at`) and section 22 (`viva_speakers_swap`). The first two match the signatures Rahil's PR #49 repository already calls.
+- Backend: `TranscriptsRepository.fail`; `/result` records failed attempts; new worker route `POST /internal/transcription/failure`; new `POST /SwapSpeakers` (any signed-in account; the SQL decides). The worker (`services/transcriber/worker.py`) now reports download and WhisperX failures.
+- Contract: `docs/api/transcription-jobs-contract.md`.
+- Checks: 174 database, 943 backend, 26 worker tests. The worker tests ran with the backend venv; models load lazily. A local end-to-end run through the real routes and Supabase passed: failure → retry → empty result → retry → saved → swap. The seed was removed.
+- Next: Rahil reviews the changes to his files (repository, controller, pipeline, worker). Still open: hosted sections 19–22, `TRANSCRIPTION_WORKER_SECRET`, a transcript segments read route (10.3 demo), the swap button in the UI, and the team's polling-vs-Queue decision (10.1).
+
+## Update 2026-11-06 (later) — One main grader per submission (option A), Anil Kommineni
+
+- Merged main `0ca1466` (PR #49 transcription pipeline, PR #50 submissions-api). Only the memory-bank files conflicted; both sides were kept. Main added no schema section.
+- New schema section 20, `viva_score_submit`: the database side of `POST /SubmitScore` (12.1 contract steps 3–8), plus a main-grader rule. The first non-second grader to save a score claims the submission (a `submission_graders` row with `is_second_grader = false`). Others get PT409 `Submission is graded by another grader` unless an instructor passes `p_take_over`. It also refuses an older attempt or a removed student (403).
+- Section 19 (export) now counts only the recorded main grader's scores.
+- A test found a NULL bug: a caller with no enrollment slipped through `IF NOT (...)`. Fixed with `coalesce(..., false)`; the cross-course instructor test covers it.
+- Contracts updated: `docs/api/submit-score-contract.md` (the "Main grader" addition, by Anil, for Rahil's review) and grade-export decision 2.
+- Tests: 155 database, 894 backend. Sections 19 and 20 are applied locally only, not on hosted, and not committed.
+- Next: Rahil reviews the addition and implements the `/SubmitScore` FastAPI route, which calls `viva_score_submit` with `take_over` from the body. The grading screen should show the main grader and offer "Take over" to instructors. Schema owner still to do: `viva_transcription_claim` and `viva_transcript_save`, which PR #49 calls but which are missing from the schema; this overlaps with 10.4.
+
+## Update 2026-11-06 — Tasks 11.2, 15.1 and 15.2 on `submissions-api` (Anil Kommineni)
+
+Facts (verified this session):
+- Task numbering: the Sprint 3 sheet calls `GET /ClassSubmissions` + `GET /IndividualSubmission` task **11.2**; `docs/api/submissions-contract.md` and code comments say 11.1. Same work.
+- 11.2 is committed on `submissions-api`. The user merged origin/main `8347b9c` (PR #35/#36 uploads, PR #47 status filters) as `d23a494`. Schema renumbered in that merge: section 17 = upload eligibility (main), 18 = submission reads, and 19 = grade export (new, uncommitted).
+- The class list is roster-first (option C): `students: [{student, submission|null}]` plus whole-exam `counts {rostered, submitted, needs_attention, invited}`, paged 100 at a time with a cursor tied to the student. The review page `/instructor/submissions` uses `frontend/src/lib/submissionReviewLiveApi.ts` and no longer calls `GET /StudentList`. The live API maps `error_message` → `errorMessage` (required since PR #47).
+- The user ran the whole `viva_schema.sql` on the hosted project on 2026-11-06, before section 19 existed. Checked with the publishable key: `viva_class_submissions_list` (new signature), `viva_submission_read` and `viva_upload_eligibility` exist and are denied to anon; the old list signature is gone. **Section 19 is not on hosted yet.** Local Supabase has sections 17–19.
+- R2 Worker secrets `R2_ACCESS_KEY_ID`/`R2_SECRET_ACCESS_KEY` were still unset as of the last note (2026-10-27). They come from the existing R2 token `viva-dev-upload-presign` (Object Read & Write, both buckets; Rahil has the values). They are Worker secrets, not GitHub secrets. Until they are set, `IndividualSubmission` returns 503 `view_links_unavailable`. `UPLOAD_TOKEN_SECRET` is also needed for `/UploadUrl`.
+- 15.1: `docs/api/canvas-gradebook-csv.md` plus synthetic samples in `docs/api/samples/`. Canvas CSV import cannot import comments.
+- 15.2: `GET /ExportGrades?exam_id=&format=canvas|comments` (instructor only) and `viva_grade_export` (section 19) with a `grades.exported` audit row. Contract `docs/api/grade-export-contract.md`. A local end-to-end run against Supabase with synthetic data passed, and the seed was removed afterwards.
+- Checks: 826 backend, 137 database, 1,855 frontend tests; lint and build clean.
+
+Not done / next:
+- Apply section 19 on hosted; commit 15.1/15.2 (the user commits).
+- Set the R2 Worker secrets (ask Rahil first: `secret put` deploys a new Worker version).
+- No full end-to-end check of the submissions API through `pywrangler dev` and the browser yet.
+- No route creates a `submissions` row after upload (finish-upload step), so 10.1 has no trigger. Raise with Rahil.
+- No approval flow writes `grade_approvals` or status `approved`; the export can only be shown with seeded data. No download button in the frontend.
+- To confirm: VT Canvas `SIS Login ID` = PID; Canvas matching on SIS Login ID without `ID`; Canvas accepts a file with a byte order mark.
+- Remaining Sprint 3 (Anil): 10.4 retries/statuses and 10.5 speaker mapping/swap, both waiting on Rahil's worker (10.1–10.3). Plan: database functions first.
+- Follow-up: two R2 signers exist (`storage/presign.py` from main and `storage/view_links.py`); merge them later.
+
+## Update 2026-11-06 — WhisperX worker running on CS Launch (PR #49)
+
+- Head `a659911`. New: `.github/workflows/transcriber-image.yml` builds `services/transcriber` on GitHub Actions and pushes `ghcr.io/ulrixon/viva-transcriber:sha-<commit>`; only `main` moves `latest`. Pushing from a laptop failed repeatedly on the large layer (Docker Desktop proxy, then `tls: bad record MAC` on the home network), which is why the build moved to Actions.
+- The image now installs CPU-only PyTorch (PyPI's Linux wheels pulled ~5 GB of CUDA; Discovery has no GPUs): 12.8 GB → 3.7 GB. `DEVICE=cuda` would need a CUDA build.
+- `PYANNOTE_METRICS_ENABLED=false`: pyannote 4.0.7 sends each diarized file's duration and speaker count to `otel.pyannote.ai` by default. `TORCH_HOME=/models/torch` puts the alignment model on the PVC (was a deferred minor).
+- Deployed to Discovery namespace `viva-rdesai` (pull secret `ghcr-pull`, Secret `whisper-worker`, both created by hand). The Deployment runs `sha-a659911…` via `kubectl set image` because `latest` exists only after merge; re-apply the kustomization after merge.
+- Next: merge #49; set `TRANSCRIPTION_WORKER_SECRET` on `viva-dev-api` (shared-environment change, needs authorization); RPCs from the schema owner; #35 signer; then a real recording through the worker.
+
+## Update 2026-11-05 — Polling WhisperX worker on PR #49
+
+- `feat/transcription-pipeline` head `a5254f6`, which is six commits on top of `2e131d6`. The spec and plan are `docs/superpowers/specs/2026-11-05-whisperx-worker-design.md` and `docs/superpowers/plans/2026-11-05-whisperx-worker.md`.
+- `services/transcriber/app.py` (synchronous `POST /transcribe`) is replaced by `worker.py`. It is a no-ingress CS Launch worker that polls `POST /internal/transcription/next`, runs WhisperX, and posts utterances to `/result`. Both routes accept only `TRANSCRIPTION_WORKER_SECRET`.
+- `next` returns 503 `storage_unavailable` until the PR #35 signer is wired into `backend/src/storage/recordings.py`.
+- Manifests are in `deploy/k8s/whisper-worker/` and have not been applied anywhere.
+- Next:
+  - The team settles polling vs. Queue (10.1).
+  - The schema owner adds `viva_transcription_claim` and the revised `viva_transcript_save`.
+  - #35 merges, then the signer is wired in.
+  - A Discovery project is created and probed.
+- CI for `a5254f6` has not been reported. Verify it before relying on it.
+
+## Update 2026-11-04 — Transcription groundwork and SubmitScore contract (draft PR #49)
+
+- Branch `feat/transcription-pipeline` from main `30c1280`; draft [PR #49](https://github.com/Ulrixon/VIVA/pull/49), head `807df8b`. Follows the self-hosted-model direction in PR #46 (WhisperX replaces AssemblyAI; #46 still open). Builds only the pieces that work whatever hosting (Cloudflare or CS Launch) and trigger (Queue or poller) are chosen. Nothing is wired to a route, trigger or deployment.
+- New: `backend/src/transcripts/segments.py` (`to_segments`, 10.3), `backend/src/transcripts/pipeline.py` (`transcribe`, `process_submission`), `backend/src/repositories/transcripts.py` (calls proposed RPC `viva_transcript_save`, which does not exist), `services/transcriber/` (WhisperX FastAPI container, `POST /transcribe` with bearer token, one job at a time, 503 when busy), `docs/api/submit-score-contract.md` (12.1, proposed).
+- Next: settle the open decisions in `decisions-and-open-questions.md` 2026-11-04; schema owner to add `viva_transcript_save` and the SubmitScore RPC; manual CS Launch probe (plan Task 6: quota, egress to huggingface.co and R2, node architecture, real timing).
+- CI for the #49 head was not yet reported when this entry was written; verify before relying on it. Merging deploys `viva-dev-api` (backend path filter), though no new route or trigger becomes reachable.
+
 ## Update 2026-11-03 — Self-hosted models; main at `332ae4e`
 
 Main is `332ae4e` (PRs #34, #39, #42, #43, #44 merged). Per the professor's advice reported by the user, VIVA avoids third-party AI APIs: self-hosted WhisperX replaces AssemblyAI and is planned for CS Launch. The grading provider (Workers AI, chosen 2026-10-27) is reopened; the team knows about the conflict. Details: `decisions-and-open-questions.md` 2026-11-03. Memory-bank-only change on `docs/self-hosted-models`; no code, deployment or cloud change.
+
+2026-11-06: main `addd89f` merged into this branch (memory-bank conflicts only, both histories kept). Newer entries above supersede the CS Launch "planned" status.
+
+## Update 2026-11-03 — Task 11.3 status filters on `feat/task-11-3-status-filters`
+
+Main is `30c1280` (PR #45 merged: instructor overview with mock backend). Task 11.3 builds on it instead of a new page: six exact-status filter options with counts (under "By status", beside the four existing groups), `errorMessage` shown for failed processing (from the contract's `error_message`; non-displayable strings become null), and exam/status/search kept in the URL across Review work → Back. Still mock data: the real `GET /ClassSubmissions` + `GET /StudentList` adapter waits for task 11.2 (Anil). TA access to this page and the "demo class" (hosted synth01–60) demo also wait for 11.2. Checks: 1,832 frontend tests, lint 0 warnings, TypeScript, build, and a local Chrome check of all 10 filters and Back (mock data only). Not committed yet; the user runs git publish.
+
+Publication follow-up2026-11-02: original player PR44 was merged during the new instructor-overview work as main `332ae4e` (liveGitHub merge verified). Created `feat/task-11-4-instructor-review` from the completed follow-up work and merged main332ae4e normally with no conflicts. New [PR #45](https://github.com/Ulrixon/VIVA/pull/45) contains only the user-requested instructor overview/work/PDF/mock additions relative to currentmain; PR44 is historical/merged, not reopened or amended. Seven new screenshots and guide links updated toPR45. Main332ae4estillhas noIndividualSubmission/ClassSubmissionsimplementation; actualbackendacceptance remainspending.
+
+Current source remains **1,823frontendtests +37compiledbrowsergroups**, lint/TS/builds/12guards passed. Preview target `https://pr-45.viva-dev.pages.dev/previews/submission-video/#overview`, actualinstructor route `/instructor/submissions` with explicitmockbackend. FinalPR45head CI/deployment/37hostedgroups require independentreadback. Memoryconflictresolution retains allprior histories; no credentials/studentdata/cloudstate are stored here. No newPR merge or realdatawrite is authorized/performed.
+
+## Update 2026-11-02 — Instructor roster and submitted-work review, backend mocked
+
+User extends task11.4/PR44: instructors must see every rostered student's status, select submitted work, and identify missing submissions; backend explicitly mocked for now. Implemented `/instructor/submissions` exam selector, complete roster, counts, search/status filters, loading/error/retry/empty states, and selected video/PDF detail with Back to actual exam. Missing work has no fabricated submission/action. Failed roster/submission reads never infer that everyone is unsubmitted. Submitted processing-error records still count as submitted. Mobile cards keep Review buttons visible.
+
+Default instructor provider is intentionally synthetic/read-only, rather than fallback after a real API error. Shared `/grader/submissions` still exercises the authenticated real adapter; actualbackend endpoints remain absent/pending. Mock work is independent of student9.6 local receipts and is not real class data. Video/PDF viewing, download, expired-link refresh and cleanup are functional; PDF download is bounded/validated/cancellable, with busy leases released even if a request ignores abort. Context and access-denial guards prevent stale student's report/video from surviving a switch.
+
+New user direction means ordinary authenticated builds now include shared synthetic sample media for this instructor mock flow. Only the standalone overview/recovery stress entry and fault controls remain PR-only; artifact guard updated deliberately. No-login demo is `/previews/submission-video/#overview`, normal login → Instructor → Submissions. No backend/data/schema/secret or infrastructure operation performed.
+
+Main advanced again to `954e13f` (PR42 exam error handling), incorporated normally as9f01784 without conflicts; prior three-memory conflict resolution and both upstream histories are retained. Current verified local totals: **1,823 frontend tests/75files**, lint0warnings/TypeScript, production/all-six review builds and12artifactguards, **37 compiled browser groups** (13 overview/report,13player,9real-adapter,2mobile). Native video/seek/speed/fullscreen, PDF navigation/download/independent validity, roster states/offline/retry/timeouts/expiry, Back/actor/context and mobile cards pass with synthetic/intercepted services and no pageerrors/unexpectedrequests. Seven new inspected screenshots supplement the existing five. This expanded head still needs GitHub CI/Pages/hosted readback; previous fbe861d's24hostedgroups remain attributed earlier evidence. No main merge/forcepush.
 
 ## Update 2026-11-02 — PR #44 memory conflicts resolved with current main
 
@@ -81,9 +174,14 @@ Mobile follow-up: two final compiled375/320groups pass actualpointer/keyboardsee
 - Original main and improved screenshots use identical synthetic fixtures/viewport/scroll; committed comparison guide is `docs/previews/sidebar/README.md`. Human navigation/root/frontend docs updated. Implementation `8857a07` published in open/non-draft [PR #40](https://github.com/Ulrixon/VIVA/pull/40), original+updated comparison images embedded in its body. GitHub MERGEABLE against `ced14ab`, review still required. Preview is `https://pr-40.viva-dev.pages.dev/instructor`, roster `/instructor/students`, no-login Builder `/previews/exam-builder/`. No main merge or direct production deployment. This bank is AI-only continuity, never current cloud authority.
 - Head `c1ca2f4` verified on GitHub: Backend `40568484232`, Frontend `40568484223`, Pages `40568484369` all SUCCESS; Pages exact head confirmed. Hosted PR40 passes the same12 synthetic normal-login/sidebar/account groups and Builder1280/375/320 draft-retention regression with zero page errors/unexpected requests and all Auth/API intercepted. Six PR screenshots rendered and their committed GitHub files verified. Documentation-only follow-up head needs independent CI/mergeability read-back; no hosted-data acceptance is inferred.
 
+## Update 2026-10-27 — Task 9.1 CORS applied
+
+- 2026-10-27 — The `main.tf` upload CORS rule was set on `viva-dev-recordings` and `viva-dev-reports` with `wrangler r2 bucket cors set` (neither bucket had CORS before); Cheng-Shun Chuang, the Terraform state holder, agreed in team chat. `r2_presign_check.py` then passed 7/7 (upload, length_mismatch, preflight, preview_origin, foreign_origin, expired, cleanup). Terraform state does not record the rule yet. Worker secrets are still not set.
+
 ## Update 2026-10-27 — LLM provider: Workers AI
 
 - 2026-10-27 — The team chose Workers AI over ARC (team discussion). PR #34's comparison doc and backend README record it; the ARC client in PR #11 is no longer needed for grading. Still open: who approves real transcripts going to the provider, and whether to pay for Workers Paid. Nothing calls the client yet.
+
 
 ## Update 2026-10-26 — Task9.5 browser recorder
 
@@ -96,11 +194,32 @@ Mobile follow-up: two final compiled375/320groups pass actualpointer/keyboardsee
 - **1,391 frontend tests**, clean TS/lint, production/all-five artifact guards. Native Chromium12 groups use actual encoder/analyser/playback with synthetic devices: first1,722,128bytes/15.68s VP9+Opus, decodedRMS−26.41dB,155meter samples0–11; replacement343,100bytes/3.359s differentURL/hash, sole selection. Permission/capability/cleanup/mobile cases pass. Routing6 groups verify login/roles/fresh bearer eligibility/A-B isolation/errors/retry/practice separation with no device requests. Screenshots1280/375/320 inspected. Temporary raw media are synthetic only; no outbound requests/errors, real accounts, physical-device or hosted-submission claim.
 - Human guide `docs/frontend/exam-recording.md` has demo/design/handoff/MDN/PR39 links. No backend/SQL/infra/dependency/credential/cloud-data changes. Physical camera/mic cross-browser manual check remains separate. Local Vite5173 restarted with --force/public config for human login; compiled4194 uses placeholder synthetic-test config and may be stopped. Later upload contract uses POST/UploadUrl + POST/CompleteUpload, not backlog GET. Final docs-only head requires its own CI/mergeability read-back.
 
+
 ## Update 2026-10-26 — PR #25 merged with main `90e883a`
 
 - PR #25 (`feat/sample-rubrics-roster`, task 5.2) was CONFLICTING. Merged main `90e883a` (after PR #32 and PR #33) into it with a normal merge, no rebase or force push. Conflicts were only at the top of the four memory-bank files; both sides were kept, main's newer entries first. `database/` and code merged without conflicts.
 - The 2026-10-18 note that no `exam_assignments` exist for the sample exams is outdated for hosted dev: on 2026-10-24 the user put `viva.synth01`–`60` on exam 1's roster and published exam 1 by SQL (see the 2026-10-24 upstream report below). The seed script itself still creates no roster rows and leaves exams unpublished.
 - Push and PR read-back are pending (user runs git publish commands).
+
+## Update 2026-10-25 — Task 9.4 POST /CompleteUpload (first slice)
+
+- 2026-10-25 — Task 9.4: `feat/complete-upload` (stacked on `feat/upload-url`) adds `POST /CompleteUpload` (auth + `uploadId` validation, 503 `storage_unavailable` until C1) and a signed-HEAD R2 object check for contract §8 step 5 (not wired until C1). Waits on Anil for C1/C2. Not checked: a presigned HEAD against live R2.
+
+## Update 2026-10-25 — Task 9.1 live R2 check
+
+- 2026-10-25 — Task 9.1 live R2 check (`backend/scripts/r2_presign_check.py`, Object Read & Write account token `viva-dev-upload-presign` scoped to both buckets): 5 PASS (upload, length_mismatch, foreign_origin, expired, cleanup), 2 FAIL (preflight, preview_origin) because CORS is not applied yet. Signer and signed-length enforcement are confirmed live; CORS waits on the Terraform apply (Cheng-Shun Chuang). Worker secrets are still not set.
+
+## Update 2026-10-25 — Task 9.3 POST /UploadUrl
+
+- 2026-10-25 — Task 9.3: `feat/upload-url` (stacked on PR #35) adds `POST /UploadUrl` with schema section 17 `viva_upload_eligibility` (not applied to hosted). It returns 503 `storage_unavailable` until C1 pending-upload storage exists (asked of Anil). The signer runs under local Pyodide. Open: the error shape (§4 envelope vs `{"detail","code"}`). Next: C1 from Anil, then 9.4.
+
+## Update 2026-10-25 — Task 9.1 R2 upload setup (draft PR #35)
+
+- Branch `feat/r2-upload-setup` from main `90e883a`; draft [PR #35](https://github.com/Ulrixon/VIVA/pull/35). Sprint 2 sheet: 9.1 "Create the R2 bucket, CORS rules, and Worker binding"; 9.3 `GET /UploadUrl` (contract uses `POST`); 9.4 save the submission record. Order 9.1 → 9.3 → 9.4.
+- Done in code: Terraform `cloudflare_r2_bucket_cors` for `viva-dev-recordings` and `viva-dev-reports`; Wrangler `RECORDINGS_BUCKET` binding and `R2_ACCOUNT_ID` var; stdlib SigV4 presigner `backend/src/storage/presign.py`, which matches AWS's documented signature; live check `backend/scripts/r2_presign_check.py`. 588 backend tests pass; `terraform validate` passes.
+- Not done: CORS is not applied (live `wrangler r2 bucket cors list` returned 10059 for both buckets on 2026-10-25). The live check has not run. The Worker secrets are not set. The backend pre-PR check has not run.
+- Next: Cheng-Shun Chuang applies Terraform (expect 2 to add). Someone with token rights creates an R2 API token. Rahil puts the keys in `backend/.dev.vars` and runs the live check (expect 7 PASS). After authorization, `wrangler secret put` both keys. Then 9.3.
+- Before 9.3 and 9.4: schema gaps C1 (pending upload state) and C2 (report/verified metadata in `submissions`) need the schema owner.
 
 ## Update 2026-10-25 — Workers AI client (`feat/workers-ai-client`)
 
@@ -108,6 +227,7 @@ Mobile follow-up: two final compiled375/320groups pass actualpointer/keyboardsee
 - Local live check 2026-10-25 through `pywrangler dev` on the VIVA Cloudflare account: 3/3 schema-valid replies in 2.7–3.3 s for a 1,335-word synthetic transcript. Details in `docs/integrations/llm-provider-comparison.md`.
 - Not verified: the deployed Worker; whether the deploy token (Workers Scripts: Edit) can deploy the `ai` binding; Neurons per call from the dashboard (estimated about 85).
 - PR #11 (ARC) is untouched; the provider choice is open (see decisions).
+
 
 ## Update 2026-10-24 — Settings belong to New/Edit; roster belongs to sidebar
 
