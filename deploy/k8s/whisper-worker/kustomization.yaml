@@ -1,0 +1,12 @@
+# CS Launch (Discovery) deployment for the WhisperX worker. See services/transcriber/README.md.
+# The Secret "whisper-worker" is created by hand (kubectl create secret) and never committed.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - pvc.yaml
+  - deployment.yaml
+images:
+  - name: viva-transcriber
+    # Set to the pushed image, e.g. container.cs.vt.edu/<project>/viva-transcriber, before applying.
+    newName: container.cs.vt.edu/viva/viva-transcriber
+    newTag: latest
