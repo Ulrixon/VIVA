@@ -7,6 +7,6 @@ resources:
   - deployment.yaml
 images:
   - name: viva-transcriber
-    # Set to the pushed image, e.g. container.cs.vt.edu/<project>/viva-transcriber, before applying.
-    newName: container.cs.vt.edu/viva/viva-transcriber
+    # Built by .github/workflows/transcriber-image.yml. Private GHCR package; the namespace needs an imagePullSecret.
+    newName: ghcr.io/ulrixon/viva-transcriber
     newTag: latest

@@ -23,7 +23,7 @@ If the models fail to load at startup (for example, Hugging Face is down), the p
 | `TRANSCRIPTION_WORKER_SECRET` | none (required) | Shared secret, also set on the API |
 | `HF_TOKEN` | none | Hugging Face token from an account that accepted the `pyannote/speaker-diarization-community-1` terms |
 | `WHISPER_MODEL` | `large-v3` | Smaller models (`medium`, `small`) use less RAM and time |
-| `DEVICE` | `cpu` | Use `cuda` on a GPU node |
+| `DEVICE` | `cpu` | `cuda` also needs a CUDA PyTorch build; the image installs the CPU-only one |
 | `POLL_SECONDS` | `30` | Wait between polls when there is no work |
 
 ## Run
@@ -39,11 +39,18 @@ docker run --rm -e HF_TOKEN=... -v viva-models:/models -v "$PWD/clip.wav:/clip.w
 
 The manifests are in `deploy/k8s/whisper-worker/` (one replica, a model-cache PVC, no Service or Ingress). Create the Secret by hand. Never commit it.
 
+The image is a private GHCR package, `ghcr.io/ulrixon/viva-transcriber`. The `Transcriber image` workflow builds it on every push that changes `services/transcriber/`, tagged `sha-<commit>`; pushes to `main` also move `latest`. The CPU-only PyTorch build keeps it near 3.7 GB; the Discovery cluster has no GPUs. The cluster pulls with a classic GitHub token that has only `read:packages`, from an account with read access to the repository.
+
 ```bash
+kubectl create secret docker-registry ghcr-pull --docker-server=ghcr.io \
+  --docker-username=<github user> --docker-password=<read:packages token>
+kubectl patch serviceaccount default -p '{"imagePullSecrets":[{"name":"ghcr-pull"}]}'
 kubectl create secret generic whisper-worker \
   --from-literal=TRANSCRIPTION_WORKER_SECRET=... --from-literal=HF_TOKEN=...
 kubectl apply -k deploy/k8s/whisper-worker
 ```
+
+The image turns off pyannote's usage telemetry (`PYANNOTE_METRICS_ENABLED=false`), which would otherwise send each file's duration and speaker count to pyannote.
 
 Status: not deployed. These are unknown until probed:
 - the Discovery project's CPU and RAM quota (the worker needs about 6 GiB);
