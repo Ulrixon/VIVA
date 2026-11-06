@@ -11,5 +11,7 @@ COPY worker.py utterances.py ./
 RUN useradd -u 1000 -m app && mkdir -p /models && chown app /models
 USER 1000
 # Mount a volume here so model downloads survive restarts.
-ENV HF_HOME=/models
+ENV HF_HOME=/models TORCH_HOME=/models/torch
+# pyannote 4 sends each diarized file's duration and speaker count to otel.pyannote.ai by default.
+ENV PYANNOTE_METRICS_ENABLED=false
 CMD ["uv", "run", "--no-sync", "python", "worker.py"]
