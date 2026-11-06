@@ -27,6 +27,8 @@ from test_exams import BODY as EXAM_BODY
 
 ANY = "any account role"
 PUBLIC = {("GET", "/health")}
+# Shared-secret routes for the CS Launch worker; user tokens are rejected (test_transcription_routes.py).
+WORKER = {("POST", "/internal/transcription/next"), ("POST", "/internal/transcription/result")}
 # (method, path) -> account roles the backend allows, or ANY when access is
 # decided only by course role inside the database function.
 ROUTES = {
@@ -153,7 +155,7 @@ def api(monkeypatch):
 
 
 def test_every_route_is_in_the_guard_matrix():
-    assert api_routes() == set(ROUTES) | PUBLIC
+    assert api_routes() == set(ROUTES) | PUBLIC | WORKER
     assert set(REQUESTS) == set(ROUTES)
 
 
