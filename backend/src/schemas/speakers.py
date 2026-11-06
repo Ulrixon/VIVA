@@ -1,4 +1,4 @@
-"""Models for POST /SwapSpeakers (task 10.5, schema section 22)."""
+"""Models for POST /SwapSpeakers (task 10.5, schema section 23)."""
 
 from typing import Literal
 

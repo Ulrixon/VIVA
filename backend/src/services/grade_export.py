@@ -1,6 +1,6 @@
 """Grade export: check the database reply and write it as CSV.
 
-The SQL function (schema section 19) decides who may export and which
+The SQL function (schema section 20) decides who may export and which
 grades count. This layer writes two layouts (docs/api/canvas-gradebook-csv.md):
 
   canvas    Canvas gradebook import: identity columns, a Points Possible

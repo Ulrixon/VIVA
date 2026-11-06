@@ -1,5 +1,5 @@
 /**
- * Score save with one main grader per submission (section 20, task 12.1)
+ * Score save with one main grader per submission (section 21, task 12.1)
  * in real PostgreSQL/WASM.
  * From database/, run npm ci followed by npm test with Node >=22.22.3.
  * All identities and records below are synthetic; no hosted service is called.
@@ -95,7 +95,7 @@ before(async () => {
   await db.exec(schema)
   // Section 20 is applied on its own to databases built from an earlier
   // schema, so rerunning it must stay safe.
-  const section20 = schema.indexOf('-- 20. SERVER-ONLY SCORE SAVE')
+  const section20 = schema.indexOf('-- 21. SERVER-ONLY SCORE SAVE')
   assert.ok(section20 > 0)
   await db.exec(schema.slice(section20))
   await db.exec(`

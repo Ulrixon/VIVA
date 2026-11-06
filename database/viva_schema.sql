@@ -36,10 +36,11 @@
 --  16. Server-only exam read for editing
 --  17. Server-only upload eligibility
 --  18. Server-only submission reads (class list, one submission)
---  19. Server-only grade export (Canvas CSV)
---  20. Server-only score save (one main grader per submission)
---  21. Server-only transcription jobs (claim, save, retry)
---  22. Server-only speaker swap
+--  19. Server-only upload completion (POST /CompleteUpload)
+--  20. Server-only grade export (Canvas CSV)
+--  21. Server-only score save (one main grader per submission)
+--  22. Server-only transcription jobs (claim, save, retry)
+--  23. Server-only speaker swap
 --
 -- Change history
 --   2026-10-03  Initial schema: users, courses, exams, rubrics, rosters,
@@ -110,30 +111,36 @@
 --               including earlier attempts. Work by students removed from
 --               the roster is hidden from everyone. No new columns, indexes or browser
 --               RLS grants; can be applied on its own like sections 12-17.
+--   2026-11-04  Upload completion (task 9.4): viva_upload_complete links a
+--               verified video to the student's submission in one
+--               transaction (section 19). Pending uploads live in a signed
+--               token the backend checks, so no upload table is added
+--               (approved by the schema owner, Anil Kommineni). No new
+--               columns or browser RLS grants.
 --   2026-11-06  Grade export (task 15.2): viva_grade_export returns the
 --               final score and final_comment of every approved active
 --               submission in an approved exam, for GET /ExportGrades
 --               (Canvas CSV), and writes a grades.exported audit row
---               (section 19). No new columns, indexes or browser RLS
---               grants; can be applied on its own like sections 12-18.
+--               (section 20). No new columns, indexes or browser RLS
+--               grants; can be applied on its own like sections 12-19.
 --   2026-11-06  Score save (task 12.1 contract, option A): viva_score_submit
 --               saves one criterion score for POST /SubmitScore. The first
 --               grader to save a main score becomes the submission's main
 --               grader (a submission_graders row with is_second_grader =
 --               FALSE); other graders get PT409 unless an instructor takes
---               over. Section 19 now exports only the main grader's scores
---               (section 20). No new columns, indexes or browser RLS
---               grants; can be applied on its own like sections 12-19.
+--               over. Section 20 now exports only the main grader's scores
+--               (section 21). No new columns, indexes or browser RLS
+--               grants; can be applied on its own like sections 12-20.
 --   2026-11-06  Transcription jobs (tasks 10.1-10.4, PR #49 worker):
 --               viva_transcription_claim, viva_transcript_save and
---               viva_transcription_fail (section 21). Three attempts per
+--               viva_transcription_fail (section 22). Three attempts per
 --               recording, then status 'error'; a crashed job is claimed
 --               again after its lease. Saving maps the speaker with the most
 --               speech to 'student' and the next to 'examiner' (task 10.5).
---               New column transcripts.claimed_at (added by section 21 on an
+--               New column transcripts.claimed_at (added by section 22 on an
 --               existing database).
 --   2026-11-06  Speaker swap (task 10.5): viva_speakers_swap for POST
---               /SwapSpeakers (section 22). No new columns or browser RLS
+--               /SwapSpeakers (section 23). No new columns or browser RLS
 --               grants.
 -- =====================================================================
 
@@ -492,7 +499,7 @@ CREATE TABLE IF NOT EXISTS public.submission_graders (
 -- attempts          Number of transcription attempts, including retries.
 -- claimed_at        When the worker last claimed the job. A job still
 --                   'transcribing' long after this is claimed again
---                   (section 21).
+--                   (section 22).
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.transcripts (
     id                 BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -2414,7 +2421,108 @@ NOTIFY pgrst, 'reload schema';
 
 
 -- =====================================================================
--- 19. SERVER-ONLY GRADE EXPORT
+-- 19. SERVER-ONLY UPLOAD COMPLETION
+-- =====================================================================
+-- Backs POST /CompleteUpload for videos (task 9.4, docs/api/upload-contract.md
+-- section 8). The backend calls it only after checking the signed upload
+-- token and the R2 object's real size and type. p_actor_id comes from the
+-- verified session, p_exam_id and p_video_r2_key from the signed token.
+--
+-- Order: account, exam, course student, roster (the roster row is locked
+-- so one student's completions run one at a time), then a replay check:
+-- a submission already holding this key is returned as it is, even after
+-- the deadline. Only then are a new upload's published, deadline and
+-- single-attempt rules checked, the older active submission deactivated
+-- and the new one inserted.
+--
+-- Errors use the contract's codes as the message (fixed text, no data):
+-- PT401 inactive account; PT404 exam_not_found; PT403 not_course_student,
+-- not_rostered, not_owner, exam_not_published, exam_closed; PT409
+-- resubmission_not_allowed. Only service_role may execute it.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION public.viva_upload_complete(
+    p_actor_id uuid,
+    p_exam_id bigint,
+    p_video_r2_key text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_exam public.exams%ROWTYPE;
+    v_submission public.submissions%ROWTYPE;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+
+    SELECT * INTO v_exam FROM public.exams AS e WHERE e.id = p_exam_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'exam_not_found';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.enrollments AS en
+        WHERE en.course_id = v_exam.course_id
+          AND en.user_id = p_actor_id
+          AND en.course_role = 'student'
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'not_course_student';
+    END IF;
+    PERFORM 1 FROM public.exam_assignments AS a
+    WHERE a.exam_id = p_exam_id
+      AND a.student_id = p_actor_id
+      AND a.status = 'active'
+    FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'not_rostered';
+    END IF;
+
+    SELECT * INTO v_submission FROM public.submissions AS s WHERE s.video_r2_key = p_video_r2_key;
+    IF FOUND THEN
+        IF v_submission.student_id <> p_actor_id OR v_submission.exam_id <> p_exam_id THEN
+            RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'not_owner';
+        END IF;
+        RETURN jsonb_build_object(
+            'submission_id', v_submission.id, 'uploaded_at', v_submission.uploaded_at, 'replay', true);
+    END IF;
+
+    IF v_exam.is_published IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'exam_not_published';
+    END IF;
+    IF v_exam.due_at IS NOT NULL AND v_exam.due_at <= now() THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'exam_closed';
+    END IF;
+    IF v_exam.allow_multiple_attempts IS NOT TRUE AND EXISTS (
+        SELECT 1 FROM public.submissions AS s
+        WHERE s.exam_id = p_exam_id AND s.student_id = p_actor_id
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'resubmission_not_allowed';
+    END IF;
+
+    UPDATE public.submissions AS s
+    SET is_active = FALSE
+    WHERE s.exam_id = p_exam_id AND s.student_id = p_actor_id AND s.is_active;
+    INSERT INTO public.submissions (exam_id, student_id, video_r2_key)
+    VALUES (p_exam_id, p_actor_id, p_video_r2_key)
+    RETURNING * INTO v_submission;
+    RETURN jsonb_build_object(
+        'submission_id', v_submission.id, 'uploaded_at', v_submission.uploaded_at, 'replay', false);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_upload_complete(uuid, bigint, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_upload_complete(uuid, bigint, text) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 20. SERVER-ONLY GRADE EXPORT
 -- GET /ExportGrades (task 15.2, contract: docs/api/grade-export-contract.md,
 -- Canvas layout: docs/api/canvas-gradebook-csv.md).
 --
@@ -2426,7 +2534,7 @@ NOTIFY pgrst, 'reload schema';
 --
 -- Final score: the sum of the criterion_scores of the submission's main
 -- grader, the one submission_graders row with is_second_grader = FALSE.
--- viva_score_submit (section 20) records that row when the first main
+-- viva_score_submit (section 21) records that row when the first main
 -- score is saved and lets no other grader save main scores. Everyone
 -- else's scores (second graders, earlier graders before an instructor
 -- took over) are never exported. An approved submission must have a main
@@ -2544,7 +2652,7 @@ NOTIFY pgrst, 'reload schema';
 
 
 -- =====================================================================
--- 20. SERVER-ONLY SCORE SAVE
+-- 21. SERVER-ONLY SCORE SAVE
 -- POST /SubmitScore (task 12.1, contract: docs/api/submit-score-contract.md).
 -- Saves one criterion score by the caller, in one transaction with its
 -- audit row (contract steps 3 to 7).
@@ -2732,7 +2840,7 @@ NOTIFY pgrst, 'reload schema';
 
 
 -- =====================================================================
--- 21. SERVER-ONLY TRANSCRIPTION JOBS
+-- 22. SERVER-ONLY TRANSCRIPTION JOBS
 -- The WhisperX worker's queue (tasks 10.1-10.4; worker spec
 -- docs/superpowers/specs/2026-11-05-whisperx-worker-design.md). The API's
 -- internal routes call these with the worker's shared secret; there is no
@@ -2970,14 +3078,14 @@ NOTIFY pgrst, 'reload schema';
 
 
 -- =====================================================================
--- 22. SERVER-ONLY SPEAKER SWAP
--- POST /SwapSpeakers (task 10.5). Section 21 guesses which speaker is the
+-- 23. SERVER-ONLY SPEAKER SWAP
+-- POST /SwapSpeakers (task 10.5). Section 22 guesses which speaker is the
 -- student; a grader who hears it reversed sets p_speakers_swapped and
 -- every 'student' segment becomes 'examiner' and back. 'unknown' stays.
 -- The call names the state wanted, not a toggle, so a repeated click or a
 -- retried request cannot undo itself; the reply is the mapping either way.
 --
--- Who may swap: whoever may score the submission (section 20: an
+-- Who may swap: whoever may score the submission (section 21: an
 -- instructor of the course, or a TA assigned by submission_graders or
 -- exam_graders), on an active submission of an actively rostered student,
 -- before the exam's grades are approved.

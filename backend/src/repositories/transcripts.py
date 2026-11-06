@@ -1,4 +1,4 @@
-"""Server-only PostgREST RPCs for transcription jobs and transcripts (schema section 21).
+"""Server-only PostgREST RPCs for transcription jobs and transcripts (schema section 22).
 
 - viva_transcription_claim() returns table(submission_id bigint, video_r2_key text): the oldest
   active submission waiting for transcription (status 'uploaded', or 'transcribing' past its lease),

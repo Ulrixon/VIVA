@@ -4,7 +4,7 @@ Status (2026-11-06): written and implemented by Anil Kommineni for task 15.2 (br
 
 ## Sources
 
-- `database/viva_schema.sql`: `grade_approvals` ("Once an exam is approved ... the Canvas CSV can be exported"), `submissions.status` and `final_comment`, `criterion_scores`, `submission_graders.is_second_grader`, `users.sis_user_id`. The function is `viva_grade_export` (section 19).
+- `database/viva_schema.sql`: `grade_approvals` ("Once an exam is approved ... the Canvas CSV can be exported"), `submissions.status` and `final_comment`, `criterion_scores`, `submission_graders.is_second_grader`, `users.sis_user_id`. The function is `viva_grade_export` (section 20).
 - `docs/api/canvas-gradebook-csv.md` (task 15.1): the Canvas layout and why comments are a separate file.
 - `docs/Roles and Permissions.pdf`: exporting grades is an instructor action.
 

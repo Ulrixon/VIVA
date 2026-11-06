@@ -3,7 +3,7 @@
 The WhisperX worker on CS Launch polls POST /internal/transcription/next and posts its utterances
 to /result (docs/superpowers/specs/2026-11-05-whisperx-worker-design.md). Validation happens here,
 at the API boundary. Failures are raised with a reason code; the route records them with
-viva_transcription_fail (task 10.4, schema section 21).
+viva_transcription_fail (task 10.4, schema section 22).
 """
 
 from transcripts.segments import to_segments

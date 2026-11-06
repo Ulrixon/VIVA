@@ -2,6 +2,11 @@
 
 
 
+## Update 2026-11-06 (night) — Merged main's upload completion; schema renumbered
+
+- Main (PR #37) added section 19 `viva_upload_complete` (task 9.4). Anil's sections moved up one: 20 grade export, 21 score save, 22 transcription jobs (+ `transcripts.claimed_at`), 23 speaker swap. Older entries below use the old numbers (19–22). Code, tests and contract docs now use the new numbers.
+- None of sections 19–23 are on hosted yet. Kept the `NOTIFY pgrst` after section 17 that main's merge dropped, so section 17 can still be applied on its own.
+
 ## Update 2026-11-06 (evening) — 10.4 and 10.5 done locally
 
 - Sections 21–22, worker failure reporting and `POST /SwapSpeakers`, with a local end-to-end check. Not committed, not on hosted.
@@ -156,6 +161,10 @@ New `feat/task-9-5-exam-recorder` from pulled main `ced14ab` (merged #33/#25). S
 | --- | --- | --- |
 | Merge main `90e883a` into `feat/sample-rubrics-roster` | Done locally; push pending (user runs it) | Conflicts only in four memory-bank files |
 | PR #25 review/merge | Pending | |
+
+## Update 2026-10-25 — Task 9.4 POST /CompleteUpload (first slice)
+
+2026-10-25 — Task 9.4: `feat/complete-upload` (stacked on `feat/upload-url`) adds `POST /CompleteUpload` (auth + `uploadId` validation, 503 `storage_unavailable` until C1) and a signed-HEAD R2 object check for contract §8 step 5 (not wired until C1). Waits on Anil for C1/C2. Not checked: a presigned HEAD against live R2.
 
 ## Update 2026-10-25 — Task 9.1 live R2 check
 

@@ -1,6 +1,6 @@
 # Transcription Jobs and Speaker Swap (tasks 10.4 and 10.5)
 
-Status (2026-11-06): written and implemented by Anil Kommineni on branch `submissions-api`, for review by Rahil Desai (worker, tasks 10.1–10.3). Database functions are in `database/viva_schema.sql` sections 21 and 22, applied locally only. Builds on the polling worker in `docs/superpowers/specs/2026-11-05-whisperx-worker-design.md`.
+Status (2026-11-06): written and implemented by Anil Kommineni on branch `submissions-api`, for review by Rahil Desai (worker, tasks 10.1–10.3). Database functions are in `database/viva_schema.sql` sections 22 and 23, applied locally only. Builds on the polling worker in `docs/superpowers/specs/2026-11-05-whisperx-worker-design.md`.
 
 ## Submission status (task 10.4)
 
@@ -79,4 +79,4 @@ Speakers are sorted by speech time. Every change writes an audit row `transcript
 ## Not covered
 
 - No screen calls `/SwapSpeakers` yet, and no route returns transcript segments (the 10.3 demo "query a submission's numbered segments" still needs one).
-- `TRANSCRIPTION_WORKER_SECRET` is not set on `viva-dev-api`, and sections 21–22 are not on the hosted project.
+- `TRANSCRIPTION_WORKER_SECRET` is not set on `viva-dev-api`, and sections 22–23 are not on the hosted project.

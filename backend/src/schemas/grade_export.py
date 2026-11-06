@@ -1,4 +1,4 @@
-"""The database reply behind GET /ExportGrades (task 15.2, schema section 19).
+"""The database reply behind GET /ExportGrades (task 15.2, schema section 20).
 
 Contract: docs/api/grade-export-contract.md. Extra fields are refused, so a
 reply carrying anything unexpected is never written into a CSV.

@@ -1,4 +1,4 @@
-"""Speaker swap: call the SQL function (schema section 22) and check its reply."""
+"""Speaker swap: call the SQL function (schema section 23) and check its reply."""
 
 from typing import Annotated
 

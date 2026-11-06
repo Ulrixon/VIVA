@@ -2,6 +2,11 @@
 
 
 
+## Update 2026-11-06 (night) — Merged main's upload completion; schema renumbered
+
+- Main (PR #37) added section 19 `viva_upload_complete` (task 9.4). Anil's sections moved up one: 20 grade export, 21 score save, 22 transcription jobs (+ `transcripts.claimed_at`), 23 speaker swap. Older entries below use the old numbers (19–22). Code, tests and contract docs now use the new numbers.
+- None of sections 19–23 are on hosted yet. Kept the `NOTIFY pgrst` after section 17 that main's merge dropped, so section 17 can still be applied on its own.
+
 ## Update 2026-11-06 (evening) — Tasks 10.4 and 10.5 (Anil Kommineni, `submissions-api`)
 
 - Done locally, not committed, not on hosted: schema section 21 (`viva_transcription_claim`, `viva_transcript_save`, `viva_transcription_fail`, plus the new column `transcripts.claimed_at`) and section 22 (`viva_speakers_swap`). The first two match the signatures Rahil's PR #49 repository already calls.
@@ -191,6 +196,10 @@ Mobile follow-up: two final compiled375/320groups pass actualpointer/keyboardsee
 - PR #25 (`feat/sample-rubrics-roster`, task 5.2) was CONFLICTING. Merged main `90e883a` (after PR #32 and PR #33) into it with a normal merge, no rebase or force push. Conflicts were only at the top of the four memory-bank files; both sides were kept, main's newer entries first. `database/` and code merged without conflicts.
 - The 2026-10-18 note that no `exam_assignments` exist for the sample exams is outdated for hosted dev: on 2026-10-24 the user put `viva.synth01`–`60` on exam 1's roster and published exam 1 by SQL (see the 2026-10-24 upstream report below). The seed script itself still creates no roster rows and leaves exams unpublished.
 - Push and PR read-back are pending (user runs git publish commands).
+
+## Update 2026-10-25 — Task 9.4 POST /CompleteUpload (first slice)
+
+- 2026-10-25 — Task 9.4: `feat/complete-upload` (stacked on `feat/upload-url`) adds `POST /CompleteUpload` (auth + `uploadId` validation, 503 `storage_unavailable` until C1) and a signed-HEAD R2 object check for contract §8 step 5 (not wired until C1). Waits on Anil for C1/C2. Not checked: a presigned HEAD against live R2.
 
 ## Update 2026-10-25 — Task 9.1 live R2 check
 

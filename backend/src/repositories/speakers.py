@@ -1,4 +1,4 @@
-"""Server-only PostgREST RPC for the speaker swap (schema section 22)."""
+"""Server-only PostgREST RPC for the speaker swap (schema section 23)."""
 
 from typing import Any
 

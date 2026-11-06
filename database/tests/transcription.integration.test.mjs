@@ -1,6 +1,6 @@
 /**
- * Transcription jobs (section 21, tasks 10.1-10.5) and speaker swap
- * (section 22, task 10.5) in real PostgreSQL/WASM.
+ * Transcription jobs (section 22, tasks 10.1-10.5) and speaker swap
+ * (section 23, task 10.5) in real PostgreSQL/WASM.
  * From database/, run npm ci followed by npm test with Node >=22.22.3.
  * All identities and records below are synthetic; no hosted service is called.
  */
@@ -110,7 +110,7 @@ before(async () => {
   await db.exec(schema)
   // Sections 21 and 22 are applied on their own to databases built from an
   // earlier schema, so rerunning them must stay safe.
-  const section21 = schema.indexOf('-- 21. SERVER-ONLY TRANSCRIPTION JOBS')
+  const section21 = schema.indexOf('-- 22. SERVER-ONLY TRANSCRIPTION JOBS')
   assert.ok(section21 > 0)
   await db.exec(schema.slice(section21))
   await db.exec(`

@@ -1,6 +1,6 @@
 # Score API Contract: `POST /SubmitScore`
 
-Task 12.1. Proposed by Rahil Desai. Addition by Anil Kommineni (2026-11-06, marked "Main grader" below): one main grader per submission, so the grade export (`docs/api/grade-export-contract.md`) has one score per criterion. The database function `viva_score_submit` (schema section 20) implements steps 3–7 and the addition; the `POST /SubmitScore` route is not implemented yet.
+Task 12.1. Proposed by Rahil Desai. Addition by Anil Kommineni (2026-11-06, marked "Main grader" below): one main grader per submission, so the grade export (`docs/api/grade-export-contract.md`) has one score per criterion. The database function `viva_score_submit` (schema section 21) implements steps 3–7 and the addition; the `POST /SubmitScore` route is not implemented yet.
 
 ## Sources
 
@@ -118,5 +118,5 @@ If the same request is sent again, it stores the same values, adds another audit
 
 ## Dependencies
 
-- Dependency: a server-only RPC that does steps 3–8 in one transaction, like the exam RPCs (schema §14–16). Owner: schema owner (Anil). Done locally 2026-11-06: `viva_score_submit(p_actor_id, p_submission_id, p_criterion_id, p_points, p_decision, p_comment, p_ai_suggestion_id, p_time_spent_ms, p_take_over)` in schema section 20; not yet on the hosted project. Its errors: PT401, PT404 `Submission not found`, PT403 `Scoring is not permitted`, PT409 `Grades for this exam are approved` / `Submission is graded by another grader`, PT422 with fixed messages.
+- Dependency: a server-only RPC that does steps 3–8 in one transaction, like the exam RPCs (schema §14–16). Owner: schema owner (Anil). Done locally 2026-11-06: `viva_score_submit(p_actor_id, p_submission_id, p_criterion_id, p_points, p_decision, p_comment, p_ai_suggestion_id, p_time_spent_ms, p_take_over)` in schema section 21; not yet on the hosted project. Its errors: PT401, PT404 `Submission not found`, PT403 `Scoring is not permitted`, PT409 `Grades for this exam are approved` / `Submission is graded by another grader`, PT422 with fixed messages.
 - Dependency: `GET /ClassSubmissions` and `GET /IndividualSubmission` (proposed) to show graders what they may score; not in this contract.

@@ -1,4 +1,4 @@
-"""Server-only PostgREST RPC for the grade export (schema section 19)."""
+"""Server-only PostgREST RPC for the grade export (schema section 20)."""
 
 from typing import Any
 
