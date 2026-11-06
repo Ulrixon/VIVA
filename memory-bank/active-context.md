@@ -1,5 +1,14 @@
 # Active Context
 
+
+## Update 2026-11-06 — Task 14.4 parser tests on `feat/task-14-4-parser-tests`
+
+- Branched from `feat/task-14-2-command-parser` (`d7e6458`, PR #48 still open), so the PR is stacked on #48.
+- Probed ~90 spoken inputs first. Two parser bugs found and fixed in `gradingCommandParser.ts`: a leading sign was dropped ("-4" and "give her -2" were read as 4 and 2, because hyphens become spaces for "twenty-one"); hesitations inside a command ("give her, um, four") made it unknown. Signs are now `invalid-score`; " um/uh/erm " is removed after normalization (comments keep the raw text).
+- New test groups in `gradingCommandParser.test.ts`: speech homophones (every sound-alike in and out of the score position, decimals, scale, comments, multiple commands, negation, sound-alikes outside the list), hesitations and recognizer output (full-width digits, "4.", "04"), invalid numbers. Eight of them fail without the fixes. Parser file 225 tests; frontend 2,094 tests, lint 0, TypeScript pass. Docs: `docs/frontend/speech-capture.md` 14.2 section and a 14.4 tests note.
+- Kept by design (not changed): bare sound-alikes never count ("how about for", "three point oh" without a verb); "this is too" reads as 2, which still needs Confirm.
+- Not committed; the user runs git publish.
+
 ## Update 2026-11-06 (night) — Merged main's upload completion; schema renumbered
 
 - Main (PR #37) added section 19 `viva_upload_complete` (task 9.4). Anil's sections moved up one: 20 grade export, 21 score save, 22 transcription jobs (+ `transcripts.claimed_at`), 23 speaker swap. Older entries below use the old numbers (19–22). Code, tests and contract docs now use the new numbers.

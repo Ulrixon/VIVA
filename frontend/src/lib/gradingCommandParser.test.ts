@@ -59,6 +59,111 @@ describe('set-score commands', () => {
   })
 })
 
+describe('speech homophones (task 14.4)', () => {
+  const ten = { maxPoints: 10, suggestedPoints: 4 }
+
+  it.each([
+    ['give her for', 4], ['Give Her FOR', 4], ['Give her for.', 4], ['give him fore', 4], ['give her a for', 4],
+    ['she gets a for', 4], ['set the score to for', 4], ['change it to for', 4], ['bump it up to for', 4], ['make it for', 4],
+    ['score for', 4], ['score is for', 4], ['give her for points', 4], ['give her for out of five', 4],
+    ['give her to', 2], ['give her too', 2], ['set score to won', 1], ['set score to oh', 0],
+    ['I think give her for', 4], ['for this one give her for', 4],
+  ])('"%s" → %s', (text, points) => {
+    expect(parse(text)).toEqual({ ok: true, command: { kind: 'set-score', points } })
+  })
+
+  it.each([
+    ['set score to three point for', 3.4], ['give her too point five', 2.5], ['set score to won point five', 1.5],
+    ['set score to three point oh', 3], ['give her for and a half', 4.5],
+  ])('reads homophones inside a spoken decimal: "%s" → %s', (text, points) => {
+    expect(parse(text)).toEqual({ ok: true, command: { kind: 'set-score', points } })
+  })
+
+  it('reads "ate" as 8 only where 8 points is possible', () => {
+    expect(parse('give her ate', ten)).toEqual({ ok: true, command: { kind: 'set-score', points: 8 } })
+    expect(reason('give her ate')).toBe('score-out-of-range')
+  })
+
+  it.each(['for', 'For.', 'fore', 'to', 'too', 'won', 'ate', 'oh', 'for points', 'a for', 'how about for', 'maybe for'])(
+    'never reads a homophone without a score verb: "%s"', (text) => {
+      expect(reason(text, ten)).toBe('unknown-command')
+    })
+
+  it.each(['give it to her', 'she gets to retry', 'this is too short', 'make it to', 'give her 4 for'])(
+    'does not read "to", "too" or "for" as a score when other words follow: "%s"', (text) => {
+      expect(parse(text).ok).toBe(false)
+    })
+
+  it('reports the bad score when a homophone is followed by other words after a score verb', () => {
+    expect(reason('set score to for now')).toBe('invalid-score')
+  })
+
+  it('never uses homophones for the scale', () => {
+    expect(reason('four out of for')).toBe('unknown-command')
+    expect(reason('set score to 4 out of for')).toBe('invalid-score')
+  })
+
+  it('keeps homophones and score words in a comment as written', () => {
+    expect(parse('add comment give her for')).toEqual({ ok: true, command: { kind: 'add-comment', text: 'give her for' } })
+    expect(parse('add comment set score to 4')).toEqual({ ok: true, command: { kind: 'add-comment', text: 'set score to 4' } })
+  })
+
+  it('still asks for one command at a time with a homophone', () => {
+    expect(reason('give her for and add comment nice')).toBe('multiple-commands')
+    expect(reason('give her for then accept')).toBe('multiple-commands')
+    expect(reason('accept and give her for')).toBe('multiple-commands')
+  })
+
+  it('does not search past a negation for a homophone', () => {
+    expect(reason("I don't think give her for")).toBe('unknown-command')
+  })
+
+  it.each(['give her tu', 'give her free', 'give her tree', 'give her fife', 'give her sex'])(
+    'does not guess at sound-alikes outside the list: "%s"', (text) => {
+      expect(reason(text)).toBe('unknown-command')
+    })
+})
+
+describe('spoken hesitations and recognizer output (task 14.4)', () => {
+  it.each([
+    ['give her, um, four', 4], ['give her uh four', 4], ['set the score um to uh 3.5', 3.5], ['give her four um', 4],
+    ['４', 4], ['give her ４', 4], ['04', 4], ['4.', 4], ['4.0', 4], ['4.50', 4.5],
+  ])('"%s" → %s', (text, points) => {
+    expect(parse(text)).toEqual({ ok: true, command: { kind: 'set-score', points } })
+  })
+
+  it('keeps hesitations in a comment as said', () => {
+    expect(parse('add comment um explain the base case')).toEqual({ ok: true, command: { kind: 'add-comment', text: 'um explain the base case' } })
+  })
+
+  it('does not treat words that contain a hesitation as one', () => {
+    expect(reason('give her umbrella')).toBe('unknown-command')
+  })
+})
+
+describe('invalid numbers (task 14.4)', () => {
+  it.each(['-4', '−4', 'give her -2', 'set score to -1', 'set score to – 3', '+4', 'give her +4'])(
+    'never drops a sign: "%s"', (text) => {
+      expect(parse(text).ok).toBe(false)
+    })
+
+  it.each([
+    ['set score to -1', 'invalid-score'], ['give her 1e1', 'unknown-command'], ['give her 0x4', 'unknown-command'],
+    ['give her Infinity', 'unknown-command'], ['give her NaN', 'unknown-command'], ['1e1', 'unknown-command'], ['0x4', 'unknown-command'],
+    ['set score to 4.5.1', 'invalid-score'], ['set score to 4,5', 'invalid-score'], ['set score to 1000', 'invalid-score'],
+  ])('rejects "%s" as %s', (text, expected) => {
+    expect(reason(text)).toBe(expected)
+  })
+
+  it('rejects numbers above one hundred', () => {
+    const wide = { maxPoints: 100, suggestedPoints: null }
+    expect(parse('give her twenty-one', wide)).toEqual({ ok: true, command: { kind: 'set-score', points: 21 } })
+    expect(parse('give her ninety nine', wide)).toEqual({ ok: true, command: { kind: 'set-score', points: 99 } })
+    expect(reason('give her four hundred', wide)).toBe('unknown-command')
+    expect(reason('give her 101', wide)).toBe('score-out-of-range')
+  })
+})
+
 describe('accept commands', () => {
   it.each(['accept', 'Accept.', 'accept suggestion', 'accept the suggestion', "accept the AI's suggestion", 'accept the ai score',
     'accept it', 'I agree', 'agree with the AI', 'keep the AI score', 'go with the suggestion', 'use the suggested score', 'okay accept'])(
