@@ -2,6 +2,20 @@
 
 
 
+
+## Update 2026-11-06 (late) — Task 9.7 part B (hosted) and `/CompleteUpload` fix
+
+| Check | Result |
+| --- | --- |
+| 60 synth students `/UploadUrl` at once (hosted) | 60/60, 2.6 s wall |
+| 413 / 400 / 404 / 401 refusals | Correct |
+| 3 × 500 MiB PUT to hosted R2 | 3/3 HTTP 200, 17–50 s |
+| Wrong length vs signed length | R2 403 |
+| `/CompleteUpload` (hosted) | **500 every time**: httpx HEAD bug on Workers |
+| Fix (ranged GET) on `fix/complete-upload-r2-head` | 1011 backend tests; local Workers probe confirms |
+
+Pending: commit/PR/deploy of the fix, then rerun the three uploads and completions; delete the test objects; tell Anil about the 204 `viva_transcript_save` risk.
+
 ## Update 2026-11-06 (night) — Merged main's upload completion; schema renumbered
 
 - Main (PR #37) added section 19 `viva_upload_complete` (task 9.4). Anil's sections moved up one: 20 grade export, 21 score save, 22 transcription jobs (+ `transcripts.claimed_at`), 23 speaker swap. Older entries below use the old numbers (19–22). Code, tests and contract docs now use the new numbers.

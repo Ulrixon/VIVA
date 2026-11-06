@@ -90,25 +90,32 @@ class UploadsRepository:
 
     async def head_object(self, bucket: str, key: str, now: datetime) -> tuple[int, str] | None:
         # The R2 object's real size and type; None if it does not exist.
+        # A one-byte ranged GET, not a HEAD: httpx on Python Workers fails on any reply
+        # without a body ('JsNull' object has no attribute 'getReader'), seen on hosted 2026-11-06.
         unavailable = CodedHTTPException(503, "Upload storage is unavailable", "storage_unavailable")
         if not (self.account_id and self.access_key_id and self.secret_access_key):
             raise unavailable
         url = presign_url(
-            "HEAD", r2_object_url(self.account_id, bucket, key),
+            "GET", r2_object_url(self.account_id, bucket, key),
             access_key_id=self.access_key_id, secret_access_key=self.secret_access_key,
             expires_in=60, now=now.replace(microsecond=0),
         )
         try:
             async with AsyncClient(timeout=10) as client:
-                response = await client.head(url)
+                response = await client.get(url, headers={"Range": "bytes=0-0"})
         except HTTPError:
             raise unavailable from None
         if response.status_code == 404:
             return None
+        content_type = response.headers.get("content-type", "")
+        if response.status_code == 416:  # an empty object has no byte 0
+            return 0, content_type
         try:
-            size = int(response.headers["content-length"])
-            if response.status_code == 200 and size >= 0:
-                return size, response.headers.get("content-type", "")
+            # "bytes 0-0/<size>"
+            unit_range, total = response.headers["content-range"].split("/")
+            size = int(total)
+            if response.status_code == 206 and unit_range.startswith("bytes ") and size >= 0:
+                return size, content_type
         except (KeyError, ValueError):
             pass
         raise unavailable
