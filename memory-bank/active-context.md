@@ -126,6 +126,10 @@ Mobile follow-up: two final compiled375/320groups pass actualpointer/keyboardsee
 
 - 2026-10-25 — Task 9.1 live R2 check (`backend/scripts/r2_presign_check.py`, Object Read & Write account token `viva-dev-upload-presign` scoped to both buckets): 5 PASS (upload, length_mismatch, foreign_origin, expired, cleanup), 2 FAIL (preflight, preview_origin) because CORS is not applied yet. Signer and signed-length enforcement are confirmed live; CORS waits on the Terraform apply (Cheng-Shun Chuang). Worker secrets are still not set.
 
+## Update 2026-10-25 — Task 9.3 POST /UploadUrl
+
+- 2026-10-25 — Task 9.3: `feat/upload-url` (stacked on PR #35) adds `POST /UploadUrl` with schema section 17 `viva_upload_eligibility` (not applied to hosted). It returns 503 `storage_unavailable` until C1 pending-upload storage exists (asked of Anil). The signer runs under local Pyodide. Open: the error shape (§4 envelope vs `{"detail","code"}`). Next: C1 from Anil, then 9.4.
+
 ## Update 2026-10-25 — Task 9.1 R2 upload setup (draft PR #35)
 
 - Branch `feat/r2-upload-setup` from main `90e883a`; draft [PR #35](https://github.com/Ulrixon/VIVA/pull/35). Sprint 2 sheet: 9.1 "Create the R2 bucket, CORS rules, and Worker binding"; 9.3 `GET /UploadUrl` (contract uses `POST`); 9.4 save the submission record. Order 9.1 → 9.3 → 9.4.

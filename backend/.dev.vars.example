@@ -10,5 +10,9 @@ SUPABASE_SECRET_KEY=replace-with-project-secret-key
 R2_ACCESS_KEY_ID=replace-me
 R2_SECRET_ACCESS_KEY=replace-me
 
+# Signs the upload tokens POST /UploadUrl returns (random, 32+ bytes, e.g.
+# `openssl rand -hex 32`). Changing it invalidates uploads in progress.
+UPLOAD_TOKEN_SECRET=replace-me
+
 # Team AssemblyAI key (shared by team agreement; see docs/integrations/assemblyai.md).
 ASSEMBLYAI_API_KEY=
