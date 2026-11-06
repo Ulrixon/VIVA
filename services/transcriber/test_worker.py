@@ -1,12 +1,16 @@
-import pytest
-from fastapi.testclient import TestClient
+import json
+import logging
 
-import app as service
+import httpx
+import pytest
+
+import worker as service
 from utterances import utterances_from
 
-TOKEN = "test-token"
-AUTH = {"Authorization": f"Bearer {TOKEN}"}
-URL = {"audio_url": "https://r2.example/recordings/1.webm?sig=x"}
+SECRET = "s3cret-synthetic"
+API = "https://api.example"
+SIGNED = "https://r2.example/recordings/42.webm?X-Amz-Signature=sig-synthetic"
+SEGMENTS = [{"words": [{"word": "Hello", "start": 0.0, "end": 0.5, "speaker": "SPEAKER_00"}]}]
 
 
 def word(text, start, end, speaker):
@@ -14,59 +18,180 @@ def word(text, start, end, speaker):
 
 
 @pytest.fixture
-def calls(monkeypatch):
-    seen = {"download": 0}
+def job(monkeypatch):
+    seen = {"download": [], "whisperx": 0}
 
     def download(url, dest):
-        seen["download"] += 1
+        seen["download"].append(url)
 
-    monkeypatch.setenv("TRANSCRIBER_TOKEN", TOKEN)
+    def run_whisperx(path):
+        seen["whisperx"] += 1
+        return SEGMENTS
+
     monkeypatch.setattr(service, "download", download)
-    monkeypatch.setattr(service, "run_whisperx", lambda path: [{"words": [word("Hello", 0.0, 0.5, "SPEAKER_00")]}])
+    monkeypatch.setattr(service, "run_whisperx", run_whisperx)
     return seen
 
 
-@pytest.fixture
-def client(calls):
-    with TestClient(service.app) as c:
-        yield c
+def api(next_response, result_status=200):
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        if request.url.path == "/internal/transcription/next":
+            if isinstance(next_response, Exception):
+                raise next_response
+            return next_response
+        return httpx.Response(result_status, json={"segments": 1})
+
+    return httpx.Client(transport=httpx.MockTransport(handler)), calls
 
 
-def test_refuses_to_start_without_token(monkeypatch):
-    monkeypatch.delenv("TRANSCRIBER_TOKEN", raising=False)
-    with pytest.raises(RuntimeError):
-        with TestClient(service.app):
-            pass
+def next_job():
+    return httpx.Response(200, json={"submission_id": "42", "audio_url": SIGNED})
 
 
-def test_health(client):
-    assert client.get("/health").json() == {"ok": True}
+def test_no_job_returns_false_without_download(job):
+    client, calls = api(httpx.Response(204))
+    assert service.poll_once(client, API, SECRET) is False
+    assert job["download"] == [] and len(calls) == 1
 
 
-@pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer wrong"}, {"Authorization": TOKEN}])
-def test_bad_token_401_before_download(client, calls, headers):
-    assert client.post("/transcribe", json=URL, headers=headers).status_code == 401
-    assert calls["download"] == 0
-
-
-def test_http_url_422(client, calls):
-    assert client.post("/transcribe", json={"audio_url": "http://x/a.webm"}, headers=AUTH).status_code == 422
-    assert calls["download"] == 0
-
-
-def test_returns_utterances(client):
-    body = client.post("/transcribe", json=URL, headers=AUTH).json()
-    assert body == {"model": "large-v3", "utterances": [
+def test_job_downloads_transcribes_and_posts(job):
+    client, calls = api(next_job())
+    assert service.poll_once(client, API, SECRET) is True
+    assert job["download"] == [SIGNED] and job["whisperx"] == 1
+    assert [c.url.path for c in calls] == ["/internal/transcription/next", "/internal/transcription/result"]
+    assert all(c.headers["authorization"] == f"Bearer {SECRET}" for c in calls)
+    assert json.loads(calls[1].content) == {"submission_id": "42", "model": service.MODEL, "utterances": [
         {"id": 1, "speaker": "SPEAKER_00", "start": 0.0, "end": 0.5, "text": "Hello"}]}
 
 
-def test_download_failure_502(client, monkeypatch):
+def test_download_failure_posts_nothing(job, monkeypatch):
     def fail(url, dest):
-        raise service.DownloadFailed("boom")
+        raise service.DownloadFailed("Recording download failed")
 
     monkeypatch.setattr(service, "download", fail)
-    response = client.post("/transcribe", json=URL, headers=AUTH)
-    assert response.status_code == 502 and "boom" not in response.text
+    client, calls = api(next_job())
+    assert service.poll_once(client, API, SECRET) is False  # not stored: main sleeps, so attempts are not burned
+    assert [c.url.path for c in calls] == ["/internal/transcription/next"]
+
+
+def test_whisperx_failure_posts_nothing(job, monkeypatch):
+    def fail(path):
+        raise RuntimeError("out of memory")
+
+    monkeypatch.setattr(service, "run_whisperx", fail)
+    client, calls = api(next_job())
+    assert service.poll_once(client, API, SECRET) is False
+    assert len(calls) == 1
+
+
+@pytest.fixture
+def no_sleep(monkeypatch):
+    waits = []
+    monkeypatch.setattr(service.time, "sleep", waits.append)
+    return waits
+
+
+def test_result_rejected_is_not_retried(job, no_sleep):
+    client, calls = api(next_job(), result_status=422)
+    assert service.poll_once(client, API, SECRET) is False
+    assert len(calls) == 2
+
+
+def test_result_5xx_is_retried_then_gives_up(job, no_sleep):
+    client, calls = api(next_job(), result_status=503)
+    assert service.poll_once(client, API, SECRET) is False
+    assert len(calls) == 1 + service.RESULT_TRIES and len(no_sleep) == service.RESULT_TRIES - 1
+
+
+def test_result_retry_succeeds_after_network_error(job, no_sleep):
+    posts = []
+
+    def handler(request):
+        if request.url.path.endswith("/next"):
+            return next_job()
+        posts.append(request)
+        if len(posts) == 1:
+            raise httpx.ConnectError("blip")
+        return httpx.Response(200, json={"segments": 1})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    assert service.poll_once(client, API, SECRET) is True
+    assert len(posts) == 2
+
+
+def test_real_download_does_not_log_signed_url(monkeypatch, tmp_path, caplog):
+    client = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200, content=b"media")))
+    monkeypatch.setattr(service.httpx, "stream", lambda method, url, **kw: client.stream(method, url))
+    caplog.set_level(logging.DEBUG)
+    with open(tmp_path / "m", "wb") as dest:
+        service.download(SIGNED, dest)
+    assert "sig-synthetic" not in caplog.text
+
+
+@pytest.mark.parametrize("response", [
+    httpx.Response(200, text="not json"),
+    httpx.Response(200, json={"submission_id": "42"}),
+    httpx.Response(200, json=["x"]),
+    httpx.Response(200, json={"submission_id": "42", "audio_url": 7}),
+    httpx.Response(401),
+    httpx.Response(503, json={"code": "storage_unavailable"}),
+    httpx.ConnectError("down"),
+])
+def test_bad_next_reply_does_not_raise(job, response):
+    client, calls = api(response)
+    assert service.poll_once(client, API, SECRET) is False
+    assert job["download"] == []
+
+
+def test_logs_never_contain_signed_url(job, monkeypatch, caplog):
+    def fail(url, dest):
+        raise service.DownloadFailed(f"failed {url}")
+
+    monkeypatch.setattr(service, "download", fail)
+    caplog.set_level(logging.DEBUG)
+    for response, status in [(next_job(), 200), (next_job(), 500)]:
+        client, _ = api(response, result_status=status)
+        service.poll_once(client, API, SECRET)
+    monkeypatch.setattr(service, "download", lambda url, dest: None)
+    monkeypatch.setattr(service.time, "sleep", lambda seconds: None)
+    client, _ = api(next_job(), result_status=500)
+    service.poll_once(client, API, SECRET)
+    assert caplog.records
+    assert "sig-synthetic" not in caplog.text and "r2.example" not in caplog.text
+
+
+@pytest.mark.parametrize("missing", ["VIVA_API_URL", "TRANSCRIPTION_WORKER_SECRET"])
+def test_main_requires_env(monkeypatch, missing):
+    monkeypatch.setenv("VIVA_API_URL", API)
+    monkeypatch.setenv("TRANSCRIPTION_WORKER_SECRET", SECRET)
+    monkeypatch.delenv(missing)
+    with pytest.raises(SystemExit) as error:
+        service.main([])
+    assert missing in str(error.value)
+
+
+def test_main_exits_when_models_fail_before_polling(monkeypatch):
+    monkeypatch.setenv("VIVA_API_URL", API)
+    monkeypatch.setenv("TRANSCRIPTION_WORKER_SECRET", SECRET)
+
+    def fail():
+        raise OSError("hub down")
+
+    monkeypatch.setattr(service, "load_models", fail)
+    monkeypatch.setattr(service, "poll_once", lambda *a: pytest.fail("polled before models loaded"))
+    with pytest.raises(OSError):
+        service.main([])
+
+
+def test_file_mode_makes_no_http_calls(job, monkeypatch, capsys, tmp_path):
+    monkeypatch.setattr(service.httpx, "Client", lambda *a, **kw: pytest.fail("HTTP client created"))
+    audio = tmp_path / "clip.wav"
+    audio.write_bytes(b"synthetic")
+    assert service.main(["--file", str(audio)]) == 0
+    assert json.loads(capsys.readouterr().out)["utterances"][0]["text"] == "Hello"
 
 
 def test_utterances_merge_same_speaker():
@@ -101,15 +226,6 @@ def test_download_http_error(monkeypatch, tmp_path):
     fake_stream(monkeypatch, lambda request: httpx.Response(403))
     with open(tmp_path / "m", "wb") as dest, pytest.raises(service.DownloadFailed):
         service.download("https://r2.example/a", dest)
-
-
-def test_busy_returns_503_before_download(client, calls):
-    assert service._lock.acquire(blocking=False)
-    try:
-        assert client.post("/transcribe", json=URL, headers=AUTH).status_code == 503
-    finally:
-        service._lock.release()
-    assert calls["download"] == 0
 
 
 def test_failed_model_load_is_retried(monkeypatch):

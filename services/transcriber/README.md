@@ -1,33 +1,53 @@
 # VIVA transcriber
 
-Self-hosted WhisperX transcription and two-speaker diarization (replaces AssemblyAI, see PR #46). The VIVA backend sends a signed recording URL; the service downloads it, transcribes it and returns utterances. Recordings are not sent to any third party.
+A self-hosted WhisperX transcription and two-speaker diarization worker. It replaces AssemblyAI (see PR #46). Recordings are not sent to any third party. Design: `docs/superpowers/specs/2026-11-05-whisperx-worker-design.md`.
 
-## API
+## Worker
 
-- `GET /health` → `{"ok": true}`
-- `POST /transcribe`, header `Authorization: Bearer $TRANSCRIBER_TOKEN`, body `{"audio_url": "https://..."}` →
-  `{"model": "large-v3", "utterances": [{"id", "speaker", "start", "end", "text"}]}` (seconds).
-  Errors: 401 bad token, 422 non-HTTPS URL, 502 download failed or over 550 MiB, 503 busy (`Retry-After: 60`).
+The worker has no ingress. It loads the models once, then loops:
 
-One transcription runs at a time; a second request gets 503 instead of waiting. A request blocks until it finishes (about 2× the recording length on CPU, measured in task 10.6), so callers need a long timeout.
+1. `POST $VIVA_API_URL/internal/transcription/next`, with header `Authorization: Bearer $TRANSCRIPTION_WORKER_SECRET`. The reply is either 204 (no work) or `{"submission_id", "audio_url"}`, where `audio_url` is signed for 15 minutes.
+2. Download the recording. The worker rejects files over 550 MiB and never follows redirects.
+3. Run WhisperX, then group the words into utterances.
+4. `POST .../result` with `{"submission_id", "model", "utterances": [{"id", "speaker", "start", "end", "text"}]}`, where times are in seconds. The API validates the utterances, turns them into `transcript_segments` and saves them.
+
+After a stored transcript it polls again at once. Anything else makes it sleep for `POLL_SECONDS` first: a 204 reply, a failed `/next`, a failed job, or a rejected result. That way a fault affecting every job (a bad signer, a database outage) cannot use up every queued recording's attempts. A failed result post is retried up to 3 times if it fails on the network or with a 5xx. A 4xx is not retried. Saving the same result twice replaces it, so a retry is safe. The API's claim step counts attempts, and stops handing out a recording after 3. Failures are logged by error type only. httpx request logging is turned off, so `audio_url`, whose signature is a credential, never reaches the log.
+
+If the models fail to load at startup (for example, Hugging Face is down), the process exits instead of claiming jobs, and Kubernetes restarts it.
 
 ## Configuration
 
-| Variable | Default | |
+| Variable | Default | Notes |
 |---|---|---|
-| `TRANSCRIBER_TOKEN` | none (required) | shared secret with the backend |
-| `HF_TOKEN` | none | Hugging Face token whose account accepted `pyannote/speaker-diarization-community-1` terms |
-| `WHISPER_MODEL` | `large-v3` | smaller models (`medium`, `small`) use less RAM and time |
-| `DEVICE` | `cpu` | `cuda` on a GPU node |
+| `VIVA_API_URL` | none (required) | VIVA API base URL |
+| `TRANSCRIPTION_WORKER_SECRET` | none (required) | Shared secret, also set on the API |
+| `HF_TOKEN` | none | Hugging Face token from an account that accepted the `pyannote/speaker-diarization-community-1` terms |
+| `WHISPER_MODEL` | `large-v3` | Smaller models (`medium`, `small`) use less RAM and time |
+| `DEVICE` | `cpu` | Use `cuda` on a GPU node |
+| `POLL_SECONDS` | `30` | Wait between polls when there is no work |
 
 ## Run
 
 ```bash
-uv run --group dev pytest -q                     # tests, no WhisperX needed
+uv run --group dev pytest -q                     # tests; WhisperX not needed
 docker build -t viva-transcriber .
-docker run -p 8080:8080 -e TRANSCRIBER_TOKEN=... -e HF_TOKEN=... -v viva-models:/models viva-transcriber
+docker run --rm -e HF_TOKEN=... -v viva-models:/models -v "$PWD/clip.wav:/clip.wav:ro" viva-transcriber \
+  uv run --no-sync python worker.py --file /clip.wav   # one local file, no API calls
 ```
 
-## CS Launch status
+## CS Launch
 
-Not deployed. Unknown until probed (plan Task 6): Discovery project CPU/RAM quota (needs about 6 GiB), outbound access to huggingface.co and R2, real timing. GPU needs an Endeavour project, which only CS faculty/staff can create.
+The manifests are in `deploy/k8s/whisper-worker/` (one replica, a model-cache PVC, no Service or Ingress). Create the Secret by hand. Never commit it.
+
+```bash
+kubectl create secret generic whisper-worker \
+  --from-literal=TRANSCRIPTION_WORKER_SECRET=... --from-literal=HF_TOKEN=...
+kubectl apply -k deploy/k8s/whisper-worker
+```
+
+Status: not deployed. These are unknown until probed:
+- the Discovery project's CPU and RAM quota (the worker needs about 6 GiB);
+- outbound access to huggingface.co and R2;
+- real timing.
+
+A GPU needs an Endeavour project, which only CS faculty or staff can create.

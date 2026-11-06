@@ -5,8 +5,11 @@ COPY --from=ghcr.io/astral-sh/uv:0.9.7 /uv /bin/uv
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --group asr
-COPY app.py utterances.py ./
+COPY worker.py utterances.py ./
+# Non-root, so the CS Launch Deployment can set runAsNonRoot.
+# Only the model cache is written at runtime; chown of /app would copy the whole venv into a new layer.
+RUN useradd -u 1000 -m app && mkdir -p /models && chown app /models
+USER 1000
 # Mount a volume here so model downloads survive restarts.
 ENV HF_HOME=/models
-EXPOSE 8080
-CMD ["uv", "run", "--no-sync", "uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["uv", "run", "--no-sync", "python", "worker.py"]
