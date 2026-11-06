@@ -20,6 +20,7 @@ import repositories.exam_documents
 import repositories.exam_settings
 import repositories.exams
 import repositories.student_exams
+import repositories.uploads
 from app import app
 from core import auth
 from test_exam_settings import BODY as SETTINGS_BODY
@@ -42,6 +43,7 @@ ROUTES = {
     ("POST", "/UploadStudentList"): ANY,
     ("PUT", "/UpdateStudentList"): ANY,
     ("GET", "/Exams"): {"student"},
+    ("POST", "/UploadUrl"): {"student"},
     ("POST", "/UploadAssignment"): {"instructor"},
     ("PUT", "/UpdateAssignment"): {"instructor"},
     ("GET", "/exams/{exam_id}/content"): {"instructor"},
@@ -62,6 +64,7 @@ REQUESTS = {
         "exam_id": "7", "expected_revision": "synthetic", "add": [{"email": "synthetic.a@vt.edu"}], "remove": [],
     }}),
     ("GET", "/Exams"): ("/Exams", {}),
+    ("POST", "/UploadUrl"): ("/UploadUrl", {"json": {"examId": 7, "kind": "video", "contentType": "video/webm", "sizeBytes": 1}}),
     ("POST", "/UploadAssignment"): ("/UploadAssignment", {"json": EXAM_BODY}),
     ("PUT", "/UpdateAssignment"): ("/UpdateAssignment", {"json": {
         "exam_id": "7", "expected_updated_at": "2026-10-20T14:03:11.482913Z", "title": "Renamed",
@@ -70,6 +73,7 @@ REQUESTS = {
 }
 REPOSITORIES = (
     repositories.exam_documents, repositories.exam_settings, repositories.exams, repositories.student_exams,
+    repositories.uploads,
 )
 USER_ID = "11111111-1111-4111-8111-111111111111"
 FUTURE = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
