@@ -53,7 +53,8 @@ function page(value: unknown, examId: string) {
       const s = entry.submission
       submissions.push({
         submissionId: s.submission_id as string, studentId: student.student_id as string,
-        status: s.status as ReviewSubmission['status'], uploadedAt: s.uploaded_at as string,
+        status: s.status as ReviewSubmission['status'], errorMessage: s.error_message as string | null,
+        uploadedAt: s.uploaded_at as string,
         durationMs: s.duration_ms as number | null, hasReport: s.has_report as boolean,
       })
     }

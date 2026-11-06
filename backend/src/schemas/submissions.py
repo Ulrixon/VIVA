@@ -1,7 +1,7 @@
 """Models for GET /ClassSubmissions and GET /IndividualSubmission (task 11.1).
 
 Contract: docs/api/submissions-contract.md. The *Record and ClassPage models
-check the database reply (schema section 17); the others are the API
+check the database reply (schema section 18); the others are the API
 responses. Every model forbids extra fields, so a reply carrying anything
 unexpected (scores, comments) is refused instead of passed on.
 """
@@ -70,7 +70,7 @@ class IndividualSubmission(SubmissionRow):
     report: ViewLink | None
 
 
-# Database replies (schema section 17).
+# Database replies (schema section 18).
 class PageAfter(Strict):
     email: str
     student_id: str = Field(pattern=UUID_PATTERN)

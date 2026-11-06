@@ -498,6 +498,6 @@ def test_passed_on_messages_match_the_schema():
     import re
     from pathlib import Path
     schema = (Path(__file__).parents[2] / "database" / "viva_schema.sql").read_text()
-    exam_sections = schema[schema.index("-- 14. SERVER-ONLY EXAM CREATION"):schema.index("-- 17. SERVER-ONLY SUBMISSION READS")]
+    exam_sections = schema[schema.index("-- 14. SERVER-ONLY EXAM CREATION"):schema.index("-- 17. SERVER-ONLY UPLOAD ELIGIBILITY")]
     raised = set(re.findall(r"ERRCODE = 'PT422', MESSAGE = '([^']*)'", exam_sections))
     assert raised == module.PT422_MESSAGES

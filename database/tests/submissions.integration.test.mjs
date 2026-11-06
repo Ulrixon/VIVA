@@ -1,5 +1,5 @@
 /**
- * Submission reads (section 17, task 11.1) in real PostgreSQL/WASM.
+ * Submission reads (section 18, task 11.1) in real PostgreSQL/WASM.
  * From database/, run npm ci followed by npm test with Node >=22.22.3.
  * All identities and records below are synthetic; no hosted service is called.
  */
@@ -122,11 +122,11 @@ before(async () => {
   `)
   const schema = await readFile(new URL('../viva_schema.sql', import.meta.url), 'utf8')
   await db.exec(schema)
-  // Section 17 is applied on its own to databases built from an earlier
+  // Section 18 is applied on its own to databases built from an earlier
   // schema, so rerunning it must stay safe.
-  const section17 = schema.indexOf('-- 17. SERVER-ONLY SUBMISSION READS')
-  assert.ok(section17 > 0)
-  await db.exec(schema.slice(section17))
+  const section18 = schema.indexOf('-- 18. SERVER-ONLY SUBMISSION READS')
+  assert.ok(section18 > 0)
+  await db.exec(schema.slice(section18))
   await db.exec(`
     GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
     GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;

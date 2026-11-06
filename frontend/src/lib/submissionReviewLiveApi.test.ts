@@ -44,7 +44,7 @@ describe('GET /ClassSubmissions paging', () => {
     const roster = await loadClassSubmissions(client, examId)
     expect(roster.students.map((s) => s.studentId)).toEqual([uuid(0), uuid(1), uuid(2)])
     expect(roster.submissions.map((s) => s.submissionId)).toEqual(['1000', '1001'])
-    expect(roster.submissions[0]).toEqual({ submissionId: '1000', studentId: uuid(0), status: 'error',
+    expect(roster.submissions[0]).toEqual({ submissionId: '1000', studentId: uuid(0), status: 'error', errorMessage: null,
       uploadedAt: '2026-11-02T12:00:00Z', durationMs: null, hasReport: true })
     expect(roster.invited).toBe(2)
     expect(calls).toEqual([{ exam_id: examId, limit: String(CLASS_SUBMISSIONS_PAGE) }])

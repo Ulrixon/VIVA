@@ -11,6 +11,8 @@ export interface ReviewSubmission {
   readonly submissionId: string
   readonly studentId: string
   readonly status: StudentSubmissionState
+  /** Processing failure reason from the API; null when absent or not displayable. */
+  readonly errorMessage: string | null
   readonly uploadedAt: string
   readonly durationMs: number | null
   readonly hasReport: boolean
@@ -31,12 +33,23 @@ export interface SubmissionReviewApi {
   dispose?(): void
 }
 export interface SubmissionReviewRow extends ReviewStudent { readonly submission: ReviewSubmission | null }
-export type SubmissionReviewFilter = 'all' | 'submitted' | 'not-submitted' | 'needs-attention'
+export type SubmissionReviewGroup = 'all' | 'submitted' | 'not-submitted' | 'needs-attention'
+/** A roster-level group or one exact submission status. */
+export type SubmissionReviewFilter = SubmissionReviewGroup | StudentSubmissionState
 
 export const REVIEW_STATUS_LABELS: Readonly<Record<StudentSubmissionState, string>> = Object.freeze({
   uploaded: 'Uploaded', transcribing: 'Transcribing', ready_for_grading: 'Ready for review',
   error: 'Processing failed', graded: 'Graded', approved: 'Approved',
 })
+export const REVIEW_GROUP_LABELS: Readonly<Record<SubmissionReviewGroup, string>> = Object.freeze({
+  all: 'All students', submitted: 'Submitted', 'not-submitted': 'Not submitted', 'needs-attention': 'Needs attention',
+})
+const FILTERS: readonly string[] = [...Object.keys(REVIEW_GROUP_LABELS), ...STUDENT_SUBMISSION_STATES]
+
+/** Reads a filter from untrusted input such as the URL; anything unknown shows all students. */
+export function parseSubmissionReviewFilter(value: string | null): SubmissionReviewFilter {
+  return value !== null && FILTERS.includes(value) ? value as SubmissionReviewFilter : 'all'
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const text = (value: unknown, max = 255): value is string => typeof value === 'string' && value.trim().length > 0 &&
   value.length <= max * 2 && Array.from(value).length <= max && !/[\p{Cc}\p{Cs}]/u.test(value)
@@ -75,11 +88,13 @@ export function buildSubmissionReviewRows(roster: SubmissionReviewRoster, examId
     if (!submission || !isSubmissionId(submission.submissionId) || !uuid(submission.studentId) ||
         !students.has(submission.studentId.toLowerCase()) || submissions.has(submission.studentId.toLowerCase()) ||
         submissionIds.has(submission.submissionId) || !(STUDENT_SUBMISSION_STATES as readonly unknown[]).includes(submission.status) ||
+        (submission.errorMessage !== null && typeof submission.errorMessage !== 'string') ||
         typeof submission.hasReport !== 'boolean' || !timestamp(submission.uploadedAt) || (submission.durationMs !== null &&
           (typeof submission.durationMs !== 'number' || !Number.isSafeInteger(submission.durationMs) || submission.durationMs < 0))) return invalid()
     submissionIds.add(submission.submissionId)
     submissions.set(submission.studentId.toLowerCase(), Object.freeze({ submissionId: submission.submissionId,
-      studentId: submission.studentId, status: submission.status, uploadedAt: submission.uploadedAt,
+      studentId: submission.studentId, status: submission.status,
+      errorMessage: text(submission.errorMessage, 1000) ? submission.errorMessage : null, uploadedAt: submission.uploadedAt,
       durationMs: submission.durationMs, hasReport: submission.hasReport }))
   }
   return Object.freeze([...students.entries()].map(([id, student]) => Object.freeze({ ...student, submission: submissions.get(id) ?? null }))
@@ -92,9 +107,16 @@ export function submissionReviewCounts(rows: readonly SubmissionReviewRow[]) {
     needsAttention: rows.filter((row) => row.submission?.status === 'error').length }
 }
 
+export function submissionStatusCounts(rows: readonly SubmissionReviewRow[]): Readonly<Record<StudentSubmissionState, number>> {
+  const counts = Object.fromEntries(STUDENT_SUBMISSION_STATES.map((status) => [status, 0])) as Record<StudentSubmissionState, number>
+  for (const row of rows) if (row.submission) counts[row.submission.status]++
+  return Object.freeze(counts)
+}
+
 export function filterSubmissionReviewRows(rows: readonly SubmissionReviewRow[], filter: SubmissionReviewFilter, search: string) {
   const query = search.trim().toLocaleLowerCase()
   return rows.filter((row) => (!query || `${row.fullName ?? ''} ${row.email}`.toLocaleLowerCase().includes(query)) &&
     (filter === 'all' || (filter === 'submitted' && row.submission !== null) ||
-      (filter === 'not-submitted' && row.submission === null) || (filter === 'needs-attention' && row.submission?.status === 'error')))
+      (filter === 'not-submitted' && row.submission === null) || (filter === 'needs-attention' && row.submission?.status === 'error') ||
+      row.submission?.status === filter))
 }

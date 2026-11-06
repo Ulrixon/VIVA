@@ -204,6 +204,10 @@ Content-Type: application/json
 
 Each call creates new pending state, so a client should not repeat it blindly; an unused upload expires on its own (section 9). The response must be `Cache-Control: no-store`.
 
+Implementation status (2026-10-25, task 9.3): the endpoint runs the section 5 checks and steps 2, 3, 6 and 7. Steps 4 and 5 wait on C1, so until pending upload state has storage it returns `503 storage_unavailable` instead of a URL. Issuing a URL that `POST /CompleteUpload` could not verify would leave untracked objects in R2. Open decision: should URLs be issued before pending state can be saved? Options: keep the 503, or issue untracked URLs. Interim: the 503.
+
+It also differs from section 4. Errors use the existing backend shape, `{"detail", "code", ...}` with `details` where listed, not the `{"error": {...}}` envelope, and there is no `X-Request-Id` header. `docs/api/upload-assignment-contract.md` (D7) notes that the team still has to pick one error shape for new endpoints. Open decision: which error shape do the upload endpoints use? Options: the section 4 envelope, or the existing `{"detail", "code"}` shape. Interim: the existing shape. Clients branch on HTTP status plus `code`.
+
 ### `200 OK`
 
 ```json
@@ -390,7 +394,7 @@ pending --(completion passes)--> verified --(newer verified video)--> superseded
 | Situation | Client behavior |
 | --- | --- |
 | `PUT` network error or R2 `5xx` | Retry the same URL up to 3 times with exponential backoff (1 s, 2 s, 4 s) while still before `expiresAt`. |
-| `PUT` returns `403`, or the URL has expired | Call `POST /UploadUrl` again. The old upload expires on its own. |
+| `PUT` returns `403`, or the URL has expired | Call `POST /UploadUrl` again. The old upload expires on its own. R2 sends its expired-link `403` without CORS headers, so a browser reports a network error instead; treat a failed `PUT` at or after `expiresAt` as expired. |
 | Completion response lost, or `5xx` | Retry `POST /CompleteUpload` with the same `uploadId`; completion is idempotent. |
 | `422 object_missing` | Finish or retry the `PUT`, then call completion again. |
 | `422` size/type mismatch, `409 upload_failed`, `410 upload_expired` | Do not retry; start over with `POST /UploadUrl`. |
@@ -432,7 +436,7 @@ Why these values:
 | Dependency | Owner / task | What this contract assumes |
 | --- | --- | --- |
 | Backend app on Workers | Wei-Ju Li / 1.3 (merged) | The backend hosts both endpoints. It is FastAPI on Cloudflare Python Workers. Presigning must work in that runtime (boto3 may not; a small SigV4 signer may be needed). Not yet checked (V1). |
-| Private R2 buckets | Cheng-Shun Chuang / 1.11 | The buckets exist and are private (`viva-dev-recordings` and `viva-dev-reports`, merged in PR #4). Still needed before uploads work: a CORS rule on each bucket that allows `PUT` with `Content-Type` from the Pages origin, and S3 API credentials for presigning stored only as Worker secrets. `infra/terraform` lists both as later work. |
+| Private R2 buckets | Cheng-Shun Chuang / 1.11 | The buckets exist and are private (`viva-dev-recordings` and `viva-dev-reports`, merged in PR #4). Task 9.1 (2026-10-25) declares a CORS rule on each bucket in `infra/terraform/main.tf` (`PUT` with `Content-Type` from the Pages origin, its previews and `localhost:5173`; applied by the Terraform state owner) and binds `viva-dev-recordings` to the Worker as `RECORDINGS_BUCKET`. S3 API credentials for presigning are stored only as the Worker secrets `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`. |
 | Roles | Anil Kommineni / 4.2 | Done in `docs/Roles and Permissions.pdf`: account role in `app_metadata.role`, the four-step check order, and the 403/404 rule (section 5). |
 | Exams, rosters, submissions | Anil Kommineni / 3.1, 4.3 | Merged in `database/viva_schema.sql`: `exams`, `exam_assignments`, and `submissions` as used in sections 5, 6, and 8. Two gaps remain (C1, C2). |
 | Auth dependencies | Rahil Desai / 4.5 (PR #16) | `current_user` and `require_account_role("student")` in `backend/src/core/auth.py` handle steps 1 and 2 in section 5: one `401`, a `403` for the account role, and a `503` when Supabase Auth is unavailable, each with FastAPI's `detail` body. |
@@ -458,7 +462,7 @@ Why these values:
 
 ### Implementation checks
 
-- **V1. R2 presigning in the backend runtime (task 1.3).** Confirm the FastAPI app on Cloudflare Python Workers can presign R2 `PUT` URLs, with boto3 or a small SigV4 signer, and that R2 rejects a `PUT` whose `Content-Length` differs from the signed value (section 6, step 7).
+- **V1. R2 presigning in the backend runtime (task 1.3).** Confirm the FastAPI app on Cloudflare Python Workers can presign R2 `PUT` URLs, with boto3 or a small SigV4 signer, and that R2 rejects a `PUT` whose `Content-Length` differs from the signed value (section 6, step 7). Status 2026-10-25 (task 9.1): a stdlib SigV4 signer (`backend/src/storage/presign.py`, no boto3) reproduces AWS's documented presigned-URL signature in unit tests. `backend/scripts/r2_presign_check.py` checks upload, signed-length rejection, CORS (including the PR-preview wildcard origin), expiry, and whether the expired-link 403 carries CORS headers against live R2; on 2026-10-25 it ran against live R2 with an Object Read & Write token scoped to both buckets: upload, signed-length rejection (403), expiry (403), foreign-origin refusal and cleanup passed; the two CORS checks (preflight, preview origin) failed because no CORS rules existed yet. On 2026-10-27, after the `main.tf` CORS rule was set on both buckets, all 7 checks passed, and the expired-link 403 carried no CORS headers. On 2026-10-25 (task 9.3) the signer ran inside the local Workers (Pyodide) runtime under `pywrangler dev` and produced the same signature as CPython for the same inputs.
 - **V2. Limits and timers.** Re-check the proposed defaults in section 9 against the task 5.1 recordings.
 
 ### Resolved

@@ -1,4 +1,4 @@
-"""Server-only PostgREST RPCs for submission reads (schema section 17)."""
+"""Server-only PostgREST RPCs for submission reads (schema section 18)."""
 
 from typing import Any
 

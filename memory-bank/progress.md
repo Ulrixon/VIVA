@@ -1,5 +1,10 @@
 # Progress
 
+## Update 2026-11-03 — Task 11.3 first part (frontend, mock data)
+
+- Done locally on `feat/task-11-3-status-filters`: exact-status filters with counts, error message display, filter/search in the URL. Built on merged PR #45.
+- Pending: connect the real `GET /ClassSubmissions` and `GET /StudentList` once task 11.2 exists, then demo on the hosted demo class.
+
 Publication follow-up2026-11-02: original player PR44 was merged during the new instructor-overview work as main `332ae4e` (liveGitHub merge verified). Created `feat/task-11-4-instructor-review` from the completed follow-up work and merged main332ae4e normally with no conflicts. New [PR #45](https://github.com/Ulrixon/VIVA/pull/45) contains only the user-requested instructor overview/work/PDF/mock additions relative to currentmain; PR44 is historical/merged, not reopened or amended. Seven new screenshots and guide links updated toPR45. Main332ae4estillhas noIndividualSubmission/ClassSubmissionsimplementation; actualbackendacceptance remainspending.
 
 Current source remains **1,823frontendtests +37compiledbrowsergroups**, lint/TS/builds/12guards passed. Preview target `https://pr-45.viva-dev.pages.dev/previews/submission-video/#overview`, actualinstructor route `/instructor/submissions` with explicitmockbackend. FinalPR45head CI/deployment/37hostedgroups require independentreadback. Memoryconflictresolution retains allprior histories; no credentials/studentdata/cloudstate are stored here. No newPR merge or realdatawrite is authorized/performed.
@@ -79,9 +84,14 @@ Original main `ced14ab` and updated screenshots are committed with matched1280×
 
 Publication head `c1ca2f4`: Backend `40568484232`, Frontend `40568484223`, Pages `40568484369` all SUCCESS, exact Pages head confirmed. Hosted actual-route12 synthetic groups and Builder1280/375/320 retention regression pass without page errors/unexpected Auth/API requests; all service responses intercepted. Six embedded PR screenshots and corresponding GitHub files verified. Final documentation-only head requires its own CI/mergeability read-back; no additional runtime/source change or hosted data verification.
 
+## Update 2026-10-27 — Task 9.1 CORS applied
+
+- 2026-10-27 — The `main.tf` upload CORS rule was set on `viva-dev-recordings` and `viva-dev-reports` with `wrangler r2 bucket cors set` (neither bucket had CORS before); Cheng-Shun Chuang, the Terraform state holder, agreed in team chat. `r2_presign_check.py` then passed 7/7 (upload, length_mismatch, preflight, preview_origin, foreign_origin, expired, cleanup). Terraform state does not record the rule yet. Worker secrets are still not set.
+
 ## Update 2026-10-27 — LLM provider: Workers AI
 
 - 2026-10-27 — The team chose Workers AI over ARC (team discussion). PR #34's comparison doc and backend README record it; the ARC client in PR #11 is no longer needed for grading. Still open: who approves real transcripts going to the provider, and whether to pay for Workers Paid. Nothing calls the client yet.
+
 
 ## Update 2026-10-26 — Task9.5 browser recording
 
@@ -91,6 +101,7 @@ New `feat/task-9-5-exam-recorder` from pulled main `ced14ab` (merged #33/#25). S
 
 **1,391 frontend tests**, lint/TS, production/all-five artifact guards pass. Native-media12 groups prove real encoding/playback of15.68s VP9+non-silentOpus, replacement/oldURL revocation, races/permission/capability/resource cleanup. Additional routing6 groups prove auth/roles/eligibility/context/error/practice isolation and zero prompts on mount.1280/375/320 captures inspected, zero outbound requests/errors. Physical-device/manual and hosted persistence not claimed. Guide: `docs/frontend/exam-recording.md`. Publication/CI/local server status to record after verification.
 
+
 ## Update 2026-10-26 — PR #25 conflicts resolved
 
 | Item | Status | Evidence |
@@ -98,9 +109,22 @@ New `feat/task-9-5-exam-recorder` from pulled main `ced14ab` (merged #33/#25). S
 | Merge main `90e883a` into `feat/sample-rubrics-roster` | Done locally; push pending (user runs it) | Conflicts only in four memory-bank files |
 | PR #25 review/merge | Pending | |
 
+## Update 2026-10-25 — Task 9.1 live R2 check
+
+2026-10-25 — Task 9.1 live R2 check (`backend/scripts/r2_presign_check.py`, Object Read & Write account token `viva-dev-upload-presign` scoped to both buckets): 5 PASS (upload, length_mismatch, foreign_origin, expired, cleanup), 2 FAIL (preflight, preview_origin) because CORS is not applied yet. Signer and signed-length enforcement are confirmed live; CORS waits on the Terraform apply (Cheng-Shun Chuang). Worker secrets are still not set.
+
+## Update 2026-10-25 — Task 9.3 POST /UploadUrl
+
+2026-10-25 — Task 9.3: `feat/upload-url` (stacked on PR #35) adds `POST /UploadUrl` with schema section 17 `viva_upload_eligibility` (not applied to hosted). It returns 503 `storage_unavailable` until C1 pending-upload storage exists (asked of Anil). The signer runs under local Pyodide. Open: the error shape (§4 envelope vs `{"detail","code"}`). Next: C1 from Anil, then 9.4.
+
+## Update 2026-10-25 — Task 9.1 R2 upload setup
+
+Draft PR #35 (`feat/r2-upload-setup`, head `566a740`) declares browser-upload CORS for both R2 buckets in Terraform, binds `viva-dev-recordings` as `RECORDINGS_BUCKET`, and adds a stdlib SigV4 presigner (7 unit tests, AWS reference vector) plus a live R2 check script. Local evidence: 588 backend tests pass, `terraform validate` passes (Docker linux/amd64), and `pywrangler dev` lists the binding. A fresh review found 2 Important issues: non-UTC signing time is fixed with tests, and the live script now covers the preview origin and expired-link CORS. Remote CI was unverified at PR creation. Not yet done: Terraform apply, R2 token, live check run, Worker secrets, backend pre-PR check. Contract V1 is still open until the live check passes; the Pyodide call is left to 9.3.
+
 ## Update 2026-10-25 — Workers AI client
 
 Added `backend/src/llm/workers_ai.py` and the `AI` binding on `feat/workers-ai-client`, with a provider comparison against ARC. 593 backend tests pass locally. A local live check on 2026-10-25 returned schema-valid JSON 3/3. Not done: deployed check, Neurons from the dashboard, the provider decision.
+
 
 ## Update 2026-10-24 — New/Edit settings and sidebar student upload
 

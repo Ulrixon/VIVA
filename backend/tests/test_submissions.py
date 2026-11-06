@@ -289,6 +289,6 @@ def test_passed_on_messages_match_the_schema():
     import re
     from pathlib import Path
     schema = (Path(__file__).parents[2] / "database" / "viva_schema.sql").read_text()
-    section = schema[schema.index("-- 17. SERVER-ONLY SUBMISSION READS"):]
+    section = schema[schema.index("-- 18. SERVER-ONLY SUBMISSION READS"):]
     raised = set(re.findall(r"ERRCODE = 'PT422', MESSAGE = '([^']*)'", section))
     assert raised == set(module.PT422_MESSAGES)

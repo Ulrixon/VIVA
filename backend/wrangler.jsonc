@@ -12,6 +12,11 @@
     {
       "binding": "EXAM_DOCUMENTS_BUCKET",
       "bucket_name": "viva-dev-reports"
+    },
+    // Task 9.1: student recordings; browser uploads use presigned URLs, the Worker only verifies.
+    {
+      "binding": "RECORDINGS_BUCKET",
+      "bucket_name": "viva-dev-recordings"
     }
   ],
   // Workers AI (llm/workers_ai.py). Local dev also calls the real service.
@@ -21,6 +26,10 @@
   // Overridden at deploy time with the Git commit SHA.
   "vars": {
     "BUILD_VERSION": "dev",
+    // Public account ID for the R2 S3 endpoint; the R2 keys are Worker secrets.
+    "R2_ACCOUNT_ID": "9e218d6992d11d516d1047fae094426d",
+    "R2_RECORDINGS_BUCKET": "viva-dev-recordings",
+    "R2_REPORTS_BUCKET": "viva-dev-reports",
     // Both values are public (the key is a publishable key, not a secret).
     "SUPABASE_URL": "https://mrfgptvywxcdxqyczxwh.supabase.co",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_ABv3FS5YbEflUuIb3AiYeQ_uxgSn1uB",

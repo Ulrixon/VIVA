@@ -6,7 +6,7 @@ import type { SubmissionReviewFilter, SubmissionReviewRow } from '../lib/submiss
 
 const rows: readonly SubmissionReviewRow[] = [
   { studentId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', fullName: 'Synthetic Amber', email: 'synthetic.amber@vt.edu',
-    submission: { submissionId: '21', studentId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', status: 'ready_for_grading', uploadedAt: '2026-11-02T12:00:00Z', durationMs: 24000, hasReport: true } },
+    submission: { submissionId: '21', studentId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', status: 'ready_for_grading', errorMessage: null, uploadedAt: '2026-11-02T12:00:00Z', durationMs: 24000, hasReport: true } },
   { studentId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', fullName: 'Synthetic Blake', email: 'synthetic.blake@vt.edu', submission: null },
 ]
 function render(state: ReviewListState, filter: SubmissionReviewFilter = 'all', search = '', disabled = false) {
@@ -73,6 +73,25 @@ describe('instructor submission overview states', () => {
     expect(html).toContain('Processing failed')
     expect(html).toContain('No report attached')
     expect(html).toContain('Review work')
+  })
+  it('shows the processing failure reason when the API supplies one', () => {
+    const html = render({ status: 'ready', rows: [{ ...rows[0], submission: { ...rows[0].submission!, status: 'error', errorMessage: 'Transcription failed' } }] })
+    expect(html).toContain('Transcription failed')
+  })
+  it('offers each submission status with its count alongside the roster groups', () => {
+    const html = render({ status: 'ready', rows })
+    for (const label of ['All students', 'Submitted', 'Not submitted', 'Needs attention']) expect(html).toContain(`>${label}</option>`)
+    expect(html).toContain('<optgroup label="By status">')
+    expect(html).toContain('>Ready for review (1)</option>')
+    expect(html).toContain('>Transcribing (0)</option>')
+    expect(html).toContain('>Processing failed (0)</option>')
+  })
+  it('filters by one exact status', () => {
+    const html = render({ status: 'ready', rows }, 'ready_for_grading')
+    expect(html).toContain('Synthetic Amber')
+    expect(html).not.toContain('Synthetic Blake')
+    expect(html).toContain('Showing 1 of 2 students')
+    expect(render({ status: 'ready', rows }, 'graded')).toContain('No students match these filters')
   })
   it('respects the existing instructor operation lock', () => {
     const html = render({ status: 'ready', rows }, 'all', '', true)

@@ -1,6 +1,6 @@
 """Submission reads: call the SQL functions, check their replies, page and sign.
 
-The SQL functions (schema section 17) decide who may read what. This layer
+The SQL functions (schema section 18) decide who may read what. This layer
 wraps the class list's position in an opaque cursor, refuses malformed or
 mismatched replies, and turns object keys into short-lived view links so
 keys never reach the client.

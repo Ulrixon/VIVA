@@ -34,7 +34,8 @@
 --  14. Server-only exam creation
 --  15. Server-only exam update
 --  16. Server-only exam read for editing
---  17. Server-only submission reads (class list, one submission)
+--  17. Server-only upload eligibility
+--  18. Server-only submission reads (class list, one submission)
 --
 -- Change history
 --   2026-10-03  Initial schema: users, courses, exams, rubrics, rosters,
@@ -87,6 +88,12 @@
 --               viva_verified_accounts, a SECURITY DEFINER lookup of
 --               auth.users.email_confirmed_at callable by service_role
 --               only. All three are in the roster block of section 12.
+--   2026-10-25  Upload eligibility (task 9.3): viva_upload_eligibility
+--               returns the facts POST /UploadUrl checks (exam exists,
+--               course student, active roster row, published, deadline
+--               passed, earlier submission, allow_multiple_attempts) in one
+--               read (section 17). No new columns or browser RLS grants;
+--               can be applied on its own like sections 12 to 16.
 --   2026-11-04  Submission reads (task 11.1): viva_class_submissions_list
 --               (GET /ClassSubmissions: every actively rostered student with
 --               their active submission or null, whole-exam counts
@@ -94,11 +101,11 @@
 --               viva_submission_read (GET /IndividualSubmission), with
 --               shared helpers viva_submission_fields,
 --               viva_submission_student, viva_submission_summary and
---               viva_submission_staff_access (section 17). Course TAs read
+--               viva_submission_staff_access (section 18). Course TAs read
 --               through exam_graders; students read only their own work,
 --               including earlier attempts. Work by students removed from
 --               the roster is hidden from everyone. No new columns, indexes or browser
---               RLS grants; can be applied on its own like sections 12-16.
+--               RLS grants; can be applied on its own like sections 12-17.
 -- =====================================================================
 
 
@@ -2007,7 +2014,76 @@ NOTIFY pgrst, 'reload schema';
 
 
 -- =====================================================================
--- 17. SERVER-ONLY SUBMISSION READS
+-- 17. SERVER-ONLY UPLOAD ELIGIBILITY
+-- =====================================================================
+-- Backs POST /UploadUrl (task 9.3, docs/api/upload-contract.md section 5
+-- step 3 and section 6 step 3). It only reads: the backend turns these
+-- facts into the contract's error codes in contract order. A missing exam
+-- returns {"exam_found": false} and nothing else.
+--
+-- closed uses now(), the transaction start time; a due_at equal to it is
+-- closed. has_submission counts every submission row, active or not, for
+-- the single-attempt rule.
+--
+-- Like section 12, only service_role may execute it. The backend passes
+-- p_actor_id from the verified token and checks the student account role
+-- before calling.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION public.viva_upload_eligibility(
+    p_actor_id uuid,
+    p_exam_id bigint
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_exam public.exams%ROWTYPE;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+
+    SELECT * INTO v_exam FROM public.exams AS e WHERE e.id = p_exam_id;
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('exam_found', false);
+    END IF;
+
+    RETURN jsonb_build_object(
+        'exam_found', true,
+        'course_student', EXISTS (
+            SELECT 1 FROM public.enrollments AS en
+            WHERE en.course_id = v_exam.course_id
+              AND en.user_id = p_actor_id
+              AND en.course_role = 'student'),
+        'rostered', EXISTS (
+            SELECT 1 FROM public.exam_assignments AS a
+            WHERE a.exam_id = p_exam_id
+              AND a.student_id = p_actor_id
+              AND a.status = 'active'),
+        'published', v_exam.is_published,
+        'closed', v_exam.due_at IS NOT NULL AND v_exam.due_at <= now(),
+        'has_submission', EXISTS (
+            SELECT 1 FROM public.submissions AS s
+            WHERE s.exam_id = p_exam_id
+              AND s.student_id = p_actor_id),
+        'allow_multiple_attempts', v_exam.allow_multiple_attempts
+    );
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_upload_eligibility(uuid, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_upload_eligibility(uuid, bigint) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 18. SERVER-ONLY SUBMISSION READS
 -- GET /ClassSubmissions and GET /IndividualSubmission (task 11.1,
 -- contract: docs/api/submissions-contract.md).
 --
