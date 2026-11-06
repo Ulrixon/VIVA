@@ -36,6 +36,7 @@
 --  16. Server-only exam read for editing
 --  17. Server-only upload eligibility
 --  18. Server-only submission reads (class list, one submission)
+--  19. Server-only grade export (Canvas CSV)
 --
 -- Change history
 --   2026-10-03  Initial schema: users, courses, exams, rubrics, rosters,
@@ -106,6 +107,12 @@
 --               including earlier attempts. Work by students removed from
 --               the roster is hidden from everyone. No new columns, indexes or browser
 --               RLS grants; can be applied on its own like sections 12-17.
+--   2026-11-06  Grade export (task 15.2): viva_grade_export returns the
+--               final score and final_comment of every approved active
+--               submission in an approved exam, for GET /ExportGrades
+--               (Canvas CSV), and writes a grades.exported audit row
+--               (section 19). No new columns, indexes or browser RLS
+--               grants; can be applied on its own like sections 12-18.
 -- =====================================================================
 
 
@@ -2376,5 +2383,134 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.viva_submission_read(uuid, bigint) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.viva_submission_read(uuid, bigint) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 19. SERVER-ONLY GRADE EXPORT
+-- GET /ExportGrades (task 15.2, contract: docs/api/grade-export-contract.md,
+-- Canvas layout: docs/api/canvas-gradebook-csv.md).
+--
+-- Only an instructor of the exam's course may export. The exam must have
+-- a grade_approvals row; otherwise the call fails with PT409 and nothing
+-- is exported. Inside an approved exam, only active submissions with
+-- status 'approved' by actively rostered students are returned: every
+-- other student is left out, so Canvas keeps whatever it already has.
+--
+-- Final score: the sum of the criterion_scores of the submission's final
+-- grader, who is any grader not marked is_second_grader in
+-- submission_graders. Second graders only check consistency; their
+-- scores are never exported. An approved submission must have exactly one
+-- final score on every criterion of the exam's rubric; if any does not,
+-- the call fails with PT409 rather than export a partial total.
+--
+-- Each call writes a grades.exported audit row, because the reply holds
+-- every student's grade. Scores and points are decimal text with no
+-- trailing zeros ('17.5'), so no precision is lost on the way to CSV.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION public.viva_grade_export(
+    p_actor_id uuid,
+    p_exam_id bigint
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_exam public.exams%ROWTYPE;
+    v_criteria integer;
+    v_points numeric;
+    v_incomplete integer;
+    v_students jsonb;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_exam_id IS NULL OR p_exam_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive exam ID is required';
+    END IF;
+
+    SELECT * INTO v_exam FROM public.exams AS e WHERE e.id = p_exam_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Exam not found';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.enrollments AS en
+        WHERE en.course_id = v_exam.course_id
+          AND en.user_id = p_actor_id
+          AND en.course_role = 'instructor'
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Grade export is not permitted';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = p_exam_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Grades for this exam are not approved';
+    END IF;
+
+    SELECT count(*), coalesce(sum(rc.max_points), 0) INTO v_criteria, v_points
+    FROM public.rubric_criteria AS rc
+    WHERE rc.exam_id = p_exam_id;
+
+    -- The final grader's scores on this exam's criteria, per approved submission.
+    WITH approved AS (
+        SELECT s.id, s.final_comment, u.email, u.full_name, u.sis_user_id
+        FROM public.submissions AS s
+        JOIN public.exam_assignments AS a
+          ON a.exam_id = s.exam_id AND a.student_id = s.student_id AND a.status = 'active'
+        JOIN public.users AS u ON u.id = s.student_id
+        WHERE s.exam_id = p_exam_id
+          AND s.is_active
+          AND s.status = 'approved'
+    ), totals AS (
+        SELECT ap.id,
+               count(cs.id) AS scored,
+               count(DISTINCT cs.criterion_id) AS criteria,
+               coalesce(sum(cs.points), 0) AS score
+        FROM approved AS ap
+        LEFT JOIN public.criterion_scores AS cs
+          ON cs.submission_id = ap.id
+         AND cs.criterion_id IN (SELECT rc.id FROM public.rubric_criteria AS rc WHERE rc.exam_id = p_exam_id)
+         AND NOT EXISTS (
+             SELECT 1 FROM public.submission_graders AS sg
+             WHERE sg.submission_id = cs.submission_id
+               AND sg.grader_id = cs.grader_id
+               AND sg.is_second_grader)
+        GROUP BY ap.id
+    )
+    SELECT count(*) FILTER (WHERE v_criteria = 0 OR t.scored <> v_criteria OR t.criteria <> v_criteria),
+           coalesce(jsonb_agg(jsonb_build_object(
+               'email', ap.email,
+               'full_name', ap.full_name,
+               'sis_user_id', ap.sis_user_id,
+               'score', trim_scale(t.score)::text,
+               'comment', ap.final_comment
+           ) ORDER BY ap.email COLLATE "C"), '[]'::jsonb)
+    INTO v_incomplete, v_students
+    FROM approved AS ap
+    JOIN totals AS t ON t.id = ap.id;
+
+    IF v_incomplete > 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Approved grades are incomplete';
+    END IF;
+
+    INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, new_value)
+    VALUES (p_actor_id, 'grades.exported', 'exam', p_exam_id::text,
+            jsonb_build_object('student_count', jsonb_array_length(v_students)));
+
+    RETURN jsonb_build_object(
+        'exam_id', p_exam_id::text,
+        'title', v_exam.title,
+        'points_possible', trim_scale(v_points)::text,
+        'students', v_students
+    );
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_grade_export(uuid, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_grade_export(uuid, bigint) TO service_role;
 
 NOTIFY pgrst, 'reload schema';

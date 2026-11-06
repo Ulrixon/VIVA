@@ -1,5 +1,27 @@
 # Active Context
 
+## Update 2026-11-06 — Tasks 11.2, 15.1 and 15.2 on `submissions-api` (Anil Kommineni)
+
+Facts (verified this session):
+- Task numbering: the Sprint 3 sheet calls `GET /ClassSubmissions` + `GET /IndividualSubmission` task **11.2**; `docs/api/submissions-contract.md` and code comments say 11.1. Same work.
+- 11.2 is committed on `submissions-api`. The user merged origin/main `8347b9c` (PR #35/#36 uploads, PR #47 status filters) as `d23a494`. Schema renumbered in that merge: section 17 = upload eligibility (main), 18 = submission reads, and 19 = grade export (new, uncommitted).
+- The class list is roster-first (option C): `students: [{student, submission|null}]` plus whole-exam `counts {rostered, submitted, needs_attention, invited}`, paged 100 at a time with a cursor tied to the student. The review page `/instructor/submissions` uses `frontend/src/lib/submissionReviewLiveApi.ts` and no longer calls `GET /StudentList`. The live API maps `error_message` → `errorMessage` (required since PR #47).
+- The user ran the whole `viva_schema.sql` on the hosted project on 2026-11-06, before section 19 existed. Checked with the publishable key: `viva_class_submissions_list` (new signature), `viva_submission_read` and `viva_upload_eligibility` exist and are denied to anon; the old list signature is gone. **Section 19 is not on hosted yet.** Local Supabase has sections 17–19.
+- R2 Worker secrets `R2_ACCESS_KEY_ID`/`R2_SECRET_ACCESS_KEY` were still unset as of the last note (2026-10-27). They come from the existing R2 token `viva-dev-upload-presign` (Object Read & Write, both buckets; Rahil has the values). They are Worker secrets, not GitHub secrets. Until they are set, `IndividualSubmission` returns 503 `view_links_unavailable`. `UPLOAD_TOKEN_SECRET` is also needed for `/UploadUrl`.
+- 15.1: `docs/api/canvas-gradebook-csv.md` plus synthetic samples in `docs/api/samples/`. Canvas CSV import cannot import comments.
+- 15.2: `GET /ExportGrades?exam_id=&format=canvas|comments` (instructor only) and `viva_grade_export` (section 19) with a `grades.exported` audit row. Contract `docs/api/grade-export-contract.md`. A local end-to-end run against Supabase with synthetic data passed, and the seed was removed afterwards.
+- Checks: 826 backend, 137 database, 1,855 frontend tests; lint and build clean.
+
+Not done / next:
+- Apply section 19 on hosted; commit 15.1/15.2 (the user commits).
+- Set the R2 Worker secrets (ask Rahil first: `secret put` deploys a new Worker version).
+- No full end-to-end check of the submissions API through `pywrangler dev` and the browser yet.
+- No route creates a `submissions` row after upload (finish-upload step), so 10.1 has no trigger. Raise with Rahil.
+- No approval flow writes `grade_approvals` or status `approved`; the export can only be shown with seeded data. No download button in the frontend.
+- To confirm: VT Canvas `SIS Login ID` = PID; Canvas matching on SIS Login ID without `ID`; Canvas accepts a file with a byte order mark.
+- Remaining Sprint 3 (Anil): 10.4 retries/statuses and 10.5 speaker mapping/swap, both waiting on Rahil's worker (10.1–10.3). Plan: database functions first.
+- Follow-up: two R2 signers exist (`storage/presign.py` from main and `storage/view_links.py`); merge them later.
+
 ## Update 2026-11-03 — Task 11.3 status filters on `feat/task-11-3-status-filters`
 
 Main is `30c1280` (PR #45 merged: instructor overview with mock backend). Task 11.3 builds on it instead of a new page: six exact-status filter options with counts (under "By status", beside the four existing groups), `errorMessage` shown for failed processing (from the contract's `error_message`; non-displayable strings become null), and exam/status/search kept in the URL across Review work → Back. Still mock data: the real `GET /ClassSubmissions` + `GET /StudentList` adapter waits for task 11.2 (Anil). TA access to this page and the "demo class" (hosted synth01–60) demo also wait for 11.2. Checks: 1,832 frontend tests, lint 0 warnings, TypeScript, build, and a local Chrome check of all 10 filters and Back (mock data only). Not committed yet; the user runs git publish.

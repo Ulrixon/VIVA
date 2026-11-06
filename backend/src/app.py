@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from controllers.exam_documents import router as exam_documents_router
 from controllers.exam_settings import router as exam_settings_router
 from controllers.exams import router as exams_router
+from controllers.grade_export import router as grade_export_router
 from controllers.health import router as health_router
 from controllers.student_list import router as student_list_router
 from controllers.uploads import router as uploads_router
@@ -29,6 +30,7 @@ app.include_router(health_router)
 app.include_router(student_list_router)
 app.include_router(uploads_router)
 app.include_router(submissions_router)
+app.include_router(grade_export_router)
 
 
 @app.exception_handler(CodedHTTPException)

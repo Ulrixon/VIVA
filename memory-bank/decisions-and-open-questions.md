@@ -1,5 +1,21 @@
 # Decisions and Open Questions
 
+## 2026-11-06 — Grade export rules (task 15.2), confirmed by Anil Kommineni
+
+1. Approved means both levels: the exam needs a `grade_approvals` row and the submission needs status `approved` (active submission, actively rostered student). Reason: the schema says approval enables the export, and the demo checks that unapproved grades are left out.
+2. Final score = sum of `criterion_scores.points` on the exam's criteria from graders not marked `is_second_grader` in `submission_graders`. Second graders are never exported. Reason: there is one score row per grader per criterion. Dependency: Rahil's `POST /SubmitScore` (12.1) must keep this model.
+3. Incomplete grades (missing or duplicate final scores, or no rubric) stop the whole export with 409 `grades_incomplete`. Reason: a partial total in Canvas looks real.
+4. The exported comment is `submissions.final_comment`, written to a separate `format=comments` CSV, because Canvas CSV import cannot import comments. Per-criterion comments are not exported.
+- Only course instructors may export; TAs cannot.
+- Open: VT `SIS Login ID` is assumed to be the PID (email local part). Not verified against a real VT Canvas export.
+
+## 2026-11-04 — Submission reads (task 11.2; contract says 11.1), decided by Anil Kommineni
+
+1. "Assigned" TA = listed in `exam_graders` for the exam, with course role `ta` checked on each call; `submission_graders` is for later grading routes.
+2. Work of students removed from the roster is hidden from everyone, staff and student alike. Students can read their own earlier attempts.
+3. Class list pages hold 100 rows; view links are created only when one submission is opened, and last 15 minutes.
+4. Roster-first class list (option C): one SQL read returns every actively rostered student with their submission or null, plus whole-exam counts. Pending invites are counted, never listed. `GET /StudentList` stays instructor-only and unchanged; the review page no longer calls it. Reason: one consistent read, no join by email in the browser, and TAs never see invitee emails.
+
 ## 2026-11-02 — Follow up after the original player PR merges
 
 Original PR44 merged into main332ae4e while the user-requested instructor overview was being built. Preserve that merged history and use newbranch `feat/task-11-4-instructor-review`/PR45 for the additional work rather than trying to update a closed/mergedPR. Mergecurrentmainnormally; onlynewoverview/report/mock scope appears in the follow-up diff. KeepPR45 reviewrequired and distinguish workingmockbrowserflow from pending realclassbackend/student-to-instructorpersistence.

@@ -1,5 +1,11 @@
 # Progress
 
+## Update 2026-11-06 — Tasks 11.2, 15.1, 15.2 (Anil Kommineni, `submissions-api`)
+
+- Done, committed: 11.2 `GET /ClassSubmissions` (roster-first, counts, cursor) and `GET /IndividualSubmission` (15-minute R2 view links), with the frontend review page on the real API. Merged with main `8347b9c`; schema sections 17–18 are on hosted (whole-file rerun on 2026-11-06).
+- Done locally, not committed: 15.1 Canvas layout and samples; 15.2 `GET /ExportGrades` and section 19. Tests: 826 backend, 137 database. Local end-to-end export run passed with synthetic data.
+- Pending: section 19 on hosted; R2 Worker secrets; full end-to-end submissions check; Canvas checks against a real VT export; 10.4 and 10.5 (blocked on 10.1–10.3).
+
 ## Update 2026-11-03 — Task 11.3 first part (frontend, mock data)
 
 - Done locally on `feat/task-11-3-status-filters`: exact-status filters with counts, error message display, filter/search in the URL. Built on merged PR #45.
