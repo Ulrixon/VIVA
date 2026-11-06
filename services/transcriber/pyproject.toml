@@ -1,0 +1,30 @@
+[project]
+name = "viva-transcriber"
+version = "0.1.0"
+description = "Polling WhisperX transcription and speaker diarization worker for VIVA recordings"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "httpx==0.28.1",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+# Heavy; only the Docker image installs it. Same version as eval/speaker_labels (task 10.6).
+# CPU-only torch: the PyPI Linux wheels pull ~5 GB of CUDA libraries, and Discovery has no GPUs.
+asr = ["whisperx==3.8.6", "torch==2.8.0", "torchaudio==2.8.0", "torchvision==0.23.0"]
+
+[tool.uv]
+package = false
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchaudio = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

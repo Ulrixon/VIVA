@@ -1,5 +1,7 @@
 # VIVA Memory Bank
 
+Latest (2026-11-06, Anil Kommineni, `submissions-api`): 11.2 submissions API committed and on hosted (sections 17–18); 15.1 Canvas CSV layout and 15.2 `GET /ExportGrades` (section 19) done locally, not committed and not on hosted. Grade export decisions are confirmed in decisions-and-open-questions.md. R2 Worker secrets are still pending. See active-context.md.
+
 Publication follow-up2026-11-02: original player PR44 was merged during the new instructor-overview work as main `332ae4e` (liveGitHub merge verified). Created `feat/task-11-4-instructor-review` from the completed follow-up work and merged main332ae4e normally with no conflicts. New [PR #45](https://github.com/Ulrixon/VIVA/pull/45) contains only the user-requested instructor overview/work/PDF/mock additions relative to currentmain; PR44 is historical/merged, not reopened or amended. Seven new screenshots and guide links updated toPR45. Main332ae4estillhas noIndividualSubmission/ClassSubmissionsimplementation; actualbackendacceptance remainspending.
 
 Current source remains **1,823frontendtests +37compiledbrowsergroups**, lint/TS/builds/12guards passed. Preview target `https://pr-45.viva-dev.pages.dev/previews/submission-video/#overview`, actualinstructor route `/instructor/submissions` with explicitmockbackend. FinalPR45head CI/deployment/37hostedgroups require independentreadback. Memoryconflictresolution retains allprior histories; no credentials/studentdata/cloudstate are stored here. No newPR merge or realdatawrite is authorized/performed.

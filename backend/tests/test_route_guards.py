@@ -18,8 +18,12 @@ from fastapi.testclient import TestClient
 
 import repositories.exam_documents
 import repositories.exam_settings
+import repositories.grade_export
+import repositories.speakers
 import repositories.exams
 import repositories.student_exams
+import repositories.uploads
+import repositories.submissions
 from app import app
 from core import auth
 from test_exam_settings import BODY as SETTINGS_BODY
@@ -27,6 +31,9 @@ from test_exams import BODY as EXAM_BODY
 
 ANY = "any account role"
 PUBLIC = {("GET", "/health")}
+# Shared-secret routes for the CS Launch worker; user tokens are rejected (test_transcription_routes.py).
+WORKER = {("POST", "/internal/transcription/next"), ("POST", "/internal/transcription/result"),
+          ("POST", "/internal/transcription/failure")}
 # (method, path) -> account roles the backend allows, or ANY when access is
 # decided only by course role inside the database function.
 ROUTES = {
@@ -40,9 +47,15 @@ ROUTES = {
     ("POST", "/UploadStudentList"): ANY,
     ("PUT", "/UpdateStudentList"): ANY,
     ("GET", "/Exams"): {"student"},
+    ("POST", "/UploadUrl"): {"student"},
+    ("POST", "/CompleteUpload"): {"student"},
     ("POST", "/UploadAssignment"): {"instructor"},
     ("PUT", "/UpdateAssignment"): {"instructor"},
     ("GET", "/exams/{exam_id}/content"): {"instructor"},
+    ("GET", "/ClassSubmissions"): ANY,
+    ("GET", "/IndividualSubmission"): ANY,
+    ("GET", "/ExportGrades"): {"instructor"},
+    ("POST", "/SwapSpeakers"): ANY,
 }
 # What each route needs to get past request validation to the database.
 REQUESTS = {
@@ -60,14 +73,25 @@ REQUESTS = {
         "exam_id": "7", "expected_revision": "synthetic", "add": [{"email": "synthetic.a@vt.edu"}], "remove": [],
     }}),
     ("GET", "/Exams"): ("/Exams", {}),
+    ("POST", "/UploadUrl"): ("/UploadUrl", {"json": {"examId": 7, "kind": "video", "contentType": "video/webm", "sizeBytes": 1}}),
+    ("POST", "/CompleteUpload"): ("/CompleteUpload", {"json": {"uploadId": "u"}}),
     ("POST", "/UploadAssignment"): ("/UploadAssignment", {"json": EXAM_BODY}),
     ("PUT", "/UpdateAssignment"): ("/UpdateAssignment", {"json": {
         "exam_id": "7", "expected_updated_at": "2026-10-20T14:03:11.482913Z", "title": "Renamed",
     }}),
     ("GET", "/exams/{exam_id}/content"): ("/exams/7/content", {}),
+    ("GET", "/ClassSubmissions"): ("/ClassSubmissions?exam_id=7", {}),
+    ("GET", "/IndividualSubmission"): ("/IndividualSubmission?submission_id=21", {}),
+    ("GET", "/ExportGrades"): ("/ExportGrades?exam_id=7", {}),
+    ("POST", "/SwapSpeakers"): ("/SwapSpeakers", {"json": {"submission_id": "21", "speakers_swapped": True}}),
 }
+# /CompleteUpload checks its signed upload token before any database call; this harness sets no
+# UPLOAD_TOKEN_SECRET, so it stops at 503 storage_unavailable first.
+NO_DATABASE_YET = {("POST", "/CompleteUpload")}
 REPOSITORIES = (
     repositories.exam_documents, repositories.exam_settings, repositories.exams, repositories.student_exams,
+    repositories.uploads,
+    repositories.submissions, repositories.grade_export, repositories.speakers,
 )
 USER_ID = "11111111-1111-4111-8111-111111111111"
 FUTURE = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
@@ -153,7 +177,7 @@ def api(monkeypatch):
 
 
 def test_every_route_is_in_the_guard_matrix():
-    assert api_routes() == set(ROUTES) | PUBLIC
+    assert api_routes() == set(ROUTES) | PUBLIC | WORKER
     assert set(REQUESTS) == set(ROUTES)
 
 
@@ -183,7 +207,7 @@ def test_account_role_guards(api, route, session):
     response = api.call(route, token=session)
     if role in allowed:
         assert response.status_code == 503  # reached the (failing) database
-        assert len(api.database_calls) == 1
+        assert len(api.database_calls) == (0 if route in NO_DATABASE_YET else 1)
     else:
         assert response.status_code == 403
         assert response.json() == {"detail": "Insufficient role"}

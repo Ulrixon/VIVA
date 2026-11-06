@@ -86,7 +86,8 @@ export function createMockSubmissionReviewApi(actorId: string, { delayMs = 160, 
     return {
       examId, students: examId === '503' ? [] : STUDENTS.map((student) => ({ ...student })),
       submissions: examId === '501' ? STATES.map((status, index) => ({
-        submissionId: String(index + 21), studentId: STUDENTS[index].studentId, status, uploadedAt: UPLOADED_AT,
+        submissionId: String(index + 21), studentId: STUDENTS[index].studentId, status,
+        errorMessage: status === 'error' ? 'Transcription failed' : null, uploadedAt: UPLOADED_AT,
         durationMs: index % 2 ? 18_000 : 24_000, hasReport: [0, 1, 3, 4].includes(index),
       })) : [],
     }
