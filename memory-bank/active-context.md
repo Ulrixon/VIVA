@@ -1,5 +1,33 @@
 # Active Context
 
+## Update 2026-11-06 — WhisperX worker running on CS Launch (PR #49)
+
+- Head `a659911`. New: `.github/workflows/transcriber-image.yml` builds `services/transcriber` on GitHub Actions and pushes `ghcr.io/ulrixon/viva-transcriber:sha-<commit>`; only `main` moves `latest`. Pushing from a laptop failed repeatedly on the large layer (Docker Desktop proxy, then `tls: bad record MAC` on the home network), which is why the build moved to Actions.
+- The image now installs CPU-only PyTorch (PyPI's Linux wheels pulled ~5 GB of CUDA; Discovery has no GPUs): 12.8 GB → 3.7 GB. `DEVICE=cuda` would need a CUDA build.
+- `PYANNOTE_METRICS_ENABLED=false`: pyannote 4.0.7 sends each diarized file's duration and speaker count to `otel.pyannote.ai` by default. `TORCH_HOME=/models/torch` puts the alignment model on the PVC (was a deferred minor).
+- Deployed to Discovery namespace `viva-rdesai` (pull secret `ghcr-pull`, Secret `whisper-worker`, both created by hand). The Deployment runs `sha-a659911…` via `kubectl set image` because `latest` exists only after merge; re-apply the kustomization after merge.
+- Next: merge #49; set `TRANSCRIPTION_WORKER_SECRET` on `viva-dev-api` (shared-environment change, needs authorization); RPCs from the schema owner; #35 signer; then a real recording through the worker.
+
+## Update 2026-11-05 — Polling WhisperX worker on PR #49
+
+- `feat/transcription-pipeline` head `a5254f6`, which is six commits on top of `2e131d6`. The spec and plan are `docs/superpowers/specs/2026-11-05-whisperx-worker-design.md` and `docs/superpowers/plans/2026-11-05-whisperx-worker.md`.
+- `services/transcriber/app.py` (synchronous `POST /transcribe`) is replaced by `worker.py`. It is a no-ingress CS Launch worker that polls `POST /internal/transcription/next`, runs WhisperX, and posts utterances to `/result`. Both routes accept only `TRANSCRIPTION_WORKER_SECRET`.
+- `next` returns 503 `storage_unavailable` until the PR #35 signer is wired into `backend/src/storage/recordings.py`.
+- Manifests are in `deploy/k8s/whisper-worker/` and have not been applied anywhere.
+- Next:
+  - The team settles polling vs. Queue (10.1).
+  - The schema owner adds `viva_transcription_claim` and the revised `viva_transcript_save`.
+  - #35 merges, then the signer is wired in.
+  - A Discovery project is created and probed.
+- CI for `a5254f6` has not been reported. Verify it before relying on it.
+
+## Update 2026-11-04 — Transcription groundwork and SubmitScore contract (draft PR #49)
+
+- Branch `feat/transcription-pipeline` from main `30c1280`; draft [PR #49](https://github.com/Ulrixon/VIVA/pull/49), head `807df8b`. Follows the self-hosted-model direction in PR #46 (WhisperX replaces AssemblyAI; #46 still open). Builds only the pieces that work whatever hosting (Cloudflare or CS Launch) and trigger (Queue or poller) are chosen. Nothing is wired to a route, trigger or deployment.
+- New: `backend/src/transcripts/segments.py` (`to_segments`, 10.3), `backend/src/transcripts/pipeline.py` (`transcribe`, `process_submission`), `backend/src/repositories/transcripts.py` (calls proposed RPC `viva_transcript_save`, which does not exist), `services/transcriber/` (WhisperX FastAPI container, `POST /transcribe` with bearer token, one job at a time, 503 when busy), `docs/api/submit-score-contract.md` (12.1, proposed).
+- Next: settle the open decisions in `decisions-and-open-questions.md` 2026-11-04; schema owner to add `viva_transcript_save` and the SubmitScore RPC; manual CS Launch probe (plan Task 6: quota, egress to huggingface.co and R2, node architecture, real timing).
+- CI for the #49 head was not yet reported when this entry was written; verify before relying on it. Merging deploys `viva-dev-api` (backend path filter), though no new route or trigger becomes reachable.
+
 ## Update 2026-11-03 — Task 11.3 status filters on `feat/task-11-3-status-filters`
 
 Main is `30c1280` (PR #45 merged: instructor overview with mock backend). Task 11.3 builds on it instead of a new page: six exact-status filter options with counts (under "By status", beside the four existing groups), `errorMessage` shown for failed processing (from the contract's `error_message`; non-displayable strings become null), and exam/status/search kept in the URL across Review work → Back. Still mock data: the real `GET /ClassSubmissions` + `GET /StudentList` adapter waits for task 11.2 (Anil). TA access to this page and the "demo class" (hosted synth01–60) demo also wait for 11.2. Checks: 1,832 frontend tests, lint 0 warnings, TypeScript, build, and a local Chrome check of all 10 filters and Back (mock data only). Not committed yet; the user runs git publish.

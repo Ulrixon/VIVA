@@ -34,6 +34,8 @@
 --  14. Server-only exam creation
 --  15. Server-only exam update
 --  16. Server-only exam read for editing
+--  17. Server-only upload eligibility
+--  18. Server-only submission reads (class list, one submission)
 --
 -- Change history
 --   2026-10-03  Initial schema: users, courses, exams, rubrics, rosters,
@@ -92,9 +94,21 @@
 --               passed, earlier submission, allow_multiple_attempts) in one
 --               read (section 17). No new columns or browser RLS grants;
 --               can be applied on its own like sections 12 to 16.
+--   2026-11-04  Submission reads (task 11.1): viva_class_submissions_list
+--               (GET /ClassSubmissions: every actively rostered student with
+--               their active submission or null, whole-exam counts
+--               including pending invites, 100 per page) and
+--               viva_submission_read (GET /IndividualSubmission), with
+--               shared helpers viva_submission_fields,
+--               viva_submission_student, viva_submission_summary and
+--               viva_submission_staff_access (section 18). Course TAs read
+--               through exam_graders; students read only their own work,
+--               including earlier attempts. Work by students removed from
+--               the roster is hidden from everyone. No new columns, indexes or browser
+--               RLS grants; can be applied on its own like sections 12-17.
 --   2026-11-04  Upload completion (task 9.4): viva_upload_complete links a
 --               verified video to the student's submission in one
---               transaction (section 18). Pending uploads live in a signed
+--               transaction (section 19). Pending uploads live in a signed
 --               token the backend checks, so no upload table is added
 --               (approved by the schema owner, Anil Kommineni). No new
 --               columns or browser RLS grants.
@@ -2072,7 +2086,305 @@ REVOKE EXECUTE ON FUNCTION public.viva_upload_eligibility(uuid, bigint) FROM PUB
 GRANT EXECUTE ON FUNCTION public.viva_upload_eligibility(uuid, bigint) TO service_role;
 
 -- =====================================================================
--- 18. SERVER-ONLY UPLOAD COMPLETION
+-- 18. SERVER-ONLY SUBMISSION READS
+-- GET /ClassSubmissions and GET /IndividualSubmission (task 11.1,
+-- contract: docs/api/submissions-contract.md).
+--
+-- Who may read (decisions of 2026-11-04):
+--   * an instructor of the exam's course;
+--   * a TA of that course listed in exam_graders for the exam. The course
+--     role is checked on every call, so removing it ends access even if
+--     the exam_graders row remains. Grading routes will check
+--     submission_graders; reading does not;
+--   * one submission only: its own student, with course_role 'student' in
+--     the course. Students may open their earlier, inactive attempts.
+-- Only work by actively rostered students is readable, by staff and owner
+-- alike: removing a student from the roster hides their submissions from
+-- the class list and from single reads (PT403); re-adding restores them.
+-- Admins get no access by account role alone; they need an enrollment.
+-- Checks stop at the first failure: caller active (PT401), valid
+-- arguments (PT422), record exists (PT404, for every caller), permission
+-- (PT403).
+--
+-- Neither function returns scores or final_comment. viva_submission_read
+-- returns the R2 object keys under "storage" so the backend can sign view
+-- links; the backend strips them before responding.
+--
+-- The class list has one row per actively rostered student, with their
+-- active submission or null, read in one statement so the roster and the
+-- submissions always agree. Pending invites (no account yet, so no
+-- submission) are only counted, never listed: graders never see the
+-- emails of people who have not signed up. Counts cover the whole exam,
+-- not the page. Pages are ordered by (student email, student ID), compared
+-- with the "C" collation so the order is the same on every database; the
+-- backend wraps next_after in an opaque cursor.
+--
+-- Index use: exam_assignments (exam_id, student_id) and
+-- uq_one_active_submission (exam_id, student_id) WHERE is_active serve the
+-- class list; users, enrollments (course_id, user_id), exam_graders and
+-- roster_invites (uq_roster_invites_pending) are key lookups.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION public.viva_submission_fields(
+    p_submission public.submissions
+)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SET search_path = ''
+AS $$
+    SELECT jsonb_build_object(
+        'submission_id', (p_submission).id::text,
+        'status', (p_submission).status,
+        'error_message', (p_submission).error_message,
+        'uploaded_at', to_char((p_submission).uploaded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+        'duration_ms', (p_submission).duration_ms,
+        'has_report', (p_submission).report_r2_key IS NOT NULL
+    );
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_submission_fields(public.submissions) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_submission_fields(public.submissions) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.viva_submission_student(
+    p_student public.users
+)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SET search_path = ''
+AS $$
+    SELECT jsonb_build_object(
+        'student_id', (p_student).id::text,
+        'email', (p_student).email,
+        'full_name', (p_student).full_name
+    );
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_submission_student(public.users) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_submission_student(public.users) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.viva_submission_summary(
+    p_submission public.submissions,
+    p_student public.users
+)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SET search_path = ''
+AS $$
+    SELECT public.viva_submission_fields(p_submission)
+        || jsonb_build_object('student', public.viva_submission_student(p_student));
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_submission_summary(public.submissions, public.users) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_submission_summary(public.submissions, public.users) TO service_role;
+
+-- True for an instructor of the course, or a TA of the course listed in
+-- exam_graders for the exam.
+CREATE OR REPLACE FUNCTION public.viva_submission_staff_access(
+    p_actor_id uuid,
+    p_exam_id bigint,
+    p_course_id bigint
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SET search_path = ''
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.enrollments AS en
+        WHERE en.course_id = p_course_id
+          AND en.user_id = p_actor_id
+          AND (en.course_role = 'instructor'
+               OR (en.course_role = 'ta' AND EXISTS (
+                       SELECT 1 FROM public.exam_graders AS g
+                       WHERE g.exam_id = p_exam_id AND g.grader_id = p_actor_id)))
+    );
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_submission_staff_access(uuid, bigint, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_submission_staff_access(uuid, bigint, bigint) TO service_role;
+
+-- GET /ClassSubmissions: one page of the exam's actively rostered students,
+-- each with their active submission or null, plus whole-exam counts.
+-- p_after_email and p_after_student_id come from the previous page's
+-- next_after, both or neither. The earlier signature (paging by submission)
+-- is dropped so rerunning this section leaves one function.
+DROP FUNCTION IF EXISTS public.viva_class_submissions_list(uuid, bigint, integer, text, bigint);
+CREATE OR REPLACE FUNCTION public.viva_class_submissions_list(
+    p_actor_id uuid,
+    p_exam_id bigint,
+    p_limit integer DEFAULT 100,
+    p_after_email text DEFAULT NULL,
+    p_after_student_id uuid DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_course_id bigint;
+    v_items jsonb := '[]'::jsonb;
+    v_count integer := 0;
+    v_last_email text;
+    v_last_id uuid;
+    v_more boolean := false;
+    v_counts jsonb;
+    v_row record;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_exam_id IS NULL OR p_exam_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive exam ID is required';
+    END IF;
+    IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Limit must be between 1 and 100';
+    END IF;
+    IF (p_after_email IS NULL) <> (p_after_student_id IS NULL) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Invalid page cursor';
+    END IF;
+
+    SELECT e.course_id INTO v_course_id
+    FROM public.exams AS e
+    WHERE e.id = p_exam_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Exam not found';
+    END IF;
+    IF NOT public.viva_submission_staff_access(p_actor_id, p_exam_id, v_course_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Submission access is not permitted';
+    END IF;
+
+    SELECT jsonb_build_object(
+        'rostered', count(*),
+        'submitted', count(s.id),
+        'needs_attention', count(s.id) FILTER (WHERE s.status = 'error'),
+        'invited', (SELECT count(*) FROM public.roster_invites AS i
+                    WHERE i.exam_id = p_exam_id AND i.status = 'pending')
+    ) INTO v_counts
+    FROM public.exam_assignments AS a
+    LEFT JOIN public.submissions AS s
+      ON s.exam_id = a.exam_id AND s.student_id = a.student_id AND s.is_active
+    WHERE a.exam_id = p_exam_id AND a.status = 'active';
+
+    -- One row past the page shows whether another page exists.
+    FOR v_row IN
+        SELECT u.id, u.email,
+               jsonb_build_object(
+                   'student', public.viva_submission_student(u),
+                   'submission', CASE WHEN s.id IS NULL THEN NULL ELSE public.viva_submission_fields(s) END
+               ) AS item
+        FROM public.exam_assignments AS a
+        JOIN public.users AS u ON u.id = a.student_id
+        LEFT JOIN public.submissions AS s
+          ON s.exam_id = a.exam_id AND s.student_id = a.student_id AND s.is_active
+        WHERE a.exam_id = p_exam_id
+          AND a.status = 'active'
+          AND (p_after_email IS NULL
+               OR (u.email COLLATE "C", u.id) > (p_after_email COLLATE "C", p_after_student_id))
+        ORDER BY u.email COLLATE "C", u.id
+        LIMIT p_limit + 1
+    LOOP
+        v_count := v_count + 1;
+        IF v_count > p_limit THEN
+            v_more := true;
+            EXIT;
+        END IF;
+        v_items := v_items || jsonb_build_array(v_row.item);
+        v_last_email := v_row.email;
+        v_last_id := v_row.id;
+    END LOOP;
+
+    RETURN jsonb_build_object(
+        'exam_id', p_exam_id::text,
+        'counts', v_counts,
+        'students', v_items,
+        'next_after', CASE WHEN v_more
+                           THEN jsonb_build_object('email', v_last_email, 'student_id', v_last_id::text)
+                      END
+    );
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_class_submissions_list(uuid, bigint, integer, text, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_class_submissions_list(uuid, bigint, integer, text, uuid) TO service_role;
+
+-- GET /IndividualSubmission: one submission, active or an earlier attempt.
+CREATE OR REPLACE FUNCTION public.viva_submission_read(
+    p_actor_id uuid,
+    p_submission_id bigint
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_submission public.submissions;
+    v_student public.users;
+    v_course_id bigint;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_submission_id IS NULL OR p_submission_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive submission ID is required';
+    END IF;
+
+    SELECT s.* INTO v_submission
+    FROM public.submissions AS s
+    WHERE s.id = p_submission_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Submission not found';
+    END IF;
+    SELECT e.course_id INTO v_course_id
+    FROM public.exams AS e
+    WHERE e.id = v_submission.exam_id;
+
+    IF NOT EXISTS (
+           SELECT 1 FROM public.exam_assignments AS a
+           WHERE a.exam_id = v_submission.exam_id
+             AND a.student_id = v_submission.student_id
+             AND a.status = 'active')
+       OR NOT (
+           public.viva_submission_staff_access(p_actor_id, v_submission.exam_id, v_course_id)
+           OR (v_submission.student_id = p_actor_id
+               AND EXISTS (
+                   SELECT 1 FROM public.enrollments AS en
+                   WHERE en.course_id = v_course_id
+                     AND en.user_id = p_actor_id
+                     AND en.course_role = 'student'))
+       ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Submission access is not permitted';
+    END IF;
+
+    SELECT u.* INTO v_student
+    FROM public.users AS u
+    WHERE u.id = v_submission.student_id;
+
+    RETURN public.viva_submission_summary(v_submission, v_student) || jsonb_build_object(
+        'exam_id', v_submission.exam_id::text,
+        'is_active', v_submission.is_active,
+        'storage', jsonb_build_object(
+            'video_key', v_submission.video_r2_key,
+            'report_key', v_submission.report_r2_key
+        )
+    );
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_submission_read(uuid, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_submission_read(uuid, bigint) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 19. SERVER-ONLY UPLOAD COMPLETION
 -- =====================================================================
 -- Backs POST /CompleteUpload for videos (task 9.4, docs/api/upload-contract.md
 -- section 8). The backend calls it only after checking the signed upload

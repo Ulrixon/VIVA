@@ -9,7 +9,7 @@ from httpx import AsyncClient, HTTPError
 from core.errors import CodedHTTPException
 from storage.presign import presign_url, r2_object_url
 
-# viva_upload_complete raises these fixed messages (schema section 18); each is also the contract code.
+# viva_upload_complete raises these fixed messages (schema section 19); each is also the contract code.
 COMPLETE_ERRORS = {
     403: {"not_course_student": "You are not a student in this course", "not_rostered": "You are not on this exam's roster",
           "not_owner": "This upload belongs to another user", "exam_not_published": "This exam is not published",

@@ -143,7 +143,7 @@ def test_short_token_secret_is_503(api):
     assert repo.heads == repo.completions == []
 
 
-# --- viva_upload_complete RPC (schema section 18) ---------------------------
+# --- viva_upload_complete RPC (schema section 19) ---------------------------
 
 def test_complete_video_posts_the_rpc(monkeypatch):
     seen = {}
