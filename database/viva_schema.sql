@@ -37,6 +37,7 @@
 --  17. Server-only upload eligibility
 --  18. Server-only submission reads (class list, one submission)
 --  19. Server-only grade export (Canvas CSV)
+--  20. Server-only score save (one main grader per submission)
 --
 -- Change history
 --   2026-10-03  Initial schema: users, courses, exams, rubrics, rosters,
@@ -113,6 +114,14 @@
 --               (Canvas CSV), and writes a grades.exported audit row
 --               (section 19). No new columns, indexes or browser RLS
 --               grants; can be applied on its own like sections 12-18.
+--   2026-11-06  Score save (task 12.1 contract, option A): viva_score_submit
+--               saves one criterion score for POST /SubmitScore. The first
+--               grader to save a main score becomes the submission's main
+--               grader (a submission_graders row with is_second_grader =
+--               FALSE); other graders get PT409 unless an instructor takes
+--               over. Section 19 now exports only the main grader's scores
+--               (section 20). No new columns, indexes or browser RLS
+--               grants; can be applied on its own like sections 12-19.
 -- =====================================================================
 
 
@@ -2398,12 +2407,14 @@ NOTIFY pgrst, 'reload schema';
 -- status 'approved' by actively rostered students are returned: every
 -- other student is left out, so Canvas keeps whatever it already has.
 --
--- Final score: the sum of the criterion_scores of the submission's final
--- grader, who is any grader not marked is_second_grader in
--- submission_graders. Second graders only check consistency; their
--- scores are never exported. An approved submission must have exactly one
--- final score on every criterion of the exam's rubric; if any does not,
--- the call fails with PT409 rather than export a partial total.
+-- Final score: the sum of the criterion_scores of the submission's main
+-- grader, the one submission_graders row with is_second_grader = FALSE.
+-- viva_score_submit (section 20) records that row when the first main
+-- score is saved and lets no other grader save main scores. Everyone
+-- else's scores (second graders, earlier graders before an instructor
+-- took over) are never exported. An approved submission must have a main
+-- grader with a score on every criterion of the exam's rubric; if any
+-- does not, the call fails with PT409 rather than export a partial total.
 --
 -- Each call writes a grades.exported audit row, because the reply holds
 -- every student's grade. Scores and points are decimal text with no
@@ -2456,7 +2467,7 @@ BEGIN
     FROM public.rubric_criteria AS rc
     WHERE rc.exam_id = p_exam_id;
 
-    -- The final grader's scores on this exam's criteria, per approved submission.
+    -- The main grader's scores on this exam's criteria, per approved submission.
     WITH approved AS (
         SELECT s.id, s.final_comment, u.email, u.full_name, u.sis_user_id
         FROM public.submissions AS s
@@ -2475,11 +2486,10 @@ BEGIN
         LEFT JOIN public.criterion_scores AS cs
           ON cs.submission_id = ap.id
          AND cs.criterion_id IN (SELECT rc.id FROM public.rubric_criteria AS rc WHERE rc.exam_id = p_exam_id)
-         AND NOT EXISTS (
-             SELECT 1 FROM public.submission_graders AS sg
+         AND cs.grader_id = (
+             SELECT sg.grader_id FROM public.submission_graders AS sg
              WHERE sg.submission_id = cs.submission_id
-               AND sg.grader_id = cs.grader_id
-               AND sg.is_second_grader)
+               AND NOT sg.is_second_grader)
         GROUP BY ap.id
     )
     SELECT count(*) FILTER (WHERE v_criteria = 0 OR t.scored <> v_criteria OR t.criteria <> v_criteria),
@@ -2512,5 +2522,193 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.viva_grade_export(uuid, bigint) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.viva_grade_export(uuid, bigint) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 20. SERVER-ONLY SCORE SAVE
+-- POST /SubmitScore (task 12.1, contract: docs/api/submit-score-contract.md).
+-- Saves one criterion score by the caller, in one transaction with its
+-- audit row (contract steps 3 to 7).
+--
+-- Who may score:
+--   * an instructor of the exam's course;
+--   * a TA of that course with a submission_graders row for the submission
+--     or an exam_graders row for its exam. The course role is checked on
+--     every call.
+-- Like reading (section 18), only an active submission by an actively
+-- rostered student can be scored.
+--
+-- One main grader per submission. Second graders (submission_graders
+-- with is_second_grader = TRUE, task 20.1) save their own scores and never
+-- claim. Anyone else saves main scores:
+--   * no main grader yet: the caller becomes it (a submission_graders row
+--     with is_second_grader = FALSE, audit action grading.claimed);
+--   * the caller is the main grader: the score is saved;
+--   * another grader is: PT409 'Submission is graded by another grader',
+--     unless the caller is an instructor and passes p_take_over. Then the
+--     claim moves to the caller (audit action grading.taken_over). The
+--     earlier grader's scores stay but stop counting; the new main grader
+--     scores every criterion before the export accepts the submission.
+-- The submission row is locked first, so two graders cannot both claim.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION public.viva_score_submit(
+    p_actor_id uuid,
+    p_submission_id bigint,
+    p_criterion_id bigint,
+    p_points numeric,
+    p_decision text,
+    p_comment text DEFAULT NULL,
+    p_ai_suggestion_id bigint DEFAULT NULL,
+    p_time_spent_ms integer DEFAULT NULL,
+    p_take_over boolean DEFAULT false
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_submission public.submissions%ROWTYPE;
+    v_course_id bigint;
+    v_role text;
+    v_second boolean;
+    v_main uuid;
+    v_max numeric;
+    v_comment text := nullif(btrim(p_comment), '');
+    v_old public.criterion_scores%ROWTYPE;
+    v_score public.criterion_scores%ROWTYPE;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    -- Shape checks; the API checks these too (contract step 2).
+    IF p_submission_id IS NULL OR p_submission_id <= 0 OR p_criterion_id IS NULL OR p_criterion_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Positive submission and criterion IDs are required';
+    END IF;
+    IF p_decision IS NULL OR p_decision NOT IN ('accepted', 'overridden', 'annotated') THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Decision must be accepted, overridden or annotated';
+    END IF;
+    IF p_points IS NULL OR p_points < 0 OR p_points <> round(p_points, 2)
+       OR (p_time_spent_ms IS NOT NULL AND p_time_spent_ms < 0) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Points or time spent are invalid';
+    END IF;
+
+    SELECT * INTO v_submission FROM public.submissions AS s WHERE s.id = p_submission_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Submission not found';
+    END IF;
+    SELECT e.course_id INTO v_course_id FROM public.exams AS e WHERE e.id = v_submission.exam_id;
+    SELECT en.course_role INTO v_role
+    FROM public.enrollments AS en
+    WHERE en.course_id = v_course_id AND en.user_id = p_actor_id;
+    SELECT sg.is_second_grader INTO v_second
+    FROM public.submission_graders AS sg
+    WHERE sg.submission_id = p_submission_id AND sg.grader_id = p_actor_id;
+    -- coalesce: with no enrollment v_role is NULL, and NOT NULL would let
+    -- the caller through.
+    IF NOT coalesce(
+        v_role = 'instructor'
+        OR (v_role = 'ta' AND (v_second IS NOT NULL OR EXISTS (
+                SELECT 1 FROM public.exam_graders AS g
+                WHERE g.exam_id = v_submission.exam_id AND g.grader_id = p_actor_id))),
+        false
+    ) OR NOT v_submission.is_active OR NOT EXISTS (
+        SELECT 1 FROM public.exam_assignments AS a
+        WHERE a.exam_id = v_submission.exam_id
+          AND a.student_id = v_submission.student_id
+          AND a.status = 'active'
+    ) OR (p_take_over AND v_role IS DISTINCT FROM 'instructor') THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Scoring is not permitted';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = v_submission.exam_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Grades for this exam are approved';
+    END IF;
+
+    SELECT rc.max_points INTO v_max
+    FROM public.rubric_criteria AS rc
+    WHERE rc.id = p_criterion_id AND rc.exam_id = v_submission.exam_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Criterion is not in this exam';
+    END IF;
+    IF p_points > v_max THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Points exceed the criterion maximum';
+    END IF;
+    IF p_ai_suggestion_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM public.ai_suggestions AS ai
+        WHERE ai.id = p_ai_suggestion_id
+          AND ai.submission_id = p_submission_id
+          AND ai.criterion_id = p_criterion_id
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Suggestion is not for this submission and criterion';
+    END IF;
+
+    IF v_second IS NOT TRUE THEN
+        SELECT sg.grader_id INTO v_main
+        FROM public.submission_graders AS sg
+        WHERE sg.submission_id = p_submission_id AND NOT sg.is_second_grader;
+        IF v_main IS NULL THEN
+            INSERT INTO public.submission_graders (submission_id, grader_id, is_second_grader)
+            VALUES (p_submission_id, p_actor_id, false);
+            INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, submission_id)
+            VALUES (p_actor_id, 'grading.claimed', 'submission', p_submission_id::text, p_submission_id);
+        ELSIF v_main <> p_actor_id THEN
+            IF NOT p_take_over THEN
+                RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Submission is graded by another grader';
+            END IF;
+            DELETE FROM public.submission_graders AS sg
+            WHERE sg.submission_id = p_submission_id AND sg.grader_id = v_main;
+            INSERT INTO public.submission_graders (submission_id, grader_id, is_second_grader)
+            VALUES (p_submission_id, p_actor_id, false);
+            INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, submission_id, old_value, new_value)
+            VALUES (p_actor_id, 'grading.taken_over', 'submission', p_submission_id::text, p_submission_id,
+                    jsonb_build_object('grader_id', v_main), jsonb_build_object('grader_id', p_actor_id));
+        END IF;
+    END IF;
+
+    SELECT * INTO v_old
+    FROM public.criterion_scores AS cs
+    WHERE cs.submission_id = p_submission_id AND cs.criterion_id = p_criterion_id AND cs.grader_id = p_actor_id;
+    INSERT INTO public.criterion_scores (submission_id, criterion_id, grader_id, points, decision, comment, ai_suggestion_id)
+    VALUES (p_submission_id, p_criterion_id, p_actor_id, p_points, p_decision, v_comment, p_ai_suggestion_id)
+    ON CONFLICT (submission_id, criterion_id, grader_id) DO UPDATE
+        SET points = EXCLUDED.points,
+            decision = EXCLUDED.decision,
+            comment = EXCLUDED.comment,
+            ai_suggestion_id = EXCLUDED.ai_suggestion_id,
+            updated_at = now()
+    RETURNING * INTO v_score;
+    INSERT INTO public.audit_logs
+        (actor_user_id, action, target_type, target_id, submission_id, criterion_id, old_value, new_value, time_spent_ms)
+    VALUES (
+        p_actor_id, 'score.' || p_decision, 'criterion_score', v_score.id::text, p_submission_id, p_criterion_id,
+        CASE WHEN v_old.id IS NULL THEN NULL ELSE jsonb_build_object(
+            'points', trim_scale(v_old.points)::text, 'decision', v_old.decision, 'comment', v_old.comment) END,
+        jsonb_build_object('points', trim_scale(v_score.points)::text, 'decision', v_score.decision, 'comment', v_score.comment),
+        p_time_spent_ms
+    );
+
+    RETURN jsonb_build_object(
+        'score_id', v_score.id::text,
+        'submission_id', p_submission_id::text,
+        'criterion_id', p_criterion_id::text,
+        'grader_id', p_actor_id,
+        'is_main_grader', v_second IS NOT TRUE,
+        'points', to_char(v_score.points, 'FM9990.00'),
+        'decision', v_score.decision,
+        'comment', v_score.comment,
+        'ai_suggestion_id', v_score.ai_suggestion_id::text,
+        'created_at', to_char(v_score.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+        'updated_at', to_char(v_score.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+    );
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_score_submit(uuid, bigint, bigint, numeric, text, text, bigint, integer, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_score_submit(uuid, bigint, bigint, numeric, text, text, bigint, integer, boolean) TO service_role;
 
 NOTIFY pgrst, 'reload schema';

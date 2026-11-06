@@ -8,6 +8,7 @@ from controllers.exams import router as exams_router
 from controllers.grade_export import router as grade_export_router
 from controllers.health import router as health_router
 from controllers.student_list import router as student_list_router
+from controllers.transcription import router as transcription_router
 from controllers.uploads import router as uploads_router
 from controllers.submissions import router as submissions_router
 from core.errors import CodedHTTPException
@@ -28,6 +29,7 @@ app.include_router(student_exams_router)
 app.include_router(exams_router)
 app.include_router(health_router)
 app.include_router(student_list_router)
+app.include_router(transcription_router)
 app.include_router(uploads_router)
 app.include_router(submissions_router)
 app.include_router(grade_export_router)

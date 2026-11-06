@@ -161,7 +161,7 @@ def test_unreachable_database_is_503(client, monkeypatch):
 
 def test_passed_on_messages_match_the_schema():
     schema = (Path(__file__).parents[2] / "database" / "viva_schema.sql").read_text()
-    section = schema[schema.index("-- 19. SERVER-ONLY GRADE EXPORT"):]
+    section = schema[schema.index("-- 19. SERVER-ONLY GRADE EXPORT"):schema.index("-- 20. SERVER-ONLY SCORE SAVE")]
     raised = set(re.findall(r"ERRCODE = 'PT409', MESSAGE = '([^']*)'", section))
     assert raised == set(module.PT409_MESSAGES)
     assert set(re.findall(r"ERRCODE = 'PT422', MESSAGE = '([^']*)'", section)) == {module.CODES["PT422"][2]}

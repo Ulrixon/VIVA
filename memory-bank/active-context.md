@@ -1,5 +1,16 @@
 # Active Context
 
+
+## Update 2026-11-06 (later) — One main grader per submission (option A), Anil Kommineni
+
+- Merged main `0ca1466` (PR #49 transcription pipeline, PR #50 submissions-api). Only the memory-bank files conflicted; both sides were kept. Main added no schema section.
+- New schema section 20, `viva_score_submit`: the database side of `POST /SubmitScore` (12.1 contract steps 3–8), plus a main-grader rule. The first non-second grader to save a score claims the submission (a `submission_graders` row with `is_second_grader = false`). Others get PT409 `Submission is graded by another grader` unless an instructor passes `p_take_over`. It also refuses an older attempt or a removed student (403).
+- Section 19 (export) now counts only the recorded main grader's scores.
+- A test found a NULL bug: a caller with no enrollment slipped through `IF NOT (...)`. Fixed with `coalesce(..., false)`; the cross-course instructor test covers it.
+- Contracts updated: `docs/api/submit-score-contract.md` (the "Main grader" addition, by Anil, for Rahil's review) and grade-export decision 2.
+- Tests: 155 database, 894 backend. Sections 19 and 20 are applied locally only, not on hosted, and not committed.
+- Next: Rahil reviews the addition and implements the `/SubmitScore` FastAPI route, which calls `viva_score_submit` with `take_over` from the body. The grading screen should show the main grader and offer "Take over" to instructors. Schema owner still to do: `viva_transcription_claim` and `viva_transcript_save`, which PR #49 calls but which are missing from the schema; this overlaps with 10.4.
+
 ## Update 2026-11-06 — Tasks 11.2, 15.1 and 15.2 on `submissions-api` (Anil Kommineni)
 
 Facts (verified this session):
@@ -21,6 +32,34 @@ Not done / next:
 - To confirm: VT Canvas `SIS Login ID` = PID; Canvas matching on SIS Login ID without `ID`; Canvas accepts a file with a byte order mark.
 - Remaining Sprint 3 (Anil): 10.4 retries/statuses and 10.5 speaker mapping/swap, both waiting on Rahil's worker (10.1–10.3). Plan: database functions first.
 - Follow-up: two R2 signers exist (`storage/presign.py` from main and `storage/view_links.py`); merge them later.
+
+## Update 2026-11-06 — WhisperX worker running on CS Launch (PR #49)
+
+- Head `a659911`. New: `.github/workflows/transcriber-image.yml` builds `services/transcriber` on GitHub Actions and pushes `ghcr.io/ulrixon/viva-transcriber:sha-<commit>`; only `main` moves `latest`. Pushing from a laptop failed repeatedly on the large layer (Docker Desktop proxy, then `tls: bad record MAC` on the home network), which is why the build moved to Actions.
+- The image now installs CPU-only PyTorch (PyPI's Linux wheels pulled ~5 GB of CUDA; Discovery has no GPUs): 12.8 GB → 3.7 GB. `DEVICE=cuda` would need a CUDA build.
+- `PYANNOTE_METRICS_ENABLED=false`: pyannote 4.0.7 sends each diarized file's duration and speaker count to `otel.pyannote.ai` by default. `TORCH_HOME=/models/torch` puts the alignment model on the PVC (was a deferred minor).
+- Deployed to Discovery namespace `viva-rdesai` (pull secret `ghcr-pull`, Secret `whisper-worker`, both created by hand). The Deployment runs `sha-a659911…` via `kubectl set image` because `latest` exists only after merge; re-apply the kustomization after merge.
+- Next: merge #49; set `TRANSCRIPTION_WORKER_SECRET` on `viva-dev-api` (shared-environment change, needs authorization); RPCs from the schema owner; #35 signer; then a real recording through the worker.
+
+## Update 2026-11-05 — Polling WhisperX worker on PR #49
+
+- `feat/transcription-pipeline` head `a5254f6`, which is six commits on top of `2e131d6`. The spec and plan are `docs/superpowers/specs/2026-11-05-whisperx-worker-design.md` and `docs/superpowers/plans/2026-11-05-whisperx-worker.md`.
+- `services/transcriber/app.py` (synchronous `POST /transcribe`) is replaced by `worker.py`. It is a no-ingress CS Launch worker that polls `POST /internal/transcription/next`, runs WhisperX, and posts utterances to `/result`. Both routes accept only `TRANSCRIPTION_WORKER_SECRET`.
+- `next` returns 503 `storage_unavailable` until the PR #35 signer is wired into `backend/src/storage/recordings.py`.
+- Manifests are in `deploy/k8s/whisper-worker/` and have not been applied anywhere.
+- Next:
+  - The team settles polling vs. Queue (10.1).
+  - The schema owner adds `viva_transcription_claim` and the revised `viva_transcript_save`.
+  - #35 merges, then the signer is wired in.
+  - A Discovery project is created and probed.
+- CI for `a5254f6` has not been reported. Verify it before relying on it.
+
+## Update 2026-11-04 — Transcription groundwork and SubmitScore contract (draft PR #49)
+
+- Branch `feat/transcription-pipeline` from main `30c1280`; draft [PR #49](https://github.com/Ulrixon/VIVA/pull/49), head `807df8b`. Follows the self-hosted-model direction in PR #46 (WhisperX replaces AssemblyAI; #46 still open). Builds only the pieces that work whatever hosting (Cloudflare or CS Launch) and trigger (Queue or poller) are chosen. Nothing is wired to a route, trigger or deployment.
+- New: `backend/src/transcripts/segments.py` (`to_segments`, 10.3), `backend/src/transcripts/pipeline.py` (`transcribe`, `process_submission`), `backend/src/repositories/transcripts.py` (calls proposed RPC `viva_transcript_save`, which does not exist), `services/transcriber/` (WhisperX FastAPI container, `POST /transcribe` with bearer token, one job at a time, 503 when busy), `docs/api/submit-score-contract.md` (12.1, proposed).
+- Next: settle the open decisions in `decisions-and-open-questions.md` 2026-11-04; schema owner to add `viva_transcript_save` and the SubmitScore RPC; manual CS Launch probe (plan Task 6: quota, egress to huggingface.co and R2, node architecture, real timing).
+- CI for the #49 head was not yet reported when this entry was written; verify before relying on it. Merging deploys `viva-dev-api` (backend path filter), though no new route or trigger becomes reachable.
 
 ## Update 2026-11-03 — Task 11.3 status filters on `feat/task-11-3-status-filters`
 

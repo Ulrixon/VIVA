@@ -1,10 +1,46 @@
 # Progress
 
+
+## Update 2026-11-06 (later) — Main-grader rule and score save RPC
+
+- Done locally: schema section 20 `viva_score_submit` (main-grader claim and take-over) and the section 19 export using the main grader. 155 database and 894 backend tests pass. Not committed, not on hosted.
+- Pending: the `/SubmitScore` route (Rahil), a take-over control in the grading UI, and the transcription RPCs PR #49 needs.
+
 ## Update 2026-11-06 — Tasks 11.2, 15.1, 15.2 (Anil Kommineni, `submissions-api`)
 
 - Done, committed: 11.2 `GET /ClassSubmissions` (roster-first, counts, cursor) and `GET /IndividualSubmission` (15-minute R2 view links), with the frontend review page on the real API. Merged with main `8347b9c`; schema sections 17–18 are on hosted (whole-file rerun on 2026-11-06).
 - Done locally, not committed: 15.1 Canvas layout and samples; 15.2 `GET /ExportGrades` and section 19. Tests: 826 backend, 137 database. Local end-to-end export run passed with synthetic data.
 - Pending: section 19 on hosted; R2 Worker secrets; full end-to-end submissions check; Canvas checks against a real VT export; 10.4 and 10.5 (blocked on 10.1–10.3).
+
+## Update 2026-11-06 — Worker deployed to CS Launch
+
+- `services/transcriber` `uv run --group dev pytest -q`: 25 passed after the CPU-torch relock (no `nvidia-*` packages in `uv.lock`).
+- Workflow `Transcriber image` run 42169605028 succeeded for `a659911`; image is amd64 with telemetry off.
+- On Discovery: PVC bound (20 Gi, ceph-rbd); image pulled in 80 s; all models loaded; ~3.9 GiB idle; no restarts; `/next` returns 404 as expected (routes not deployed). Node `rb15-re-29-2` failed to mount Ceph (`rbd.csi.ceph.com not found`); the pod ran after rescheduling.
+- Not done: R2 egress, peak memory and timing on a real recording, the API secret, the RPCs, #35 wiring, CI read-back for the other PR #49 checks.
+
+## Update 2026-11-05 — PR #49 polling worker
+
+- Local checks on head `a5254f6`:
+  - backend `uv run pytest -q`: 672 passed;
+  - `services/transcriber` `uv run --group dev pytest -q`: 25 passed (WhisperX stubbed);
+  - `kubectl kustomize deploy/k8s/whisper-worker` renders only a Deployment and a PVC.
+- Docker: the `linux/amd64` image builds (12.8 GB) and runs as uid 1000. With no env it exits 1 (`VIVA_API_URL is not set`). No real recording has gone through the worker.
+- A fresh whole-branch review found 1 Critical issue: httpx INFO logs exposed signed URLs. It also found 2 Important issues: a systemic failure could burn every queued recording's attempts, and a single failed result post discarded the transcript. All three were fixed test-first.
+- Deferred minors:
+  - a crash outside a job restarts the pod;
+  - `TORCH_HOME` is not on the PVC;
+  - the download timeout is per read, and there is no liveness probe;
+  - after #35, a signing error after a claim costs an attempt.
+- Not done: CS Launch apply, the RPCs (schema owner), the #35 signer wiring, the backend pre-PR check (deploy not authorized), and CI read-back.
+
+## Update 2026-11-04 — PR #49 transcription groundwork
+
+- Local checks on head `807df8b`: backend `uv run pytest -q` 636 passed (29 new); `services/transcriber` `uv run --group dev pytest -q` 14 passed, with WhisperX stubbed.
+- Docker: the `linux/amd64` image builds (12.8 GB; amd64 because torchcodec has no linux/aarch64 wheel). In a container: `/health` 200, missing token 401, HTTP URL 422, `import whisperx` OK. No real recording has been transcribed through the container.
+- A whole-branch review by a fresh reviewer found no Critical issues. Fixed test-first: a failed model load no longer leaves the service broken; requests are refused (503) before downloading when busy. SubmitScore check order corrected (schema 422 → 404 → 403 → 409 → semantic 422).
+- Deferred minor findings: token checked after body validation; URL check is https-only; no upper bound on segment times; `isinstance` guard on RPC error codes; an untimed first word is dropped (inherited from `eval/speaker_labels`); `time_spent_ms` maximum; transcriber tests not in CI; 10.4 should treat PT409 after a timed-out save as success.
+- Not done: the backend pre-PR check (needs a deploy to the shared Worker, not authorized); CS Launch deployment; CI read-back.
 
 ## Update 2026-11-03 — Task 11.3 first part (frontend, mock data)
 

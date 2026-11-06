@@ -53,7 +53,7 @@ Each successful call writes an audit row `grades.exported` (target the exam, `ne
 | 403 | | Not an instructor account, or not an instructor of this exam's course |
 | 404 | `exam_not_found` | The exam does not exist |
 | 409 | `grades_not_approved` | The exam has no `grade_approvals` row |
-| 409 | `grades_incomplete` | An approved submission lacks exactly one final score on every rubric criterion, or the exam has no rubric |
+| 409 | `grades_incomplete` | An approved submission has no main grader, or its main grader has not scored every rubric criterion, or the exam has no rubric |
 | 422 | | Bad `exam_id` or `format` |
 | 503 | | Database unavailable, or its reply failed validation |
 
@@ -62,7 +62,7 @@ A 409 exports nothing; there is no partial file.
 ## Decisions (confirmed by Anil Kommineni, 2026-11-06)
 
 1. **Approved means both the exam and the submission.** The exam must have a `grade_approvals` row (the schema says approval enables export), and only active submissions with status `approved` by actively rostered students are exported. Reason: the task says "approved grades only", and the demo checks that unapproved grades in the same exam are left out.
-2. **Final score is the final grader's total.** It is the sum of `criterion_scores.points` on the exam's criteria from graders not marked `is_second_grader` for that submission. Second graders (task 20.1) check consistency and are never exported. Reason: `criterion_scores` keeps one row per grader per criterion, so without this rule a second grader's scores would be added in.
+2. **Final score is the main grader's total.** It is the sum of `criterion_scores.points` on the exam's criteria from the submission's main grader: its one `submission_graders` row with `is_second_grader = false`. `POST /SubmitScore` records that row when the first main score is saved and refuses main scores from anyone else unless an instructor takes over (option A, 2026-11-06; `docs/api/submit-score-contract.md` step 7). Second graders (task 20.1) and earlier graders before a take-over are never exported. Reason: `criterion_scores` keeps one row per grader per criterion, so without one recorded main grader the export cannot tell which score is final.
 3. **Incomplete grades stop the whole export.** Reason: a partial total in Canvas looks like a real grade and is easy to miss.
 4. **The comment is `submissions.final_comment`,** in the separate comments file. Reason: the schema defines it as the overall comment exported with the final score, and Canvas cannot import comments. Per-criterion comments are not exported.
 

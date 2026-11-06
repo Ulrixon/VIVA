@@ -47,6 +47,7 @@ const exam = {
   incomplete: '9223372036854775602',
   noRubric: '9223372036854775603',
   twoGraders: '9223372036854775604',
+  noMainGrader: '9223372036854775607',
   nothingApproved: '9223372036854775605',
   foreign: '9223372036854775606',
   missing: '9223372036854775699',
@@ -95,6 +96,10 @@ async function score(submissionId, criterionId, points, grader = actor.instructo
      VALUES ($1::bigint, $2::bigint, $3::uuid, $4, 'overridden')`,
     [submissionId, criterionId, grader, points],
   )
+}
+
+async function mainGrader(submissionId, grader = actor.instructor) {
+  await db.query('INSERT INTO public.submission_graders (submission_id, grader_id, is_second_grader) VALUES ($1::bigint, $2::uuid, false)', [submissionId, grader])
 }
 
 async function roster(examId, ...students) {
@@ -171,6 +176,7 @@ before(async () => {
 
   // A: approved; the second grader's scores and a score on another exam's criterion are ignored.
   const a = await addSubmission(exam.approved, actor.studentA, 'approved', { comment: 'Clear answers; cite the lecture next time.' })
+  await mainGrader(a)
   await score(a, content, 8)
   await score(a, delivery, 6.5)
   await db.query('INSERT INTO public.submission_graders (submission_id, grader_id, is_second_grader) VALUES ($1::bigint, $2::uuid, true)', [a, actor.secondGrader])
@@ -179,17 +185,21 @@ before(async () => {
   await score(a, otherExamCriterion, 5)
   // B: approved, graded by a TA, no comment, no full name.
   const b = await addSubmission(exam.approved, actor.studentB, 'approved')
+  await mainGrader(b, actor.taGrader)
   await score(b, content, 10, actor.taGrader)
   await score(b, delivery, 7.5, actor.taGrader)
   // Not exported: graded but not approved; an inactive approved attempt; a removed student; no work.
   const graded = await addSubmission(exam.approved, actor.studentGraded, 'graded')
+  await mainGrader(graded)
   await score(graded, content, 9)
   await score(graded, delivery, 7)
   const old = await addSubmission(exam.approved, actor.studentResubmitted, 'approved', { isActive: false })
+  await mainGrader(old)
   await score(old, content, 1)
   await score(old, delivery, 1)
   await addSubmission(exam.approved, actor.studentResubmitted, 'graded')
   const removed = await addSubmission(exam.approved, actor.studentRemoved, 'approved')
+  await mainGrader(removed)
   await score(removed, content, 3)
   await score(removed, delivery, 3)
   await db.query("UPDATE public.exam_assignments SET status = 'removed' WHERE exam_id = $1::bigint AND student_id = $2::uuid", [exam.approved, actor.studentRemoved])
@@ -197,28 +207,41 @@ before(async () => {
   // Not approved: complete scores, but no grade_approvals row.
   const pending = await addCriterion(exam.notApproved, 1, 10)
   await roster(exam.notApproved, actor.studentA)
-  await score(await addSubmission(exam.notApproved, actor.studentA, 'approved'), pending, 10)
+  const pendingWork = await addSubmission(exam.notApproved, actor.studentA, 'approved')
+  await mainGrader(pendingWork)
+  await score(pendingWork, pending, 10)
 
   // Incomplete: one criterion of two scored.
   await addCriterion(exam.incomplete, 2, 5)
   await roster(exam.incomplete, actor.studentA)
-  await score(await addSubmission(exam.incomplete, actor.studentA, 'approved'), otherExamCriterion, 5)
+  const partial = await addSubmission(exam.incomplete, actor.studentA, 'approved')
+  await mainGrader(partial)
+  await score(partial, otherExamCriterion, 5)
 
   // No rubric, with an approved submission.
   await roster(exam.noRubric, actor.studentA)
-  await addSubmission(exam.noRubric, actor.studentA, 'approved')
+  await mainGrader(await addSubmission(exam.noRubric, actor.studentA, 'approved'))
 
-  // Two final graders scored the same criterion.
+  // Two graders scored the same criterion; the TA is the recorded main
+  // grader (the instructor's score is left from before a take-over).
   const both = await addCriterion(exam.twoGraders, 1, 10)
   await roster(exam.twoGraders, actor.studentA)
   const twice = await addSubmission(exam.twoGraders, actor.studentA, 'approved')
+  await mainGrader(twice, actor.taGrader)
   await score(twice, both, 7)
   await score(twice, both, 9, actor.taGrader)
+
+  // Complete scores but no recorded main grader.
+  const orphan = await addCriterion(exam.noMainGrader, 1, 10)
+  await roster(exam.noMainGrader, actor.studentA)
+  await score(await addSubmission(exam.noMainGrader, actor.studentA, 'approved'), orphan, 10)
 
   // Approved exam where no submission is approved yet.
   const unused = await addCriterion(exam.nothingApproved, 1, 4)
   await roster(exam.nothingApproved, actor.studentA)
-  await score(await addSubmission(exam.nothingApproved, actor.studentA, 'graded'), unused, 4)
+  const notYet = await addSubmission(exam.nothingApproved, actor.studentA, 'graded')
+  await mainGrader(notYet)
+  await score(notYet, unused, 4)
 })
 
 beforeEach(async () => { await db.exec('BEGIN; SET LOCAL ROLE service_role') })
@@ -250,6 +273,11 @@ describe('grade export: approved grades only', () => {
     })
   })
 
+  it('counts only the recorded main grader when two graders scored', async () => {
+    const result = await exportGrades(exam.twoGraders)
+    assert.deepEqual(result.students.map(student => student.score), ['9'])
+  })
+
   it('returns no students when nothing in an approved exam is approved yet', async () => {
     const result = await exportGrades(exam.nothingApproved)
     assert.deepEqual(result.students, [])
@@ -271,7 +299,7 @@ describe('grade export: refusals', () => {
   })
 
   for (const [name, examId] of [['a missing criterion score', exam.incomplete], ['an exam without a rubric', exam.noRubric],
-    ['two final graders on one criterion', exam.twoGraders]]) {
+    ['no recorded main grader', exam.noMainGrader]]) {
     it(`refuses the whole export for ${name}`, async () => {
       await expectSqlState('PT409', () => exportGrades(examId), 'Approved grades are incomplete')
     })
