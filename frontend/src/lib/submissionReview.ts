@@ -22,6 +22,8 @@ export interface SubmissionReviewRoster {
   readonly students: readonly ReviewStudent[]
   /** Active submissions only; the API must complete both reads before returning. */
   readonly submissions: readonly ReviewSubmission[]
+  /** Pending invites: counted only, never listed (they have no account or submission). */
+  readonly invited?: number
 }
 export interface SubmissionReviewApi {
   listExams(signal?: AbortSignal): Promise<readonly ReviewExam[]>

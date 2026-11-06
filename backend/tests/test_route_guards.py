@@ -21,6 +21,7 @@ import repositories.exam_settings
 import repositories.exams
 import repositories.student_exams
 import repositories.uploads
+import repositories.submissions
 from app import app
 from core import auth
 from test_exam_settings import BODY as SETTINGS_BODY
@@ -45,6 +46,8 @@ ROUTES = {
     ("POST", "/UploadAssignment"): {"instructor"},
     ("PUT", "/UpdateAssignment"): {"instructor"},
     ("GET", "/exams/{exam_id}/content"): {"instructor"},
+    ("GET", "/ClassSubmissions"): ANY,
+    ("GET", "/IndividualSubmission"): ANY,
 }
 # What each route needs to get past request validation to the database.
 REQUESTS = {
@@ -68,10 +71,13 @@ REQUESTS = {
         "exam_id": "7", "expected_updated_at": "2026-10-20T14:03:11.482913Z", "title": "Renamed",
     }}),
     ("GET", "/exams/{exam_id}/content"): ("/exams/7/content", {}),
+    ("GET", "/ClassSubmissions"): ("/ClassSubmissions?exam_id=7", {}),
+    ("GET", "/IndividualSubmission"): ("/IndividualSubmission?submission_id=21", {}),
 }
 REPOSITORIES = (
     repositories.exam_documents, repositories.exam_settings, repositories.exams, repositories.student_exams,
     repositories.uploads,
+    repositories.submissions,
 )
 USER_ID = "11111111-1111-4111-8111-111111111111"
 FUTURE = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()

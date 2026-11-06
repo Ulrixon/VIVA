@@ -32,7 +32,14 @@
     "R2_REPORTS_BUCKET": "viva-dev-reports",
     // Both values are public (the key is a publishable key, not a secret).
     "SUPABASE_URL": "https://mrfgptvywxcdxqyczxwh.supabase.co",
-    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_ABv3FS5YbEflUuIb3AiYeQ_uxgSn1uB"
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_ABv3FS5YbEflUuIb3AiYeQ_uxgSn1uB",
+    // Task 11.1 view links (storage/view_links.py): R2's S3 API endpoint and
+    // the submission buckets. The R2 token is the secrets R2_ACCESS_KEY_ID
+    // and R2_SECRET_ACCESS_KEY; until both are set, GET /IndividualSubmission
+    // answers 503 view_links_unavailable.
+    "R2_S3_ENDPOINT": "https://9e218d6992d11d516d1047fae094426d.r2.cloudflarestorage.com",
+    "SUBMISSION_VIDEO_BUCKET": "viva-dev-recordings",
+    "SUBMISSION_REPORT_BUCKET": "viva-dev-reports"
   },
   // Optional. Enables observability features for the Worker.
   "observability": {
