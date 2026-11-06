@@ -39,7 +39,7 @@ docker run --rm -e HF_TOKEN=... -v viva-models:/models -v "$PWD/clip.wav:/clip.w
 
 The manifests are in `deploy/k8s/whisper-worker/` (one replica, a model-cache PVC, no Service or Ingress). Create the Secret by hand. Never commit it.
 
-The image is a private GHCR package, `ghcr.io/ulrixon/viva-transcriber`. The `Transcriber image` workflow builds it on every push that changes `services/transcriber/`, tagged `sha-<commit>`; pushes to `main` also move `latest`. The CPU-only PyTorch build keeps it near 3.7 GB; the Discovery cluster has no GPUs. The cluster pulls with a classic GitHub token that has only `read:packages`, from an account with read access to the repository.
+The image is a private GHCR package, `ghcr.io/ulrixon/viva-transcriber`. The `Transcriber image` workflow builds it on every push to `main` that changes `services/transcriber/`, and on any branch from "Run workflow" in the Actions tab. Each build is tagged `sha-<commit>`; builds from `main` also move `latest`. The CPU-only PyTorch build keeps it near 3.7 GB; the Discovery cluster has no GPUs. The cluster pulls with a classic GitHub token that has only `read:packages`, from an account with read access to the repository.
 
 ```bash
 kubectl create secret docker-registry ghcr-pull --docker-server=ghcr.io \
