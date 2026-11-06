@@ -18,6 +18,8 @@ from fastapi.testclient import TestClient
 
 import repositories.exam_documents
 import repositories.exam_settings
+import repositories.grade_export
+import repositories.speakers
 import repositories.exams
 import repositories.student_exams
 import repositories.uploads
@@ -30,7 +32,8 @@ from test_exams import BODY as EXAM_BODY
 ANY = "any account role"
 PUBLIC = {("GET", "/health")}
 # Shared-secret routes for the CS Launch worker; user tokens are rejected (test_transcription_routes.py).
-WORKER = {("POST", "/internal/transcription/next"), ("POST", "/internal/transcription/result")}
+WORKER = {("POST", "/internal/transcription/next"), ("POST", "/internal/transcription/result"),
+          ("POST", "/internal/transcription/failure")}
 # (method, path) -> account roles the backend allows, or ANY when access is
 # decided only by course role inside the database function.
 ROUTES = {
@@ -51,6 +54,8 @@ ROUTES = {
     ("GET", "/exams/{exam_id}/content"): {"instructor"},
     ("GET", "/ClassSubmissions"): ANY,
     ("GET", "/IndividualSubmission"): ANY,
+    ("GET", "/ExportGrades"): {"instructor"},
+    ("POST", "/SwapSpeakers"): ANY,
 }
 # What each route needs to get past request validation to the database.
 REQUESTS = {
@@ -77,6 +82,8 @@ REQUESTS = {
     ("GET", "/exams/{exam_id}/content"): ("/exams/7/content", {}),
     ("GET", "/ClassSubmissions"): ("/ClassSubmissions?exam_id=7", {}),
     ("GET", "/IndividualSubmission"): ("/IndividualSubmission?submission_id=21", {}),
+    ("GET", "/ExportGrades"): ("/ExportGrades?exam_id=7", {}),
+    ("POST", "/SwapSpeakers"): ("/SwapSpeakers", {"json": {"submission_id": "21", "speakers_swapped": True}}),
 }
 # /CompleteUpload checks its signed upload token before any database call; this harness sets no
 # UPLOAD_TOKEN_SECRET, so it stops at 503 storage_unavailable first.
@@ -84,7 +91,7 @@ NO_DATABASE_YET = {("POST", "/CompleteUpload")}
 REPOSITORIES = (
     repositories.exam_documents, repositories.exam_settings, repositories.exams, repositories.student_exams,
     repositories.uploads,
-    repositories.submissions,
+    repositories.submissions, repositories.grade_export, repositories.speakers,
 )
 USER_ID = "11111111-1111-4111-8111-111111111111"
 FUTURE = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()

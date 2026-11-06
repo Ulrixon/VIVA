@@ -1,5 +1,28 @@
 # Progress
 
+
+
+## Update 2026-11-06 (night) — Merged main's upload completion; schema renumbered
+
+- Main (PR #37) added section 19 `viva_upload_complete` (task 9.4). Anil's sections moved up one: 20 grade export, 21 score save, 22 transcription jobs (+ `transcripts.claimed_at`), 23 speaker swap. Older entries below use the old numbers (19–22). Code, tests and contract docs now use the new numbers.
+- None of sections 19–23 are on hosted yet. Kept the `NOTIFY pgrst` after section 17 that main's merge dropped, so section 17 can still be applied on its own.
+
+## Update 2026-11-06 (evening) — 10.4 and 10.5 done locally
+
+- Sections 21–22, worker failure reporting and `POST /SwapSpeakers`, with a local end-to-end check. Not committed, not on hosted.
+- Remaining for the demos: apply sections 19–22 on hosted; set the worker secret and R2 secrets; a segments read route and the swap button; a real recording through the CS Launch worker.
+
+## Update 2026-11-06 (later) — Main-grader rule and score save RPC
+
+- Done locally: schema section 20 `viva_score_submit` (main-grader claim and take-over) and the section 19 export using the main grader. 155 database and 894 backend tests pass. Not committed, not on hosted.
+- Pending: the `/SubmitScore` route (Rahil), a take-over control in the grading UI, and the transcription RPCs PR #49 needs.
+
+## Update 2026-11-06 — Tasks 11.2, 15.1, 15.2 (Anil Kommineni, `submissions-api`)
+
+- Done, committed: 11.2 `GET /ClassSubmissions` (roster-first, counts, cursor) and `GET /IndividualSubmission` (15-minute R2 view links), with the frontend review page on the real API. Merged with main `8347b9c`; schema sections 17–18 are on hosted (whole-file rerun on 2026-11-06).
+- Done locally, not committed: 15.1 Canvas layout and samples; 15.2 `GET /ExportGrades` and section 19. Tests: 826 backend, 137 database. Local end-to-end export run passed with synthetic data.
+- Pending: section 19 on hosted; R2 Worker secrets; full end-to-end submissions check; Canvas checks against a real VT export; 10.4 and 10.5 (blocked on 10.1–10.3).
+
 ## Update 2026-11-06 — Worker deployed to CS Launch
 
 - `services/transcriber` `uv run --group dev pytest -q`: 25 passed after the CPU-torch relock (no `nvidia-*` packages in `uv.lock`).

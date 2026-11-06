@@ -1,5 +1,52 @@
 # Active Context
 
+
+
+## Update 2026-11-06 (night) — Merged main's upload completion; schema renumbered
+
+- Main (PR #37) added section 19 `viva_upload_complete` (task 9.4). Anil's sections moved up one: 20 grade export, 21 score save, 22 transcription jobs (+ `transcripts.claimed_at`), 23 speaker swap. Older entries below use the old numbers (19–22). Code, tests and contract docs now use the new numbers.
+- None of sections 19–23 are on hosted yet. Kept the `NOTIFY pgrst` after section 17 that main's merge dropped, so section 17 can still be applied on its own.
+
+## Update 2026-11-06 (evening) — Tasks 10.4 and 10.5 (Anil Kommineni, `submissions-api`)
+
+- Done locally, not committed, not on hosted: schema section 21 (`viva_transcription_claim`, `viva_transcript_save`, `viva_transcription_fail`, plus the new column `transcripts.claimed_at`) and section 22 (`viva_speakers_swap`). The first two match the signatures Rahil's PR #49 repository already calls.
+- Backend: `TranscriptsRepository.fail`; `/result` records failed attempts; new worker route `POST /internal/transcription/failure`; new `POST /SwapSpeakers` (any signed-in account; the SQL decides). The worker (`services/transcriber/worker.py`) now reports download and WhisperX failures.
+- Contract: `docs/api/transcription-jobs-contract.md`.
+- Checks: 174 database, 943 backend, 26 worker tests. The worker tests ran with the backend venv; models load lazily. A local end-to-end run through the real routes and Supabase passed: failure → retry → empty result → retry → saved → swap. The seed was removed.
+- Next: Rahil reviews the changes to his files (repository, controller, pipeline, worker). Still open: hosted sections 19–22, `TRANSCRIPTION_WORKER_SECRET`, a transcript segments read route (10.3 demo), the swap button in the UI, and the team's polling-vs-Queue decision (10.1).
+
+## Update 2026-11-06 (later) — One main grader per submission (option A), Anil Kommineni
+
+- Merged main `0ca1466` (PR #49 transcription pipeline, PR #50 submissions-api). Only the memory-bank files conflicted; both sides were kept. Main added no schema section.
+- New schema section 20, `viva_score_submit`: the database side of `POST /SubmitScore` (12.1 contract steps 3–8), plus a main-grader rule. The first non-second grader to save a score claims the submission (a `submission_graders` row with `is_second_grader = false`). Others get PT409 `Submission is graded by another grader` unless an instructor passes `p_take_over`. It also refuses an older attempt or a removed student (403).
+- Section 19 (export) now counts only the recorded main grader's scores.
+- A test found a NULL bug: a caller with no enrollment slipped through `IF NOT (...)`. Fixed with `coalesce(..., false)`; the cross-course instructor test covers it.
+- Contracts updated: `docs/api/submit-score-contract.md` (the "Main grader" addition, by Anil, for Rahil's review) and grade-export decision 2.
+- Tests: 155 database, 894 backend. Sections 19 and 20 are applied locally only, not on hosted, and not committed.
+- Next: Rahil reviews the addition and implements the `/SubmitScore` FastAPI route, which calls `viva_score_submit` with `take_over` from the body. The grading screen should show the main grader and offer "Take over" to instructors. Schema owner still to do: `viva_transcription_claim` and `viva_transcript_save`, which PR #49 calls but which are missing from the schema; this overlaps with 10.4.
+
+## Update 2026-11-06 — Tasks 11.2, 15.1 and 15.2 on `submissions-api` (Anil Kommineni)
+
+Facts (verified this session):
+- Task numbering: the Sprint 3 sheet calls `GET /ClassSubmissions` + `GET /IndividualSubmission` task **11.2**; `docs/api/submissions-contract.md` and code comments say 11.1. Same work.
+- 11.2 is committed on `submissions-api`. The user merged origin/main `8347b9c` (PR #35/#36 uploads, PR #47 status filters) as `d23a494`. Schema renumbered in that merge: section 17 = upload eligibility (main), 18 = submission reads, and 19 = grade export (new, uncommitted).
+- The class list is roster-first (option C): `students: [{student, submission|null}]` plus whole-exam `counts {rostered, submitted, needs_attention, invited}`, paged 100 at a time with a cursor tied to the student. The review page `/instructor/submissions` uses `frontend/src/lib/submissionReviewLiveApi.ts` and no longer calls `GET /StudentList`. The live API maps `error_message` → `errorMessage` (required since PR #47).
+- The user ran the whole `viva_schema.sql` on the hosted project on 2026-11-06, before section 19 existed. Checked with the publishable key: `viva_class_submissions_list` (new signature), `viva_submission_read` and `viva_upload_eligibility` exist and are denied to anon; the old list signature is gone. **Section 19 is not on hosted yet.** Local Supabase has sections 17–19.
+- R2 Worker secrets `R2_ACCESS_KEY_ID`/`R2_SECRET_ACCESS_KEY` were still unset as of the last note (2026-10-27). They come from the existing R2 token `viva-dev-upload-presign` (Object Read & Write, both buckets; Rahil has the values). They are Worker secrets, not GitHub secrets. Until they are set, `IndividualSubmission` returns 503 `view_links_unavailable`. `UPLOAD_TOKEN_SECRET` is also needed for `/UploadUrl`.
+- 15.1: `docs/api/canvas-gradebook-csv.md` plus synthetic samples in `docs/api/samples/`. Canvas CSV import cannot import comments.
+- 15.2: `GET /ExportGrades?exam_id=&format=canvas|comments` (instructor only) and `viva_grade_export` (section 19) with a `grades.exported` audit row. Contract `docs/api/grade-export-contract.md`. A local end-to-end run against Supabase with synthetic data passed, and the seed was removed afterwards.
+- Checks: 826 backend, 137 database, 1,855 frontend tests; lint and build clean.
+
+Not done / next:
+- Apply section 19 on hosted; commit 15.1/15.2 (the user commits).
+- Set the R2 Worker secrets (ask Rahil first: `secret put` deploys a new Worker version).
+- No full end-to-end check of the submissions API through `pywrangler dev` and the browser yet.
+- No route creates a `submissions` row after upload (finish-upload step), so 10.1 has no trigger. Raise with Rahil.
+- No approval flow writes `grade_approvals` or status `approved`; the export can only be shown with seeded data. No download button in the frontend.
+- To confirm: VT Canvas `SIS Login ID` = PID; Canvas matching on SIS Login ID without `ID`; Canvas accepts a file with a byte order mark.
+- Remaining Sprint 3 (Anil): 10.4 retries/statuses and 10.5 speaker mapping/swap, both waiting on Rahil's worker (10.1–10.3). Plan: database functions first.
+- Follow-up: two R2 signers exist (`storage/presign.py` from main and `storage/view_links.py`); merge them later.
+
 ## Update 2026-11-06 — WhisperX worker running on CS Launch (PR #49)
 
 - Head `a659911`. New: `.github/workflows/transcriber-image.yml` builds `services/transcriber` on GitHub Actions and pushes `ghcr.io/ulrixon/viva-transcriber:sha-<commit>`; only `main` moves `latest`. Pushing from a laptop failed repeatedly on the large layer (Docker Desktop proxy, then `tls: bad record MAC` on the home network), which is why the build moved to Actions.

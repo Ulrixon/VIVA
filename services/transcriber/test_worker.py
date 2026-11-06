@@ -42,6 +42,8 @@ def api(next_response, result_status=200):
             if isinstance(next_response, Exception):
                 raise next_response
             return next_response
+        if request.url.path == "/internal/transcription/failure":
+            return httpx.Response(200, json={"status": "uploaded", "attempts": 1})
         return httpx.Response(result_status, json={"segments": 1})
 
     return httpx.Client(transport=httpx.MockTransport(handler)), calls
@@ -67,24 +69,42 @@ def test_job_downloads_transcribes_and_posts(job):
         {"id": 1, "speaker": "SPEAKER_00", "start": 0.0, "end": 0.5, "text": "Hello"}]}
 
 
-def test_download_failure_posts_nothing(job, monkeypatch):
+def test_download_failure_is_reported_not_posted(job, monkeypatch):
     def fail(url, dest):
         raise service.DownloadFailed("Recording download failed")
 
     monkeypatch.setattr(service, "download", fail)
     client, calls = api(next_job())
     assert service.poll_once(client, API, SECRET) is False  # not stored: main sleeps, so attempts are not burned
-    assert [c.url.path for c in calls] == ["/internal/transcription/next"]
+    assert [c.url.path for c in calls] == ["/internal/transcription/next", "/internal/transcription/failure"]
+    assert json.loads(calls[1].content) == {"submission_id": "42", "reason": "download_failed"}
+    assert calls[1].headers["authorization"] == f"Bearer {SECRET}"
 
 
-def test_whisperx_failure_posts_nothing(job, monkeypatch):
+def test_whisperx_failure_is_reported_without_its_message(job, monkeypatch):
     def fail(path):
-        raise RuntimeError("out of memory")
+        raise RuntimeError("out of memory at /models/secret-path")
 
     monkeypatch.setattr(service, "run_whisperx", fail)
     client, calls = api(next_job())
     assert service.poll_once(client, API, SECRET) is False
-    assert len(calls) == 1
+    assert json.loads(calls[1].content) == {"submission_id": "42", "reason": "transcriber_failed"}
+
+
+def test_failure_report_errors_do_not_raise(job, monkeypatch):
+    def fail(path):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(service, "run_whisperx", fail)
+    for outcome in (httpx.ConnectError("down"), httpx.Response(503)):
+        def handler(request, outcome=outcome):
+            if request.url.path.endswith("/next"):
+                return next_job()
+            if isinstance(outcome, Exception):
+                raise outcome
+            return outcome
+        client = httpx.Client(transport=httpx.MockTransport(handler))
+        assert service.poll_once(client, API, SECRET) is False
 
 
 @pytest.fixture

@@ -36,6 +36,11 @@
 --  16. Server-only exam read for editing
 --  17. Server-only upload eligibility
 --  18. Server-only submission reads (class list, one submission)
+--  19. Server-only upload completion (POST /CompleteUpload)
+--  20. Server-only grade export (Canvas CSV)
+--  21. Server-only score save (one main grader per submission)
+--  22. Server-only transcription jobs (claim, save, retry)
+--  23. Server-only speaker swap
 --
 -- Change history
 --   2026-10-03  Initial schema: users, courses, exams, rubrics, rosters,
@@ -112,6 +117,31 @@
 --               token the backend checks, so no upload table is added
 --               (approved by the schema owner, Anil Kommineni). No new
 --               columns or browser RLS grants.
+--   2026-11-06  Grade export (task 15.2): viva_grade_export returns the
+--               final score and final_comment of every approved active
+--               submission in an approved exam, for GET /ExportGrades
+--               (Canvas CSV), and writes a grades.exported audit row
+--               (section 20). No new columns, indexes or browser RLS
+--               grants; can be applied on its own like sections 12-19.
+--   2026-11-06  Score save (task 12.1 contract, option A): viva_score_submit
+--               saves one criterion score for POST /SubmitScore. The first
+--               grader to save a main score becomes the submission's main
+--               grader (a submission_graders row with is_second_grader =
+--               FALSE); other graders get PT409 unless an instructor takes
+--               over. Section 20 now exports only the main grader's scores
+--               (section 21). No new columns, indexes or browser RLS
+--               grants; can be applied on its own like sections 12-20.
+--   2026-11-06  Transcription jobs (tasks 10.1-10.4, PR #49 worker):
+--               viva_transcription_claim, viva_transcript_save and
+--               viva_transcription_fail (section 22). Three attempts per
+--               recording, then status 'error'; a crashed job is claimed
+--               again after its lease. Saving maps the speaker with the most
+--               speech to 'student' and the next to 'examiner' (task 10.5).
+--               New column transcripts.claimed_at (added by section 22 on an
+--               existing database).
+--   2026-11-06  Speaker swap (task 10.5): viva_speakers_swap for POST
+--               /SwapSpeakers (section 23). No new columns or browser RLS
+--               grants.
 -- =====================================================================
 
 
@@ -467,6 +497,9 @@ CREATE TABLE IF NOT EXISTS public.submission_graders (
 -- speakers_swapped  TRUE when a grader has used "Swap speakers" because
 --                   the examiner and student labels were reversed.
 -- attempts          Number of transcription attempts, including retries.
+-- claimed_at        When the worker last claimed the job. A job still
+--                   'transcribing' long after this is claimed again
+--                   (section 22).
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.transcripts (
     id                 BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -477,6 +510,7 @@ CREATE TABLE IF NOT EXISTS public.transcripts (
     mean_confidence    REAL CHECK (mean_confidence IS NULL OR mean_confidence BETWEEN 0 AND 1),
     speakers_swapped   BOOLEAN NOT NULL DEFAULT FALSE,
     attempts           INTEGER NOT NULL DEFAULT 0,
+    claimed_at         TIMESTAMPTZ,
     created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
     completed_at       TIMESTAMPTZ
 );
@@ -2085,6 +2119,9 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.viva_upload_eligibility(uuid, bigint) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.viva_upload_eligibility(uuid, bigint) TO service_role;
 
+NOTIFY pgrst, 'reload schema';
+
+
 -- =====================================================================
 -- 18. SERVER-ONLY SUBMISSION READS
 -- GET /ClassSubmissions and GET /IndividualSubmission (task 11.1,
@@ -2480,5 +2517,669 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.viva_upload_complete(uuid, bigint, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.viva_upload_complete(uuid, bigint, text) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 20. SERVER-ONLY GRADE EXPORT
+-- GET /ExportGrades (task 15.2, contract: docs/api/grade-export-contract.md,
+-- Canvas layout: docs/api/canvas-gradebook-csv.md).
+--
+-- Only an instructor of the exam's course may export. The exam must have
+-- a grade_approvals row; otherwise the call fails with PT409 and nothing
+-- is exported. Inside an approved exam, only active submissions with
+-- status 'approved' by actively rostered students are returned: every
+-- other student is left out, so Canvas keeps whatever it already has.
+--
+-- Final score: the sum of the criterion_scores of the submission's main
+-- grader, the one submission_graders row with is_second_grader = FALSE.
+-- viva_score_submit (section 21) records that row when the first main
+-- score is saved and lets no other grader save main scores. Everyone
+-- else's scores (second graders, earlier graders before an instructor
+-- took over) are never exported. An approved submission must have a main
+-- grader with a score on every criterion of the exam's rubric; if any
+-- does not, the call fails with PT409 rather than export a partial total.
+--
+-- Each call writes a grades.exported audit row, because the reply holds
+-- every student's grade. Scores and points are decimal text with no
+-- trailing zeros ('17.5'), so no precision is lost on the way to CSV.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION public.viva_grade_export(
+    p_actor_id uuid,
+    p_exam_id bigint
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_exam public.exams%ROWTYPE;
+    v_criteria integer;
+    v_points numeric;
+    v_incomplete integer;
+    v_students jsonb;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_exam_id IS NULL OR p_exam_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive exam ID is required';
+    END IF;
+
+    SELECT * INTO v_exam FROM public.exams AS e WHERE e.id = p_exam_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Exam not found';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.enrollments AS en
+        WHERE en.course_id = v_exam.course_id
+          AND en.user_id = p_actor_id
+          AND en.course_role = 'instructor'
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Grade export is not permitted';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = p_exam_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Grades for this exam are not approved';
+    END IF;
+
+    SELECT count(*), coalesce(sum(rc.max_points), 0) INTO v_criteria, v_points
+    FROM public.rubric_criteria AS rc
+    WHERE rc.exam_id = p_exam_id;
+
+    -- The main grader's scores on this exam's criteria, per approved submission.
+    WITH approved AS (
+        SELECT s.id, s.final_comment, u.email, u.full_name, u.sis_user_id
+        FROM public.submissions AS s
+        JOIN public.exam_assignments AS a
+          ON a.exam_id = s.exam_id AND a.student_id = s.student_id AND a.status = 'active'
+        JOIN public.users AS u ON u.id = s.student_id
+        WHERE s.exam_id = p_exam_id
+          AND s.is_active
+          AND s.status = 'approved'
+    ), totals AS (
+        SELECT ap.id,
+               count(cs.id) AS scored,
+               count(DISTINCT cs.criterion_id) AS criteria,
+               coalesce(sum(cs.points), 0) AS score
+        FROM approved AS ap
+        LEFT JOIN public.criterion_scores AS cs
+          ON cs.submission_id = ap.id
+         AND cs.criterion_id IN (SELECT rc.id FROM public.rubric_criteria AS rc WHERE rc.exam_id = p_exam_id)
+         AND cs.grader_id = (
+             SELECT sg.grader_id FROM public.submission_graders AS sg
+             WHERE sg.submission_id = cs.submission_id
+               AND NOT sg.is_second_grader)
+        GROUP BY ap.id
+    )
+    SELECT count(*) FILTER (WHERE v_criteria = 0 OR t.scored <> v_criteria OR t.criteria <> v_criteria),
+           coalesce(jsonb_agg(jsonb_build_object(
+               'email', ap.email,
+               'full_name', ap.full_name,
+               'sis_user_id', ap.sis_user_id,
+               'score', trim_scale(t.score)::text,
+               'comment', ap.final_comment
+           ) ORDER BY ap.email COLLATE "C"), '[]'::jsonb)
+    INTO v_incomplete, v_students
+    FROM approved AS ap
+    JOIN totals AS t ON t.id = ap.id;
+
+    IF v_incomplete > 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Approved grades are incomplete';
+    END IF;
+
+    INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, new_value)
+    VALUES (p_actor_id, 'grades.exported', 'exam', p_exam_id::text,
+            jsonb_build_object('student_count', jsonb_array_length(v_students)));
+
+    RETURN jsonb_build_object(
+        'exam_id', p_exam_id::text,
+        'title', v_exam.title,
+        'points_possible', trim_scale(v_points)::text,
+        'students', v_students
+    );
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_grade_export(uuid, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_grade_export(uuid, bigint) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 21. SERVER-ONLY SCORE SAVE
+-- POST /SubmitScore (task 12.1, contract: docs/api/submit-score-contract.md).
+-- Saves one criterion score by the caller, in one transaction with its
+-- audit row (contract steps 3 to 7).
+--
+-- Who may score:
+--   * an instructor of the exam's course;
+--   * a TA of that course with a submission_graders row for the submission
+--     or an exam_graders row for its exam. The course role is checked on
+--     every call.
+-- Like reading (section 18), only an active submission by an actively
+-- rostered student can be scored.
+--
+-- One main grader per submission. Second graders (submission_graders
+-- with is_second_grader = TRUE, task 20.1) save their own scores and never
+-- claim. Anyone else saves main scores:
+--   * no main grader yet: the caller becomes it (a submission_graders row
+--     with is_second_grader = FALSE, audit action grading.claimed);
+--   * the caller is the main grader: the score is saved;
+--   * another grader is: PT409 'Submission is graded by another grader',
+--     unless the caller is an instructor and passes p_take_over. Then the
+--     claim moves to the caller (audit action grading.taken_over). The
+--     earlier grader's scores stay but stop counting; the new main grader
+--     scores every criterion before the export accepts the submission.
+-- The submission row is locked first, so two graders cannot both claim.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION public.viva_score_submit(
+    p_actor_id uuid,
+    p_submission_id bigint,
+    p_criterion_id bigint,
+    p_points numeric,
+    p_decision text,
+    p_comment text DEFAULT NULL,
+    p_ai_suggestion_id bigint DEFAULT NULL,
+    p_time_spent_ms integer DEFAULT NULL,
+    p_take_over boolean DEFAULT false
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_submission public.submissions%ROWTYPE;
+    v_course_id bigint;
+    v_role text;
+    v_second boolean;
+    v_main uuid;
+    v_max numeric;
+    v_comment text := nullif(btrim(p_comment), '');
+    v_old public.criterion_scores%ROWTYPE;
+    v_score public.criterion_scores%ROWTYPE;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    -- Shape checks; the API checks these too (contract step 2).
+    IF p_submission_id IS NULL OR p_submission_id <= 0 OR p_criterion_id IS NULL OR p_criterion_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Positive submission and criterion IDs are required';
+    END IF;
+    IF p_decision IS NULL OR p_decision NOT IN ('accepted', 'overridden', 'annotated') THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Decision must be accepted, overridden or annotated';
+    END IF;
+    IF p_points IS NULL OR p_points < 0 OR p_points <> round(p_points, 2)
+       OR (p_time_spent_ms IS NOT NULL AND p_time_spent_ms < 0) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Points or time spent are invalid';
+    END IF;
+
+    SELECT * INTO v_submission FROM public.submissions AS s WHERE s.id = p_submission_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Submission not found';
+    END IF;
+    SELECT e.course_id INTO v_course_id FROM public.exams AS e WHERE e.id = v_submission.exam_id;
+    SELECT en.course_role INTO v_role
+    FROM public.enrollments AS en
+    WHERE en.course_id = v_course_id AND en.user_id = p_actor_id;
+    SELECT sg.is_second_grader INTO v_second
+    FROM public.submission_graders AS sg
+    WHERE sg.submission_id = p_submission_id AND sg.grader_id = p_actor_id;
+    -- coalesce: with no enrollment v_role is NULL, and NOT NULL would let
+    -- the caller through.
+    IF NOT coalesce(
+        v_role = 'instructor'
+        OR (v_role = 'ta' AND (v_second IS NOT NULL OR EXISTS (
+                SELECT 1 FROM public.exam_graders AS g
+                WHERE g.exam_id = v_submission.exam_id AND g.grader_id = p_actor_id))),
+        false
+    ) OR NOT v_submission.is_active OR NOT EXISTS (
+        SELECT 1 FROM public.exam_assignments AS a
+        WHERE a.exam_id = v_submission.exam_id
+          AND a.student_id = v_submission.student_id
+          AND a.status = 'active'
+    ) OR (p_take_over AND v_role IS DISTINCT FROM 'instructor') THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Scoring is not permitted';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = v_submission.exam_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Grades for this exam are approved';
+    END IF;
+
+    SELECT rc.max_points INTO v_max
+    FROM public.rubric_criteria AS rc
+    WHERE rc.id = p_criterion_id AND rc.exam_id = v_submission.exam_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Criterion is not in this exam';
+    END IF;
+    IF p_points > v_max THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Points exceed the criterion maximum';
+    END IF;
+    IF p_ai_suggestion_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM public.ai_suggestions AS ai
+        WHERE ai.id = p_ai_suggestion_id
+          AND ai.submission_id = p_submission_id
+          AND ai.criterion_id = p_criterion_id
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Suggestion is not for this submission and criterion';
+    END IF;
+
+    IF v_second IS NOT TRUE THEN
+        SELECT sg.grader_id INTO v_main
+        FROM public.submission_graders AS sg
+        WHERE sg.submission_id = p_submission_id AND NOT sg.is_second_grader;
+        IF v_main IS NULL THEN
+            INSERT INTO public.submission_graders (submission_id, grader_id, is_second_grader)
+            VALUES (p_submission_id, p_actor_id, false);
+            INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, submission_id)
+            VALUES (p_actor_id, 'grading.claimed', 'submission', p_submission_id::text, p_submission_id);
+        ELSIF v_main <> p_actor_id THEN
+            IF NOT p_take_over THEN
+                RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Submission is graded by another grader';
+            END IF;
+            DELETE FROM public.submission_graders AS sg
+            WHERE sg.submission_id = p_submission_id AND sg.grader_id = v_main;
+            INSERT INTO public.submission_graders (submission_id, grader_id, is_second_grader)
+            VALUES (p_submission_id, p_actor_id, false);
+            INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, submission_id, old_value, new_value)
+            VALUES (p_actor_id, 'grading.taken_over', 'submission', p_submission_id::text, p_submission_id,
+                    jsonb_build_object('grader_id', v_main), jsonb_build_object('grader_id', p_actor_id));
+        END IF;
+    END IF;
+
+    SELECT * INTO v_old
+    FROM public.criterion_scores AS cs
+    WHERE cs.submission_id = p_submission_id AND cs.criterion_id = p_criterion_id AND cs.grader_id = p_actor_id;
+    INSERT INTO public.criterion_scores (submission_id, criterion_id, grader_id, points, decision, comment, ai_suggestion_id)
+    VALUES (p_submission_id, p_criterion_id, p_actor_id, p_points, p_decision, v_comment, p_ai_suggestion_id)
+    ON CONFLICT (submission_id, criterion_id, grader_id) DO UPDATE
+        SET points = EXCLUDED.points,
+            decision = EXCLUDED.decision,
+            comment = EXCLUDED.comment,
+            ai_suggestion_id = EXCLUDED.ai_suggestion_id,
+            updated_at = now()
+    RETURNING * INTO v_score;
+    INSERT INTO public.audit_logs
+        (actor_user_id, action, target_type, target_id, submission_id, criterion_id, old_value, new_value, time_spent_ms)
+    VALUES (
+        p_actor_id, 'score.' || p_decision, 'criterion_score', v_score.id::text, p_submission_id, p_criterion_id,
+        CASE WHEN v_old.id IS NULL THEN NULL ELSE jsonb_build_object(
+            'points', trim_scale(v_old.points)::text, 'decision', v_old.decision, 'comment', v_old.comment) END,
+        jsonb_build_object('points', trim_scale(v_score.points)::text, 'decision', v_score.decision, 'comment', v_score.comment),
+        p_time_spent_ms
+    );
+
+    RETURN jsonb_build_object(
+        'score_id', v_score.id::text,
+        'submission_id', p_submission_id::text,
+        'criterion_id', p_criterion_id::text,
+        'grader_id', p_actor_id,
+        'is_main_grader', v_second IS NOT TRUE,
+        'points', to_char(v_score.points, 'FM9990.00'),
+        'decision', v_score.decision,
+        'comment', v_score.comment,
+        'ai_suggestion_id', v_score.ai_suggestion_id::text,
+        'created_at', to_char(v_score.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+        'updated_at', to_char(v_score.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+    );
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_score_submit(uuid, bigint, bigint, numeric, text, text, bigint, integer, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_score_submit(uuid, bigint, bigint, numeric, text, text, bigint, integer, boolean) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 22. SERVER-ONLY TRANSCRIPTION JOBS
+-- The WhisperX worker's queue (tasks 10.1-10.4; worker spec
+-- docs/superpowers/specs/2026-11-05-whisperx-worker-design.md). The API's
+-- internal routes call these with the worker's shared secret; there is no
+-- user, so there is no p_actor_id.
+--
+-- Status of an active submission:
+--   uploaded           waiting; claimed oldest first
+--   transcribing       claimed; transcripts.attempts counts this attempt
+--   ready_for_grading  transcript saved (viva_transcript_save)
+--   error              3 attempts failed; error_message says why
+-- A failed attempt (viva_transcription_fail) goes back to 'uploaded' while
+-- attempts < 3. A worker that dies mid-job reports nothing: after
+-- p_lease_seconds the job is claimed again, or set to 'error' if it has
+-- had its 3 attempts. Recordings are never changed or deleted.
+-- =====================================================================
+ALTER TABLE public.transcripts ADD COLUMN IF NOT EXISTS claimed_at TIMESTAMPTZ;
+
+-- The oldest waiting submission, or none. Also gives up on jobs that
+-- have used all 3 attempts. SKIP LOCKED keeps two claims from returning
+-- the same submission.
+CREATE OR REPLACE FUNCTION public.viva_transcription_claim(
+    p_lease_seconds integer DEFAULT 7200
+)
+RETURNS TABLE (submission_id bigint, video_r2_key text)
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_stale timestamptz := now() - make_interval(secs => greatest(coalesce(p_lease_seconds, 7200), 60));
+    v_id bigint;
+    v_key text;
+    v_attempt integer;
+BEGIN
+    WITH gave_up AS (
+        UPDATE public.submissions AS s
+        SET status = 'error',
+            error_message = 'Transcription did not finish after 3 attempts'
+        FROM public.transcripts AS t
+        WHERE t.submission_id = s.id
+          AND s.is_active
+          AND t.attempts >= 3
+          AND (s.status = 'uploaded' OR (s.status = 'transcribing' AND t.claimed_at < v_stale))
+        RETURNING s.id
+    )
+    INSERT INTO public.audit_logs (action, target_type, target_id, submission_id)
+    SELECT 'transcription.gave_up', 'submission', g.id::text, g.id FROM gave_up AS g;
+
+    SELECT s.id, s.video_r2_key INTO v_id, v_key
+    FROM public.submissions AS s
+    LEFT JOIN public.transcripts AS t ON t.submission_id = s.id
+    WHERE s.is_active
+      AND coalesce(t.attempts, 0) < 3
+      AND (s.status = 'uploaded' OR (s.status = 'transcribing' AND t.claimed_at < v_stale))
+    ORDER BY s.uploaded_at, s.id
+    LIMIT 1
+    FOR UPDATE OF s SKIP LOCKED;
+    IF v_id IS NULL THEN
+        RETURN;
+    END IF;
+
+    INSERT INTO public.transcripts (submission_id, attempts, claimed_at)
+    VALUES (v_id, 1, now())
+    ON CONFLICT ON CONSTRAINT transcripts_submission_id_key DO UPDATE
+        SET attempts = public.transcripts.attempts + 1, claimed_at = now()
+    RETURNING attempts INTO v_attempt;
+    UPDATE public.submissions SET status = 'transcribing', error_message = NULL WHERE id = v_id;
+    INSERT INTO public.audit_logs (action, target_type, target_id, submission_id, new_value)
+    VALUES ('transcription.claimed', 'submission', v_id::text, v_id, jsonb_build_object('attempt', v_attempt));
+
+    submission_id := v_id;
+    video_r2_key := v_key;
+    RETURN NEXT;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_transcription_claim(integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_transcription_claim(integer) TO service_role;
+
+-- Saves the worker's transcript: replaces the segments, maps speakers and
+-- sets 'ready_for_grading'. Once a transcript is saved a replay changes
+-- nothing (the first result wins, and grading may already cite segments).
+--
+-- Speakers (task 10.5): the raw speaker with the most speech is the
+-- student and the next is the examiner; any others stay 'unknown'. In the
+-- 10.6 mock exams (eval/speaker_labels) the candidate spoke most in 10 of
+-- 10 logs. Graders correct a reversed recording with viva_speakers_swap.
+CREATE OR REPLACE FUNCTION public.viva_transcript_save(
+    p_submission_id bigint,
+    p_speech_model text,
+    p_full_text text,
+    p_segments jsonb
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_submission public.submissions%ROWTYPE;
+    v_count integer;
+BEGIN
+    SELECT * INTO v_submission FROM public.submissions AS s WHERE s.id = p_submission_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Submission not found';
+    END IF;
+    IF NOT v_submission.is_active THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Submission is not active';
+    END IF;
+    IF v_submission.status IN ('ready_for_grading', 'graded', 'approved') THEN
+        RETURN;
+    END IF;
+    -- Numbered 1..n, as backend/src/transcripts/segments.py builds them.
+    IF jsonb_typeof(p_segments) IS DISTINCT FROM 'array' OR jsonb_array_length(p_segments) = 0
+       OR p_speech_model IS NULL OR btrim(p_speech_model) = '' OR length(p_speech_model) > 60
+       OR EXISTS (
+           SELECT 1 FROM jsonb_array_elements(p_segments) WITH ORDINALITY AS e(seg, n)
+           WHERE jsonb_typeof(e.seg) IS DISTINCT FROM 'object'
+              OR (e.seg ->> 'segment_no') IS DISTINCT FROM e.n::text
+              -- CASE so the casts run only on numbers (OR has no fixed order).
+              OR CASE WHEN jsonb_typeof(e.seg -> 'start_ms') = 'number' AND jsonb_typeof(e.seg -> 'end_ms') = 'number'
+                      THEN (e.seg ->> 'start_ms')::numeric < 0
+                        OR (e.seg ->> 'end_ms')::numeric <= (e.seg ->> 'start_ms')::numeric
+                        OR (e.seg ->> 'end_ms')::numeric > 2147483647
+                        OR (e.seg ->> 'start_ms')::numeric <> trunc((e.seg ->> 'start_ms')::numeric)
+                        OR (e.seg ->> 'end_ms')::numeric <> trunc((e.seg ->> 'end_ms')::numeric)
+                      ELSE true END
+              OR jsonb_typeof(e.seg -> 'raw_speaker') IS DISTINCT FROM 'string'
+              OR length(e.seg ->> 'raw_speaker') NOT BETWEEN 1 AND 10
+              OR jsonb_typeof(e.seg -> 'text') IS DISTINCT FROM 'string'
+              OR btrim(e.seg ->> 'text') = '')
+    THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Invalid transcript segments';
+    END IF;
+
+    DELETE FROM public.transcript_segments AS ts WHERE ts.submission_id = p_submission_id;
+    WITH seg AS (
+        SELECT (e ->> 'segment_no')::integer AS segment_no,
+               (e ->> 'start_ms')::integer AS start_ms,
+               (e ->> 'end_ms')::integer AS end_ms,
+               e ->> 'raw_speaker' AS raw_speaker,
+               e ->> 'text' AS text
+        FROM jsonb_array_elements(p_segments) AS e
+    ), ranked AS (
+        SELECT seg.raw_speaker,
+               row_number() OVER (ORDER BY sum(seg.end_ms - seg.start_ms) DESC, seg.raw_speaker) AS place
+        FROM seg
+        GROUP BY seg.raw_speaker
+    )
+    INSERT INTO public.transcript_segments (submission_id, segment_no, start_ms, end_ms, raw_speaker, speaker, text)
+    SELECT p_submission_id, seg.segment_no, seg.start_ms, seg.end_ms, seg.raw_speaker,
+           CASE r.place WHEN 1 THEN 'student' WHEN 2 THEN 'examiner' ELSE 'unknown' END,
+           seg.text
+    FROM seg
+    JOIN ranked AS r ON r.raw_speaker = seg.raw_speaker;
+    GET DIAGNOSTICS v_count = ROW_COUNT;
+
+    INSERT INTO public.transcripts (submission_id, speech_model, full_text, attempts, speakers_swapped, completed_at)
+    VALUES (p_submission_id, p_speech_model, p_full_text, 1, false, now())
+    ON CONFLICT ON CONSTRAINT transcripts_submission_id_key DO UPDATE
+        SET speech_model = EXCLUDED.speech_model,
+            full_text = EXCLUDED.full_text,
+            attempts = greatest(public.transcripts.attempts, 1),
+            speakers_swapped = false,
+            completed_at = now();
+    UPDATE public.submissions AS s
+    SET status = 'ready_for_grading',
+        error_message = NULL,
+        duration_ms = coalesce(s.duration_ms,
+            (SELECT max(ts.end_ms) FROM public.transcript_segments AS ts WHERE ts.submission_id = p_submission_id))
+    WHERE s.id = p_submission_id;
+    INSERT INTO public.audit_logs (action, target_type, target_id, submission_id, new_value)
+    VALUES ('transcription.completed', 'submission', p_submission_id::text, p_submission_id,
+            jsonb_build_object('segments', v_count, 'speech_model', p_speech_model));
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_transcript_save(bigint, text, text, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_transcript_save(bigint, text, text, jsonb) TO service_role;
+
+-- Records a failed attempt (task 10.4). Under 3 attempts the submission
+-- goes back to 'uploaded' for the next claim; at 3 it becomes 'error'
+-- with a message for staff. p_reason is one of the codes below, so no
+-- worker or provider text is stored. A failure for a job that is no longer
+-- 'transcribing' (it was saved or given up meanwhile) changes nothing.
+CREATE OR REPLACE FUNCTION public.viva_transcription_fail(
+    p_submission_id bigint,
+    p_reason text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_submission public.submissions%ROWTYPE;
+    v_attempts integer;
+    v_message text;
+BEGIN
+    v_message := CASE p_reason
+        WHEN 'no_speech' THEN 'No speech was found in the recording'
+        WHEN 'bad_transcript' THEN 'The transcript could not be read'
+        WHEN 'download_failed' THEN 'The recording could not be downloaded'
+        WHEN 'transcriber_failed' THEN 'The transcriber could not process the recording'
+    END;
+    IF v_message IS NULL THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Unknown failure reason';
+    END IF;
+    SELECT * INTO v_submission FROM public.submissions AS s WHERE s.id = p_submission_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Submission not found';
+    END IF;
+    IF NOT v_submission.is_active THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Submission is not active';
+    END IF;
+    SELECT t.attempts INTO v_attempts FROM public.transcripts AS t WHERE t.submission_id = p_submission_id;
+    IF v_submission.status <> 'transcribing' THEN
+        RETURN jsonb_build_object('status', v_submission.status, 'attempts', coalesce(v_attempts, 0));
+    END IF;
+
+    UPDATE public.submissions
+    SET status = CASE WHEN v_attempts >= 3 THEN 'error' ELSE 'uploaded' END,
+        error_message = CASE WHEN v_attempts >= 3 THEN v_message || ' (3 attempts)' END
+    WHERE id = p_submission_id
+    RETURNING * INTO v_submission;
+    UPDATE public.transcripts SET claimed_at = NULL WHERE submission_id = p_submission_id;
+    INSERT INTO public.audit_logs (action, target_type, target_id, submission_id, new_value)
+    VALUES ('transcription.failed', 'submission', p_submission_id::text, p_submission_id,
+            jsonb_build_object('attempt', v_attempts, 'reason', p_reason, 'status', v_submission.status));
+    RETURN jsonb_build_object('status', v_submission.status, 'attempts', v_attempts);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_transcription_fail(bigint, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_transcription_fail(bigint, text) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 23. SERVER-ONLY SPEAKER SWAP
+-- POST /SwapSpeakers (task 10.5). Section 22 guesses which speaker is the
+-- student; a grader who hears it reversed sets p_speakers_swapped and
+-- every 'student' segment becomes 'examiner' and back. 'unknown' stays.
+-- The call names the state wanted, not a toggle, so a repeated click or a
+-- retried request cannot undo itself; the reply is the mapping either way.
+--
+-- Who may swap: whoever may score the submission (section 21: an
+-- instructor of the course, or a TA assigned by submission_graders or
+-- exam_graders), on an active submission of an actively rostered student,
+-- before the exam's grades are approved.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION public.viva_speakers_swap(
+    p_actor_id uuid,
+    p_submission_id bigint,
+    p_speakers_swapped boolean
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_submission public.submissions%ROWTYPE;
+    v_course_id bigint;
+    v_role text;
+    v_transcript public.transcripts%ROWTYPE;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_submission_id IS NULL OR p_submission_id <= 0 OR p_speakers_swapped IS NULL THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive submission ID and speakers_swapped are required';
+    END IF;
+
+    SELECT * INTO v_submission FROM public.submissions AS s WHERE s.id = p_submission_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Submission not found';
+    END IF;
+    SELECT e.course_id INTO v_course_id FROM public.exams AS e WHERE e.id = v_submission.exam_id;
+    SELECT en.course_role INTO v_role
+    FROM public.enrollments AS en
+    WHERE en.course_id = v_course_id AND en.user_id = p_actor_id;
+    -- coalesce: with no enrollment v_role is NULL, and NOT NULL would let
+    -- the caller through.
+    IF NOT coalesce(
+        v_role = 'instructor'
+        OR (v_role = 'ta' AND (
+            EXISTS (SELECT 1 FROM public.submission_graders AS sg
+                    WHERE sg.submission_id = p_submission_id AND sg.grader_id = p_actor_id)
+            OR EXISTS (SELECT 1 FROM public.exam_graders AS g
+                       WHERE g.exam_id = v_submission.exam_id AND g.grader_id = p_actor_id))),
+        false
+    ) OR NOT v_submission.is_active OR NOT EXISTS (
+        SELECT 1 FROM public.exam_assignments AS a
+        WHERE a.exam_id = v_submission.exam_id
+          AND a.student_id = v_submission.student_id
+          AND a.status = 'active'
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Speaker swap is not permitted';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = v_submission.exam_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Grades for this exam are approved';
+    END IF;
+    SELECT * INTO v_transcript FROM public.transcripts AS t WHERE t.submission_id = p_submission_id;
+    IF v_transcript.completed_at IS NULL THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Transcript is not ready';
+    END IF;
+
+    IF v_transcript.speakers_swapped <> p_speakers_swapped THEN
+        UPDATE public.transcript_segments
+        SET speaker = CASE speaker WHEN 'student' THEN 'examiner' WHEN 'examiner' THEN 'student' ELSE speaker END
+        WHERE submission_id = p_submission_id;
+        UPDATE public.transcripts SET speakers_swapped = p_speakers_swapped WHERE submission_id = p_submission_id;
+        INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, submission_id, old_value, new_value)
+        VALUES (p_actor_id, 'transcript.speakers_swapped', 'submission', p_submission_id::text, p_submission_id,
+                jsonb_build_object('speakers_swapped', v_transcript.speakers_swapped),
+                jsonb_build_object('speakers_swapped', p_speakers_swapped));
+    END IF;
+
+    RETURN jsonb_build_object(
+        'submission_id', p_submission_id::text,
+        'speakers_swapped', p_speakers_swapped,
+        'speakers', (
+            SELECT coalesce(jsonb_agg(jsonb_build_object(
+                       'raw_speaker', x.raw_speaker, 'speaker', x.speaker, 'speech_ms', x.speech_ms)
+                   ORDER BY x.speech_ms DESC, x.raw_speaker), '[]'::jsonb)
+            FROM (
+                SELECT ts.raw_speaker, min(ts.speaker) AS speaker, sum(ts.end_ms - ts.start_ms)::bigint AS speech_ms
+                FROM public.transcript_segments AS ts
+                WHERE ts.submission_id = p_submission_id
+                GROUP BY ts.raw_speaker
+            ) AS x
+        )
+    );
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_speakers_swap(uuid, bigint, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_speakers_swap(uuid, bigint, boolean) TO service_role;
 
 NOTIFY pgrst, 'reload schema';

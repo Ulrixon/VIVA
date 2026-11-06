@@ -1,13 +1,13 @@
-"""Server-only PostgREST RPCs for transcription jobs and transcripts (schema section 4).
+"""Server-only PostgREST RPCs for transcription jobs and transcripts (schema section 22).
 
-Neither RPC exists yet; their owner is the schema owner. Proposed (spec 2026-11-05):
 - viva_transcription_claim() returns table(submission_id bigint, video_r2_key text): the oldest
-  active submission with status 'uploaded' and no transcripts row or attempts < 3; upserts
-  transcripts with attempts + 1; FOR UPDATE SKIP LOCKED; at most one row.
+  active submission waiting for transcription (status 'uploaded', or 'transcribing' past its lease),
+  under 3 attempts; sets 'transcribing' and attempts + 1; FOR UPDATE SKIP LOCKED; at most one row.
 - viva_transcript_save(p_submission_id bigint, p_speech_model text, p_full_text text, p_segments jsonb):
-  in one transaction updates the claimed transcripts row, replaces the submission's segments and
-  sets the submission to ready_for_grading. A replay replaces, never duplicates.
-  PT404 = no such submission, PT409 = submission is not active.
+  in one transaction stores the segments with mapped speakers and sets ready_for_grading. Once a
+  transcript is saved, a replay changes nothing. PT404 = no such submission, PT409 = not active.
+- viva_transcription_fail(p_submission_id bigint, p_reason text): records a failed attempt; back to
+  'uploaded' under 3 attempts, 'error' at 3 (task 10.4). Returns {status, attempts}.
 
 Called from the internal worker routes, so it takes the Worker env and raises TranscriptSaveFailed
 instead of HTTP errors.
@@ -18,6 +18,8 @@ from typing import Any
 from httpx import AsyncClient, HTTPError
 
 CODES = {"PT404": (404, "submission_not_found"), "PT409": (409, "submission_inactive")}
+# viva_transcription_fail reasons; the worker may report only the last two.
+FAILURE_REASONS = ("no_speech", "bad_transcript", "download_failed", "transcriber_failed")
 
 
 class TranscriptSaveFailed(Exception):
@@ -69,12 +71,31 @@ class TranscriptsRepository:
         })
         if response.status_code in (200, 204):  # void function: 204 with no body
             return
+        raise self._failure(response)
+
+    async def fail(self, submission_id: str, reason: str) -> dict:
+        """Record a failed attempt; returns {status, attempts} after it."""
+        response = await self._post("viva_transcription_fail", {"p_submission_id": submission_id, "p_reason": reason})
+        if response.status_code != 200:
+            raise self._failure(response)
         try:
             data = response.json()
         except ValueError:
             raise TranscriptSaveFailed("unavailable") from None
+        if (not isinstance(data, dict) or set(data) != {"status", "attempts"}
+                or data["status"] not in ("uploaded", "error", "ready_for_grading", "graded", "approved", "transcribing")
+                or not isinstance(data["attempts"], int) or isinstance(data["attempts"], bool)):
+            raise TranscriptSaveFailed("unavailable")
+        return data
+
+    @staticmethod
+    def _failure(response) -> TranscriptSaveFailed:
+        try:
+            data = response.json()
+        except ValueError:
+            return TranscriptSaveFailed("unavailable")
         # Do not echo database messages.
         code = data.get("code") if isinstance(data, dict) else None
         if code in CODES and response.status_code == CODES[code][0]:
-            raise TranscriptSaveFailed(CODES[code][1])
-        raise TranscriptSaveFailed("unavailable")
+            return TranscriptSaveFailed(CODES[code][1])
+        return TranscriptSaveFailed("unavailable")
