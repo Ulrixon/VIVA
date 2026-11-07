@@ -1,14 +1,11 @@
 # Active Context
 
-
-
-
 ## Update 2026-11-06 (late) — Task 9.7 part B hosted run; `/CompleteUpload` HEAD bug fixed on `fix/complete-upload-r2-head`
 
 - Hosted state checked 2026-11-06 (read-only probes): backend main `addd89f` deployed; `/UploadUrl` and `/CompleteUpload` routes live; the three Worker secrets present (user saw names in the dashboard); section 17 present; the user applied **section 19** (`viva_upload_complete`) on hosted in the SQL Editor (probe then returned permission denied, so it exists). Sections 20–23 still not on hosted. R2 CORS on `viva-dev-recordings`: preflight PUT 204 for `viva-dev.pages.dev`, `pr-48` preview and `localhost:5173`; 403 for an unknown origin. Exam 1: published, `due_at` NULL, multiple attempts allowed.
 - Part B run (scratchpad scripts `t97b/`, synth accounts, password in a temp file deleted after): 60/60 students signed in and got `/UploadUrl` grants at once (60 distinct IDs, 2.6 s wall, median 1.5 s); refusals 413/400/404/401 correct. Three 500 MiB random-byte PUTs (never on disk) to hosted R2 succeeded in 50/17/22 s (85–246 Mbps). PUT of 999 bytes to a link signed for 1000 → R2 403. Cross-owner complete → 403 `not_owner`.
 - **Bug found:** every hosted `/CompleteUpload` returned 500. Worker log: `AttributeError: 'JsNull' object has no attribute 'getReader'` in `httpx/_transports/jsfetch.py`. httpx on Python Workers fails on any reply without a body; `head_object` sent a HEAD to R2. Reproduced in a local `pywrangler dev` probe: HEAD and a 204 reply both fail; a GET with `Range: bytes=0-0` returns 206 with `Content-Range` and the header is sent.
-- Fix on `fix/complete-upload-r2-head` (from main `addd89f`): `head_object` now sends a presigned one-byte ranged GET and reads the size from `Content-Range` (416 → size 0, still rejected as a mismatch). Name and interface unchanged. Backend tests 1011 pass. Not committed; the user runs git publish. Rerun step 2 after deploy.
+- Fix on `fix/complete-upload-r2-head` (from main `addd89f`): `head_object` now sends a presigned one-byte ranged GET and reads the size from `Content-Range` (416 → size 0, still rejected as a mismatch). Name and interface unchanged. Backend tests 1011 pass. Committed `0a3757e`, [PR #54](https://github.com/Ulrixon/VIVA/pull/54); main `7408863` merged in 2026-11-06 (memory-bank conflicts only). Rerun step 2 after deploy.
 - Same bug class, not fixed here (Anil / PR #49 scope): `viva_transcript_save` is `RETURNS void`, so PostgREST replies 204 and `TranscriptsRepository.save` will raise on Workers, possibly after the write commits.
 - Also seen in hosted logs: the CS Launch worker calls `/internal/transcription/next` every 30 s and gets errors (likely section 22 or the worker secret missing). Not investigated.
 - Python's default User-Agent gets Cloudflare `error code: 1010` (403) from the Worker URL; scripts must set one.
@@ -80,12 +77,24 @@ Not done / next:
   - A Discovery project is created and probed.
 - CI for `a5254f6` has not been reported. Verify it before relying on it.
 
+## Update 2026-11-04 — Task 14.2 command parser on `feat/task-14-2-command-parser`
+
+Branched from main `30c1280`. Added `frontend/src/lib/gradingCommandParser.ts` (rule-based: accept / set-score / add-comment, number words, speech homophones in the score position, multiple-command and unknown rejection with messages, shared `validateGradingCommand`, `toScoreProposal` into the 14.3 proposal), `gradingCommandInterpreter.ts` (rules first, then an injected AI interpreter for unknown commands only; 10 s timeout; result validated the same way), a guarded search for a command after a short lead-in (up to 6 words, no negation; user request 2026-11-04 after "how about give her four" failed), and a demo section `#grading-command-parser` on the speech-capture preview with a fixed-list sample AI (off / understands / not understood / unavailable). No backend endpoint calls ARC yet. Checks: 1,979 frontend tests, lint 0 warnings, TypeScript, both builds and the speech build guard (extended for 14.2), plus a local Chrome run of all demo states at 1100 px and 375 px. Committed as `73e4bd6`, [PR #48](https://github.com/Ulrixon/VIVA/pull/48); main `addd89f` merged in 2026-11-06 (memory-bank conflicts only, both histories kept).
+
+Fact found 2026-11-04: task 14.1 speech uses the browser Web Speech API; in Chrome that sends audio to Google's service. This is the grader's voice, not student recordings, but it is a third-party service under the self-hosted advice. Not yet raised with the team.
+
 ## Update 2026-11-04 — Transcription groundwork and SubmitScore contract (draft PR #49)
 
 - Branch `feat/transcription-pipeline` from main `30c1280`; draft [PR #49](https://github.com/Ulrixon/VIVA/pull/49), head `807df8b`. Follows the self-hosted-model direction in PR #46 (WhisperX replaces AssemblyAI; #46 still open). Builds only the pieces that work whatever hosting (Cloudflare or CS Launch) and trigger (Queue or poller) are chosen. Nothing is wired to a route, trigger or deployment.
 - New: `backend/src/transcripts/segments.py` (`to_segments`, 10.3), `backend/src/transcripts/pipeline.py` (`transcribe`, `process_submission`), `backend/src/repositories/transcripts.py` (calls proposed RPC `viva_transcript_save`, which does not exist), `services/transcriber/` (WhisperX FastAPI container, `POST /transcribe` with bearer token, one job at a time, 503 when busy), `docs/api/submit-score-contract.md` (12.1, proposed).
 - Next: settle the open decisions in `decisions-and-open-questions.md` 2026-11-04; schema owner to add `viva_transcript_save` and the SubmitScore RPC; manual CS Launch probe (plan Task 6: quota, egress to huggingface.co and R2, node architecture, real timing).
 - CI for the #49 head was not yet reported when this entry was written; verify before relying on it. Merging deploys `viva-dev-api` (backend path filter), though no new route or trigger becomes reachable.
+
+## Update 2026-11-03 — Self-hosted models; main at `332ae4e`
+
+Main is `332ae4e` (PRs #34, #39, #42, #43, #44 merged). Per the professor's advice reported by the user, VIVA avoids third-party AI APIs: self-hosted WhisperX replaces AssemblyAI and is planned for CS Launch. The grading provider (Workers AI, chosen 2026-10-27) is reopened; the team knows about the conflict. Details: `decisions-and-open-questions.md` 2026-11-03. Memory-bank-only change on `docs/self-hosted-models`; no code, deployment or cloud change.
+
+2026-11-06: main `addd89f` merged into this branch (memory-bank conflicts only, both histories kept). Newer entries above supersede the CS Launch "planned" status.
 
 ## Update 2026-11-03 — Task 11.3 status filters on `feat/task-11-3-status-filters`
 

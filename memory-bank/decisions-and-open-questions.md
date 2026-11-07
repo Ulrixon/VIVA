@@ -1,8 +1,5 @@
 # Decisions and Open Questions
 
-
-
-
 ## 2026-11-06 — Check R2 objects with a one-byte ranged GET, not HEAD
 
 Decision (user asked me to fix it): `head_object` uses a presigned GET with `Range: bytes=0-0` and reads `Content-Range`. Reason: httpx on Python Workers raises `'JsNull' object has no attribute 'getReader'` on any reply without a body (HEAD, 204), seen on hosted and reproduced locally. The `RECORDINGS_BUCKET` binding's `head()` was the alternative; not chosen because local `pywrangler dev` uses emulated R2 while presigned uploads reach real R2, so local completions would always see the object as missing. Open: other httpx calls that can get a 204 (`viva_transcript_save`).
@@ -29,6 +26,14 @@ Also confirmed by Anil (2026-11-06): only the active submission of an actively r
 4. The exported comment is `submissions.final_comment`, written to a separate `format=comments` CSV, because Canvas CSV import cannot import comments. Per-criterion comments are not exported.
 - Only course instructors may export; TAs cannot.
 - Open: VT `SIS Login ID` is assumed to be the PID (email local part). Not verified against a real VT Canvas export.
+
+## 2026-11-04 — Task 14.2: rules first, AI fallback later
+
+Decision (user, 2026-11-04): parse grading commands with deterministic rules that accept many phrasings ("give her 4", "she gets a 4"); send only unknown commands to an AI interpreter; keep VT ARC as that interpreter for when the backend moves to CS Launch. Reason: score changes need predictable results and a confirmation step; web research found grammar-first with LLM fallback is the common practice. Also decided: commands apply to the selected criterion only; number words and speech homophones are supported; the grader corrects a misheard command by editing its text, which is re-parsed, rather than editing the proposal.
+
+- The AI interpreter must be a backend endpoint, never called from the browser (ARC keys are personal). Provider failures map to `unavailable`; the UI says only that AI interpretation is unavailable, without naming ARC, VPN or HTTP codes, and offers no retry.
+- Open: who builds the backend interpreter endpoint, and when. Interim: off (`null`).
+- Open: whether the 14.3 panel gets a comment proposal; the demo uses its own sample review for comments.
 
 ## 2026-11-04 — Submission reads (task 11.2; contract says 11.1), decided by Anil Kommineni
 
@@ -77,6 +82,15 @@ Open:
 - Dependency: `viva_transcript_save` and a SubmitScore RPC — schema owner.
 - Dependency: `transcripts.assemblyai_id` and `speech_model DEFAULT 'universal-3-pro'` are AssemblyAI-specific — schema owner.
 - Dependency: CS Launch quota, egress (huggingface.co, R2) and node architecture are undocumented on the wiki — verify with a Discovery project probe; an Endeavour GPU project needs CS faculty or staff to create it.
+
+## 2026-11-03 — Self-hosted models instead of third-party AI APIs
+
+Decision (user report of the professor's advice at the latest team meeting; meeting date not recorded): avoid third-party LLM/AI APIs and use self-hosted or VT-hosted models, because this is more secure for student data. The team knows this conflicts with the 2026-10-27 Workers AI decision below.
+
+- **Transcription and diarization:** self-hosted WhisperX replaces AssemblyAI. The plan is to deploy it on CS Launch. Evidence so far is the local CPU evaluation (task 10.6, PR #43, `eval/speaker_labels/`); nothing is deployed and no backend code calls WhisperX.
+- **Open:** the grading provider. Workers AI (2026-10-27) is a third-party API under this advice. VT ARC is VT-hosted but returned 403 off the VT network (2026-10-07), so a deployed Worker may not reach it. No replacement is chosen yet.
+- **Open:** CS Launch deployment details. Discovery has no GPU (WhisperX on CPU is about 2 min of processing per audio minute); Endeavour has GPUs but needs a faculty-created project. Not yet requested.
+- **Later (2026-11-06, from main):** the WhisperX worker now runs on CS Launch Discovery (CPU) via PR #49; see the 2026-11-05 and 2026-11-06 entries above. The "nothing is deployed" line reflects 2026-11-03.
 
 ## 2026-11-02 — Follow up after the original player PR merges
 
@@ -139,7 +153,7 @@ Screenshot comparisons use unchanged main vs. updated build, identical synthetic
 
 ## 2026-10-27 — LLM provider: Workers AI
 
-Decision (team discussion, 2026-10-27): VIVA grades with Cloudflare Workers AI (`backend/src/llm/workers_ai.py`, PR #34), not ARC (PR #11). The transcript-approval and Workers Paid questions below stay open.
+Decision (team discussion, 2026-10-27): VIVA grades with Cloudflare Workers AI (`backend/src/llm/workers_ai.py`, PR #34), not ARC (PR #11). The transcript-approval and Workers Paid questions below stay open. Reopened 2026-11-03: see "Self-hosted models instead of third-party AI APIs".
 
 ## 2026-10-25 — Open: LLM provider for grading
 

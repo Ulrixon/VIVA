@@ -1,8 +1,5 @@
 # Progress
 
-
-
-
 ## Update 2026-11-06 (late) — Task 9.7 part B (hosted) and `/CompleteUpload` fix
 
 | Check | Result |
@@ -14,7 +11,7 @@
 | `/CompleteUpload` (hosted) | **500 every time**: httpx HEAD bug on Workers |
 | Fix (ranged GET) on `fix/complete-upload-r2-head` | 1011 backend tests; local Workers probe confirms |
 
-Pending: commit/PR/deploy of the fix, then rerun the three uploads and completions; delete the test objects; tell Anil about the 204 `viva_transcript_save` risk.
+Pending: review/merge/deploy of PR #54, then rerun the three uploads and completions; delete the test objects; tell Anil about the 204 `viva_transcript_save` risk.
 
 ## Update 2026-11-06 (night) — Merged main's upload completion; schema renumbered
 
@@ -59,6 +56,11 @@ Pending: commit/PR/deploy of the fix, then rerun the three uploads and completio
   - after #35, a signing error after a claim costs an attempt.
 - Not done: CS Launch apply, the RPCs (schema owner), the #35 signer wiring, the backend pre-PR check (deploy not authorized), and CI read-back.
 
+## Update 2026-11-04 — Task 14.2 parser (frontend, local)
+
+- Done locally: rule-based grading command parser, AI-fallback interface, and preview demo. See `docs/frontend/speech-capture.md` "Task 14.2".
+- Pending: a backend interpreter endpoint (VT ARC, once the backend can reach it, for example on CS Launch); the real grader screen; a comment proposal in the 14.3 panel.
+
 ## Update 2026-11-04 — PR #49 transcription groundwork
 
 - Local checks on head `807df8b`: backend `uv run pytest -q` 636 passed (29 new); `services/transcriber` `uv run --group dev pytest -q` 14 passed, with WhisperX stubbed.
@@ -66,6 +68,11 @@ Pending: commit/PR/deploy of the fix, then rerun the three uploads and completio
 - A whole-branch review by a fresh reviewer found no Critical issues. Fixed test-first: a failed model load no longer leaves the service broken; requests are refused (503) before downloading when busy. SubmitScore check order corrected (schema 422 → 404 → 403 → 409 → semantic 422).
 - Deferred minor findings: token checked after body validation; URL check is https-only; no upper bound on segment times; `isinstance` guard on RPC error codes; an untimed first word is dropped (inherited from `eval/speaker_labels`); `time_spent_ms` maximum; transcriber tests not in CI; 10.4 should treat PT409 after a timed-out save as success.
 - Not done: the backend pre-PR check (needs a deploy to the shared Worker, not authorized); CS Launch deployment; CI read-back.
+
+## Update 2026-11-03 — Self-hosted models decision recorded
+
+- Task 10.6 (PR #43) is merged into main (`0fed347`).
+- Decision recorded: self-hosted WhisperX replaces AssemblyAI, with CS Launch deployment planned (not started). The grading provider is reopened (Workers AI is third-party). See `decisions-and-open-questions.md` 2026-11-03.
 
 ## Update 2026-11-03 — Task 11.3 first part (frontend, mock data)
 
