@@ -136,7 +136,8 @@ function normalize(text: string): string {
     previous = value
     value = value.replace(new RegExp(`^${FILLER} `), '').replace(/ (?:please|thanks|thank you)$/, '')
   } while (value !== previous)
-  return value
+  // Hesitations inside a command ("give her, um, four"). Comments keep the raw text.
+  return value.replace(/ (?:um+|uh+|erm)(?= |$)/g, '')
 }
 
 function integer(tokens: string[], homophones: boolean): number | null {
@@ -158,6 +159,8 @@ function digit(token: string, homophones: boolean): string | null {
 
 /** "4", "3.5", "four", "three point five", "three and a half", "twenty one", "a half". */
 function number(phrase: string, homophones: boolean): Score {
+  // A sign is never a score; without this check "-4" would lose its minus as a word hyphen.
+  if (/^[-+−–—]/.test(phrase)) return { ok: false, reason: 'invalid-score' }
   const tokens = phrase.replace(/-/g, ' ').split(' ').filter(Boolean)
   if (!tokens.length) return { ok: false, reason: 'invalid-score' }
   const decimal = /^(\d{1,3})\.(\d+)$/.exec(tokens.join(' '))

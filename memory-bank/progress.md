@@ -1,5 +1,10 @@
 # Progress
 
+
+## Update 2026-11-06 — Task 14.4 parser tests (frontend, local)
+
+- Homophone, hesitation and invalid-number tests added; two parser fixes (sign dropped, mid-command "um"). 2,094 frontend tests pass. Stacked on PR #48; not committed.
+
 ## Update 2026-11-06 (night) — Merged main's upload completion; schema renumbered
 
 - Main (PR #37) added section 19 `viva_upload_complete` (task 9.4). Anil's sections moved up one: 20 grade export, 21 score save, 22 transcription jobs (+ `transcripts.claimed_at`), 23 speaker swap. Older entries below use the old numbers (19–22). Code, tests and contract docs now use the new numbers.
