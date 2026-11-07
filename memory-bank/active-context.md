@@ -1,5 +1,16 @@
 # Active Context
 
+## Update 2026-11-06 (late) — Task 9.7 part B hosted run; `/CompleteUpload` HEAD bug fixed on `fix/complete-upload-r2-head`
+
+- Hosted state checked 2026-11-06 (read-only probes): backend main `addd89f` deployed; `/UploadUrl` and `/CompleteUpload` routes live; the three Worker secrets present (user saw names in the dashboard); section 17 present; the user applied **section 19** (`viva_upload_complete`) on hosted in the SQL Editor (probe then returned permission denied, so it exists). Sections 20–23 still not on hosted. R2 CORS on `viva-dev-recordings`: preflight PUT 204 for `viva-dev.pages.dev`, `pr-48` preview and `localhost:5173`; 403 for an unknown origin. Exam 1: published, `due_at` NULL, multiple attempts allowed.
+- Part B run (scratchpad scripts `t97b/`, synth accounts, password in a temp file deleted after): 60/60 students signed in and got `/UploadUrl` grants at once (60 distinct IDs, 2.6 s wall, median 1.5 s); refusals 413/400/404/401 correct. Three 500 MiB random-byte PUTs (never on disk) to hosted R2 succeeded in 50/17/22 s (85–246 Mbps). PUT of 999 bytes to a link signed for 1000 → R2 403. Cross-owner complete → 403 `not_owner`.
+- **Bug found:** every hosted `/CompleteUpload` returned 500. Worker log: `AttributeError: 'JsNull' object has no attribute 'getReader'` in `httpx/_transports/jsfetch.py`. httpx on Python Workers fails on any reply without a body; `head_object` sent a HEAD to R2. Reproduced in a local `pywrangler dev` probe: HEAD and a 204 reply both fail; a GET with `Range: bytes=0-0` returns 206 with `Content-Range` and the header is sent.
+- Fix on `fix/complete-upload-r2-head` (from main `addd89f`): `head_object` now sends a presigned one-byte ranged GET and reads the size from `Content-Range` (416 → size 0, still rejected as a mismatch). Name and interface unchanged. Backend tests 1011 pass. Committed `0a3757e`, [PR #54](https://github.com/Ulrixon/VIVA/pull/54); main `7408863` merged in 2026-11-06 (memory-bank conflicts only). Rerun step 2 after deploy.
+- Same bug class, not fixed here (Anil / PR #49 scope): `viva_transcript_save` is `RETURNS void`, so PostgREST replies 204 and `TranscriptsRepository.save` will raise on Workers, possibly after the write commits.
+- Also seen in hosted logs: the CS Launch worker calls `/internal/transcription/next` every 30 s and gets errors (likely section 22 or the worker secret missing). Not investigated.
+- Python's default User-Agent gets Cloudflare `error code: 1010` (403) from the Worker URL; scripts must set one.
+- Hosted leftovers: three 500 MiB test objects under `viva-dev-recordings/uploads/1/` (user to delete in the dashboard); no submissions were created (completion failed).
+
 ## Update 2026-11-06 (night) — Merged main's upload completion; schema renumbered
 
 - Main (PR #37) added section 19 `viva_upload_complete` (task 9.4). Anil's sections moved up one: 20 grade export, 21 score save, 22 transcription jobs (+ `transcripts.claimed_at`), 23 speaker swap. Older entries below use the old numbers (19–22). Code, tests and contract docs now use the new numbers.

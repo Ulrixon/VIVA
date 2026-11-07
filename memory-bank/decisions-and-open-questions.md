@@ -1,5 +1,9 @@
 # Decisions and Open Questions
 
+## 2026-11-06 — Check R2 objects with a one-byte ranged GET, not HEAD
+
+Decision (user asked me to fix it): `head_object` uses a presigned GET with `Range: bytes=0-0` and reads `Content-Range`. Reason: httpx on Python Workers raises `'JsNull' object has no attribute 'getReader'` on any reply without a body (HEAD, 204), seen on hosted and reproduced locally. The `RECORDINGS_BUCKET` binding's `head()` was the alternative; not chosen because local `pywrangler dev` uses emulated R2 while presigned uploads reach real R2, so local completions would always see the object as missing. Open: other httpx calls that can get a 204 (`viva_transcript_save`).
+
 ## 2026-11-06 — Transcription retries and speaker mapping (tasks 10.4, 10.5), decided by Anil Kommineni
 
 - 3 attempts per recording. A failed attempt returns to `uploaded` right away. The third failure sets `error` with a fixed message per reason code (`no_speech`, `bad_transcript`, `download_failed`, `transcriber_failed`); worker or provider text is never stored. Resolves the PR #49 open decision "what a submission shows after 3 failed claims": `error`, not `uploaded`.
