@@ -43,6 +43,11 @@
   - after #35, a signing error after a claim costs an attempt.
 - Not done: CS Launch apply, the RPCs (schema owner), the #35 signer wiring, the backend pre-PR check (deploy not authorized), and CI read-back.
 
+## Update 2026-11-04 — Task 14.2 parser (frontend, local)
+
+- Done locally: rule-based grading command parser, AI-fallback interface, and preview demo. See `docs/frontend/speech-capture.md` "Task 14.2".
+- Pending: a backend interpreter endpoint (VT ARC, once the backend can reach it, for example on CS Launch); the real grader screen; a comment proposal in the 14.3 panel.
+
 ## Update 2026-11-04 — PR #49 transcription groundwork
 
 - Local checks on head `807df8b`: backend `uv run pytest -q` 636 passed (29 new); `services/transcriber` `uv run --group dev pytest -q` 14 passed, with WhisperX stubbed.

@@ -66,6 +66,12 @@ Not done / next:
   - A Discovery project is created and probed.
 - CI for `a5254f6` has not been reported. Verify it before relying on it.
 
+## Update 2026-11-04 — Task 14.2 command parser on `feat/task-14-2-command-parser`
+
+Branched from main `30c1280`. Added `frontend/src/lib/gradingCommandParser.ts` (rule-based: accept / set-score / add-comment, number words, speech homophones in the score position, multiple-command and unknown rejection with messages, shared `validateGradingCommand`, `toScoreProposal` into the 14.3 proposal), `gradingCommandInterpreter.ts` (rules first, then an injected AI interpreter for unknown commands only; 10 s timeout; result validated the same way), a guarded search for a command after a short lead-in (up to 6 words, no negation; user request 2026-11-04 after "how about give her four" failed), and a demo section `#grading-command-parser` on the speech-capture preview with a fixed-list sample AI (off / understands / not understood / unavailable). No backend endpoint calls ARC yet. Checks: 1,979 frontend tests, lint 0 warnings, TypeScript, both builds and the speech build guard (extended for 14.2), plus a local Chrome run of all demo states at 1100 px and 375 px. Committed as `73e4bd6`, [PR #48](https://github.com/Ulrixon/VIVA/pull/48); main `addd89f` merged in 2026-11-06 (memory-bank conflicts only, both histories kept).
+
+Fact found 2026-11-04: task 14.1 speech uses the browser Web Speech API; in Chrome that sends audio to Google's service. This is the grader's voice, not student recordings, but it is a third-party service under the self-hosted advice. Not yet raised with the team.
+
 ## Update 2026-11-04 — Transcription groundwork and SubmitScore contract (draft PR #49)
 
 - Branch `feat/transcription-pipeline` from main `30c1280`; draft [PR #49](https://github.com/Ulrixon/VIVA/pull/49), head `807df8b`. Follows the self-hosted-model direction in PR #46 (WhisperX replaces AssemblyAI; #46 still open). Builds only the pieces that work whatever hosting (Cloudflare or CS Launch) and trigger (Queue or poller) are chosen. Nothing is wired to a route, trigger or deployment.

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import PushToTalkButton from '../components/PushToTalkButton'
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition'
+import GradingCommandParserPreview from './GradingCommandParserPreview'
 import VoiceCommandConfirmationPreview from './VoiceCommandConfirmationPreview'
 import './SpeechCapturePreview.css'
 
@@ -62,6 +63,7 @@ export default function SpeechCapturePreview() {
         {saved && <div role="status"><p>Sample saved locally for this preview only.</p><pre aria-label="Saved sample grade">{JSON.stringify(saved, null, 2)}</pre></div>}
       </section>
       <VoiceCommandConfirmationPreview />
+      <GradingCommandParserPreview recognizedText={busy ? '' : speech.transcript} onRecognizedUsed={speech.reset} />
     </main>
   )
 }

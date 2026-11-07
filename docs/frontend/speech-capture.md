@@ -85,7 +85,35 @@ The component gates repeated confirmation attempts. Once Confirm has dispatched 
 
 Malformed or mismatched proposals disable confirmation and offer local **Dismiss** or Escape without passing malformed data to either application callback. A parent disabling confirmation does not prevent cancelling a still-unconfirmed valid proposal. Escape ignores IME composition, including key code 229. The active preview listens outside its region too, so typing in independent notes does not prevent cancellation; mount one active review owner per grading context. Changing a proposal's meaning requires a fresh ID, not silently mutating a reviewed action.
 
-Remaining integration gates: Wei-Ju's parser contract/branch, the real grader screen, Anil's approved grading save API/authorization/revision rules, and a hosted save/reload test. This demo alone does **not** establish end-to-end saving. No parser, backend, cloud secret, schema or actual grade write is added by task 14.3.
+Remaining integration gates: the real grader screen (the task 14.2 parser is described below), Anil's approved grading save API/authorization/revision rules, and a hosted save/reload test. This demo alone does **not** establish end-to-end saving. No parser, backend, cloud secret, schema or actual grade write is added by task 14.3.
+
+## Task 14.2 — Parse a grading command
+
+`frontend/src/lib/gradingCommandParser.ts` turns one typed or recognized sentence into a command for the current criterion. The three kinds match `criterion_scores.decision`:
+
+| Command | Example sentences | Result |
+| --- | --- | --- |
+| accept (`accepted`) | accept · accept the suggestion · I agree · keep the AI score | `{ kind: 'accept', points }` (the AI-suggested points) |
+| set score (`overridden`) | set score to 4 · give her 4 · she gets a 4 · make it 3.5 · four points · 4 out of 5 · full marks | `{ kind: 'set-score', points }` |
+| add comment (`annotated`) | add comment … · add a comment saying … · comment: … · note … | `{ kind: 'add-comment', text }` |
+
+```ts
+parseGradingCommand('give her four', { maxPoints: 5, suggestedPoints: 4 })
+// { ok: true, command: { kind: 'set-score', points: 4 } }
+parseGradingCommand('set score to 7', { maxPoints: 5, suggestedPoints: 4 })
+// { ok: false, reason: 'score-out-of-range', message: 'The score must be between 0 and 5 points.' }
+```
+
+- Scores may be digits or words ("three and a half", "two point five"), with at most two decimals. In the score position, sound-alike words common in speech recognition count as numbers: "for" → 4, "to"/"too" → 2, "won" → 1. A lone "for" is not a score.
+- Capitalization, trailing punctuation and fillers ("okay", "um", "please") are ignored. Comment text keeps its original wording; control and bidirectional-override characters are removed.
+- Unknown sentences, vague agreement ("sounds good"), and two commands in one sentence ("give her 4 and add comment good") are rejected, each with a message for the grader. `accept` is rejected when the criterion has no supported AI suggestion.
+- The parser is pure and fast, so a grader screen can re-run it on every edit. It never saves anything: `toScoreProposal` turns accept and set-score into the 14.3 `VoiceCommandProposal`, which still needs **Confirm**. The 14.3 panel has no comment proposal yet.
+- A command applies to the criterion the grader has selected; sentences cannot name a criterion.
+- A command may follow a short lead-in of up to six words ("how about give her four", "I think we should give her 3.5", "let's accept the suggestion"). A lead-in with a negation ("I don't think we should give her four") is never read as a command. A bare score counts only after lead-ins such as "how about" or "I'd say", so "I counted four" is not a score.
+
+**AI fallback (interface only).** `resolveGradingCommand` in `gradingCommandInterpreter.ts` tries the rules first and sends only an unknown command to an injected `GradingCommandInterpreter`, with a 10-second timeout. The interpreter's answer is untrusted and passes the same `validateGradingCommand` check; the UI labels it "AI interpreted — check before confirming". The interpreter is meant to be a VIVA backend endpoint that calls a self-hosted model such as VT ARC, never the browser directly, because ARC keys are personal. The backend maps provider failures (ARC returns 403 off the VT network, timeouts, 5xx) to `unavailable`; the UI then shows "Couldn’t understand this command" plus "AI interpretation is unavailable right now, so only standard commands work". Pass `null` to switch the fallback off. No backend endpoint exists yet, and off is the right setting while the backend runs on Cloudflare.
+
+The demo is on the same page at **`/previews/speech-capture/#grading-command-parser`**. Type a command, pick an example, or use words recognized by the talk control above; edit the text to correct a misheard command. Choose a sample AI mode (understands a few fixed phrases, does not understand, or unavailable) to see each fallback state. The sample AI is a fixed list in the page, not a model or network call. Scores and comments are local React state.
 
 ## Pull-request preview and captures
 
