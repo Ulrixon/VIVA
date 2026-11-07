@@ -1,7 +1,5 @@
 # Active Context
 
-
-
 ## Update 2026-11-06 (night) — Merged main's upload completion; schema renumbered
 
 - Main (PR #37) added section 19 `viva_upload_complete` (task 9.4). Anil's sections moved up one: 20 grade export, 21 score save, 22 transcription jobs (+ `transcripts.claimed_at`), 23 speaker swap. Older entries below use the old numbers (19–22). Code, tests and contract docs now use the new numbers.
@@ -74,6 +72,12 @@ Not done / next:
 - New: `backend/src/transcripts/segments.py` (`to_segments`, 10.3), `backend/src/transcripts/pipeline.py` (`transcribe`, `process_submission`), `backend/src/repositories/transcripts.py` (calls proposed RPC `viva_transcript_save`, which does not exist), `services/transcriber/` (WhisperX FastAPI container, `POST /transcribe` with bearer token, one job at a time, 503 when busy), `docs/api/submit-score-contract.md` (12.1, proposed).
 - Next: settle the open decisions in `decisions-and-open-questions.md` 2026-11-04; schema owner to add `viva_transcript_save` and the SubmitScore RPC; manual CS Launch probe (plan Task 6: quota, egress to huggingface.co and R2, node architecture, real timing).
 - CI for the #49 head was not yet reported when this entry was written; verify before relying on it. Merging deploys `viva-dev-api` (backend path filter), though no new route or trigger becomes reachable.
+
+## Update 2026-11-03 — Self-hosted models; main at `332ae4e`
+
+Main is `332ae4e` (PRs #34, #39, #42, #43, #44 merged). Per the professor's advice reported by the user, VIVA avoids third-party AI APIs: self-hosted WhisperX replaces AssemblyAI and is planned for CS Launch. The grading provider (Workers AI, chosen 2026-10-27) is reopened; the team knows about the conflict. Details: `decisions-and-open-questions.md` 2026-11-03. Memory-bank-only change on `docs/self-hosted-models`; no code, deployment or cloud change.
+
+2026-11-06: main `addd89f` merged into this branch (memory-bank conflicts only, both histories kept). Newer entries above supersede the CS Launch "planned" status.
 
 ## Update 2026-11-03 — Task 11.3 status filters on `feat/task-11-3-status-filters`
 

@@ -1,7 +1,5 @@
 # Decisions and Open Questions
 
-
-
 ## 2026-11-06 — Transcription retries and speaker mapping (tasks 10.4, 10.5), decided by Anil Kommineni
 
 - 3 attempts per recording. A failed attempt returns to `uploaded` right away. The third failure sets `error` with a fixed message per reason code (`no_speech`, `bad_transcript`, `download_failed`, `transcriber_failed`); worker or provider text is never stored. Resolves the PR #49 open decision "what a submission shows after 3 failed claims": `error`, not `uploaded`.
@@ -73,6 +71,15 @@ Open:
 - Dependency: `transcripts.assemblyai_id` and `speech_model DEFAULT 'universal-3-pro'` are AssemblyAI-specific — schema owner.
 - Dependency: CS Launch quota, egress (huggingface.co, R2) and node architecture are undocumented on the wiki — verify with a Discovery project probe; an Endeavour GPU project needs CS faculty or staff to create it.
 
+## 2026-11-03 — Self-hosted models instead of third-party AI APIs
+
+Decision (user report of the professor's advice at the latest team meeting; meeting date not recorded): avoid third-party LLM/AI APIs and use self-hosted or VT-hosted models, because this is more secure for student data. The team knows this conflicts with the 2026-10-27 Workers AI decision below.
+
+- **Transcription and diarization:** self-hosted WhisperX replaces AssemblyAI. The plan is to deploy it on CS Launch. Evidence so far is the local CPU evaluation (task 10.6, PR #43, `eval/speaker_labels/`); nothing is deployed and no backend code calls WhisperX.
+- **Open:** the grading provider. Workers AI (2026-10-27) is a third-party API under this advice. VT ARC is VT-hosted but returned 403 off the VT network (2026-10-07), so a deployed Worker may not reach it. No replacement is chosen yet.
+- **Open:** CS Launch deployment details. Discovery has no GPU (WhisperX on CPU is about 2 min of processing per audio minute); Endeavour has GPUs but needs a faculty-created project. Not yet requested.
+- **Later (2026-11-06, from main):** the WhisperX worker now runs on CS Launch Discovery (CPU) via PR #49; see the 2026-11-05 and 2026-11-06 entries above. The "nothing is deployed" line reflects 2026-11-03.
+
 ## 2026-11-02 — Follow up after the original player PR merges
 
 Original PR44 merged into main332ae4e while the user-requested instructor overview was being built. Preserve that merged history and use newbranch `feat/task-11-4-instructor-review`/PR45 for the additional work rather than trying to update a closed/mergedPR. Mergecurrentmainnormally; onlynewoverview/report/mock scope appears in the follow-up diff. KeepPR45 reviewrequired and distinguish workingmockbrowserflow from pending realclassbackend/student-to-instructorpersistence.
@@ -134,7 +141,7 @@ Screenshot comparisons use unchanged main vs. updated build, identical synthetic
 
 ## 2026-10-27 — LLM provider: Workers AI
 
-Decision (team discussion, 2026-10-27): VIVA grades with Cloudflare Workers AI (`backend/src/llm/workers_ai.py`, PR #34), not ARC (PR #11). The transcript-approval and Workers Paid questions below stay open.
+Decision (team discussion, 2026-10-27): VIVA grades with Cloudflare Workers AI (`backend/src/llm/workers_ai.py`, PR #34), not ARC (PR #11). The transcript-approval and Workers Paid questions below stay open. Reopened 2026-11-03: see "Self-hosted models instead of third-party AI APIs".
 
 ## 2026-10-25 — Open: LLM provider for grading
 

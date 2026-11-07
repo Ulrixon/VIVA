@@ -1,7 +1,5 @@
 # Progress
 
-
-
 ## Update 2026-11-06 (night) — Merged main's upload completion; schema renumbered
 
 - Main (PR #37) added section 19 `viva_upload_complete` (task 9.4). Anil's sections moved up one: 20 grade export, 21 score save, 22 transcription jobs (+ `transcripts.claimed_at`), 23 speaker swap. Older entries below use the old numbers (19–22). Code, tests and contract docs now use the new numbers.
@@ -52,6 +50,11 @@
 - A whole-branch review by a fresh reviewer found no Critical issues. Fixed test-first: a failed model load no longer leaves the service broken; requests are refused (503) before downloading when busy. SubmitScore check order corrected (schema 422 → 404 → 403 → 409 → semantic 422).
 - Deferred minor findings: token checked after body validation; URL check is https-only; no upper bound on segment times; `isinstance` guard on RPC error codes; an untimed first word is dropped (inherited from `eval/speaker_labels`); `time_spent_ms` maximum; transcriber tests not in CI; 10.4 should treat PT409 after a timed-out save as success.
 - Not done: the backend pre-PR check (needs a deploy to the shared Worker, not authorized); CS Launch deployment; CI read-back.
+
+## Update 2026-11-03 — Self-hosted models decision recorded
+
+- Task 10.6 (PR #43) is merged into main (`0fed347`).
+- Decision recorded: self-hosted WhisperX replaces AssemblyAI, with CS Launch deployment planned (not started). The grading provider is reopened (Workers AI is third-party). See `decisions-and-open-questions.md` 2026-11-03.
 
 ## Update 2026-11-03 — Task 11.3 first part (frontend, mock data)
 
