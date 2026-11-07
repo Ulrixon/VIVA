@@ -37,11 +37,14 @@ jobs:
           persist-credentials: false
 
       - name: Build
+        env:
+          # Read-only Hugging Face token; bakes the gated pyannote speaker model into the image.
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/viva-transcriber"
           echo "IMAGE=$image" >> "$GITHUB_ENV"
           # The source label links the package to this repo, so repo collaborators can pull it.
-          docker build -t "$image:sha-$GITHUB_SHA" \
+          docker build -t "$image:sha-$GITHUB_SHA" --secret id=hf_token,env=HF_TOKEN \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             services/transcriber
 

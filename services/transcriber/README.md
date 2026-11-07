@@ -21,7 +21,8 @@ If the models fail to load at startup (for example, Hugging Face is down), the p
 |---|---|---|
 | `VIVA_API_URL` | none (required) | VIVA API base URL |
 | `TRANSCRIPTION_WORKER_SECRET` | none (required) | Shared secret, also set on the API |
-| `HF_TOKEN` | none | Hugging Face token from an account that accepted the `pyannote/speaker-diarization-community-1` terms |
+| `HF_TOKEN` | none | Not needed with the GHCR image, which includes the speaker model. A local build without it needs a token from an account that accepted the `pyannote/speaker-diarization-community-1` terms |
+| `DIARIZE_MODEL_DIR` | `/opt/pyannote/speaker-diarization-community-1` | Speaker model folder; if it is missing, the model is downloaded from Hugging Face |
 | `WHISPER_MODEL` | `large-v3` | Smaller models (`medium`, `small`) use less RAM and time |
 | `DEVICE` | `cpu` | `cuda` also needs a CUDA PyTorch build; the image installs the CPU-only one |
 | `POLL_SECONDS` | `30` | Wait between polls when there is no work |
@@ -30,10 +31,13 @@ If the models fail to load at startup (for example, Hugging Face is down), the p
 
 ```bash
 uv run --group dev pytest -q                     # tests; WhisperX not needed
-docker build -t viva-transcriber .
-docker run --rm -e HF_TOKEN=... -v viva-models:/models -v "$PWD/clip.wav:/clip.wav:ro" viva-transcriber \
+# Team image: no Hugging Face token needed. Log in to GHCR with a token that has read:packages.
+docker run --rm --platform linux/amd64 -v viva-models:/models -v "$PWD/clip.wav:/clip.wav:ro" \
+  ghcr.io/ulrixon/viva-transcriber:latest \
   uv run --no-sync python worker.py --file /clip.wav   # one local file, no API calls
 ```
+
+To build it yourself, pass a read-only Hugging Face token as a build secret so the speaker model is included: `HF_TOKEN=... docker build --secret id=hf_token,env=HF_TOKEN -t viva-transcriber .` Without the secret the build still works, and the model is downloaded at startup instead (then `HF_TOKEN` must be set). The `Transcriber image` workflow uses the `HF_TOKEN` repository secret for this.
 
 ## CS Launch
 
@@ -53,5 +57,9 @@ kubectl apply -k deploy/k8s/whisper-worker
 The image turns off pyannote's usage telemetry (`PYANNOTE_METRICS_ENABLED=false`), which would otherwise send each file's duration and speaker count to pyannote.
 
 Status (probed 2026-11-06, Discovery cluster): the image from `a659911` runs in a test namespace. It downloaded and loaded every model (`huggingface.co` and `download.pytorch.org` are reachable) and holds about 3.9 GiB idle. It polls `viva-dev-api`, which returns 404 until the internal routes are deployed. Still unknown: R2 egress, the memory peak on a real recording, and real timing. One node, `rb15-re-29-2`, could not mount Ceph volumes (`rbd.csi.ceph.com not found`). If the pod sticks in `ContainerCreating` there, delete it so it reschedules.
+
+## Model credits
+
+The image includes [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) by pyannote, licensed under [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/).
 
 A GPU needs an Endeavour project, which only CS faculty or staff can create.

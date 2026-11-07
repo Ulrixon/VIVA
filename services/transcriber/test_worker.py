@@ -281,3 +281,13 @@ def test_failed_model_load_is_retried(monkeypatch):
     with pytest.raises(OSError):
         service.run_whisperx("x")
     assert service.run_whisperx("x") == [{"words": []}]
+
+
+def test_diarize_model_uses_baked_folder_when_present(tmp_path, monkeypatch):
+    monkeypatch.setenv("DIARIZE_MODEL_DIR", str(tmp_path))
+    assert service.diarize_model() == str(tmp_path)
+
+
+def test_diarize_model_falls_back_to_hub_without_folder(tmp_path, monkeypatch):
+    monkeypatch.setenv("DIARIZE_MODEL_DIR", str(tmp_path / "missing"))
+    assert service.diarize_model() is None

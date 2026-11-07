@@ -48,6 +48,12 @@ def download(url: str, dest) -> None:
     dest.flush()
 
 
+def diarize_model() -> str | None:
+    """The speaker model folder baked into the image, or None to download it from Hugging Face."""
+    path = os.environ.get("DIARIZE_MODEL_DIR", "/opt/pyannote/speaker-diarization-community-1")
+    return path if os.path.isdir(path) else None
+
+
 def load_models() -> None:
     import whisperx
     from whisperx.diarize import DiarizationPipeline
@@ -58,7 +64,7 @@ def load_models() -> None:
         _models.update(
             asr=whisperx.load_model(MODEL, DEVICE, compute_type=compute, language="en"),
             align=whisperx.load_align_model(language_code="en", device=DEVICE),
-            diarize=DiarizationPipeline(token=os.environ.get("HF_TOKEN"), device=DEVICE),
+            diarize=DiarizationPipeline(model_name=diarize_model(), token=os.environ.get("HF_TOKEN"), device=DEVICE),
         )
 
 

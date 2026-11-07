@@ -13,3 +13,7 @@ R2_SECRET_ACCESS_KEY=replace-me
 # Signs the upload tokens POST /UploadUrl returns (random, 32+ bytes, e.g.
 # `openssl rand -hex 32`). Changing it invalidates uploads in progress.
 UPLOAD_TOKEN_SECRET=replace-me
+
+# Shared with the WhisperX worker (services/transcriber); the worker sends it as
+# a Bearer token to /internal/transcription/*. Must match the worker's value.
+TRANSCRIPTION_WORKER_SECRET=replace-me
