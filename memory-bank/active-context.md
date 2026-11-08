@@ -1,5 +1,10 @@
 # Active Context
 
+## Update 2026-11-07 (later) — 10.1 polling signed off; transcript save fix
+
+- 10.1 trigger signed off as polling (see `decisions-and-open-questions.md` 2026-11-07); no Queue work remains.
+- Branch `fix/transcript-save-returns` (from main `68c5bb9`): `viva_transcript_save` returns boolean instead of void, so the Worker no longer gets a bodyless 204. 182 database and 1012 backend tests pass. Not committed; the SQL reaches hosted only when the schema owner applies main's schema.
+
 ## Update 2026-11-06 (late) — Task 9.7 part B hosted run; `/CompleteUpload` HEAD bug fixed on `fix/complete-upload-r2-head`
 
 - Hosted state checked 2026-11-06 (read-only probes): backend main `addd89f` deployed; `/UploadUrl` and `/CompleteUpload` routes live; the three Worker secrets present (user saw names in the dashboard); section 17 present; the user applied **section 19** (`viva_upload_complete`) on hosted in the SQL Editor (probe then returned permission denied, so it exists). Sections 20–23 still not on hosted. R2 CORS on `viva-dev-recordings`: preflight PUT 204 for `viva-dev.pages.dev`, `pr-48` preview and `localhost:5173`; 403 for an unknown origin. Exam 1: published, `due_at` NULL, multiple attempts allowed.

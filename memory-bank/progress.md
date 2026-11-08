@@ -1,5 +1,10 @@
 # Progress
 
+## Update 2026-11-07 (later) — 10.1 signed off; `viva_transcript_save` 204 fix
+
+- 10.1 trigger: polling, signed off 2026-11-07.
+- `fix/transcript-save-returns`: database 182 and backend 1012 tests pass (new: boolean return, replay `false`, 204 not success). Not committed, not on hosted.
+
 ## Update 2026-11-06 (late) — Task 9.7 part B (hosted) and `/CompleteUpload` fix
 
 | Check | Result |
