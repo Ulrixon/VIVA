@@ -56,6 +56,14 @@ Not done / next:
 - Remaining Sprint 3 (Anil): 10.4 retries/statuses and 10.5 speaker mapping/swap, both waiting on Rahil's worker (10.1–10.3). Plan: database functions first.
 - Follow-up: two R2 signers exist (`storage/presign.py` from main and `storage/view_links.py`); merge them later.
 
+## Update 2026-11-07 — Worker live; team testing without secrets
+
+- `TRANSCRIPTION_WORKER_SECRET` set on `viva-dev-api` (same value as the CS Launch Secret). `/internal/transcription/next`: 401 without it; with it, 503 `transcript_save_unavailable` because `viva_transcription_claim` is not in the live database.
+- Live database probed by function name (PostgREST, nothing executed) on 2026-11-06: `viva_score_submit` and `viva_grade_export` (PR #51) exist; `viva_upload_complete` (main, PR #37) and both transcription RPCs do not. `/CompleteUpload` needs main's schema applied by the schema owner.
+- Worker runs `latest` (main `0ca1466`) with 1 replica in `viva-rdesai`, polls every 30 s, gets 503 until the claim RPC exists.
+- Branch `feat/transcriber-team-testing`: the image bakes in `pyannote/speaker-diarization-community-1` (CC-BY-4.0) via the `HF_TOKEN` repository secret as a BuildKit secret, so `worker.py --file` runs with no Hugging Face token. Backend README has a "Testing as a team" section.
+- Still missing for end-to-end testing on the site: the student upload page uses the mock adapter (9.5/9.6 owner), main's schema on the live DB, the two transcription RPCs, and a page that shows transcripts.
+
 ## Update 2026-11-06 — WhisperX worker running on CS Launch (PR #49)
 
 - Head `a659911`. New: `.github/workflows/transcriber-image.yml` builds `services/transcriber` on GitHub Actions and pushes `ghcr.io/ulrixon/viva-transcriber:sha-<commit>`; only `main` moves `latest`. Pushing from a laptop failed repeatedly on the large layer (Docker Desktop proxy, then `tls: bad record MAC` on the home network), which is why the build moved to Actions.

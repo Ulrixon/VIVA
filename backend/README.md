@@ -66,6 +66,27 @@ On 2026-10-12, the user-authorized setup installed `SUPABASE_SECRET_KEY` on `viv
 
 One CORS middleware serves both routers: GET/PUT/POST, Authorization/Content-Type/X-Filename, production Pages/local origins and `pr-N.viva-dev.pages.dev`, without cookie credentials. Keep this union when adding routes; two separately restrictive CORS layers can reject an otherwise valid upload or settings preflight.
 
+## Testing as a team
+
+Pick the lightest option that covers what you are testing.
+
+**1. The deployed dev app (no secrets).** Open https://viva-dev.pages.dev, or run the frontend locally with the default `VITE_API_BASE_URL` from `frontend/.env.example`, and sign in with your VT account. The dev API `viva-dev-api` already holds every secret, and the WhisperX worker on CS Launch polls that same API, so an uploaded recording gets transcribed without anything on your machine. Use this for UI work and end-to-end checks.
+
+**2. The backend on your machine.** Copy `.dev.vars.example` to `.dev.vars` and fill it in, then `uv run pywrangler dev`. Get the values from the team's private shared vault, never from chat, Git or the memory bank. A missing value only turns off its own feature (that route answers 503); the rest still works. Unit tests (`uv run pytest`) need no secrets at all.
+
+| Variable | Needed for |
+|---|---|
+| `SUPABASE_SECRET_KEY` | every route that reads or writes the database |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | upload URLs, view links, transcription download links |
+| `UPLOAD_TOKEN_SECRET` | `POST /UploadUrl` and `POST /CompleteUpload` |
+| `TRANSCRIPTION_WORKER_SECRET` | the `/internal/transcription/*` worker routes |
+
+Local `pywrangler dev` still talks to the hosted Supabase project, so test with synthetic data.
+
+**3. The transcriber alone.** The team image `ghcr.io/ulrixon/viva-transcriber` can transcribe one local file with `worker.py --file clip.wav`, with no API calls and no Hugging Face token, because the speaker model is built in. You only need GHCR read access (see `services/transcriber/README.md`).
+
+GitHub repository secrets are readable only by workflows, not by people, so they are not a way to hand out keys.
+
 ## Workers AI
 
 `llm/workers_ai.py` calls Cloudflare Workers AI through the Worker's `AI` binding (`wrangler.jsonc`); there is no API key. Nothing calls it yet: AI grading will be its first caller, and the team chose Workers AI over ARC on 2026-10-27 (see [the provider comparison](../docs/integrations/llm-provider-comparison.md)).
