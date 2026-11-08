@@ -1,5 +1,11 @@
 # Active Context
 
+## Update 2026-11-07 — `POST /SubmitScore` route (task 12.1 contract) on `feat/submit-score-route`
+
+- New route in `backend/src/{controllers,services,repositories,schemas}/scores.py`, built like `/SwapSpeakers`: token check, body validation (422 before any database call), then `viva_score_submit` (schema section 21) with `p_actor_id` from the token. A `grader_id` in the body is accepted and never used (contract). PT409 messages map to `grades_locked` / `graded_by_another_grader`; the function's fixed PT422 messages are passed on; anything else is 503. The reply is checked against the request.
+- Implementation choices: no comment length limit beyond the 256 KiB body cap; `time_spent_ms` ≤ 2147483647 (INTEGER column). Points "-0" is sent as `0.00` (it passes `ge=0`, and the reply check failed after the save before this was fixed).
+- Checks: 1,070 backend tests. A local end-to-end run (local Supabase, schema applied, synthetic accounts and real tokens, scratchpad script) passed 18/18: 401 ×2, 403 ×4 (student, admin, other-course instructor, TA of another exam), 404, 409 `grades_locked`, three 422s from the function, main-grader claim, repeat, 409 `graded_by_another_grader`, TA `take_over` 403, instructor take-over, and -0 points. Not run under `pywrangler dev`.
+- Not on hosted: section 21 was not applied there as of 2026-11-06, so the hosted route returns 503 until it is. Contract open decisions (accepted vs suggested points, comment on `annotated`, marked intervals) are unchanged.
 ## Update 2026-11-07 (later) — 10.1 polling signed off; transcript save fix
 
 - 10.1 trigger signed off as polling (see `decisions-and-open-questions.md` 2026-11-07); no Queue work remains.

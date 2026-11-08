@@ -7,6 +7,7 @@ from controllers.exam_settings import router as exam_settings_router
 from controllers.exams import router as exams_router
 from controllers.grade_export import router as grade_export_router
 from controllers.health import router as health_router
+from controllers.scores import router as scores_router
 from controllers.speakers import router as speakers_router
 from controllers.student_list import router as student_list_router
 from controllers.transcription import router as transcription_router
@@ -35,6 +36,7 @@ app.include_router(uploads_router)
 app.include_router(submissions_router)
 app.include_router(grade_export_router)
 app.include_router(speakers_router)
+app.include_router(scores_router)
 
 
 @app.exception_handler(CodedHTTPException)
