@@ -1,6 +1,6 @@
 # Score API Contract: `POST /SubmitScore`
 
-Task 12.1. Proposed by Rahil Desai. Addition by Anil Kommineni (2026-11-06, marked "Main grader" below): one main grader per submission, so the grade export (`docs/api/grade-export-contract.md`) has one score per criterion. The database function `viva_score_submit` (schema section 21) implements steps 3–7 and the addition; the `POST /SubmitScore` route is not implemented yet.
+Task 12.1. Proposed by Rahil Desai. Addition by Anil Kommineni (2026-11-06, marked "Main grader" below): one main grader per submission, so the grade export (`docs/api/grade-export-contract.md`) has one score per criterion. The database function `viva_score_submit` (schema section 21) implements steps 3–7 and the addition; the `POST /SubmitScore` route (`backend/src/controllers/scores.py`, 2026-11-07) validates the body and calls it. Section 21 was not on the hosted project as of 2026-11-06; until it is applied there, the hosted route returns 503.
 
 ## Sources
 

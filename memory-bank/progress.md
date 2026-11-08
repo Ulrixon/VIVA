@@ -1,5 +1,15 @@
 # Progress
 
+## Update 2026-11-07 — `POST /SubmitScore` route
+
+| Check | Result |
+| --- | --- |
+| Backend tests | 1,070 pass |
+| Local end-to-end (local Supabase, real tokens, synthetic data) | 18/18 |
+| `pywrangler dev` / hosted | Not run; hosted needs section 21 |
+
+Pending: PR for `feat/submit-score-route`; apply section 21 on hosted; the grading UI that calls the route (main grader and "Take over").
+
 ## Update 2026-11-06 (late) — Task 9.7 part B (hosted) and `/CompleteUpload` fix
 
 | Check | Result |
