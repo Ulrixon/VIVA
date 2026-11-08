@@ -28,7 +28,7 @@ def test_posts_rpc_payload(monkeypatch):
 
     def handler(request):
         seen.update(url=str(request.url), apikey=request.headers["apikey"], body=json.loads(request.content))
-        return httpx.Response(204)
+        return httpx.Response(200, json=True)
 
     install(monkeypatch, handler)
     assert save() is None
@@ -54,10 +54,18 @@ def test_errors_are_coded_without_db_text(monkeypatch, status, body, code):
     assert error.value.code == code and "secret" not in str(error.value)
 
 
-@pytest.mark.parametrize("response", [httpx.Response(204), httpx.Response(200, json=None)])
-def test_success_with_or_without_body(monkeypatch, response):
-    install(monkeypatch, lambda request: response)
+@pytest.mark.parametrize("saved", [True, False])  # false = replay of a saved transcript
+def test_success(monkeypatch, saved):
+    install(monkeypatch, lambda request: httpx.Response(200, json=saved))
     assert save() is None
+
+
+def test_bodyless_204_is_not_success(monkeypatch):
+    # The old void function; httpx on Workers cannot read a bodyless reply, so it must not be relied on.
+    install(monkeypatch, lambda request: httpx.Response(204))
+    with pytest.raises(module.TranscriptSaveFailed) as error:
+        save()
+    assert error.value.code == "unavailable"
 
 
 def test_network_error_unavailable(monkeypatch):

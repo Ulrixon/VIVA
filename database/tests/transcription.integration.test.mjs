@@ -56,10 +56,11 @@ const claim = (lease = null) => db.query(
   lease === null ? [] : [lease],
   // PostgREST sends bigint as a JSON number; the API's repository turns it into a string.
 ).then(({ rows }) => rows.map(row => ({ ...row, submission_id: String(row.submission_id) })))
-const save = (id, segments = SEGMENTS, model = 'whisperx-large-v3') => db.query(
-  'SELECT public.viva_transcript_save($1::bigint, $2, $3, $4::jsonb)',
+// true = saved now, false = already saved. Not void: PostgREST answers void with a bodyless 204, which httpx on Workers cannot read.
+const save = (id, segments = SEGMENTS, model = 'whisperx-large-v3') => one(
+  'SELECT public.viva_transcript_save($1::bigint, $2, $3, $4::jsonb) AS saved',
   [id, model, segments.map?.(s => s.text).join(' ') ?? '', JSON.stringify(segments)],
-)
+).then(row => row.saved)
 const fail = (id, reason = 'transcriber_failed') =>
   one('SELECT public.viva_transcription_fail($1::bigint, $2) AS result', [id, reason]).then(row => row.result)
 const swap = (id, swapped, caller = actor.instructor) =>
@@ -284,8 +285,8 @@ describe('save (tasks 10.3, 10.4, 10.5)', () => {
 
   it('keeps the first saved transcript when a result is posted again', async () => {
     await claim()
-    await save(submission.b)
-    await save(submission.b, [{ segment_no: 1, start_ms: 0, end_ms: 10, raw_speaker: 'X', text: 'Other.' }], 'other-model')
+    assert.equal(await save(submission.b), true)
+    assert.equal(await save(submission.b, [{ segment_no: 1, start_ms: 0, end_ms: 10, raw_speaker: 'X', text: 'Other.' }], 'other-model'), false)
     assert.equal((await one('SELECT count(*)::int AS n FROM public.transcript_segments WHERE submission_id = $1::bigint', [submission.b])).n, 5)
     assert.equal((await one('SELECT speech_model FROM public.transcripts WHERE submission_id = $1::bigint', [submission.b])).speech_model, 'whisperx-large-v3')
   })

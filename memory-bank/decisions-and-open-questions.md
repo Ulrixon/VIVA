@@ -1,8 +1,16 @@
 # Decisions and Open Questions
 
+## 2026-11-07 — Transcription trigger (10.1): status polling, signed off
+
+Decision: the 10.1 trigger is the CS Launch worker polling `POST /internal/transcription/next`, not a Cloudflare Queue. Signed off 2026-11-07 by Rahil Desai (10.1 owner); built in PR #49, approved and merged by Anil Kommineni 2026-11-06, running on CS Launch since. Reasons: the 2026-11-05 entry below (Workers Free keeps Queue messages 24 hours; pull consumers delete messages at `max_retries`; no Workers Paid). Resolves the 2026-11-05 polling-vs-Queue question and the 2026-11-04 trigger and sync-vs-async questions. The Sprint 3 sheet still names a Queue for 10.1.
+
+## 2026-11-07 — `viva_transcript_save` returns boolean (branch `fix/transcript-save-returns`)
+
+`true` = saved now, `false` = already saved. Reason: PostgREST answers a void function with a bodyless 204, which httpx on Python Workers cannot read (2026-11-06 entry below). The schema drops the function first because Postgres cannot change a return type in place. Resolves that entry's open item.
+
 ## 2026-11-06 — Check R2 objects with a one-byte ranged GET, not HEAD
 
-Decision (user asked me to fix it): `head_object` uses a presigned GET with `Range: bytes=0-0` and reads `Content-Range`. Reason: httpx on Python Workers raises `'JsNull' object has no attribute 'getReader'` on any reply without a body (HEAD, 204), seen on hosted and reproduced locally. The `RECORDINGS_BUCKET` binding's `head()` was the alternative; not chosen because local `pywrangler dev` uses emulated R2 while presigned uploads reach real R2, so local completions would always see the object as missing. Open: other httpx calls that can get a 204 (`viva_transcript_save`).
+Decision (user asked me to fix it): `head_object` uses a presigned GET with `Range: bytes=0-0` and reads `Content-Range`. Reason: httpx on Python Workers raises `'JsNull' object has no attribute 'getReader'` on any reply without a body (HEAD, 204), seen on hosted and reproduced locally. The `RECORDINGS_BUCKET` binding's `head()` was the alternative; not chosen because local `pywrangler dev` uses emulated R2 while presigned uploads reach real R2, so local completions would always see the object as missing. Open: other httpx calls that can get a 204 (`viva_transcript_save`; fixed 2026-11-07, entry above).
 
 ## 2026-11-06 — Transcription retries and speaker mapping (tasks 10.4, 10.5), decided by Anil Kommineni
 
@@ -44,7 +52,7 @@ Decision (user, 2026-11-04): parse grading commands with deterministic rules tha
 
 ## 2026-11-05 — Transcription trigger: status polling (proposed, PR #49)
 
-Proposed 2026-11-05 by Rahil Desai; not yet a team decision.
+Proposed 2026-11-05 by Rahil Desai; signed off 2026-11-07 (entry above).
 - Proposal: a CS Launch worker polls the API, and the claim RPC uses `submissions.status = 'uploaded'` and `transcripts.attempts < 3` as the queue.
 - Reasons (Cloudflare docs, read 2026-11-05):
   - On Workers Free, Queue messages are kept 24 hours, and this cannot be configured.
@@ -60,7 +68,7 @@ Implementation choices (PR #49):
 - Models load before polling; a load failure exits the pod.
 
 Open:
-- Open decision: polling vs a Queue on Workers Paid vs a Queue on Free with a sweeper. This needs team agreement because 10.1 names a Queue. Interim: polling on draft PR #49, not deployed.
+- Resolved 2026-11-07: polling (entry above). Was: polling vs a Queue on Workers Paid vs a Queue on Free with a sweeper.
 - Open decision: what a submission shows after 3 failed claims (10.4, Anil). Interim: it stays `uploaded` with `attempts = 3`, and the recording is kept.
 - Open decision: who may re-run a transcription. Interim: nobody through the API.
 - Dependency: `viva_transcription_claim()` and the revised `viva_transcript_save` (PT409 = submission not active; a replay replaces the segments). Needs the schema owner.
@@ -75,8 +83,8 @@ Implementation choices (PR #49, open draft; not team decisions):
 
 Open:
 - Open decision: who builds and hosts the transcription service — reworked 10.2 / 10.6 / shared — interim: built in PR #49, not deployed.
-- Open decision: 10.1 trigger — Cloudflare Queue consumer / poller on `submissions.status = 'uploaded'` — interim: neither; `process_submission` works with either.
-- Open decision: synchronous `POST /transcribe` (about 2× recording length on CPU) vs async job API (job ID + poll/callback) — a Queue consumer (~15 min) and ingress read timeouts (60–100 s) can't hold a long call — interim: synchronous, decide with the trigger before deploying.
+- Resolved 2026-11-07: 10.1 trigger is the poller (entry at top). Was: Cloudflare Queue consumer / poller.
+- Resolved 2026-11-07: the worker pulls jobs and posts results (async); the synchronous `POST /transcribe` was removed in PR #49.
 - Open decision: backend hosting, Cloudflare vs CS Launch (the Supabase Auth hosting issue raised in team chat 2026-11-02) — interim: unchanged.
 - Open decision: SubmitScore — must `accepted` equal suggested points; must `annotated` include a comment; are intervals saved here — interim: no / optional / not here.
 - Dependency: `viva_transcript_save` and a SubmitScore RPC — schema owner.

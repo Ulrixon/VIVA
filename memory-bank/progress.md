@@ -9,6 +9,10 @@
 | `pywrangler dev` / hosted | Not run; hosted needs section 21 |
 
 Pending: PR for `feat/submit-score-route`; apply section 21 on hosted; the grading UI that calls the route (main grader and "Take over").
+## Update 2026-11-07 (later) — 10.1 signed off; `viva_transcript_save` 204 fix
+
+- 10.1 trigger: polling, signed off 2026-11-07.
+- `fix/transcript-save-returns`: database 182 and backend 1012 tests pass (new: boolean return, replay `false`, 204 not success). Not committed, not on hosted.
 
 ## Update 2026-11-06 (late) — Task 9.7 part B (hosted) and `/CompleteUpload` fix
 
@@ -43,6 +47,12 @@ Pending: review/merge/deploy of PR #54, then rerun the three uploads and complet
 - Done, committed: 11.2 `GET /ClassSubmissions` (roster-first, counts, cursor) and `GET /IndividualSubmission` (15-minute R2 view links), with the frontend review page on the real API. Merged with main `8347b9c`; schema sections 17–18 are on hosted (whole-file rerun on 2026-11-06).
 - Done locally, not committed: 15.1 Canvas layout and samples; 15.2 `GET /ExportGrades` and section 19. Tests: 826 backend, 137 database. Local end-to-end export run passed with synthetic data.
 - Pending: section 19 on hosted; R2 Worker secrets; full end-to-end submissions check; Canvas checks against a real VT export; 10.4 and 10.5 (blocked on 10.1–10.3).
+
+## Update 2026-11-07 — Speaker model baked into the transcriber image
+
+- `services/transcriber` `uv run --group dev pytest -q`: 28 passed (2 new `diarize_model` tests).
+- In the live pod, pyannote loaded from a local folder offline with no token. A small test image built the same way contained the model and no trace of the token (`docker history`, `docker save`); without the secret and cache the step was skipped.
+- Not yet verified: the full Actions build of this branch and a `--file` run on the pushed image.
 
 ## Update 2026-11-06 — Worker deployed to CS Launch
 

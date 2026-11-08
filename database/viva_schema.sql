@@ -2927,13 +2927,18 @@ GRANT EXECUTE ON FUNCTION public.viva_transcription_claim(integer) TO service_ro
 -- student and the next is the examiner; any others stay 'unknown'. In the
 -- 10.6 mock exams (eval/speaker_labels) the candidate spoke most in 10 of
 -- 10 logs. Graders correct a reversed recording with viva_speakers_swap.
+--
+-- Returns true when saved now, false when already saved. Not void:
+-- PostgREST answers void with a bodyless 204, which httpx on Python
+-- Workers cannot read. The drop is needed to change the return type.
+DROP FUNCTION IF EXISTS public.viva_transcript_save(bigint, text, text, jsonb);
 CREATE OR REPLACE FUNCTION public.viva_transcript_save(
     p_submission_id bigint,
     p_speech_model text,
     p_full_text text,
     p_segments jsonb
 )
-RETURNS void
+RETURNS boolean
 LANGUAGE plpgsql
 SECURITY INVOKER
 SET search_path = ''
@@ -2950,7 +2955,7 @@ BEGIN
         RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Submission is not active';
     END IF;
     IF v_submission.status IN ('ready_for_grading', 'graded', 'approved') THEN
-        RETURN;
+        RETURN false;
     END IF;
     -- Numbered 1..n, as backend/src/transcripts/segments.py builds them.
     IF jsonb_typeof(p_segments) IS DISTINCT FROM 'array' OR jsonb_array_length(p_segments) = 0
@@ -3014,6 +3019,7 @@ BEGIN
     INSERT INTO public.audit_logs (action, target_type, target_id, submission_id, new_value)
     VALUES ('transcription.completed', 'submission', p_submission_id::text, p_submission_id,
             jsonb_build_object('segments', v_count, 'speech_model', p_speech_model));
+    RETURN true;
 END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.viva_transcript_save(bigint, text, text, jsonb) FROM PUBLIC, anon, authenticated;
