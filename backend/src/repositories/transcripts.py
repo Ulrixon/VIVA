@@ -5,7 +5,7 @@
   under 3 attempts; sets 'transcribing' and attempts + 1; FOR UPDATE SKIP LOCKED; at most one row.
 - viva_transcript_save(p_submission_id bigint, p_speech_model text, p_full_text text, p_segments jsonb):
   in one transaction stores the segments with mapped speakers and sets ready_for_grading. Once a
-  transcript is saved, a replay changes nothing. PT404 = no such submission, PT409 = not active.
+  transcript is saved, a replay changes nothing. Returns true when saved now, false on a replay. PT404 = no such submission, PT409 = not active.
 - viva_transcription_fail(p_submission_id bigint, p_reason text): records a failed attempt; back to
   'uploaded' under 3 attempts, 'error' at 3 (task 10.4). Returns {status, attempts}.
 
@@ -69,7 +69,7 @@ class TranscriptsRepository:
             "p_full_text": " ".join(segment["text"] for segment in segments),
             "p_segments": segments,
         })
-        if response.status_code in (200, 204):  # void function: 204 with no body
+        if response.status_code == 200:  # body true = saved now, false = already saved
             return
         raise self._failure(response)
 
