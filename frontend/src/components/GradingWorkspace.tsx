@@ -7,8 +7,9 @@ import type { SubmissionWorkspaceApi, SubmissionWorkspaceDetail } from '../lib/s
 import { workspaceErrorMessage } from '../lib/submissionWorkspaceApi'
 import type { SubmissionWorkApi, SubmissionWorkDetail } from '../lib/submissionWorkApi'
 import type { SubmissionVideoPlayerHandle } from './SubmissionVideoPlayer'
+import type { SubmissionTranscriptApi } from '../lib/submissionTranscriptApi'
+import SubmissionTranscriptPanel from './SubmissionTranscriptPanel'
 import GradingRubricPanel from './GradingRubricPanel'
-import GradingTranscriptPanel from './GradingTranscriptPanel'
 import SubmissionWorkDetails from './SubmissionWorkDetails'
 import './GradingWorkspace.css'
 
@@ -26,7 +27,7 @@ interface View { scope: object; data: SubmissionWorkspaceDetail | null; error: s
 export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi, onWorkLoaded, children }: {
   submissionId: string
   workspaceApi: SubmissionWorkspaceApi
-  reviewApi: SubmissionWorkApi
+  reviewApi: SubmissionWorkApi & { transcript?: SubmissionTranscriptApi }
   onWorkLoaded?: (work: SubmissionWorkDetail) => void
   /** Future grading/interval controls share selection and the existing player through context. */
   children?: ReactNode
@@ -106,8 +107,12 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
   } : null, [submissionId, data, selectedCriterionId, selectCriterion, getCurrentTime, seekTo])
   const rubric = <GradingRubricPanel rubric={data?.rubric ?? []} selectedCriterionId={selectedCriterionId}
     onSelect={selectCriterion} loading={!data && (!current || current.loading)} />
-  const transcript = <GradingTranscriptPanel transcript={data?.transcript ?? null}
-    loading={!!current?.loading || !current} onRetry={retry} />
+  const transcript = <div className="grading-workspace__transcript-panel">
+    {!data ? <section className="grading-workspace__loading"><h2>Transcript</h2><p role="status">Checking submission access…</p></section>
+      : reviewApi.transcript ? <SubmissionTranscriptPanel key={`transcript:${submissionId}`} submissionId={submissionId}
+        api={reviewApi.transcript} onSeek={seekTo} onAccessFailure={onAccessFailure} submissionStatus={data.status} />
+        : <section className="grading-workspace__loading"><h2>Transcript</h2><p role="status">The transcript service is not configured for this submission.</p></section>}
+  </div>
 
   return <div ref={host} className="grading-workspace" aria-label="Grading workspace">
     {current?.error && <div className="grading-workspace__error" role="alert"><p>{current.error}</p>

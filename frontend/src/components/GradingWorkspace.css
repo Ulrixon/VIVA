@@ -4,6 +4,15 @@
 .grading-workspace__rubric-panel, .grading-workspace__transcript-panel, .grading-workspace__loading { min-width: 0; border: 1px solid #d9e3ef; border-radius: 10px; background: #fff; }
 .grading-workspace__rubric-panel { position: sticky; top: 16px; display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .grading-workspace__transcript-panel { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+.grading-workspace__transcript-panel > .submission-transcript { display: flex; flex-direction: column; height: 100%; min-height: 0; border: 0; padding: 12px; }
+.grading-workspace__transcript-panel .submission-transcript > header { flex-shrink: 0; gap: 6px; }
+.grading-workspace__transcript-panel .submission-transcript__actions { gap: 6px; }
+.grading-workspace__transcript-panel .submission-transcript__actions button { padding: 5px 8px; min-height: 34px; font-size: 12px; }
+.grading-workspace__transcript-panel .submission-transcript__help { margin-top: 6px; font-size: 11px; line-height: 1.4; }
+.grading-workspace__transcript-panel .submission-transcript__segments { flex: 1; min-height: 0; max-height: none; margin-top: 8px; overscroll-behavior-y: contain; scrollbar-gutter: stable; }
+.grading-workspace__transcript-panel .submission-transcript__segment { grid-template-columns: 42px 74px minmax(0, 1fr); padding: 7px; gap: 7px; }
+.grading-workspace__transcript-panel .submission-transcript__segment p { font-size: 13px; line-height: 1.55; }
+.grading-workspace__transcript-panel .submission-transcript__speaker { font-size: 10px; }
 .grading-workspace__rubric-scroll, .grading-workspace__transcript-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; padding: 12px; scrollbar-gutter: stable; }
 .grading-workspace__panel-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border-bottom: 1px solid #e2e8f0; }
 .grading-workspace__panel-heading { flex-shrink: 0; }
@@ -58,5 +67,9 @@
   .grading-workspace__rubric-panel { position: static; height: auto; }
   .grading-workspace__rubric-scroll { flex: initial; max-height: 320px; }
   .grading-workspace__transcript-panel { height: auto; }
+  .grading-workspace__transcript-panel .submission-transcript__segments { flex: initial; max-height: 360px; }
   .grading-workspace__transcript-scroll { flex: initial; max-height: 360px; }
+}
+@media (max-width: 600px) {
+  .grading-workspace__transcript-panel .submission-transcript__segment { grid-template-columns: auto minmax(0, 1fr); }
 }

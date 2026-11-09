@@ -59,6 +59,7 @@ ROUTES = {
     ("GET", "/SubmissionWorkspace"): ANY,
     ("GET", "/ExportGrades"): {"instructor"},
     ("POST", "/SwapSpeakers"): ANY,
+    ("GET", "/Transcript"): ANY,
     ("POST", "/SubmitScore"): ANY,
 }
 # What each route needs to get past request validation to the database.
@@ -89,6 +90,7 @@ REQUESTS = {
     ("GET", "/SubmissionWorkspace"): ("/SubmissionWorkspace?submission_id=21", {}),
     ("GET", "/ExportGrades"): ("/ExportGrades?exam_id=7", {}),
     ("POST", "/SwapSpeakers"): ("/SwapSpeakers", {"json": {"submission_id": "21", "speakers_swapped": True}}),
+    ("GET", "/Transcript"): ("/Transcript?submission_id=21", {}),
     ("POST", "/SubmitScore"): ("/SubmitScore", {"json": {
         "submission_id": "21", "criterion_id": "7", "points": "1.00", "decision": "accepted",
     }}),

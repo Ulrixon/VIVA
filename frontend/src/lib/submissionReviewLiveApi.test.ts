@@ -112,6 +112,15 @@ describe('createSubmissionReviewApi', () => {
     expect(roster.invited).toBe(1)
   })
 
+  it('offers the transcript only with a client that can post the swap', async () => {
+    expect(createSubmissionReviewApi({ client: pagedClient(0).client, setup, courses }).transcript).toBeUndefined()
+    const get = vi.fn(async () => { throw new Error('unused') })
+    const post200 = vi.fn(async () => ({ submission_id: '21', speakers_swapped: true, speakers: [] }))
+    const api = createSubmissionReviewApi({ client: { get, post200 }, setup, courses })
+    expect((await api.transcript!.swap('21', true)).speakersSwapped).toBe(true)
+    expect(post200).toHaveBeenCalledWith('/SwapSpeakers', { submission_id: '21', speakers_swapped: true }, undefined)
+  })
+
   it('refuses an invalid exam ID without a request', async () => {
     const { client } = pagedClient(1)
     await expect(createSubmissionReviewApi({ client, setup, courses }).list('0')).rejects.toThrow('could not be verified')

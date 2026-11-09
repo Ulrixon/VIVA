@@ -1,9 +1,11 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { ReactNode, Ref } from 'react'
+import SubmissionTranscriptPanel from './SubmissionTranscriptPanel'
 import SubmissionVideoPlayer from './SubmissionVideoPlayer'
 import type { SubmissionVideoPlayerHandle } from './SubmissionVideoPlayer'
 import { PlaybackApiError } from '../lib/submissionPlaybackApi'
 import { fetchSubmissionReport, reportFilename, reportLinkExpired, ReportDownloadError } from '../lib/submissionReport'
+import type { SubmissionTranscriptApi } from '../lib/submissionTranscriptApi'
 import type { SubmissionWorkApi, SubmissionWorkDetail } from '../lib/submissionWorkApi'
 import './SubmissionWorkDetails.css'
 
@@ -36,13 +38,19 @@ function errorMessage(error: unknown): string {
 
 /** One initial detail request, shared by video, metadata and report controls. */
 export default function SubmissionWorkDetails({ submissionId, reviewApi, onWorkLoaded, onAccessFailure, panels, playerRef, examTitle, examId }: {
-  submissionId: string; reviewApi: SubmissionWorkApi; onWorkLoaded?: (work: SubmissionWorkDetail) => void
+  submissionId: string; reviewApi: SubmissionWorkApi & { transcript?: SubmissionTranscriptApi }; onWorkLoaded?: (work: SubmissionWorkDetail) => void
   onAccessFailure?: (status: number) => void
   panels?: { rubric: ReactNode; transcript: ReactNode }
   playerRef?: Ref<SubmissionVideoPlayerHandle>
   examTitle?: string
   examId?: string
 }) {
+  const player = useRef<SubmissionVideoPlayerHandle>(null)
+  useImperativeHandle(playerRef, () => ({
+    getCurrentTime: () => player.current?.getCurrentTime() ?? 0,
+    seekTo: (seconds) => player.current?.seekTo(seconds),
+    refreshViewingLink: () => player.current?.refreshViewingLink(),
+  }), [])
   const scope = useMemo(() => createScope(submissionId, reviewApi), [submissionId, reviewApi])
   const callback = useRef(onWorkLoaded)
   useLayoutEffect(() => { callback.current = onWorkLoaded }, [onWorkLoaded])
@@ -173,10 +181,14 @@ export default function SubmissionWorkDetails({ submissionId, reviewApi, onWorkL
       <div><dt>Uploaded</dt><dd>{work.uploadedAt ? new Date(work.uploadedAt).toLocaleString() : 'Not available'}</dd></div></dl>}
     {!current.blocked && (panels ? <div className="grading-workspace__panels">
       {panels.rubric}<div className="grading-workspace__evidence">
-        <SubmissionVideoPlayer ref={playerRef} key={submissionId} submissionId={submissionId} loadPlayback={loadPlayback} />
+        <SubmissionVideoPlayer ref={player} key={submissionId} submissionId={submissionId} loadPlayback={loadPlayback} />
         {panels.transcript}
       </div>
-    </div> : <SubmissionVideoPlayer ref={playerRef} key={submissionId} submissionId={submissionId} loadPlayback={loadPlayback} />)}
+    </div> : <>
+      <SubmissionVideoPlayer ref={player} key={submissionId} submissionId={submissionId} loadPlayback={loadPlayback} />
+      {reviewApi.transcript && <SubmissionTranscriptPanel key={`transcript:${submissionId}`} submissionId={submissionId}
+        api={reviewApi.transcript} onSeek={(seconds) => player.current?.seekTo(seconds)} onAccessFailure={onAccessFailure} />}
+    </>)}
     {current.blocked && current.error && <p className="submission-work__error" role="alert">{current.error}</p>}
     {!current.blocked && <section className="submission-work__report" aria-labelledby={reportHeadingId}>
       <header><div><p className="submission-work__eyebrow">Report attachment</p><h2 id={reportHeadingId}>Written report</h2></div>

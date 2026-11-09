@@ -1,5 +1,12 @@
 # Progress
 
+## 2026-11-09 — PR #59 latest-main integration checkpoint
+
+- Incorporated fetched main `2e6249c`/PR #60 normally into task 11.5 and resolved frontend/memory conflicts. Retained main’s `GET /Transcript`, `POST /SwapSpeakers`, native timestamp seek and mapped transcript UI. Narrowed the unreleased workspace endpoint to grader-only rubric/context and removed duplicate transcript query/state/display logic.
+- Verified integrated source: **2,068 frontend tests / 84 files; 1,150 backend tests**, lint/TypeScript, production and combined six-preview builds and all **12 inclusion/exclusion guards**. Backend workspace has 38 focused cases; main’s transcript/speaker regressions remain. Existing chunk-size/TestClient warnings remain non-failing.
+- **23 fresh compiled-browser groups pass**, synthetic Auth/API/media only: real browser playback, one transcript panel, strict transcript API, saved speaker swap and reload, time seek, stable player/criterion state, desktop/mobile scroll/layout, terminal permissions and transient failures. Recaptured screenshots replace the pre-PR60 panel evidence; do not infer hosted deployment or real data success.
+- Commit/push/latest-head GitHub CI/Pages/mergeability are pending at this documentation checkpoint. User authorizes updating PR #59, not merging it. Backend route deployment, installed main transcript SQL/runtime prerequisites and populated hosted instructor/TA acceptance remain separate. No provisioning, SQL/secret/real-data mutation is performed.
+
 ## 2026-11-09 — Task 11.5 PR publication
 
 - Published implementation `3c20be8369d929482de43b3e21d395601bca88d3` in open/non-draft [PR #59](https://github.com/Ulrixon/VIVA/pull/59); MERGEABLE against verified main `4712d9b`, desktop/scrolled screenshots embedded, narrow/wide screenshots and guides linked. No review requests, merge or backend deployment.
@@ -11,6 +18,11 @@
 - Local verification on final source: **2,042 frontend tests / 83 files; 1,130 backend tests** (48 new workspace cases plus route-guard expansion); oxlint clean; production and combined six-preview builds pass; six production exclusions and six review inclusions pass. Existing Vite chunk-size and Starlette TestClient deprecation warnings remain non-failing.
 - **19 compiled-browser check groups pass** with no page errors or unexpected requests: 1366×900/768 layout and readable first segments, independent/max scrolling, same player during paused/playing criterion changes, six speed/media controls/fullscreen, manual and five-second expiry refresh, transcript reload without media reload, focus, submission identity changes, instructor list/back, assigned-TA access, denied-before-media, 503 retry/404 navigation, processing/failure/empty states and access-revocation/sign-out cleanup. Synthetic sign-in/intercepted APIs and real native playback of synthetic byte-range MP4s; responsive checks at 768/375/320 px. Final captures/verification are in `docs/previews/grading-workspace/`; do not infer real hosted data or deployment from them.
 - Pending release: commit/push/PR if requested, teammate review, backend/frontend deployment, actual hosted instructor/TA and populated transcript walkthrough. No schema migration required by this task; existing schema/runtime/transcription prerequisites still apply. No cloud/SQL/account/media writes or deployment were performed.
+
+## Update 2026-11-08 — GET /Transcript done locally
+
+- Section 24 and `GET /Transcript` for the 10.3 demo. Not committed, not on hosted. Remaining: hosted sections 19–24; worker and R2 secrets.
+- Frontend transcript panel and swap button done locally (instructor review and grader pages). Not visually checked in a browser.
 
 ## Update 2026-11-07 — `POST /SubmitScore` route
 

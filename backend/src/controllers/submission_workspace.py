@@ -1,4 +1,4 @@
-"""Task 11.5: supplemental grader-only rubric/transcript read."""
+"""Task 11.5: supplemental grader-only rubric and submission-context read."""
 
 from typing import Annotated
 

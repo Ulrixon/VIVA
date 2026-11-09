@@ -2,6 +2,8 @@ import fixtureA from '../assets/submission-review/demo-response-a.mp4'
 import fixtureB from '../assets/submission-review/demo-response-b.mp4'
 import { isSubmissionId, PlaybackApiError } from './submissionPlaybackApi'
 import type { ReviewExam, ReviewStudent, SubmissionReviewApi, SubmissionReviewRoster } from './submissionReview'
+import { parseSubmissionTranscript, TranscriptApiError } from './submissionTranscriptApi'
+import type { SubmissionTranscript } from './submissionTranscriptApi'
 import type { SubmissionWorkDetail } from './submissionWorkApi'
 
 const EXAMS: readonly ReviewExam[] = Object.freeze([
@@ -16,6 +18,25 @@ const STUDENTS: readonly ReviewStudent[] = Object.freeze(Array.from({ length: 8 
 })))
 const STATES = ['uploaded', 'transcribing', 'ready_for_grading', 'graded', 'approved', 'error'] as const
 const UPLOADED_AT = '2026-11-02T12:00:00Z'
+// Synthetic exchange in the contract's reply shape; SPEAKER_00 talks most, so it starts as the student.
+const DEMO_SEGMENTS = Object.freeze([
+  ['SPEAKER_01', 0, 4_000, 'Tell me how a stack differs from a queue.'],
+  ['SPEAKER_00', 4_000, 12_500, 'A stack is last in, first out, so the newest item leaves first. A queue is first in, first out.'],
+  ['SPEAKER_01', 12_500, 15_000, 'Where would you use a stack?'],
+  ['SPEAKER_00', 15_000, 22_000, 'For function calls, or for undo, because the most recent action is reversed first.'],
+] as const)
+
+/** A demo transcript, built and then checked by the same parser as the real reply. */
+function demoTranscript(submissionId: string, swapped: boolean): SubmissionTranscript {
+  const role = (raw: string) => (raw === 'SPEAKER_00') !== swapped ? 'student' : 'examiner'
+  const speech = (raw: string) => DEMO_SEGMENTS.filter(([speaker]) => speaker === raw).reduce((sum, [, start, end]) => sum + end - start, 0)
+  return parseSubmissionTranscript({
+    submission_id: submissionId, speakers_swapped: swapped, speech_model: 'demo-synthetic', completed_at: UPLOADED_AT,
+    speakers: ['SPEAKER_00', 'SPEAKER_01'].map((raw) => ({ raw_speaker: raw, speaker: role(raw), speech_ms: speech(raw) })),
+    segments: DEMO_SEGMENTS.map(([raw, start, end, text], index) => ({ segment_id: String(Number(submissionId) * 100 + index + 1),
+      segment_no: index + 1, start_ms: start, end_ms: end, speaker: role(raw), raw_speaker: raw, text })),
+  }, submissionId)
+}
 
 export interface MockSubmissionReviewOptions {
   readonly delayMs?: number
@@ -56,6 +77,7 @@ export function createMockSubmissionReviewApi(actorId: string, { delayMs = 160, 
   }
   if (!Number.isFinite(delayMs) || delayMs < 0 || delayMs > 20_000) throw new Error('Use a valid mock response delay.')
   const remaining = { exams: 0, roster: 0, work: 0, ...failures }
+  const swapped = new Map<string, boolean>()
   const blobs = new Map<string, Blob>()
   const urls = new Set<string>()
   let generation = 0
@@ -132,10 +154,32 @@ export function createMockSubmissionReviewApi(actorId: string, { delayMs = 160, 
     },
     loadWork,
     async loadPlayback(submissionId, signal) { return (await loadWork(submissionId, signal)).playback },
+    transcript: {
+      async load(submissionId, signal) {
+        const owner = generation
+        await delay(signal, owner, 'work')
+        const row = roster('501').submissions.find((submission) => submission.submissionId === submissionId)
+        if (!row) throw new TranscriptApiError(404, 'not-found', 'This demo submission was not found.')
+        if (!['ready_for_grading', 'graded', 'approved'].includes(row.status)) {
+          throw new TranscriptApiError(409, 'not-ready', 'The transcript is not ready yet. It appears here once transcription finishes.')
+        }
+        return demoTranscript(submissionId, swapped.get(submissionId) ?? false)
+      },
+      async swap(submissionId, speakersSwapped, signal) {
+        const owner = generation
+        await delay(signal, owner, 'work')
+        const row = roster('501').submissions.find((submission) => submission.submissionId === submissionId)
+        if (!row) throw new TranscriptApiError(404, 'not-found', 'This demo submission was not found.')
+        if (row.status === 'approved') throw new TranscriptApiError(409, 'locked', 'Speaker labels can no longer be changed: this exam’s grades are approved. Reload to check.')
+        swapped.set(submissionId, speakersSwapped)
+        const { speakers } = demoTranscript(submissionId, speakersSwapped)
+        return { submissionId, speakersSwapped, speakers }
+      },
+    },
     dispose() {
       generation++
       for (const url of urls) URL.revokeObjectURL(url)
-      urls.clear(); blobs.clear()
+      urls.clear(); blobs.clear(); swapped.clear()
     },
   }
 }

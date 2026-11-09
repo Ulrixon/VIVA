@@ -1,6 +1,6 @@
 # Submission Read API Contract: `GET /ClassSubmissions` and `GET /IndividualSubmission`
 
-Status (verified in source 2026-11-09): both endpoints are implemented on main by Anil Kommineni, following Rahil Desai's task-11.1 proposal and the 2026-11-04 decisions below. The grading workspace's supplemental rubric/transcript read is documented in [SubmissionWorkspace](submission-workspace-contract.md); viewing links retain this contract. Source implementation does not establish current hosted schema, secrets or deployment state.
+Status (verified in source 2026-11-09): both endpoints are implemented on main by Anil Kommineni, following Rahil Desai's task-11.1 proposal and the 2026-11-04 decisions below. The grading workspace's supplemental grader-only rubric/context read is documented in [SubmissionWorkspace](submission-workspace-contract.md); viewing links retain this contract. Source implementation does not establish current hosted schema, secrets or deployment state.
 
 ## Sources
 

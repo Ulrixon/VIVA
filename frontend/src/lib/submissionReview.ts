@@ -1,3 +1,4 @@
+import type { SubmissionTranscriptApi } from './submissionTranscriptApi'
 import type { SubmissionPlaybackLoader } from './submissionPlaybackApi'
 import { isSubmissionId } from './submissionPlaybackApi'
 import type { SubmissionWorkDetail } from './submissionWorkApi'
@@ -30,6 +31,8 @@ export interface SubmissionReviewApi {
   list(examId: string, signal?: AbortSignal): Promise<SubmissionReviewRoster>
   loadPlayback: SubmissionPlaybackLoader
   loadWork(submissionId: string, signal?: AbortSignal): Promise<SubmissionWorkDetail>
+  /** GET /Transcript and POST /SwapSpeakers; the review page hides the transcript without it. */
+  transcript?: SubmissionTranscriptApi
   dispose?(): void
 }
 export interface SubmissionReviewRow extends ReviewStudent { readonly submission: ReviewSubmission | null }

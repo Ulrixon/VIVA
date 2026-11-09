@@ -101,3 +101,62 @@ def test_passed_on_messages_match_the_schema():
     schema = (Path(__file__).parents[2] / "database" / "viva_schema.sql").read_text()
     section = schema[schema.index("-- 23. SERVER-ONLY SPEAKER SWAP"):]
     assert set(re.findall(r"ERRCODE = 'PT409', MESSAGE = '([^']*)'", section)) == set(module.PT409_MESSAGES)
+    read = schema[schema.index("-- 24. SERVER-ONLY TRANSCRIPT READ"):]
+    assert set(re.findall(r"ERRCODE = 'PT409', MESSAGE = '([^']*)'", read)) <= set(module.PT409_MESSAGES)
+    for code in ("PT403", "PT422"):
+        assert re.findall(rf"ERRCODE = '{code}', MESSAGE = '([^']*)'", read) == [module.READ_CODES[code][2]]
+
+
+# --- GET /Transcript ---------------------------------------------------------
+
+SEGMENT = {"segment_id": "901", "segment_no": 1, "start_ms": 0, "end_ms": 4000,
+           "speaker": "examiner", "raw_speaker": "SPEAKER_00", "text": "Tell me about stacks."}
+TRANSCRIPT = MAPPING | {"speech_model": "whisperx-large-v3", "completed_at": "2026-11-08T10:00:00+00:00", "segments": [
+    SEGMENT, SEGMENT | {"segment_id": "902", "segment_no": 2, "start_ms": 4000, "end_ms": 9000,
+                        "speaker": "student", "raw_speaker": "SPEAKER_01", "text": "Last in, first out."},
+]}
+
+
+def test_read_returns_the_transcript(client, monkeypatch):
+    calls = install_database(monkeypatch, replying(200, TRANSCRIPT))
+    response = client.get("/Transcript?submission_id=21")
+    assert response.status_code == 200 and response.json() == TRANSCRIPT | {"completed_at": "2026-11-08T10:00:00Z"}
+    assert response.headers["cache-control"] == "no-store"
+    assert str(calls[0].url) == "https://db.example/rest/v1/rpc/viva_transcript_read"
+    assert json.loads(calls[0].content) == {"p_actor_id": USER, "p_submission_id": "21"}
+
+
+@pytest.mark.parametrize("query", ["", "?submission_id=0", "?submission_id=x", "?submission_id=9223372036854775808"])
+def test_read_bad_queries_never_reach_the_database(client, monkeypatch, query):
+    calls = install_database(monkeypatch, replying(200, TRANSCRIPT))
+    assert client.get(f"/Transcript{query}").status_code == 422
+    assert calls == []
+
+
+@pytest.mark.parametrize("db_status,body,status,expected", [
+    (409, {"code": "PT409", "message": "Transcript is not ready"}, 409, {"detail": "Transcript is not ready", "code": "transcript_not_ready"}),
+    (404, {"code": "PT404", "message": "x"}, 404, {"detail": "Submission not found", "code": "submission_not_found"}),
+    (403, {"code": "PT403", "message": "x"}, 403, {"detail": "Transcript access is not permitted"}),
+    (422, {"code": "PT422", "message": "x"}, 422, {"detail": "A positive submission ID is required"}),
+    (401, {"code": "PT401", "message": "x"}, 401, {"detail": "Account is inactive or unavailable"}),
+    (400, {"code": "22P02", "message": "sb_secret_synthetic"}, 503, {"detail": "Transcript service unavailable"}),
+])
+def test_read_database_errors(client, monkeypatch, db_status, body, status, expected):
+    install_database(monkeypatch, replying(db_status, body))
+    response = client.get("/Transcript?submission_id=21")
+    assert response.status_code == status and response.json() == expected
+
+
+@pytest.mark.parametrize("reply", [
+    TRANSCRIPT | {"submission_id": "22"},
+    TRANSCRIPT | {"segments": []},
+    TRANSCRIPT | {"segments": [TRANSCRIPT["segments"][1]]},
+    TRANSCRIPT | {"segments": [SEGMENT | {"speaker": "student"}, TRANSCRIPT["segments"][1]]},
+    TRANSCRIPT | {"segments": [SEGMENT | {"raw_speaker": "SPEAKER_09"}, TRANSCRIPT["segments"][1]]},
+    TRANSCRIPT | {"segments": [SEGMENT | {"end_ms": 0}, TRANSCRIPT["segments"][1]]},
+    TRANSCRIPT | {"completed_at": "2026-11-08T10:00:00"},
+    TRANSCRIPT | {"video_key": "synthetic/videos/21.webm"},
+])
+def test_read_unexpected_replies_are_503(client, monkeypatch, reply):
+    install_database(monkeypatch, replying(200, reply))
+    assert client.get("/Transcript?submission_id=21").status_code == 503

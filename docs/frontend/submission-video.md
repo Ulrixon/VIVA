@@ -1,6 +1,6 @@
 # Instructor submissions and video playback — task 11.4
 
-Current update (2026-11-09): normal instructor review now uses the real submissions API. Task 11.5 extends its details view into the [grading workspace](grading-workspace.md), with a new grader-only rubric/transcript read. The older mock-flow descriptions below document the isolated 11.4 preview and its historical verification; they do not describe the current authenticated workspace or establish hosted deployment of 11.5.
+Current update (2026-11-09): normal instructor review now uses the real submissions API. Task 11.5 extends its details view into the [grading workspace](grading-workspace.md), with a new grader-only rubric/context read while preserving main’s `/Transcript` and speaker-swap controls. The older mock-flow descriptions below document the isolated 11.4 preview and its historical verification; they do not describe the current authenticated workspace or establish hosted deployment of 11.5.
 
 [PR #45](https://github.com/Ulrixon/VIVA/pull/45), built on the merged player PR #44, adds an instructor submissions overview, individual video/PDF review, and a reusable Video.js player. **The instructor review backend is intentionally mocked for now, as requested.** Its exams, students, status records and work samples are synthetic, read-only examples. They are independent of the student recorder’s local demo receipts; actual student-to-instructor persistence needs the backend.
 

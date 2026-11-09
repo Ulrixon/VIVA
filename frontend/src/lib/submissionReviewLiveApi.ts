@@ -1,9 +1,10 @@
-import type { AuthenticatedApiClient } from './authenticatedApiClient'
+import type { AuthenticatedApiClient, AuthenticatedUploadClient } from './authenticatedApiClient'
 import type { CourseOption } from './examBuilder'
 import type { InstructorExamSetupApi } from './instructorExamSetupApi'
 import { isSubmissionId } from './submissionPlaybackApi'
 import { createSubmissionPlaybackApi } from './submissionPlaybackApi'
 import type { ReviewExam, ReviewStudent, ReviewSubmission, SubmissionReviewApi, SubmissionReviewRoster } from './submissionReview'
+import { createSubmissionTranscriptApi } from './submissionTranscriptApi'
 import { createSubmissionWorkApi } from './submissionWorkApi'
 
 /** GET /ClassSubmissions pages hold at most 100 students (docs/api/submissions-contract.md). */
@@ -12,7 +13,8 @@ export const CLASS_SUBMISSIONS_PAGE = 100
 const MAX_PAGES = 10
 
 export interface SubmissionReviewServices {
-  readonly client: Pick<AuthenticatedApiClient, 'get'>
+  /** post200 enables the transcript panel's speaker swap (POST /SwapSpeakers). */
+  readonly client: Pick<AuthenticatedApiClient, 'get'> & Partial<Pick<AuthenticatedUploadClient, 'post200'>>
   readonly setup: Pick<InstructorExamSetupApi, 'listExams'>
   readonly courses: readonly CourseOption[]
 }
@@ -111,7 +113,7 @@ export function unavailableSubmissionReviewApi(pending: boolean): SubmissionRevi
   }
 }
 
-/** Real backend: the instructor's exams, the class list, and IndividualSubmission for work. */
+/** Real backend: the instructor's exams, the class list, IndividualSubmission for work, and the transcript. */
 export function createSubmissionReviewApi({ client, setup, courses }: SubmissionReviewServices): SubmissionReviewApi {
   const playback = createSubmissionPlaybackApi(client)
   const work = createSubmissionWorkApi(client)
@@ -128,5 +130,6 @@ export function createSubmissionReviewApi({ client, setup, courses }: Submission
     },
     loadPlayback: playback.load,
     loadWork: work.loadWork,
+    ...(client.post200 ? { transcript: createSubmissionTranscriptApi(client as Pick<AuthenticatedUploadClient, 'get' | 'post200'>) } : {}),
   }
 }

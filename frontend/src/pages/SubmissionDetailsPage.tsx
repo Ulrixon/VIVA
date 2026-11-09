@@ -7,6 +7,7 @@ import { createAuthenticatedApiClient } from '../lib/authenticatedApiClient'
 import { isSubmissionId } from '../lib/submissionPlaybackApi'
 import { createSubmissionWorkApi } from '../lib/submissionWorkApi'
 import { createSubmissionWorkspaceApi } from '../lib/submissionWorkspaceApi'
+import { createSubmissionTranscriptApi } from '../lib/submissionTranscriptApi'
 import { supabase } from '../lib/supabase'
 import './SubmissionDetailsPage.css'
 
@@ -29,7 +30,7 @@ export default function SubmissionDetailsPage({ actorId, submissionId, basePath,
         if (error || data.session?.user.id !== actorId) return null
         return data.session.access_token
       })
-      return { work: createSubmissionWorkApi(client), workspace: createSubmissionWorkspaceApi(client) }
+      return { work: { ...createSubmissionWorkApi(client), transcript: createSubmissionTranscriptApi(client) }, workspace: createSubmissionWorkspaceApi(client) }
     } catch { return null }
   }, [actorId])
 

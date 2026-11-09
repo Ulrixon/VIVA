@@ -1,5 +1,11 @@
 # Decisions and Open Questions
 
+## 2026-11-09 — Preserve main’s transcript ownership while resolving PR #59
+
+Confirmed from source/main `2e6249c`: PR #60 now implements the previously missing transcript read and speaker-swap UI. Narrow task 11.5’s unreleased `/SubmissionWorkspace` to grader-only rubric/context rather than retaining duplicate transcript queries or two independently cached transcript models. Use main’s existing `SubmissionTranscriptPanel`/client exactly once inside the split layout, preserving timestamp seeking and desired-state speaker corrections. This supersedes the earlier same-date "no public transcript read" and direct segment-paging implementation decisions below.
+
+Keep rubric authorization stronger than owning-student video/transcript access through existing section-18 SQL helpers. Keep API objects/player loader stable across criterion changes, reloads and swaps; terminal transcript access changes invalidate the shared workspace. Preserve incoming schema/runtime prerequisites without running SQL, deployment or secret provisioning. Actual hosted completion still needs the new rubric endpoint deployed and main’s transcript functions/runtime present, followed by real authorized instructor/TA checks. Synthetic tests and a mergeable PR are review evidence, not hosted acceptance or merge permission.
+
 Publication decision (2026-11-09): publish task 11.5 as open/non-draft PR #59 with the verified synthetic screenshots, following the user's explicit request. Backend deployment/pre-PR live report and actual hosted acceptance remain pending; publishing source for review does not mark those gates complete or authorize a merge.
 
 ## 2026-11-09 — Task 11.5 workspace read and ownership boundary

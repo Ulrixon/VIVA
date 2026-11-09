@@ -9,10 +9,6 @@ from typing import Any
 from fastapi import HTTPException, Request
 from httpx import AsyncClient, HTTPError
 
-SEGMENT_PAGE_SIZE = 1000
-MAX_SEGMENTS = 10000
-
-
 class SubmissionWorkspaceRepository:
     def __init__(self, request: Request):
         env = request.scope.get("env")
@@ -60,32 +56,6 @@ class SubmissionWorkspaceRepository:
             "select": "id,position,name,description,max_points,rubric_levels(id,label,points,description)",
             "exam_id": f"eq.{exam_id}", "order": "position.asc", "rubric_levels.order": "points.desc,id.asc", "limit": "21",
         })
-
-    async def read_transcript(self, submission_id: str) -> Any:
-        return await self._request("transcripts", {
-            "select": "submission_id,attempts,speakers_swapped,completed_at",
-            "submission_id": f"eq.{submission_id}", "limit": "1",
-        })
-
-    async def read_segments(self, submission_id: str) -> list:
-        segments: list = []
-        # Continue until an empty page, even if a deployment's response cap is
-        # lower than the requested 1000. Offset advances by the rows received.
-        for _ in range(MAX_SEGMENTS + 1):
-            rows = await self._request("transcript_segments", {
-                "select": "id,submission_id,segment_no,start_ms,end_ms,raw_speaker,speaker,speaker_confidence,text",
-                "submission_id": f"eq.{submission_id}", "order": "segment_no.asc",
-                "limit": str(SEGMENT_PAGE_SIZE), "offset": str(len(segments)),
-            })
-            if not isinstance(rows, list) or len(rows) > SEGMENT_PAGE_SIZE:
-                raise HTTPException(503, "Unexpected submission workspace response")
-            if len(segments) + len(rows) > MAX_SEGMENTS:
-                raise HTTPException(503, "The transcript is too large to load in this workspace")
-            segments.extend(rows)
-            if not rows:
-                return segments
-        raise HTTPException(503, "The transcript is too large to load in this workspace")
-
 
 def submission_workspace_repository(request: Request) -> SubmissionWorkspaceRepository:
     return SubmissionWorkspaceRepository(request)

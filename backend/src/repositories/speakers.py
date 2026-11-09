@@ -1,4 +1,4 @@
-"""Server-only PostgREST RPC for the speaker swap (schema section 23)."""
+"""Server-only PostgREST RPCs for the speaker swap (schema section 23) and transcript read (section 24)."""
 
 from typing import Any
 
@@ -14,7 +14,11 @@ CODES = {
     "PT404": (404, 404, "Submission not found", "submission_not_found"),
     "PT422": (422, 422, "A positive submission ID and speakers_swapped are required", None),
 }
-# Section 22's PT409 messages: fixed text, passed on with a contract code.
+READ_CODES = CODES | {
+    "PT403": (403, 403, "Transcript access is not permitted", None),
+    "PT422": (422, 422, "A positive submission ID is required", None),
+}
+# Sections 23 and 24's PT409 messages: fixed text, passed on with a contract code.
 PT409_MESSAGES = {
     "Grades for this exam are approved": "grades_locked",
     "Transcript is not ready": "transcript_not_ready",
@@ -31,13 +35,23 @@ class SpeakersRepository:
 
     async def swap(self, actor_id: str, submission_id: str, swapped: bool) -> Any:
         # p_actor_id comes only from the verified token.
+        return await self._call(
+            "viva_speakers_swap",
+            {"p_actor_id": actor_id, "p_submission_id": submission_id, "p_speakers_swapped": swapped},
+            CODES,
+        )
+
+    async def read(self, actor_id: str, submission_id: str) -> Any:
+        return await self._call("viva_transcript_read", {"p_actor_id": actor_id, "p_submission_id": submission_id}, READ_CODES)
+
+    async def _call(self, function: str, args: dict, codes: dict) -> Any:
         unavailable = HTTPException(503, "Transcript service unavailable")
         try:
             async with AsyncClient(timeout=10) as client:
                 response = await client.post(
-                    f"{self.url.rstrip('/')}/rest/v1/rpc/viva_speakers_swap",
+                    f"{self.url.rstrip('/')}/rest/v1/rpc/{function}",
                     headers={"apikey": self.key, "Content-Type": "application/json"},
-                    json={"p_actor_id": actor_id, "p_submission_id": submission_id, "p_speakers_swapped": swapped},
+                    json=args,
                 )
         except HTTPError:
             raise unavailable from None
@@ -51,8 +65,8 @@ class SpeakersRepository:
         code = data.get("code") if isinstance(data, dict) else None
         if code == "PT409" and response.status_code == 409 and data.get("message") in PT409_MESSAGES:
             raise CodedHTTPException(409, data["message"], PT409_MESSAGES[data["message"]])
-        if isinstance(code, str) and code in CODES and response.status_code == CODES[code][0]:
-            _, status, message, contract_code = CODES[code]
+        if isinstance(code, str) and code in codes and response.status_code == codes[code][0]:
+            _, status, message, contract_code = codes[code]
             headers = {"WWW-Authenticate": "Bearer"} if status == 401 else None
             if contract_code:
                 raise CodedHTTPException(status, message, contract_code, headers)

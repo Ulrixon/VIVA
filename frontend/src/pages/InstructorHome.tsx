@@ -15,6 +15,7 @@ import type { SubmissionReviewApi } from '../lib/submissionReview'
 import { createSubmissionReviewApi, unavailableSubmissionReviewApi } from '../lib/submissionReviewLiveApi'
 import { createSubmissionWorkspaceApi } from '../lib/submissionWorkspaceApi'
 import { createSubmissionWorkApi } from '../lib/submissionWorkApi'
+import { createSubmissionTranscriptApi } from '../lib/submissionTranscriptApi'
 import { supabase } from '../lib/supabase'
 
 type ListView = { name: 'list'; opening: string | null; openError: string | null; courseId?: string }
@@ -74,7 +75,7 @@ export default function InstructorHome({ instructorId, onBusyChange }: { instruc
       return {
         client,
         workspace: createSubmissionWorkspaceApi(client),
-        work: createSubmissionWorkApi(client),
+        work: { ...createSubmissionWorkApi(client), transcript: createSubmissionTranscriptApi(client) },
         builder: createExamBuilderApi(client),
         setup: createInstructorExamSetupApi(baseUrl, getAccessToken),
         roster: createStudentListApi(baseUrl, getAccessToken),

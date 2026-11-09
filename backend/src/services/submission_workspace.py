@@ -1,6 +1,5 @@
 """Grader-only workspace reads; no scores, speaker swaps, or other writes."""
 
-import asyncio
 import re
 from decimal import Decimal, InvalidOperation
 from typing import Annotated
@@ -13,7 +12,7 @@ from repositories.submissions import SubmissionsRepository, submissions_reposito
 from repositories.submission_workspace import SubmissionWorkspaceRepository, submission_workspace_repository
 from schemas.exams import CriterionOut
 from schemas.submissions import SubmissionRecord
-from schemas.submission_workspace import SubmissionWorkspace, WorkspaceRubric, WorkspaceSegment, WorkspaceTranscript
+from schemas.submission_workspace import SubmissionWorkspace, WorkspaceRubric
 
 
 def unexpected() -> HTTPException:
@@ -71,40 +70,6 @@ def rubric_snapshot(rows) -> WorkspaceRubric:
         raise unexpected() from None
 
 
-def transcript_snapshot(rows, segments, submission: SubmissionRecord) -> WorkspaceTranscript:
-    if not isinstance(rows, list) or len(rows) > 1:
-        raise unexpected()
-    statuses = {"uploaded": "pending", "transcribing": "processing", "error": "failed"}
-    status = statuses.get(submission.status, "unavailable")
-    if not rows:
-        return WorkspaceTranscript(status=status, speakers_swapped=False, attempts=0, completed_at=None, segments=[])
-    row = rows[0]
-    try:
-        if not isinstance(row, dict) or identifier(row["submission_id"]) != submission.submission_id:
-            raise unexpected()
-        transcript = WorkspaceTranscript(status=status, speakers_swapped=row["speakers_swapped"], attempts=row["attempts"],
-            completed_at=row["completed_at"], segments=[])
-        if transcript.completed_at is None:
-            return transcript
-        ids = set()
-        parsed = []
-        for position, segment in enumerate(segments, 1):
-            if not isinstance(segment, dict) or identifier(segment["submission_id"]) != submission.submission_id:
-                raise unexpected()
-            segment_id = identifier(segment["id"])
-            if segment_id in ids or type(segment.get("segment_no")) is not int or segment["segment_no"] != position:
-                raise unexpected()
-            ids.add(segment_id)
-            item = WorkspaceSegment.model_validate({"segment_id": segment_id,
-                **{key: segment[key] for key in ("segment_no", "start_ms", "end_ms", "raw_speaker", "speaker", "speaker_confidence", "text")}})
-            if item.end_ms <= item.start_ms or not item.text.strip():
-                raise unexpected()
-            parsed.append(item)
-        return transcript.model_copy(update={"status": "ready" if parsed else "unavailable", "segments": parsed})
-    except (KeyError, TypeError, ValidationError):
-        raise unexpected() from None
-
-
 class SubmissionWorkspaceService:
     def __init__(self, submissions: SubmissionsRepository, repository: SubmissionWorkspaceRepository):
         self.submissions = submissions
@@ -113,7 +78,7 @@ class SubmissionWorkspaceService:
     async def read(self, user: CurrentUser, submission_id: str) -> SubmissionWorkspace:
         # The reviewed SQL checks active account, course/roster and submission
         # access first. Its owning-student permission is deliberately narrowed
-        # below before any rubric/transcript data is read.
+        # below before any rubric data is read.
         try:
             submission = SubmissionRecord.model_validate(await self.submissions.read(user.id, submission_id))
         except ValidationError:
@@ -132,24 +97,9 @@ class SubmissionWorkspaceService:
         except (KeyError, TypeError):
             raise unexpected() from None
         await self.repository.require_staff(user.id, submission.exam_id, course_id)
-        rubric_rows, transcript_rows = await asyncio.gather(
-            self.repository.read_rubric(submission.exam_id), self.repository.read_transcript(submission_id),
-        )
-        # Validate the transcript metadata before deciding whether its segments
-        # are ready to read; incomplete jobs never expose partial output.
-        transcript = transcript_snapshot(transcript_rows, [], submission)
-        segments = await self.repository.read_segments(submission_id) if transcript.completed_at is not None else []
-        if transcript.completed_at is not None:
-            # A speaker swap updates mapped roles across every segment. If it
-            # happened while paging, reject a mixture of old/new mappings and
-            # let the caller retry instead of presenting inconsistent voices.
-            latest = transcript_snapshot(await self.repository.read_transcript(submission_id), [], submission)
-            metadata = {"status", "segments"}
-            if transcript.model_dump(exclude=metadata) != latest.model_dump(exclude=metadata):
-                raise HTTPException(503, "The transcript changed while loading. Reload the workspace")
+        rubric_rows = await self.repository.read_rubric(submission.exam_id)
         return SubmissionWorkspace(submission_id=submission_id, exam_id=submission.exam_id, exam_title=title,
-            status=submission.status, error_message=submission.error_message, rubric=rubric_snapshot(rubric_rows),
-            transcript=transcript_snapshot(transcript_rows, segments, submission))
+            status=submission.status, error_message=submission.error_message, rubric=rubric_snapshot(rubric_rows))
 
 
 def submission_workspace_service(

@@ -102,3 +102,20 @@ describe('explicit instructor mock review backend', () => {
     expect(() => createMockSubmissionReviewApi(actor + '\n')).toThrow()
   })
 })
+
+describe('mock transcript', () => {
+  it('serves a transcript only once transcription has finished', async () => {
+    const { api } = create()
+    const transcript = await api.transcript!.load('23')
+    expect(transcript.segments.map((s) => s.speaker)).toEqual(['examiner', 'student', 'examiner', 'student'])
+    await expect(api.transcript!.load('21')).rejects.toMatchObject({ kind: 'not-ready' })
+    await expect(api.transcript!.load('99')).rejects.toMatchObject({ kind: 'not-found' })
+  })
+  it('remembers a swap and refuses it after approval', async () => {
+    const { api } = create()
+    const mapping = await api.transcript!.swap('23', true)
+    expect(mapping.speakers.map((s) => [s.rawSpeaker, s.speaker])).toEqual([['SPEAKER_00', 'examiner'], ['SPEAKER_01', 'student']])
+    expect((await api.transcript!.load('23')).speakersSwapped).toBe(true)
+    await expect(api.transcript!.swap('25', true)).rejects.toMatchObject({ kind: 'locked' })
+  })
+})

@@ -1,4 +1,4 @@
-"""Real route/service/repository chain with synthetic, intercepted PostgREST."""
+"""Grader-only rubric/context reads; transcripts use the existing /Transcript API."""
 
 import copy
 import json
@@ -24,17 +24,12 @@ EXAM = {"id": 501, "course_id": 9, "title": "Synthetic oral exam"}
 RUBRIC = [{"id": 31, "position": 1, "name": "Explanation", "description": "Explain the reasoning.", "max_points": 5,
     "rubric_levels": [{"id": 41, "label": "Complete", "points": 5, "description": "Clear reasoning"},
                       {"id": 42, "label": "Partial", "points": 2.5, "description": None}]}]
-TRANSCRIPT = {"submission_id": 21, "attempts": 1, "speakers_swapped": False, "completed_at": "2026-11-09T12:05:00Z"}
-SEGMENTS = [
-    {"id": 101, "submission_id": 21, "segment_no": 1, "start_ms": 0, "end_ms": 4000, "raw_speaker": "SPEAKER_00", "speaker": "examiner", "speaker_confidence": None, "text": "Explain your answer."},
-    {"id": 102, "submission_id": 21, "segment_no": 2, "start_ms": 4000, "end_ms": 12000, "raw_speaker": "SPEAKER_01", "speaker": "student", "speaker_confidence": 0.8, "text": "Here is my reasoning."},
-]
 
 
 @pytest.fixture
 def client():
-    # A TA has global account role student; the existing SQL helper decides
-    # their current course/assignment permission, not this account role.
+    # A TA can have global account role student. The reviewed SQL helper,
+    # rather than the account label, checks their current course assignment.
     app.dependency_overrides[current_user] = lambda: CurrentUser(USER, None, "student")
     with TestClient(app) as result:
         yield result
@@ -42,7 +37,7 @@ def client():
 
 
 def install_database(monkeypatch, **changes):
-    data = copy.deepcopy({"record": RECORD, "exam": [EXAM], "staff": True, "rubric": RUBRIC, "transcripts": [TRANSCRIPT], "segments": SEGMENTS})
+    data = copy.deepcopy({"record": RECORD, "exam": [EXAM], "staff": True, "rubric": RUBRIC})
     data.update(changes)
     calls = []
     original = httpx.AsyncClient
@@ -62,14 +57,7 @@ def install_database(monkeypatch, **changes):
             return httpx.Response(200, json=data["exam"])
         if path.endswith("/rubric_criteria"):
             return httpx.Response(200, json=data["rubric"])
-        if path.endswith("/transcripts"):
-            return httpx.Response(200, json=data["transcripts"])
-        if path.endswith("/transcript_segments"):
-            offset = int(request.url.params["offset"])
-            size = data.get("server_page_cap", 1000)
-            if "metadata_change_during_segments" in data:
-                data["transcripts"][0].update(data["metadata_change_during_segments"])
-            return httpx.Response(200, json=data["segments"][offset:offset + size])
+        # Transcript data and speaker changes must go through their own APIs.
         raise AssertionError(f"Unexpected synthetic database route: {path}")
 
     factory = lambda **kw: original(transport=httpx.MockTransport(respond), **kw)
@@ -81,30 +69,29 @@ def install_database(monkeypatch, **changes):
     return data, calls
 
 
-def test_grader_workspace_reads_actual_rubric_and_mapped_transcript_without_storage_credentials(client, monkeypatch):
+def test_grader_workspace_reads_only_actual_rubric_and_context_without_storage_credentials(client, monkeypatch):
     _, calls = install_database(monkeypatch)
     response = client.get("/SubmissionWorkspace?submission_id=21&actor_id=untrusted")
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     body = response.json()
-    assert set(body) == {"submission_id", "exam_id", "exam_title", "status", "error_message", "rubric", "transcript"}
+    assert set(body) == {"submission_id", "exam_id", "exam_title", "status", "error_message", "rubric"}
     assert (body["submission_id"], body["exam_id"], body["exam_title"]) == ("21", "501", "Synthetic oral exam")
     assert body["rubric"]["total_points"] == "5.00"
-    criterion = body["rubric"]["criteria"][0]
-    assert criterion == {"criterion_id": "31", "position": 1, "name": "Explanation", "description": "Explain the reasoning.", "max_points": "5.00",
+    assert body["rubric"]["criteria"][0] == {
+        "criterion_id": "31", "position": 1, "name": "Explanation", "description": "Explain the reasoning.", "max_points": "5.00",
         "levels": [{"level_id": "41", "label": "Complete", "points": "5.00", "description": "Clear reasoning"},
-                   {"level_id": "42", "label": "Partial", "points": "2.50", "description": None}]}
-    transcript = body["transcript"]
-    assert transcript["status"] == "ready" and transcript["attempts"] == 1 and transcript["speakers_swapped"] is False
-    assert transcript["segments"][0] == {key: value for key, value in SEGMENTS[0].items() if key not in ("id", "submission_id")} | {"segment_id": "101"}
-    assert transcript["segments"][1]["speaker"] == "student"
+                   {"level_id": "42", "label": "Partial", "points": "2.50", "description": None}],
+    }
     assert "PRIVATE" not in response.text and "sb_secret" not in response.text and "sample_answer" not in response.text
     assert calls[0].url.path.endswith("/rpc/viva_submission_read")
     assert json.loads(calls[0].content) == {"p_actor_id": USER, "p_submission_id": "21"}
     assert calls[2].url.path.endswith("/rpc/viva_submission_staff_access")
     assert json.loads(calls[2].content) == {"p_actor_id": USER, "p_exam_id": "501", "p_course_id": "9"}
     assert all(request.headers["apikey"] == "sb_secret_synthetic" and "authorization" not in request.headers for request in calls)
-    assert all(request.method == "GET" or request.url.path.endswith(("viva_submission_read", "viva_submission_staff_access")) for request in calls)
+    assert [request.url.path.removeprefix("/rest/v1/") for request in calls] == [
+        "rpc/viva_submission_read", "exams", "rpc/viva_submission_staff_access", "rubric_criteria",
+    ]
 
 
 @pytest.mark.parametrize("role", ["student", "admin", "instructor"])
@@ -112,9 +99,8 @@ def test_current_course_permission_decides_instead_of_global_account_role(client
     app.dependency_overrides[current_user] = lambda: CurrentUser(USER, None, role)
     _, calls = install_database(monkeypatch, staff=False)
     response = client.get("/SubmissionWorkspace?submission_id=21")
-    assert response.status_code == 403
-    assert len(calls) == 3
-    assert not any(request.url.path.endswith(("rubric_criteria", "transcripts", "transcript_segments")) for request in calls)
+    assert response.status_code == 403 and len(calls) == 3
+    assert not any(request.url.path.endswith("rubric_criteria") for request in calls)
 
 
 @pytest.mark.parametrize("status", [401, 403, 404])
@@ -139,92 +125,48 @@ def test_missing_bearer_is_401_without_a_database_call(client, monkeypatch):
     assert calls == []
 
 
-@pytest.mark.parametrize("status,expected", [("uploaded", "pending"), ("transcribing", "processing"), ("error", "failed"), ("ready_for_grading", "unavailable"), ("graded", "unavailable"), ("approved", "unavailable")])
-def test_no_transcript_has_explicit_state_instead_of_fabricated_segments(client, monkeypatch, status, expected):
-    _, calls = install_database(monkeypatch, record=RECORD | {"status": status}, transcripts=[])
+@pytest.mark.parametrize("status", ["uploaded", "transcribing", "error", "ready_for_grading", "graded", "approved"])
+def test_rubric_is_readable_independently_of_transcription_state(client, monkeypatch, status):
+    install_database(monkeypatch, record=RECORD | {"status": status})
     response = client.get("/SubmissionWorkspace?submission_id=21")
     assert response.status_code == 200
-    assert response.json()["transcript"] == {"status": expected, "speakers_swapped": False, "attempts": 0, "completed_at": None, "segments": []}
-    assert not any(request.url.path.endswith("/transcript_segments") for request in calls)
+    assert response.json()["status"] == status and response.json()["rubric"]["criteria"]
+    assert "transcript" not in response.json()
 
 
-def test_incomplete_transcription_does_not_expose_partial_segments(client, monkeypatch):
-    _, calls = install_database(monkeypatch, record=RECORD | {"status": "transcribing"}, transcripts=[TRANSCRIPT | {"completed_at": None}])
-    response = client.get("/SubmissionWorkspace?submission_id=21")
-    assert response.status_code == 200 and response.json()["transcript"]["status"] == "processing"
-    assert response.json()["transcript"]["segments"] == []
-    assert not any(request.url.path.endswith("/transcript_segments") for request in calls)
-
-
-def test_completed_empty_transcript_is_unavailable_but_empty_rubric_is_valid(client, monkeypatch):
-    install_database(monkeypatch, rubric=[], segments=[])
+def test_empty_rubric_is_valid_without_fabricated_criteria(client, monkeypatch):
+    install_database(monkeypatch, rubric=[])
     response = client.get("/SubmissionWorkspace?submission_id=21")
     assert response.status_code == 200
     assert response.json()["rubric"] == {"total_points": "0.00", "criteria": []}
-    assert response.json()["transcript"]["status"] == "unavailable"
 
 
-def test_server_page_cap_below_1000_does_not_truncate_a_transcript(client, monkeypatch):
-    _, calls = install_database(monkeypatch, server_page_cap=1)
+def test_bigint_identifiers_remain_exact_decimal_strings(client, monkeypatch):
+    large = "9007199254740993"
+    _, calls = install_database(monkeypatch, record=RECORD | {"exam_id": large}, exam=[EXAM | {"id": int(large)}],
+        rubric=[RUBRIC[0] | {"id": int(large)}])
     response = client.get("/SubmissionWorkspace?submission_id=21")
-    assert response.status_code == 200 and len(response.json()["transcript"]["segments"]) == 2
-    assert [request.url.params["offset"] for request in calls if request.url.path.endswith("/transcript_segments")] == ["0", "1", "2"]
-
-
-def test_all_pages_after_1000_segments_are_included(client, monkeypatch):
-    segments = [SEGMENTS[0] | {"id": i + 1, "segment_no": i + 1, "start_ms": i * 10, "end_ms": i * 10 + 10} for i in range(1001)]
-    _, calls = install_database(monkeypatch, segments=segments)
-    response = client.get("/SubmissionWorkspace?submission_id=21")
-    assert response.status_code == 200 and len(response.json()["transcript"]["segments"]) == 1001
-    assert [request.url.params["offset"] for request in calls if request.url.path.endswith("/transcript_segments")] == ["0", "1000", "1001"]
-
-
-@pytest.mark.parametrize("change", [
-    {"speakers_swapped": True},
-    {"attempts": 2},
-    {"completed_at": "2026-11-09T12:06:00Z"},
-])
-def test_speaker_swap_or_metadata_change_during_pages_rejects_mixed_transcript(client, monkeypatch, change):
-    _, calls = install_database(monkeypatch, server_page_cap=1, metadata_change_during_segments=change)
-    response = client.get("/SubmissionWorkspace?submission_id=21")
-    assert response.status_code == 503
-    assert response.json() == {"detail": "The transcript changed while loading. Reload the workspace"}
-    assert sum(request.url.path.endswith("/transcripts") for request in calls) == 2
-    assert "segments" not in response.json()
-    # The endpoint reports the inconsistent read; it does not spin in an
-    # automatic retry loop while another grader is changing the mapping.
-    assert sum(request.url.path.endswith("/transcript_segments") for request in calls) == 3
-
-
-def test_oversized_transcript_is_rejected_not_silently_truncated(client, monkeypatch):
-    monkeypatch.setattr(workspace_module, "MAX_SEGMENTS", 1)
-    install_database(monkeypatch)
-    response = client.get("/SubmissionWorkspace?submission_id=21")
-    assert response.status_code == 503
-    assert "segments" not in response.json()
+    assert response.status_code == 200
+    assert response.json()["exam_id"] == large and response.json()["rubric"]["criteria"][0]["criterion_id"] == large
+    assert json.loads(calls[2].content)["p_exam_id"] == large
 
 
 @pytest.mark.parametrize("changes", [
     {"staff": None}, {"staff": 1}, {"exam": []}, {"exam": [EXAM | {"id": 502}]},
+    {"exam": [EXAM | {"course_id": 0}]}, {"exam": [EXAM | {"title": ""}]},
     {"record": RECORD | {"submission_id": "22"}},
     {"rubric": RUBRIC * 21}, {"rubric": [RUBRIC[0] | {"position": 2}]},
-    {"rubric": [RUBRIC[0] | {"max_points": 1.001}]},
+    {"rubric": [RUBRIC[0] | {"max_points": 1.001}]}, {"rubric": [RUBRIC[0] | {"max_points": 0}]},
+    {"rubric": [RUBRIC[0] | {"max_points": "NaN"}]},
+    {"rubric": [RUBRIC[0] | {"rubric_levels": []}]},
     {"rubric": [RUBRIC[0] | {"rubric_levels": [{"id": 41, "label": "Too high", "points": 6, "description": None}]}]},
-    {"transcripts": [TRANSCRIPT | {"submission_id": 22}]}, {"transcripts": [TRANSCRIPT | {"attempts": -1}]},
-    {"transcripts": [TRANSCRIPT | {"completed_at": "invalid"}]},
-    {"segments": [SEGMENTS[0], SEGMENTS[1] | {"id": 101}]},
-    {"segments": [SEGMENTS[0], SEGMENTS[1] | {"segment_no": 3}]},
-    {"segments": [SEGMENTS[0] | {"submission_id": 22}]},
-    {"segments": [SEGMENTS[0] | {"speaker": "instructor"}]},
-    {"segments": [SEGMENTS[0] | {"end_ms": 0}]},
-    {"segments": [SEGMENTS[0] | {"text": "   "}]},
-    {"segments": [SEGMENTS[0] | {"speaker_confidence": 1.5}]},
+    {"rubric": [RUBRIC[0] | {"rubric_levels": [RUBRIC[0]["rubric_levels"][0]] * 2}]},
 ])
-def test_malformed_cross_context_or_partial_database_responses_return_503(client, monkeypatch, changes):
+def test_malformed_or_cross_context_database_responses_return_503(client, monkeypatch, changes):
     install_database(monkeypatch, **changes)
     response = client.get("/SubmissionWorkspace?submission_id=21")
     assert response.status_code == 503
-    assert "PRIVATE" not in response.text and "segments" not in response.json()
+    assert "PRIVATE" not in response.text and "rubric" not in response.json()
 
 
 def test_database_error_text_is_never_echoed(client, monkeypatch):

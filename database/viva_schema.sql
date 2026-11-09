@@ -41,6 +41,7 @@
 --  21. Server-only score save (one main grader per submission)
 --  22. Server-only transcription jobs (claim, save, retry)
 --  23. Server-only speaker swap
+--  24. Server-only transcript read
 --
 -- Change history
 --   2026-10-03  Initial schema: users, courses, exams, rubrics, rosters,
@@ -142,6 +143,11 @@
 --   2026-11-06  Speaker swap (task 10.5): viva_speakers_swap for POST
 --               /SwapSpeakers (section 23). No new columns or browser RLS
 --               grants.
+--   2026-11-08  Transcript read (task 10.3 demo): viva_transcript_read
+--               returns a submission's numbered segments and speaker
+--               mapping for GET /Transcript (section 24), to the same
+--               people who may read the submission. No new columns,
+--               indexes or browser RLS grants.
 -- =====================================================================
 
 
@@ -3187,5 +3193,108 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.viva_speakers_swap(uuid, bigint, boolean) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.viva_speakers_swap(uuid, bigint, boolean) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 24. SERVER-ONLY TRANSCRIPT READ
+-- GET /Transcript (task 10.3 demo, contract:
+-- docs/api/transcription-jobs-contract.md). Returns a submission's
+-- numbered segments with their mapped speakers, for the review page and
+-- its swap button (section 23).
+--
+-- Who may read: whoever may read the submission (section 18: an
+-- instructor of the course, a TA through exam_graders, or the student who
+-- owns it), plus a TA assigned by submission_graders, who may also swap.
+-- Work by students removed from the roster is hidden from everyone, as in
+-- section 18. Earlier attempts and approved exams stay readable; nothing
+-- is written.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION public.viva_transcript_read(
+    p_actor_id uuid,
+    p_submission_id bigint
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_submission public.submissions%ROWTYPE;
+    v_course_id bigint;
+    v_transcript public.transcripts%ROWTYPE;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_submission_id IS NULL OR p_submission_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive submission ID is required';
+    END IF;
+
+    SELECT * INTO v_submission FROM public.submissions AS s WHERE s.id = p_submission_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Submission not found';
+    END IF;
+    SELECT e.course_id INTO v_course_id FROM public.exams AS e WHERE e.id = v_submission.exam_id;
+
+    IF NOT EXISTS (
+           SELECT 1 FROM public.exam_assignments AS a
+           WHERE a.exam_id = v_submission.exam_id
+             AND a.student_id = v_submission.student_id
+             AND a.status = 'active')
+       OR NOT (
+           public.viva_submission_staff_access(p_actor_id, v_submission.exam_id, v_course_id)
+           OR EXISTS (
+               SELECT 1 FROM public.enrollments AS en
+               WHERE en.course_id = v_course_id
+                 AND en.user_id = p_actor_id
+                 AND ((en.course_role = 'ta' AND EXISTS (
+                          SELECT 1 FROM public.submission_graders AS sg
+                          WHERE sg.submission_id = p_submission_id AND sg.grader_id = p_actor_id))
+                      OR (en.course_role = 'student' AND v_submission.student_id = p_actor_id)))
+       ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Transcript access is not permitted';
+    END IF;
+
+    SELECT * INTO v_transcript FROM public.transcripts AS t WHERE t.submission_id = p_submission_id;
+    IF v_transcript.completed_at IS NULL THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Transcript is not ready';
+    END IF;
+
+    RETURN jsonb_build_object(
+        'submission_id', p_submission_id::text,
+        'speech_model', v_transcript.speech_model,
+        'completed_at', v_transcript.completed_at,
+        'speakers_swapped', v_transcript.speakers_swapped,
+        'speakers', (
+            SELECT coalesce(jsonb_agg(jsonb_build_object(
+                       'raw_speaker', x.raw_speaker, 'speaker', x.speaker, 'speech_ms', x.speech_ms)
+                   ORDER BY x.speech_ms DESC, x.raw_speaker), '[]'::jsonb)
+            FROM (
+                SELECT ts.raw_speaker, min(ts.speaker) AS speaker, sum(ts.end_ms - ts.start_ms)::bigint AS speech_ms
+                FROM public.transcript_segments AS ts
+                WHERE ts.submission_id = p_submission_id
+                GROUP BY ts.raw_speaker
+            ) AS x
+        ),
+        'segments', (
+            SELECT coalesce(jsonb_agg(jsonb_build_object(
+                       'segment_id', ts.id::text, 'segment_no', ts.segment_no,
+                       'start_ms', ts.start_ms, 'end_ms', ts.end_ms,
+                       'speaker', ts.speaker, 'raw_speaker', ts.raw_speaker, 'text', ts.text)
+                   ORDER BY ts.segment_no), '[]'::jsonb)
+            FROM public.transcript_segments AS ts
+            WHERE ts.submission_id = p_submission_id
+        )
+    );
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_transcript_read(uuid, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_transcript_read(uuid, bigint) TO service_role;
 
 NOTIFY pgrst, 'reload schema';

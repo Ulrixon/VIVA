@@ -11,6 +11,7 @@ import { buildSubmissionReviewRows, filterSubmissionReviewRows, parseSubmissionR
 import { STUDENT_SUBMISSION_STATES } from '../lib/studentExamsTypes'
 import type { SubmissionWorkApi, SubmissionWorkDetail } from '../lib/submissionWorkApi'
 import type { SubmissionWorkspaceApi } from '../lib/submissionWorkspaceApi'
+import type { SubmissionTranscriptApi } from '../lib/submissionTranscriptApi'
 import './InstructorSubmissionsPage.css'
 
 type ExamsState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; exams: readonly ReviewExam[] }
@@ -32,7 +33,7 @@ interface InstructorSubmissionsPageProps {
   /** Normal sign-in injects the real service; omission is only for the isolated mock preview. */
   api?: SubmissionReviewApi
   workspaceApi?: SubmissionWorkspaceApi | null
-  workApi?: SubmissionWorkApi
+  workApi?: SubmissionWorkApi & { transcript?: SubmissionTranscriptApi }
 }
 
 /** Full roster review: missing work appears only after both list reads succeed. */
