@@ -11,4 +11,6 @@
 
 ## Publication checkpoint
 
-Implementation verified locally; commit/push/PR and latest-head CI read-back pending. User explicitly authorized the fix PR. Backend/SQL/cloud resources and secrets require no changes for this presentation fix.
+- Published implementation `4f1bec2884ba26c9e497e13d75c1e345c168588c` as open/non-draft [PR #61](https://github.com/Ulrixon/VIVA/pull/61). GitHub read-back confirms OPEN/MERGEABLE, with two rendered before/after screenshot images; both published screenshot blob hashes match the local files. Narrow-screen comparisons, selected/verified/ready/submitted states and navigation/demo instructions are linked. No merge or reviewer requests.
+- Main advanced from the verified local base `4712d9b` to `2e6249c` (merged transcript API PR #60) during publication. The student UI fix remains isolated on its original tested base; GitHub confirms it merges cleanly into the newer main. Frontend/Backend PR test workflows use the default PR merge-ref checkout, while Pages explicitly builds the feature head. Their new results must be read back separately from the local 2,024-test evidence.
+- Backend/Frontend/Pages checks are running at this publication checkpoint; the following memory-only follow-up needs its own latest-head CI/deployment read-back. Backend/SQL/cloud resources and secrets require no changes for this presentation fix. The existing demo upload boundary remains unchanged.
