@@ -1,5 +1,10 @@
 # Progress
 
+## 2026-11-09 — Task 11.5 PR publication
+
+- Published implementation `3c20be8369d929482de43b3e21d395601bca88d3` in open/non-draft [PR #59](https://github.com/Ulrixon/VIVA/pull/59); MERGEABLE against verified main `4712d9b`, desktop/scrolled screenshots embedded, narrow/wide screenshots and guides linked. No review requests, merge or backend deployment.
+- Backend/Frontend/Pages checks are running at the publication checkpoint. The memory-only follow-up needs its own latest-head read-back; existing local 2,042/1,130 tests and 19 browser groups are unchanged. Hosted endpoint/deployment and real data acceptance remain pending.
+
 ## 2026-11-09 — Task 11.5, local implementation from main `4712d9b`
 
 - Done in source: existing instructor/assigned-TA details flow now includes rubric definitions on the left and existing Video.js/transcript on the right; independent scrolling, shared criterion/player context, loading/error/processing/empty states, unchanged viewing-link and report behavior. New real grader-only read endpoint fills the verified rubric/transcript read gap using existing SQL/table definitions. No scoring or provider logic added.

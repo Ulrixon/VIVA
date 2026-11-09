@@ -1,5 +1,7 @@
 # Decisions and Open Questions
 
+Publication decision (2026-11-09): publish task 11.5 as open/non-draft PR #59 with the verified synthetic screenshots, following the user's explicit request. Backend deployment/pre-PR live report and actual hosted acceptance remain pending; publishing source for review does not mark those gates complete or authorize a merge.
+
 ## 2026-11-09 — Task 11.5 workspace read and ownership boundary
 
 Implementation decisions (verified against main `4712d9b`, not a claim of hosted rollout or teammate sign-off):

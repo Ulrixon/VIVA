@@ -1,5 +1,11 @@
 # Active Context
 
+## 2026-11-09 — Task 11.5 published for review
+
+- User explicitly requested publishing the PR with screenshots. Committed implementation `3c20be8369d929482de43b3e21d395601bca88d3` and pushed `feat/task-11-5-grading-workspace`; opened non-draft [PR #59](https://github.com/Ulrixon/VIVA/pull/59) to main. Live read-back confirmed OPEN, MERGEABLE against `4712d9b`, correct head, two embedded screenshot links and no review requests. No merge or backend deployment.
+- Local verification remains 2,042 frontend/1,130 backend tests and 19 compiled-browser groups; publication changes no runtime source after that verification. Backend `42718141573`, Frontend `42718142080` and Pages `42718141756` are in progress/queued at this checkpoint. Recheck the latest pushed head after this memory-only follow-up; do not infer CI/hosted success from the local evidence.
+- The PR documents that `/SubmissionWorkspace` must be deployed with the frontend and verified with real instructor/TA access and populated transcripts. PR Pages alone cannot supply an undeployed backend endpoint. Synthetic screenshots are evidence of the local compiled app, not live cloud acceptance.
+
 ## 2026-11-09 — Task 11.5 grading workspace, local branch
 
 - User requested current-main sync and implementation of the rubric-left/video-and-transcript-right workspace. Clean previous branch was left intact; local main was fast-forwarded to `4712d9bfd1c7070366705909fd73dbf6f09df103`, then `feat/task-11-5-grading-workspace` created. A final fetch confirmed origin/main still matches that base.
