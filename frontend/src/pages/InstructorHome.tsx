@@ -13,6 +13,8 @@ import type { InstructorExamReference } from '../lib/instructorExamSetupApi'
 import { createStudentListApi } from '../lib/studentListApi'
 import type { SubmissionReviewApi } from '../lib/submissionReview'
 import { createSubmissionReviewApi, unavailableSubmissionReviewApi } from '../lib/submissionReviewLiveApi'
+import { createSubmissionWorkspaceApi } from '../lib/submissionWorkspaceApi'
+import { createSubmissionWorkApi } from '../lib/submissionWorkApi'
 import { supabase } from '../lib/supabase'
 
 type ListView = { name: 'list'; opening: string | null; openError: string | null; courseId?: string }
@@ -71,6 +73,8 @@ export default function InstructorHome({ instructorId, onBusyChange }: { instruc
       const client = createAuthenticatedApiClient(baseUrl, getAccessToken)
       return {
         client,
+        workspace: createSubmissionWorkspaceApi(client),
+        work: createSubmissionWorkApi(client),
         builder: createExamBuilderApi(client),
         setup: createInstructorExamSetupApi(baseUrl, getAccessToken),
         roster: createStudentListApi(baseUrl, getAccessToken),
@@ -159,6 +163,7 @@ export default function InstructorHome({ instructorId, onBusyChange }: { instruc
   return <>
     {submissionPage && <Suspense fallback={<p role="status">Loading submission review…</p>}>
       <InstructorSubmissionsPage actorId={instructorId} api={reviewApi}
+        workspaceApi={services?.workspace ?? null} workApi={services?.work}
         submissionId={submissionMatch[1]} disabled={contentPending || setupPending} /></Suspense>}
     <div hidden={rosterPage || submissionPage}>
     {view.name === 'list' ? <fieldset disabled={contentPending || setupPending} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>

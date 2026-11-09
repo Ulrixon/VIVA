@@ -2,6 +2,8 @@
 
 This folder holds the VIVA API: a FastAPI app running on Cloudflare Python Workers. It will own authorization checks, exam and submission workflows, upload finalization, and grading/audit validation.
 
+Task 11.5 adds read-only `GET /SubmissionWorkspace?submission_id=…` for authorized course instructors and assigned TAs. It returns saved rubric definitions and mapped transcript segments; video/report links stay on `/IndividualSubmission`. It reuses existing section-18 authorization helpers and adds no SQL migration or grading writes. See the [response/access contract](../docs/api/submission-workspace-contract.md) and [frontend workspace guide](../docs/frontend/grading-workspace.md). Backend deployment and hosted verification of this new route remain pending.
+
 Status on `feat/exam-settings-panel` (2026-10-13): main's merged task-6.3 upload implementation and this branch's proposed task-6.7 saved-exam settings API are both registered. `GET /health` remains public. The attachment route validates instructor access and a bounded PDF, stores it through private R2, and saves its key against an existing exam. Settings use atomic SQL RPCs and visibility/grader checks. Both real Builder integrations and full hosted acceptance remain pending; settings RPCs are not installed by this merge resolution. See the [upload handoff](../docs/api/exam-document-upload.md) and [settings contract/release gates](../docs/api/exam-settings-contract.md).
 
 The proposed upload contract (`/UploadUrl`, recommended as `POST` pending team confirmation, and upload completion under the working name `POST /UploadMedia`) is in [docs/api/upload-contract.md](../docs/api/upload-contract.md).

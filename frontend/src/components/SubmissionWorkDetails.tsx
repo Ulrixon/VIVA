@@ -1,5 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import type { ReactNode, Ref } from 'react'
 import SubmissionVideoPlayer from './SubmissionVideoPlayer'
+import type { SubmissionVideoPlayerHandle } from './SubmissionVideoPlayer'
 import { PlaybackApiError } from '../lib/submissionPlaybackApi'
 import { fetchSubmissionReport, reportFilename, reportLinkExpired, ReportDownloadError } from '../lib/submissionReport'
 import type { SubmissionWorkApi, SubmissionWorkDetail } from '../lib/submissionWorkApi'
@@ -33,12 +35,19 @@ function errorMessage(error: unknown): string {
 }
 
 /** One initial detail request, shared by video, metadata and report controls. */
-export default function SubmissionWorkDetails({ submissionId, reviewApi, onWorkLoaded }: {
+export default function SubmissionWorkDetails({ submissionId, reviewApi, onWorkLoaded, onAccessFailure, panels, playerRef, examTitle, examId }: {
   submissionId: string; reviewApi: SubmissionWorkApi; onWorkLoaded?: (work: SubmissionWorkDetail) => void
+  onAccessFailure?: (status: number) => void
+  panels?: { rubric: ReactNode; transcript: ReactNode }
+  playerRef?: Ref<SubmissionVideoPlayerHandle>
+  examTitle?: string
+  examId?: string
 }) {
   const scope = useMemo(() => createScope(submissionId, reviewApi), [submissionId, reviewApi])
   const callback = useRef(onWorkLoaded)
   useLayoutEffect(() => { callback.current = onWorkLoaded }, [onWorkLoaded])
+  const accessCallback = useRef(onAccessFailure)
+  useLayoutEffect(() => { accessCallback.current = onAccessFailure }, [onAccessFailure])
   const [view, setView] = useState<WorkView>(() => empty(scope))
   const reportHeadingId = useId()
   const [, tick] = useReducer((value: number) => value + 1, 0)
@@ -55,7 +64,7 @@ export default function SubmissionWorkDetails({ submissionId, reviewApi, onWorkL
       const result = await reviewApi.loadWork(id, signal)
       signal?.throwIfAborted()
       if (!scope.active || scope.blocked) throw new DOMException('The request was cancelled.', 'AbortError')
-      if (id !== submissionId || result.playback.submissionId !== submissionId) throw new PlaybackApiError(503, 'invalid', 'The submission response could not be verified.')
+      if (id !== submissionId || result.playback.submissionId !== submissionId || (examId && result.playback.examId !== examId)) throw new PlaybackApiError(503, 'invalid', 'The submission response could not be verified.')
       if (operation === scope.sequence) {
         scope.patch({ work: result })
         setView((value) => ({ ...(value.scope === scope ? value : empty(scope)), work: result, error: null, refreshRequired: false, scope }))
@@ -67,12 +76,13 @@ export default function SubmissionWorkDetails({ submissionId, reviewApi, onWorkL
       if (scope.active && accessFailure(error)) {
         scope.patch({ blocked: true, work: null }); scope.refresh?.abort(); scope.download?.abort()
         setView({ ...empty(scope), blocked: true, error: errorMessage(error) })
+        accessCallback.current?.(Number((error as { status: number }).status))
       } else if (scope.active && operation === scope.sequence) {
         setView((value) => ({ ...(value.scope === scope ? value : empty(scope)), error: errorMessage(error), scope }))
       }
       throw error
     }
-  }, [scope, reviewApi, submissionId])
+  }, [scope, reviewApi, submissionId, examId])
 
   useEffect(() => {
     scope.patch({ active: true })
@@ -108,7 +118,7 @@ export default function SubmissionWorkDetails({ submissionId, reviewApi, onWorkL
     try {
       const result = await reviewApi.loadWork(submissionId, abort.signal)
       if (!scope.active || abort.signal.aborted || scope.blocked || operation !== scope.sequence) return
-      if (result.playback.submissionId !== submissionId) throw new Error('Mismatched submission')
+      if (result.playback.submissionId !== submissionId || (examId && result.playback.examId !== examId)) throw new Error('Mismatched submission')
       scope.patch({ work: result })
       update({ work: result, error: null, message: result.report ? 'Report viewing link refreshed.' : 'No written report attached.', refreshRequired: false })
       try { callback.current?.(result) } catch { /* Navigation metadata never changes playback authorization. */ }
@@ -117,6 +127,7 @@ export default function SubmissionWorkDetails({ submissionId, reviewApi, onWorkL
       if (accessFailure(error)) {
         scope.patch({ blocked: true, work: null }); scope.download?.abort()
         update({ work: null, blocked: true, error: errorMessage(error) })
+        accessCallback.current?.(Number((error as { status: number }).status))
       } else if (operation === scope.sequence) update({ error: errorMessage(error) })
     } finally {
       clearTimeout(timeout); scope.timers.delete(timeout)
@@ -158,9 +169,14 @@ export default function SubmissionWorkDetails({ submissionId, reviewApi, onWorkL
 
   return <div className="submission-work" aria-label="Submitted work">
     {work && !current.blocked && <dl className="submission-work__metadata"><div><dt>Student</dt><dd>{work.playback.studentName}</dd></div>
-      <div><dt>Exam</dt><dd>{work.playback.examId}</dd></div><div><dt>Submission status</dt><dd>{work.playback.status.replaceAll('_', ' ')}</dd></div>
+      <div><dt>Exam</dt><dd>{examTitle ?? work.playback.examId}</dd></div><div><dt>Submission status</dt><dd>{work.playback.status.replaceAll('_', ' ')}</dd></div>
       <div><dt>Uploaded</dt><dd>{work.uploadedAt ? new Date(work.uploadedAt).toLocaleString() : 'Not available'}</dd></div></dl>}
-    {!current.blocked && <SubmissionVideoPlayer key={submissionId} submissionId={submissionId} loadPlayback={loadPlayback} />}
+    {!current.blocked && (panels ? <div className="grading-workspace__panels">
+      {panels.rubric}<div className="grading-workspace__evidence">
+        <SubmissionVideoPlayer ref={playerRef} key={submissionId} submissionId={submissionId} loadPlayback={loadPlayback} />
+        {panels.transcript}
+      </div>
+    </div> : <SubmissionVideoPlayer ref={playerRef} key={submissionId} submissionId={submissionId} loadPlayback={loadPlayback} />)}
     {current.blocked && current.error && <p className="submission-work__error" role="alert">{current.error}</p>}
     {!current.blocked && <section className="submission-work__report" aria-labelledby={reportHeadingId}>
       <header><div><p className="submission-work__eyebrow">Report attachment</p><h2 id={reportHeadingId}>Written report</h2></div>

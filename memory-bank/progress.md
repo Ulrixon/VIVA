@@ -1,5 +1,12 @@
 # Progress
 
+## 2026-11-09 — Task 11.5, local implementation from main `4712d9b`
+
+- Done in source: existing instructor/assigned-TA details flow now includes rubric definitions on the left and existing Video.js/transcript on the right; independent scrolling, shared criterion/player context, loading/error/processing/empty states, unchanged viewing-link and report behavior. New real grader-only read endpoint fills the verified rubric/transcript read gap using existing SQL/table definitions. No scoring or provider logic added.
+- Local verification on final source: **2,042 frontend tests / 83 files; 1,130 backend tests** (48 new workspace cases plus route-guard expansion); oxlint clean; production and combined six-preview builds pass; six production exclusions and six review inclusions pass. Existing Vite chunk-size and Starlette TestClient deprecation warnings remain non-failing.
+- **19 compiled-browser check groups pass** with no page errors or unexpected requests: 1366×900/768 layout and readable first segments, independent/max scrolling, same player during paused/playing criterion changes, six speed/media controls/fullscreen, manual and five-second expiry refresh, transcript reload without media reload, focus, submission identity changes, instructor list/back, assigned-TA access, denied-before-media, 503 retry/404 navigation, processing/failure/empty states and access-revocation/sign-out cleanup. Synthetic sign-in/intercepted APIs and real native playback of synthetic byte-range MP4s; responsive checks at 768/375/320 px. Final captures/verification are in `docs/previews/grading-workspace/`; do not infer real hosted data or deployment from them.
+- Pending release: commit/push/PR if requested, teammate review, backend/frontend deployment, actual hosted instructor/TA and populated transcript walkthrough. No schema migration required by this task; existing schema/runtime/transcription prerequisites still apply. No cloud/SQL/account/media writes or deployment were performed.
+
 ## Update 2026-11-07 — `POST /SubmitScore` route
 
 | Check | Result |

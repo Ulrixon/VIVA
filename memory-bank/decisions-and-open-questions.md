@@ -1,5 +1,16 @@
 # Decisions and Open Questions
 
+## 2026-11-09 — Task 11.5 workspace read and ownership boundary
+
+Implementation decisions (verified against main `4712d9b`, not a claim of hosted rollout or teammate sign-off):
+
+- Add supplemental grader-only `GET /SubmissionWorkspace` instead of widening instructor-only exam content access or overloading signed media refresh. Reason: the existing IndividualSubmission contract excludes rubric/transcript, owning students may call it, and no public transcript read exists. Reuse existing service-role-only submission/staff SQL helpers and saved-rubric shape; no new migration or secrets.
+- Consume stored mapped `student`/`examiner`/`unknown` roles without frontend diarization/provider inference. Reason: WhisperX/pyannote processing and speaker correction already live behind the backend; labels describe recorded voices, not app account roles. Check transcript metadata again after paging to reject concurrent mapping changes; reads remain a composition rather than a new transactional snapshot RPC.
+- Keep one selected-criterion state and context with existing player time/seek methods. Keep player loader identity independent of selection and transcript refresh. Scoring, persistence, AI generation, live synchronization and evidence seeking remain their owning tasks.
+- Figma grading illustration was accessible; preserve its split hierarchy while retaining current app shell/report features. Responsive and failure states use existing conventions because no such frames are supplied.
+
+Open release dependency: deploy the new backend read route with the frontend, then verify actual hosted rubric/transcript completeness, instructor/TA authorization and R2 viewing-link recovery. Local synthetic browser/backend tests do not resolve hosted pipeline or schema/runtime state. No external coordination messages, deployment or data changes were performed.
+
 ## 2026-11-07 — Transcription trigger (10.1): status polling, signed off
 
 Decision: the 10.1 trigger is the CS Launch worker polling `POST /internal/transcription/next`, not a Cloudflare Queue. Signed off 2026-11-07 by Rahil Desai (10.1 owner); built in PR #49, approved and merged by Anil Kommineni 2026-11-06, running on CS Launch since. Reasons: the 2026-11-05 entry below (Workers Free keeps Queue messages 24 hours; pull consumers delete messages at `max_retries`; no Workers Paid). Resolves the 2026-11-05 polling-vs-Queue question and the 2026-11-04 trigger and sync-vs-async questions. The Sprint 3 sheet still names a Queue for 10.1.
