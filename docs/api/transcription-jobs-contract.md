@@ -1,6 +1,6 @@
-# Transcription Jobs and Speaker Swap (tasks 10.4 and 10.5)
+# Transcription Jobs, Speaker Swap and Transcript Read (tasks 10.3–10.5)
 
-Status (2026-11-06): written and implemented by Anil Kommineni on branch `submissions-api`, for review by Rahil Desai (worker, tasks 10.1–10.3). Database functions are in `database/viva_schema.sql` sections 22 and 23, applied locally only. Builds on the polling worker in `docs/superpowers/specs/2026-11-05-whisperx-worker-design.md`.
+Status (2026-11-06): written and implemented by Anil Kommineni on branch `submissions-api`, for review by Rahil Desai (worker, tasks 10.1–10.3). Database functions are in `database/viva_schema.sql` sections 22 and 23 (merged to main), and section 24 for `GET /Transcript` (added 2026-11-08). None are on the hosted project yet. Builds on the polling worker in `docs/superpowers/specs/2026-11-05-whisperx-worker-design.md`.
 
 ## Submission status (task 10.4)
 
@@ -76,7 +76,54 @@ Speakers are sorted by speech time. Every change writes an audit row `transcript
 | 422 | | Bad body (`speakers_swapped` must be a JSON boolean) |
 | 503 | | Database unavailable, or its reply failed validation |
 
+## `GET /Transcript`
+
+Added 2026-11-08 for the 10.3 demo ("query a submission's numbered segments") and the review page's transcript panel. Database function `viva_transcript_read` (section 24).
+
+```http
+GET /Transcript?submission_id=21
+Authorization: Bearer <session token>
+```
+
+- Who: whoever may read the submission through `GET /IndividualSubmission` (course instructor, a TA through `exam_graders`, or the student who owns it), plus a TA assigned through `submission_graders`. Hidden from everyone if the student was removed from the roster.
+- Earlier attempts and approved exams stay readable. Nothing is written; reads are not audited.
+
+`200`, `Cache-Control: no-store`:
+
+```json
+{
+  "submission_id": "21",
+  "speakers_swapped": false,
+  "speakers": [
+    {"raw_speaker": "SPEAKER_00", "speaker": "student", "speech_ms": 43000},
+    {"raw_speaker": "SPEAKER_01", "speaker": "examiner", "speech_ms": 7000}
+  ],
+  "speech_model": "whisperx-large-v3",
+  "completed_at": "2026-11-08T10:00:00Z",
+  "segments": [
+    {"segment_id": "901", "segment_no": 1, "start_ms": 0, "end_ms": 4000,
+     "speaker": "examiner", "raw_speaker": "SPEAKER_01", "text": "Tell me about stacks."},
+    {"segment_id": "902", "segment_no": 2, "start_ms": 4000, "end_ms": 30000,
+     "speaker": "student", "raw_speaker": "SPEAKER_00", "text": "A stack is last in, first out."}
+  ]
+}
+```
+
+- `segments` are in order, numbered from 1. `speaker` already reflects any swap. `segment_id` is the ID AI suggestions cite; `start_ms` is where the video player seeks.
+- `speakers` and `speakers_swapped` are the same shape as the `/SwapSpeakers` reply, so the page can render the swap control from this read and replace them with the swap's reply. After a swap, re-read to get the relabelled segments.
+- All segments come in one reply (no paging).
+
+| Status | `code` | When |
+|---|---|---|
+| 401 | | Not signed in, or the account is inactive |
+| 403 | | May not read this submission, or the student was removed from the roster |
+| 404 | `submission_not_found` | No such submission |
+| 409 | `transcript_not_ready` | No saved transcript yet (`status` is `uploaded`, `transcribing` or `error`) |
+| 422 | | `submission_id` missing or not a positive BIGINT |
+| 503 | | Database unavailable, or its reply failed validation |
+
 ## Not covered
 
-- No screen calls `/SwapSpeakers` yet, and no route returns transcript segments (the 10.3 demo "query a submission's numbered segments" still needs one).
-- `TRANSCRIPTION_WORKER_SECRET` is not set on `viva-dev-api`, and sections 22–23 are not on the hosted project.
+- Frontend (2026-11-08): `frontend/src/components/SubmissionTranscriptPanel.tsx` shows the transcript under the video on the instructor review page (`/instructor/submissions/:id`) and the grader page (`/grader/submissions/:id`). Clicking a segment's time seeks the video; "Swap speakers" posts the opposite of the current state and relabels the shown segments from the reply. Client: `frontend/src/lib/submissionTranscriptApi.ts`. The instructor page's demo backend serves a synthetic transcript. The frontend client only sees status codes, so a swap's 409 is shown as "grades are approved" (the read before it proved the transcript exists).
+- Open question: whether students should see their own transcript. Allowed now to match `GET /IndividualSubmission`; removing it is a one-line change in section 24.
+- `TRANSCRIPTION_WORKER_SECRET` is not set on `viva-dev-api`, and sections 19–24 are not on the hosted project.

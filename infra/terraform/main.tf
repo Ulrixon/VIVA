@@ -2,7 +2,7 @@ locals {
   api_worker_name           = "${var.project_prefix}-api"
   transcription_worker_name = "${var.project_prefix}-transcription"
 
-  # Pages production, its PR previews, and the Vite dev server.
+  # Pages production, its PR previews, and the Vite dev server (uploads and viewing).
   upload_cors_origins = [
     "https://${var.project_prefix}.pages.dev",
     "https://*.${var.project_prefix}.pages.dev",
@@ -35,8 +35,12 @@ resource "cloudflare_r2_bucket" "reports" {
   }
 }
 
-# Viewing links are plain GET navigations and need no CORS. Content-Length is
-# set by the browser and is not a request header the page can choose.
+# One CORS configuration per bucket, so both rules live here.
+# browser-upload: presigned PUT uploads. Content-Length is set by the browser
+# and is not a request header the page can choose.
+# browser-view: presigned GET viewing links. The Video.js player loads media
+# with crossorigin="anonymous" (SubmissionVideoPlayer.tsx), so R2 must answer
+# its GET and HEAD with CORS headers, and expose the range headers it seeks with.
 resource "cloudflare_r2_bucket_cors" "upload" {
   for_each = {
     recordings = cloudflare_r2_bucket.recordings.name
@@ -53,6 +57,15 @@ resource "cloudflare_r2_bucket_cors" "upload" {
       headers = ["Content-Type"]
     }
     expose_headers  = ["ETag"]
+    max_age_seconds = 3600
+    }, {
+    id = "browser-view"
+    allowed = {
+      methods = ["GET", "HEAD"]
+      origins = local.upload_cors_origins
+      headers = ["Range"]
+    }
+    expose_headers  = ["Accept-Ranges", "Content-Length", "Content-Range", "Content-Type", "ETag"]
     max_age_seconds = 3600
   }]
 }

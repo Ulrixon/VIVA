@@ -1,5 +1,10 @@
 # Progress
 
+## Update 2026-11-08 — GET /Transcript done locally
+
+- Section 24 and `GET /Transcript` for the 10.3 demo. Not committed, not on hosted. Remaining: hosted sections 19–24; worker and R2 secrets.
+- Frontend transcript panel and swap button done locally (instructor review and grader pages). Not visually checked in a browser.
+
 ## Update 2026-11-07 — `POST /SubmitScore` route
 
 | Check | Result |

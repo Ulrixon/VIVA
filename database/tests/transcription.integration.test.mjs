@@ -1,6 +1,7 @@
 /**
  * Transcription jobs (section 22, tasks 10.1-10.5) and speaker swap
- * (section 23, task 10.5) in real PostgreSQL/WASM.
+ * (section 23, task 10.5) and transcript read (section 24, 10.3 demo) in
+ * real PostgreSQL/WASM.
  * From database/, run npm ci followed by npm test with Node >=22.22.3.
  * All identities and records below are synthetic; no hosted service is called.
  */
@@ -63,6 +64,8 @@ const save = (id, segments = SEGMENTS, model = 'whisperx-large-v3') => one(
 ).then(row => row.saved)
 const fail = (id, reason = 'transcriber_failed') =>
   one('SELECT public.viva_transcription_fail($1::bigint, $2) AS result', [id, reason]).then(row => row.result)
+const read = (id, caller = actor.instructor) =>
+  one('SELECT public.viva_transcript_read($1::uuid, $2::bigint) AS result', [caller, id]).then(row => row.result)
 const swap = (id, swapped, caller = actor.instructor) =>
   one('SELECT public.viva_speakers_swap($1::uuid, $2::bigint, $3) AS result', [caller, id, swapped]).then(row => row.result)
 
@@ -175,6 +178,7 @@ describe('transcription functions: privileges', () => {
       'public.viva_transcript_save(bigint, text, text, jsonb)',
       'public.viva_transcription_fail(bigint, text)',
       'public.viva_speakers_swap(uuid, bigint, boolean)',
+      'public.viva_transcript_read(uuid, bigint)',
     ]) {
       const row = await one(
         `SELECT has_function_privilege('anon', $1, 'EXECUTE') AS anon,
@@ -376,5 +380,61 @@ describe('speaker swap (task 10.5)', () => {
     await expectSqlState('PT409', () => swap(submission.approved, true), 'Grades for this exam are approved')
     await expectSqlState('PT404', () => swap(submission.missing, true), 'Submission not found')
     await expectSqlState('PT422', () => swap(submission.b, null))
+  })
+})
+
+describe('transcript read (section 24)', () => {
+  beforeEach(async () => {
+    // The older attempt was transcribed while it was still the active one.
+    const activate = async (on, off) => {
+      await db.query('UPDATE public.submissions SET is_active = false WHERE id = $1::bigint', [off])
+      await db.query('UPDATE public.submissions SET is_active = true WHERE id = $1::bigint', [on])
+    }
+    await activate(submission.aOld, submission.a)
+    await save(submission.aOld)
+    await activate(submission.a, submission.aOld)
+    for (const id of [submission.b, submission.c, submission.removed, submission.approved]) {
+      await save(id)
+    }
+  })
+
+  it('returns numbered segments with mapped speakers, and the swap', async () => {
+    const result = await read(submission.b)
+    assert.equal(result.submission_id, submission.b)
+    assert.equal(result.speech_model, 'whisperx-large-v3')
+    assert.equal(result.speakers_swapped, false)
+    assert.ok(result.completed_at)
+    assert.deepEqual(result.speakers.map(s => [s.raw_speaker, s.speaker]),
+      [['SPEAKER_00', 'student'], ['SPEAKER_01', 'examiner'], ['SPEAKER_02', 'unknown']])
+    assert.deepEqual(result.segments.map(({ segment_id, ...rest }) => rest), SEGMENTS.map(s => ({
+      ...s, speaker: { SPEAKER_00: 'student', SPEAKER_01: 'examiner', SPEAKER_02: 'unknown' }[s.raw_speaker],
+    })))
+    const { rows } = await db.query('SELECT id::text FROM public.transcript_segments WHERE submission_id = $1::bigint ORDER BY segment_no', [submission.b])
+    assert.deepEqual(result.segments.map(s => s.segment_id), rows.map(row => row.id))
+    await swap(submission.b, true)
+    const swapped = await read(submission.b)
+    assert.equal(swapped.speakers_swapped, true)
+    assert.deepEqual(swapped.segments.map(s => s.speaker), ['student', 'examiner', 'student', 'examiner', 'unknown'])
+  })
+
+  it('lets graders, the owning student, and readers of older attempts and approved exams read', async () => {
+    for (const [caller, id] of [[actor.taGrader, submission.b], [actor.taBySubmission, submission.c], [actor.studentB, submission.b],
+      [actor.studentA, submission.aOld], [actor.instructor, submission.aOld], [actor.instructor, submission.approved]]) {
+      assert.equal((await read(id, caller)).submission_id, id)
+    }
+  })
+
+  it('refuses everyone else and writes nothing', async () => {
+    const audits = (await one('SELECT count(*)::int AS n FROM public.audit_logs')).n
+    for (const [caller, id] of [[actor.studentA, submission.b], [actor.taOther, submission.b], [actor.taBySubmission, submission.b],
+      [actor.foreignInstructor, submission.b], [actor.instructor, submission.removed], [actor.studentRemoved, submission.removed]]) {
+      await expectSqlState('PT403', () => read(id, caller), 'Transcript access is not permitted')
+    }
+    await expectSqlState('PT401', () => read(submission.b, actor.inactive))
+    await expectSqlState('PT401', () => read(submission.b, actor.missing))
+    await expectSqlState('PT404', () => read(submission.missing), 'Submission not found')
+    await expectSqlState('PT422', () => read(null))
+    await expectSqlState('PT409', () => read(submission.a), 'Transcript is not ready')
+    assert.equal((await one('SELECT count(*)::int AS n FROM public.audit_logs')).n, audits)
   })
 })

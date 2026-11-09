@@ -1,11 +1,15 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import SubmissionTranscriptPanel from '../components/SubmissionTranscriptPanel'
 import SubmissionVideoPlayer from '../components/SubmissionVideoPlayer'
+import type { SubmissionVideoPlayerHandle } from '../components/SubmissionVideoPlayer'
 import SubmissionOpenForm from '../components/SubmissionOpenForm'
 export { default as SubmissionOpenForm } from '../components/SubmissionOpenForm'
 import { createAuthenticatedApiClient } from '../lib/authenticatedApiClient'
 import { createSubmissionPlaybackApi, isSubmissionId } from '../lib/submissionPlaybackApi'
 import type { SubmissionPlaybackLoader } from '../lib/submissionPlaybackApi'
+import { createSubmissionTranscriptApi } from '../lib/submissionTranscriptApi'
+import type { SubmissionTranscriptApi } from '../lib/submissionTranscriptApi'
 import { supabase } from '../lib/supabase'
 import './SubmissionDetailsPage.css'
 
@@ -21,14 +25,15 @@ export default function SubmissionDetailsPage({ actorId, submissionId, basePath,
   const params = useParams<{ submissionId: string }>()
   const id = submissionId ?? params.submissionId
   const navigate = useNavigate()
-  const loadPlayback = useMemo<SubmissionPlaybackLoader | null>(() => {
+  const player = useRef<SubmissionVideoPlayerHandle>(null)
+  const services = useMemo<{ loadPlayback: SubmissionPlaybackLoader; transcript: SubmissionTranscriptApi } | null>(() => {
     try {
       const client = createAuthenticatedApiClient(import.meta.env.VITE_API_BASE_URL ?? '', async () => {
         const { data, error } = await supabase.auth.getSession()
         if (error || data.session?.user.id !== actorId) return null
         return data.session.access_token
       })
-      return createSubmissionPlaybackApi(client).load
+      return { loadPlayback: createSubmissionPlaybackApi(client).load, transcript: createSubmissionTranscriptApi(client) }
     } catch { return null }
   }, [actorId])
 
@@ -43,8 +48,12 @@ export default function SubmissionDetailsPage({ actorId, submissionId, basePath,
     <SubmissionOpenForm key={`open:${actorId}:${id ?? ''}`} initialId={id ?? ''} disabled={disabled}
       onOpen={(value) => navigate(`${basePath}/${value}`)} />
     {id !== undefined && !isSubmissionId(id) && <p role="alert">This submission ID is invalid. Enter a positive numeric ID to open a submission.</p>}
-    {id && isSubmissionId(id) && (loadPlayback
-      ? <SubmissionVideoPlayer key={`video:${actorId}:${id}`} submissionId={id} loadPlayback={loadPlayback} />
+    {id && isSubmissionId(id) && (services
+      ? <>
+        <SubmissionVideoPlayer key={`video:${actorId}:${id}`} ref={player} submissionId={id} loadPlayback={services.loadPlayback} />
+        <SubmissionTranscriptPanel key={`transcript:${actorId}:${id}`} submissionId={id} api={services.transcript}
+          onSeek={(seconds) => player.current?.seekTo(seconds)} />
+      </>
       : <p role="alert">The submission service is not configured. Ask the project maintainer to configure the API connection.</p>)}
     {!id && <p className="submission-details__help">Enter the submission ID supplied by your class submissions list or instructor. Class-list navigation is a separate feature; this page does not invent a submission or grant access.</p>}
   </section>
