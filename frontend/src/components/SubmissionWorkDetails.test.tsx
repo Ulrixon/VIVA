@@ -11,4 +11,10 @@ describe('submitted-work composition', () => {
     expect(html).toContain('Loading report information'); expect(html).toContain('Refresh report link')
     expect(html).not.toContain('href='); expect(html).not.toContain('Download PDF report')
   })
+  it('adds the transcript panel when the review service offers one', () => {
+    const transcript = { load: vi.fn(), swap: vi.fn() }
+    const html = renderToStaticMarkup(<SubmissionWorkDetails submissionId="21" reviewApi={{ loadWork: vi.fn(), transcript }} />)
+    expect(html).toContain('Transcript'); expect(html).toContain('Loading transcript'); expect(transcript.load).not.toHaveBeenCalled()
+    expect(renderToStaticMarkup(<SubmissionWorkDetails submissionId="21" reviewApi={{ loadWork: vi.fn() }} />)).not.toContain('Loading transcript')
+  })
 })

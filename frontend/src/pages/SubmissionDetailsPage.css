@@ -12,3 +12,4 @@
 .submission-details__open button:disabled { cursor: wait; opacity: .6; }
 .submission-details__open :focus-visible { outline: 2px solid #0369a1; outline-offset: 3px; }
 .submission-details__open [role=alert], .submission-details > [role=alert] { color: #b91c1c; font-size: .875rem; margin: 6px 0 0; }
+.submission-details .submission-transcript { margin-top: 18px; }

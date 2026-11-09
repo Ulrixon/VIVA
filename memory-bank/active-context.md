@@ -1,5 +1,15 @@
 # Active Context
 
+## Update 2026-11-08 — Transcript read route (Anil Kommineni, on `main`, uncommitted)
+
+- Checked first: neither a transcript segments read route nor a swap button existed on main or any fetched branch.
+- New schema section 24 `viva_transcript_read` and `GET /Transcript?submission_id=` (in the speakers controller/service/repository/schema). Access matches `GET /IndividualSubmission` plus TAs assigned by `submission_graders`; 409 `transcript_not_ready` until saved. Contract: `docs/api/transcription-jobs-contract.md`.
+- Tests: 185 database, 1101 backend. Section 24 applied to local Supabase only (anon denied, service_role granted); no local transcripts to read end to end.
+- Open: students reading their own transcript (allowed now, to match IndividualSubmission). (Frontend panel: see next bullet.)
+- Frontend added the same day: `SubmissionTranscriptPanel` (transcript list, click-to-seek, Swap speakers) on the instructor review page and the grader page; client `frontend/src/lib/submissionTranscriptApi.ts`; synthetic transcript in the demo review API. 2047 frontend tests, tsc, oxlint and vite build pass. Not checked visually in a browser.
+- 2026-11-08 R2 viewing CORS (applied live by Anil): both `viva-dev-recordings` and `viva-dev-reports` now have a second CORS rule `browser-view` (GET/HEAD from `viva-dev.pages.dev`, `*.viva-dev.pages.dev`, `localhost:5173`; allows `Range`; exposes range headers), next to the unchanged `browser-upload` rule (read back first; it matched Terraform). Reason: the Video.js player loads signed links with `crossorigin="anonymous"`, and report download uses `fetch`, so both need CORS. Declared in `infra/terraform/main.tf` (uncommitted); Terraform state does not record it, so Cheng-Shun's next apply should show no change in intent. Checked: 206 with `Access-Control-Allow-Origin: http://localhost:5173`, preflight 204, other origins get no allow header.
+- Synthetic demo videos (copies of the frontend's demo MP4s) are in `viva-dev-recordings` at `demo/videos/student1-4.mp4` for the local demo seed.
+
 ## Update 2026-11-07 — `POST /SubmitScore` route (task 12.1 contract) on `feat/submit-score-route`
 
 - New route in `backend/src/{controllers,services,repositories,schemas}/scores.py`, built like `/SwapSpeakers`: token check, body validation (422 before any database call), then `viva_score_submit` (schema section 21) with `p_actor_id` from the token. A `grader_id` in the body is accepted and never used (contract). PT409 messages map to `grades_locked` / `graded_by_another_grader`; the function's fixed PT422 messages are passed on; anything else is 503. The reply is checked against the request.

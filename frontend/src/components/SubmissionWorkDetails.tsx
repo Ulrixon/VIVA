@@ -1,7 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import SubmissionTranscriptPanel from './SubmissionTranscriptPanel'
 import SubmissionVideoPlayer from './SubmissionVideoPlayer'
+import type { SubmissionVideoPlayerHandle } from './SubmissionVideoPlayer'
 import { PlaybackApiError } from '../lib/submissionPlaybackApi'
 import { fetchSubmissionReport, reportFilename, reportLinkExpired, ReportDownloadError } from '../lib/submissionReport'
+import type { SubmissionTranscriptApi } from '../lib/submissionTranscriptApi'
 import type { SubmissionWorkApi, SubmissionWorkDetail } from '../lib/submissionWorkApi'
 import './SubmissionWorkDetails.css'
 
@@ -34,8 +37,9 @@ function errorMessage(error: unknown): string {
 
 /** One initial detail request, shared by video, metadata and report controls. */
 export default function SubmissionWorkDetails({ submissionId, reviewApi, onWorkLoaded }: {
-  submissionId: string; reviewApi: SubmissionWorkApi; onWorkLoaded?: (work: SubmissionWorkDetail) => void
+  submissionId: string; reviewApi: SubmissionWorkApi & { transcript?: SubmissionTranscriptApi }; onWorkLoaded?: (work: SubmissionWorkDetail) => void
 }) {
+  const player = useRef<SubmissionVideoPlayerHandle>(null)
   const scope = useMemo(() => createScope(submissionId, reviewApi), [submissionId, reviewApi])
   const callback = useRef(onWorkLoaded)
   useLayoutEffect(() => { callback.current = onWorkLoaded }, [onWorkLoaded])
@@ -160,7 +164,9 @@ export default function SubmissionWorkDetails({ submissionId, reviewApi, onWorkL
     {work && !current.blocked && <dl className="submission-work__metadata"><div><dt>Student</dt><dd>{work.playback.studentName}</dd></div>
       <div><dt>Exam</dt><dd>{work.playback.examId}</dd></div><div><dt>Submission status</dt><dd>{work.playback.status.replaceAll('_', ' ')}</dd></div>
       <div><dt>Uploaded</dt><dd>{work.uploadedAt ? new Date(work.uploadedAt).toLocaleString() : 'Not available'}</dd></div></dl>}
-    {!current.blocked && <SubmissionVideoPlayer key={submissionId} submissionId={submissionId} loadPlayback={loadPlayback} />}
+    {!current.blocked && <SubmissionVideoPlayer key={submissionId} ref={player} submissionId={submissionId} loadPlayback={loadPlayback} />}
+    {!current.blocked && reviewApi.transcript && <SubmissionTranscriptPanel key={`transcript:${submissionId}`} submissionId={submissionId}
+      api={reviewApi.transcript} onSeek={(seconds) => player.current?.seekTo(seconds)} />}
     {current.blocked && current.error && <p className="submission-work__error" role="alert">{current.error}</p>}
     {!current.blocked && <section className="submission-work__report" aria-labelledby={reportHeadingId}>
       <header><div><p className="submission-work__eyebrow">Report attachment</p><h2 id={reportHeadingId}>Written report</h2></div>
