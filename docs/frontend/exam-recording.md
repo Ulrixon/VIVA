@@ -1,5 +1,16 @@
 # Student recording and submission — tasks 9.5 and 9.6
 
+## Clearer submission controls — 2026-11-09
+
+The submission panel now has prominent **Choose video file** and **Choose PDF report** buttons, visible selected filenames, four numbered steps, and a **Next step** message beside final submission. The message explains which requirement is missing while **Submit answers** is disabled.
+
+1. **Choose your video.** Record and stop an answer on this page, or choose an MP4/WebM file from your device (up to 500 MiB). In separate-question mode, record every question before uploading.
+2. **Add your written report.** Choose a PDF up to 25 MiB. This interface requires the report in both recording modes. Invalid replacements keep the previous valid selection.
+3. **Upload your files.** Choose **Upload files**, keep the page open, and wait until every file says **Uploaded and verified**. If a file fails, **Retry failed files** keeps successful files.
+4. **Review and submit.** Tick **I reviewed the uploaded videos and report**, then choose **Submit answers** and wait for a confirmation receipt. Choosing files or saving a draft alone does not submit an answer.
+
+The existing demo/backend boundary is unchanged: the current application uses simulated uploads and creates a local **Submitted (demo)** receipt. This visibility fix does not activate hosted submission. See the [before/after screenshots and browser evidence](../previews/student-submission-guidance/README.md).
+
 [PR #39](https://github.com/Ulrixon/VIVA/pull/39) combines browser recording, draft recovery and the submission UI. Open the [HTTPS practice page](https://pr-39.viva-dev.pages.dev/student/recording-demo) and sign in with a student account. The PR remains separate from production until reviewed and merged.
 
 **Current scope (October 28, 2026):** camera/microphone capture is real browser capture. Exam questions and the upload/finalization service are mocked. Progress in the demo counts local File bytes read with simulated latency; no R2 transfer occurs. The confirmed status is explicitly **Submitted (demo)** and leaves hosted My Exams unchanged. A real HTTP/R2 adapter is supplied but is not activated in the application.

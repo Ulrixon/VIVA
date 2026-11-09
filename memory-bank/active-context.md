@@ -667,3 +667,7 @@ This exercises roles, core relational data, validation, and frontend/backend int
 ## Handoff note
 
 For the next AI session: read `decisions-and-open-questions.md`, verify this dated snapshot against current files, branches, GitHub settings, and live services, then update this file and `progress.md` after meaningful changes. Do not treat memory as proof of live repository protection or infrastructure state.
+
+## 2026-11-09 — Student submission visibility fix
+
+Implemented independently from main `4712d9b` on `fix/student-submission-guidance` in `/tmp/viva-student-submission-clarity`; task 11.5 stays on separate PR #59. Adds prominent native-dialog chooser buttons, visible filenames, four numbered steps and a next-action explanation to the existing student upload view. No upload/backend/draft contracts changed; current submission remains an explicit local demo. Local 2,024 frontend tests, lint/build and 11 synthetic compiled-browser groups plus 3 final capture checks pass. User requested a fix PR with before/after screenshots; final publication checkpoint is in [student-submission-guidance.md](student-submission-guidance.md). This entry is appended to keep the independent 11.5 AI-memory edits from competing for the same prepend location.

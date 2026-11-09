@@ -609,3 +609,9 @@ Reason: Why it was chosen.
 Consequences: What must change or be accepted.
 Supersedes: Earlier document/decision, if any.
 ```
+
+## 2026-11-09 — Clear student upload controls without changing submission semantics
+
+Decision: use large, labelled real buttons to open native file dialogs, keep selected filenames in the existing React selection state, and show the four required steps plus the next unmet requirement. Reason: Tailwind's reset left native choose-file controls visually weak; native inputs are reset after selection, so their empty text did not represent the retained valid file. Native dialog/validation handlers and upload/review/confirmation gating stay authoritative; no automatic upload or bypass is added.
+
+Decision: keep this fix on its own main-based branch/worktree while publishing task 11.5 separately as PR #59. Append compact active/progress pointers and keep detailed fix memory in its own AI-only file to reduce conflicts between independent PRs. The user explicitly authorized a fix PR with screenshot comparison. Backend activation and changing required report/per-question contracts remain separate decisions; this UI fix does not resolve them.

@@ -640,3 +640,9 @@ The user authorized PR #4 before every completion criterion passes, then request
 ## AI memory update rule
 
 This file is for AI-session continuity, not human-facing reporting. Move an item to **Implemented** only when corresponding source/configuration exists. Mark it **Verified** only after an appropriate test, local run, or deployed check succeeds; record evidence and date. Recheck Git and live services before relying on an older snapshot.
+
+## 2026-11-09 — Student submission control/instruction fix
+
+- Implemented on separate `fix/student-submission-guidance` from main `4712d9b`: visible choose/replace buttons and selected filenames, numbered video/PDF/upload/review steps and specific disabled-submit guidance. Actual validation, retries, receipt persistence and demo/backend boundary preserved.
+- Verified: **2,024 frontend tests / 79 files**, 25 focused upload-view cases, clean lint/TypeScript/production and all-six-preview builds; **11 actual compiled-browser groups plus 3 final capture checks** with synthetic Auth/API/media, native file choosers and synthetic-device capture, 375/320 layouts, validation retention, recovery disclosure and both recording-mode demo submissions. Before/after captures are in `docs/previews/student-submission-guidance/`.
+- User explicitly requested fix PR and screenshot comparison. Publication/current-head CI checkpoint: [student-submission-guidance.md](student-submission-guidance.md). No real student/cloud/SQL/secret write or backend deployment performed. Task 11.5 is independently published in PR #59.
