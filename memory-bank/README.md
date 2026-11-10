@@ -93,6 +93,7 @@ Last memory sync: 2026-10-14 (task 7.5 published). [PR #22](https://github.com/U
 - `active-context.md` — present focus, immediate priorities, and working assumptions.
 - `progress.md` — evidence-based implementation status and artifact inventory.
 - `decisions-and-open-questions.md` — settled principles, provisional choices, conflicts, and missing decisions.
+- `student-submission-guidance.md` — 2026-11-09 submission-control visibility fix, verification and publication checkpoint; separate from task 11.5 PR #59.
 
 ## Memory rules for AI assistants
 
