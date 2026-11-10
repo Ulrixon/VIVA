@@ -13,6 +13,7 @@ from controllers.student_list import router as student_list_router
 from controllers.transcription import router as transcription_router
 from controllers.uploads import router as uploads_router
 from controllers.submissions import router as submissions_router
+from controllers.submission_workspace import router as submission_workspace_router
 from core.errors import CodedHTTPException
 from controllers.student_exams import router as student_exams_router
 
@@ -34,6 +35,7 @@ app.include_router(student_list_router)
 app.include_router(transcription_router)
 app.include_router(uploads_router)
 app.include_router(submissions_router)
+app.include_router(submission_workspace_router)
 app.include_router(grade_export_router)
 app.include_router(speakers_router)
 app.include_router(scores_router)

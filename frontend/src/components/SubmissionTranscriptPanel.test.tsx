@@ -26,6 +26,7 @@ describe('transcript panel', () => {
     expect(html).toContain('Swap speakers'); expect(html).toContain('Examiner'); expect(html).toContain('Student')
     expect(html).toContain('Tell me about stacks.'); expect(html).toContain('aria-label="Play from 1:05"')
     expect(html).toContain('the person who speaks most is the student')
+    expect(html).toContain('role="region" aria-label="Transcript segments" tabindex="0"')
   })
   it('explains a swapped recording', () => {
     const html = renderToStaticMarkup(<SubmissionTranscriptPanel submissionId="21" api={api()}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
+import GradingWorkspace from '../components/GradingWorkspace'
 import SubmissionWorkDetails from '../components/SubmissionWorkDetails'
 import SubmissionOpenForm from '../components/SubmissionOpenForm'
 import { isSubmissionId } from '../lib/submissionPlaybackApi'
@@ -8,7 +9,9 @@ import type { ReviewExam, SubmissionReviewApi, SubmissionReviewFilter, Submissio
 import { buildSubmissionReviewRows, filterSubmissionReviewRows, parseSubmissionReviewFilter, REVIEW_GROUP_LABELS, REVIEW_STATUS_LABELS,
   submissionReviewCounts, submissionStatusCounts, validateReviewExams } from '../lib/submissionReview'
 import { STUDENT_SUBMISSION_STATES } from '../lib/studentExamsTypes'
-import type { SubmissionWorkDetail } from '../lib/submissionWorkApi'
+import type { SubmissionWorkApi, SubmissionWorkDetail } from '../lib/submissionWorkApi'
+import type { SubmissionWorkspaceApi } from '../lib/submissionWorkspaceApi'
+import type { SubmissionTranscriptApi } from '../lib/submissionTranscriptApi'
 import './InstructorSubmissionsPage.css'
 
 type ExamsState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; exams: readonly ReviewExam[] }
@@ -27,12 +30,14 @@ interface InstructorSubmissionsPageProps {
   actorId: string
   submissionId?: string
   disabled?: boolean
-  /** Injected for verification; normal sign-in uses the explicit mock service. */
+  /** Normal sign-in injects the real service; omission is only for the isolated mock preview. */
   api?: SubmissionReviewApi
+  workspaceApi?: SubmissionWorkspaceApi | null
+  workApi?: SubmissionWorkApi & { transcript?: SubmissionTranscriptApi }
 }
 
 /** Full roster review: missing work appears only after both list reads succeed. */
-export default function InstructorSubmissionsPage({ actorId, submissionId, disabled = false, api: suppliedApi }: InstructorSubmissionsPageProps) {
+export default function InstructorSubmissionsPage({ actorId, submissionId, disabled = false, api: suppliedApi, workspaceApi, workApi }: InstructorSubmissionsPageProps) {
   const defaultApi = useMemo(() => createMockSubmissionReviewApi(actorId), [actorId])
   const api = suppliedApi ?? defaultApi
   const navigate = useNavigate()
@@ -116,15 +121,18 @@ export default function InstructorSubmissionsPage({ actorId, submissionId, disab
   }
   return <section className="instructor-submissions" aria-labelledby={`${prefix}-title`}>
     <header className="instructor-submissions__header"><div><p className="instructor-submissions__eyebrow">Instructor workspace</p>
-      <h1 id={`${prefix}-title`}>{submissionId === undefined ? 'Student submissions' : 'Student work'}</h1>
-      <p>See who has submitted, then open each student’s video and written report.</p></div>
+      <h1 id={`${prefix}-title`}>{submissionId === undefined ? 'Student submissions' : 'Grading workspace'}</h1>
+      <p>{submissionId === undefined ? 'See who has submitted, then open each student’s video and written report.' : 'Keep rubric definitions beside the recording and transcript as you review evidence.'}</p></div>
       {submissionId !== undefined && <Link to={backToRoster} aria-disabled={disabled || undefined}
         onClick={(event) => { if (disabled) event.preventDefault() }}>← Back to student submissions</Link>}
     </header>
     {!suppliedApi && <p className="instructor-submissions__demo" role="note"><strong>Demo backend.</strong> Exams, students and submission records below are synthetic. Video and PDF viewing work in this browser; no real student work, grades or hosted records are loaded or changed.</p>}
     {submissionId !== undefined ? <>
       {!isSubmissionId(submissionId) ? <p role="alert">This submission ID is invalid. Return to the list and choose a student’s work.</p>
-        : <SubmissionWorkDetails key={`work:${actorId}:${submissionId}`} submissionId={submissionId} reviewApi={api} onWorkLoaded={onWorkLoaded} />}
+        : workspaceApi ? <GradingWorkspace key={`work:${actorId}:${submissionId}`} submissionId={submissionId} workspaceApi={workspaceApi}
+          reviewApi={workApi ?? api} onWorkLoaded={onWorkLoaded} />
+          : !suppliedApi ? <SubmissionWorkDetails key={`preview-work:${actorId}:${submissionId}`} submissionId={submissionId} reviewApi={api} onWorkLoaded={onWorkLoaded} />
+          : <p role="alert">The grading workspace service is not configured. Return to the list or ask the project maintainer to check the API connection.</p>}
     </> : <>
       <section className="instructor-submissions__exam" aria-label="Select an exam">
         <div><label htmlFor={`${prefix}-exam`}>Exam</label>
