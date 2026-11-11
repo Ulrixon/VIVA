@@ -1,5 +1,12 @@
 # Decisions and Open Questions
 
+## 2026-11-11 — Task 11.8 marked intervals saved through /SubmitScore
+
+- Decision (user, Wei-Ju): marked intervals are saved by `POST /SubmitScore` (task 12.2, Rahil), not a separate 11.8 endpoint. Reason: 12.2's task text already covers "marked intervals"; avoids two write paths into `grader_intervals`.
+- Consequence: until 12.2 ships, marks live only in the grader's browser (`localStorage`, per grader and submission), so the 11.8 "reload and show saved times" check passes in the same browser only.
+- Proposed (Rahil to confirm): `intervals` field = the grader's whole set for the submission, server replaces that grader's rows in the same transaction. Details in `docs/api/submit-score-contract.md`.
+- Open: reading saved intervals back from the server (e.g. in `/SubmissionWorkspace`) after 12.2.
+
 ## 2026-11-09 — Preserve main’s transcript ownership while resolving PR #59
 
 Confirmed from source/main `2e6249c`: PR #60 now implements the previously missing transcript read and speaker-swap UI. Narrow task 11.5’s unreleased `/SubmissionWorkspace` to grader-only rubric/context rather than retaining duplicate transcript queries or two independently cached transcript models. Use main’s existing `SubmissionTranscriptPanel`/client exactly once inside the split layout, preserving timestamp seeking and desired-state speaker corrections. This supersedes the earlier same-date "no public transcript read" and direct segment-paging implementation decisions below.

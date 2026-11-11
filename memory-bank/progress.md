@@ -1,5 +1,16 @@
 # Progress
 
+## 2026-11-11 — Task 11.8 grader intervals (branch `feat/task-11-8-grader-intervals`, uncommitted)
+
+| Check | Result |
+| --- | --- |
+| Frontend tests | 2,104 pass (22 new: `graderIntervals`, `GraderIntervalsPanel`, mock workspace) |
+| tsc, oxlint | Clean |
+| Production + all-preview builds, 12 guards | Pass |
+| Real Chrome on the preview build (synthetic) | Mark, refuse end-before-start, reload keeps times/criterion/note, click seeks, other submission empty, delete persists, transcript kept on tab switch, no page errors, no overflow at 375 px |
+
+Pending: commit/PR; 12.2 (Rahil) to send the draft with /SubmitScore; server read-back.
+
 ## 2026-11-09 — PR #59 latest-main integration checkpoint
 
 - Incorporated fetched main `2e6249c`/PR #60 normally into task 11.5 and resolved frontend/memory conflicts. Retained main’s `GET /Transcript`, `POST /SwapSpeakers`, native timestamp seek and mapped transcript UI. Narrowed the unreleased workspace endpoint to grader-only rubric/context and removed duplicate transcript query/state/display logic.

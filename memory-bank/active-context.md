@@ -1,5 +1,15 @@
 # Active Context
 
+## 2026-11-11 — Task 11.8: graders mark their own video intervals
+
+- Branch `feat/task-11-8-grader-intervals` from main `effe72b` (includes 11.5 PR #59). Frontend only; no schema, backend or hosted changes.
+- UI: Mark start / Mark end (and Cancel) on the tab row under the video, using the workspace context's `getCurrentTime`; new intervals link to the selected criterion. The lower right panel is now two tabs, Transcript and "My intervals (n)"; the transcript stays mounted. First tried a separate panel and a separate bar row; both squeezed the transcript/video at 1366×768–900, so the tab row layout was chosen.
+- Storage: `localStorage` key `viva:grader-intervals:v1:<actorId>:<submissionId>`, saved in the event handlers on every change (not in an effect; oxlint flags setState in effects). Corrupt data, unknown criteria and blocked storage are handled. `GradingWorkspace` got an `actorId` prop, passed by both pages.
+- For 12.2: `toIntervalPayload`, `loadIntervalDraft`, `clearIntervalDraft` in `frontend/src/lib/graderIntervals.ts`; proposed `intervals` field in `docs/api/submit-score-contract.md`.
+- Demo: the instructor mock backend now has `workspace.load` (two-criterion synthetic rubric), so `/previews/submission-video/#overview` opens the full grading workspace instead of the old work-details view. The dead `SubmissionWorkDetails` fallback in `InstructorSubmissionsPage` was removed.
+- User found the tabs too small in the preview (the preview header pushes the workspace to its 420px minimum). Changed 11.5's height rule in `GradingWorkspace.tsx`: if the first screen leaves under 560px, the workspace uses min(window − 24, 760)px and the page scrolls. Tabs now ~390–440px at 1280×720 to 1440×900.
+- Browser checks used the installed Chrome (`channel: 'chrome'`); Playwright's Chromium cannot play the H.264 demo MP4s. Scripts in the session scratchpad only.
+
 ## 2026-11-09 — PR #59 integrates main’s transcript API and speaker controls
 
 - Explicit user direction: resolve current PR conflicts and sync task 11.5 with newest main. Fetched origin/main `2e6249c`, including merged PR #60, then started a normal merge into existing `feat/task-11-5-grading-workspace` (published head `a5c361a`). Resolved two frontend and two memory conflicts while retaining both dated histories. A second fetch still reported the same main revision. No force push or PR/main merge.

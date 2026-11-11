@@ -32,7 +32,27 @@ Future controls can be passed as `GradingWorkspace` children and call `useGradin
 - `selectCriterion(id)` for shared criterion selection.
 - `getCurrentTime()` and `seekTo(seconds)` backed by the existing player ref.
 
-These are connection points for transcript synchronization (11.6), evidence navigation (11.7), scoring and interval controls. This change adds no automatic transcript tracking, citation-based evidence jumps, score inputs, grading persistence or AI generation. Main’s manual timestamp seeking and speaker-label saving remain available, together with the report and player controls.
+These are connection points for transcript synchronization (11.6), evidence navigation (11.7) and scoring. Interval marking (11.8) uses them; see below. This change adds no automatic transcript tracking, citation-based evidence jumps, score inputs, grading persistence or AI generation. Main’s manual timestamp seeking and speaker-label saving remain available, together with the report and player controls.
+
+## Marked intervals — task 11.8
+
+Each grader marks their own evidence on the video:
+
+1. Play the video to where the evidence starts and press **Mark start** (on the row above the transcript).
+2. Play to where it ends and press **Mark end**. An end at or before the start is refused with a message; **Cancel** drops the start.
+3. The new interval links to the criterion selected in the rubric. Open the **My intervals (n)** tab to see the list: click a time range to seek the video there, change its criterion (or "Whole submission"), add a note, or delete it.
+
+Saving: the marks are kept in this browser's `localStorage`, one draft per grader and submission (`viva:grader-intervals:v1:<grader id>:<submission id>`), and saved on every change, so a reload shows the same start/end times. Other graders and other submissions do not see them. If the browser blocks storage, the panel says the marks will be lost on reload. The server saves them with the score through `POST /SubmitScore` (task 12.2); see the proposed `intervals` field in `docs/api/submit-score-contract.md`. Until 12.2 ships, marks do not move between browsers or devices.
+
+Shape: `start_ms`, `end_ms`, `criterion_id` (or null) and `note`, the `grader_intervals` columns. Limits: 100 intervals per submission, notes of 500 characters, whole milliseconds within INTEGER.
+
+The transcript and the interval list are tabs in the lower right panel, so the video and transcript keep their height; the transcript stays mounted (and keeps its state) while the interval tab is open.
+
+Try it: in a PR preview, open `/previews/submission-video/#overview`, choose a student whose work is ready, then mark, reload and reopen the same student. The demo backend now supplies a synthetic two-criterion rubric, so the overview opens the full grading workspace.
+
+Tests: `npm test -- graderIntervals GraderIntervalsPanel submissionReviewApi` (reducer, time conversion and display, storage keyed by grader and submission, corrupt-data handling, the /SubmitScore payload, panel rendering and the demo rubric).
+
+Code: `frontend/src/lib/graderIntervals.ts`, `frontend/src/components/GraderIntervalsPanel.tsx` (+ `.css`), wired in `GradingWorkspace.tsx` through the new `actorId` prop.
 
 ## Design reference
 
