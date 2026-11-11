@@ -1,5 +1,12 @@
 # Progress
 
+## 2026-11-11 — Task 11.6 playback/transcript synchronization
+
+- Implemented on `feat/task-11-6-transcript-sync` after syncing main `effe72b`: stable backend segment identities/mapped roles, safe seconds timeline, native row seeking, Current highlight, gap/overlap/end rules, pause/resume following and separate cited evidence state.
+- Existing Video.js player now publishes actual playback/seek time, preserves queued seeks and signed-link synchronization, and disposes time listeners. Workspace/standalone details flow forward the clock and scope state/callbacks to submission/API identity. Task 11.7 gets ID-based context interfaces; no new backend or grade/citation writes.
+- Final frontend suite **2,172/85 files**, lint, TypeScript and production build pass. Six review entries compile; all 12 production/review guards pass. **23 strict native browser groups** pass using synthetic Auth/API/media: 20 actual-route and 3 compiled-context groups, zero page errors/unexpected requests. Compact 1366×768 includes a complete row with Resume visible; desktop/phone screenshots and sanitized evidence are in `docs/previews/transcript-sync/`.
+- Documentation and AI-only memory updated. Local implementation only; no publication/deployment or hosted acceptance is inferred. Normal routes still require the existing rubric/submission/transcript APIs, database functions and authorized real-account/media verification.
+
 ## 2026-11-09 — PR #59 latest-main integration checkpoint
 
 - Incorporated fetched main `2e6249c`/PR #60 normally into task 11.5 and resolved frontend/memory conflicts. Retained main’s `GET /Transcript`, `POST /SwapSpeakers`, native timestamp seek and mapped transcript UI. Narrowed the unreleased workspace endpoint to grader-only rubric/context and removed duplicate transcript query/state/display logic.

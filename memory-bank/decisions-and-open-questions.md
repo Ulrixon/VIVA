@@ -1,5 +1,13 @@
 # Decisions and Open Questions
 
+## 2026-11-11 — Task 11.6 transcript/player boundaries
+
+- Keep the existing authenticated `/Transcript` contract, millisecond API DTO and backend speaker mapping. Normalize only the display/player timeline to seconds; retain backend IDs for row/citation identity. Reason: avoid mixed units, provider logic and fabricated role inference in the frontend.
+- Use `start <= time < end`; clear gaps/end and choose the latest overlapping start, then lowest segment number and lexical ID. Omit invalid/ambiguous decoded rows while the network parser continues to reject malformed responses. Reason: one deterministic current segment without unsafe seeks or misleading stale highlights.
+- Respect manual transcript reading by suspending following on pointer/scroll/keyboard intent; resume explicitly and scroll only the transcript. Current playback and cited evidence are independent visual/context states. Citation persistence and owning-task scoring/interval controls remain out of scope.
+- Extend the existing player with cleaned-up clock subscriptions rather than remounting or polling another player. Retain valid time across link renewal until restoration, queue premature seeks, clear ended/unavailable states and scope callbacks to the authorized submission/API. Reason: preserve 11.4 recovery and 11.5 independent layout/criterion selection.
+- Real hosted data/media acceptance remains unverified by this local change. Synthetic fixtures and 23 browser groups establish frontend behavior only; no publication, deployment or schema/service change was performed.
+
 ## 2026-11-09 — Preserve main’s transcript ownership while resolving PR #59
 
 Confirmed from source/main `2e6249c`: PR #60 now implements the previously missing transcript read and speaker-swap UI. Narrow task 11.5’s unreleased `/SubmissionWorkspace` to grader-only rubric/context rather than retaining duplicate transcript queries or two independently cached transcript models. Use main’s existing `SubmissionTranscriptPanel`/client exactly once inside the split layout, preserving timestamp seeking and desired-state speaker corrections. This supersedes the earlier same-date "no public transcript read" and direct segment-paging implementation decisions below.

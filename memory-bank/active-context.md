@@ -1,5 +1,14 @@
 # Active Context
 
+## 2026-11-11 — Task 11.6 synchronized transcript, local implementation
+
+- Fast-forwarded clean local main to fetched `effe72b` (merged PRs #59/#61), then created `feat/task-11-6-transcript-sync`. Existing 11.5 workspace, authenticated transcript contract, speaker swaps and 11.4 Video.js controller remain the integration points.
+- Added chronological, stable-ID transcript rows with backend-mapped roles; explicit milliseconds-to-seconds normalization; half-open matching, deterministic overlaps, gap/end clearing, whole-row keyboard seeking and independent Current/Cited evidence visuals. Manual reading pauses transcript-only following; Resume does not start video or move focus.
+- Added actual current-source playback subscriptions with cleanup, queued metadata-ready seeks and clock preservation during signed-link replacement. Native ended/source races and blocked/null forwarding are handled. Workspace/API ownership guards retire old clocks, citations and retained seek callbacks. Context exposes validated segments and ID-based selection/seek interfaces for 11.7 without adding citation/scoring persistence.
+- Verified **2,172 frontend tests / 85 files**, lint, TypeScript/production build; combined-six-preview build and 12 artifact guards. **20 strict normal-route native browser groups plus 3 separate compiled-context groups pass**, with zero page errors/unexpected requests. Checks include 1366×900/768 and 768/375/320 widths, follow-paused compact fit, real synthetic video seeking/renewal/end, backend role mappings, subscription cleanup and submission/API identity changes. Fixtures/media are synthetic; this is not live Supabase/R2/transcription acceptance.
+- Inspected Figma node `10:275` with context/screenshot; retained current app hierarchy/palette. Follow/error/cited/responsive details use application conventions because the illustration does not specify them. Fixed inherited transcript margins and compact-height fit without shrinking video controls or spoken text.
+- Human guide: `docs/frontend/transcript-synchronization.md`; synthetic browser evidence: `docs/previews/transcript-sync/`. Source is local/unpublished at this checkpoint: no commit, push, PR, deployment, SQL application, secret change or hosted-data write. Existing API/schema/media prerequisites and a real-account walkthrough remain separate deployment checks.
+
 ## 2026-11-09 — PR #59 integrates main’s transcript API and speaker controls
 
 - Explicit user direction: resolve current PR conflicts and sync task 11.5 with newest main. Fetched origin/main `2e6249c`, including merged PR #60, then started a normal merge into existing `feat/task-11-5-grading-workspace` (published head `a5c361a`). Resolved two frontend and two memory conflicts while retaining both dated histories. A second fetch still reported the same main revision. No force push or PR/main merge.

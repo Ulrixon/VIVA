@@ -31,8 +31,9 @@ Future controls can be passed as `GradingWorkspace` children and call `useGradin
 - `submissionId`, validated workspace `data`, `selectedCriterionId` and `selectedCriterion`.
 - `selectCriterion(id)` for shared criterion selection.
 - `getCurrentTime()` and `seekTo(seconds)` backed by the existing player ref.
+- Task 11.6's `transcriptSegments`, `activeTranscriptSegmentId`, `citedTranscriptSegmentIds`, `setCitedTranscriptSegmentIds(ids)` and `seekToTranscriptSegment(id)` for independent playback/citation state and ID-based integration.
 
-These are connection points for transcript synchronization (11.6), evidence navigation (11.7), scoring and interval controls. This change adds no automatic transcript tracking, citation-based evidence jumps, score inputs, grading persistence or AI generation. Main’s manual timestamp seeking and speaker-label saving remain available, together with the report and player controls.
+Task 11.6 adds automatic playback highlighting, whole-row keyboard seeking and controllable transcript following through the same player. See the [synchronization rules and three-segment demo](transcript-synchronization.md). These interfaces also support future evidence navigation (11.7), scoring and interval controls. Citation persistence, new score inputs, grading writes and AI generation remain separate tasks. Speaker-label saving, report actions and player controls remain available.
 
 ## Design reference
 

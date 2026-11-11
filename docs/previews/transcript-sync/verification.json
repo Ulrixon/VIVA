@@ -1,0 +1,245 @@
+{
+  "origin": "local compiled application and separate compiled context harness",
+  "syntheticOnly": true,
+  "hostedAcceptanceVerified": false,
+  "browserGroups": {
+    "authenticatedApplication": 20,
+    "componentContext": 3,
+    "total": 23
+  },
+  "pageErrors": 0,
+  "unexpectedRequests": 0,
+  "viewports": [
+    {
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "width": 1366,
+      "height": 768
+    },
+    {
+      "width": 768,
+      "height": 900
+    },
+    {
+      "width": 375,
+      "height": 900
+    },
+    {
+      "width": 320,
+      "height": 900
+    }
+  ],
+  "checks": [
+    "Authenticated real workspace shows one synchronized transcript beside native video at1366x900",
+    "Clicking three different transcript texts seeks each start time and highlights that segment without replacing media",
+    "Native segment buttons work with Enter and Space,retain focus and show a visible focus outline",
+    "Active highlighting respects start-inclusive/end-exclusive intervals,gaps and latest-start overlap ownership",
+    "Native playback,timeupdate,pause and playback-rate changes keep transcript highlighting in sync",
+    "Video.js seeking updates transcript ownership from the actual native media time",
+    "Following scrolls only the transcript region to the current segment,leaving video,rubric and window fixed",
+    "Manual wheel scrolling suspends following while highlighting continues; Resume following restores only transcript scrolling",
+    "Keyboard transcript scrolling suspends following and playback never steals keyboard focus",
+    "Criterion selection,speaker swap and transcript reload preserve synchronized time,media and selected criterion",
+    "Signed viewing-link replacement retains playback and active segment without a false zero-time highlight",
+    "A real five-second simulated signed-link deadline renews during playback and keeps transcript synchronization",
+    "Recording end clears the current segment rather than leaving a stale highlight",
+    "1366x768 retains readable first content and independent access to final rubric/transcript rows",
+    "Submission switching retires old media events and transcript identity before synchronizing the next student",
+    "Tablet and375/320px phone layouts retain usable transcript seeking/highlighting without horizontal overflow",
+    "Non-grader access denial makes no media or transcript request and exposes no synchronized content",
+    "Normal instructor list-to-review navigation opens synchronization and disposes it when returning",
+    "Authorized course-TA synchronization works and sign-out disposes media/listeners/content",
+    "Transcript access revocation disposes synchronized private content and stale media events cannot restore it",
+    "Real context exposes API segments/current ID and distinct cited evidence without resetting media",
+    "Active+cited coexist; unknown seek/citation IDs fail closed and valid helper seeks the native player",
+    "Submission/API context changes retire cited ownership and expose only the new authorized transcript"
+  ],
+  "captures": [
+    {
+      "viewport": {
+        "width": 1366,
+        "height": 768
+      },
+      "geometry": {
+        "video": {
+          "x": 636.65625,
+          "y": 280.46875,
+          "width": 705.34375,
+          "height": 251.5
+        },
+        "transcript": {
+          "x": 636.65625,
+          "y": 547.96875,
+          "width": 705.34375,
+          "height": 203.5
+        },
+        "rubric": {
+          "x": 264,
+          "y": 280.46875,
+          "width": 352.65625,
+          "height": 471
+        },
+        "firstCriterion": {
+          "x": 292,
+          "y": 362.265625,
+          "width": 281.65625,
+          "height": 32
+        },
+        "firstTranscriptText": {
+          "x": 662.65625,
+          "y": 656.46875,
+          "width": 640.34375,
+          "height": 40.28125
+        },
+        "firstSegment": {
+          "x": 649.65625,
+          "y": 622.96875,
+          "width": 664.34375,
+          "height": 82.78125
+        },
+        "activeRow": {
+          "x": 649.65625,
+          "y": 622.96875,
+          "width": 664.34375,
+          "height": 82.78125
+        },
+        "transcriptScrollRegion": {
+          "x": 647.65625,
+          "y": 620.96875,
+          "width": 683.34375,
+          "height": 119.5
+        }
+      }
+    },
+    {
+      "viewport": {
+        "width": 1366,
+        "height": 900
+      },
+      "geometry": {
+        "video": {
+          "x": 636.65625,
+          "y": 280.46875,
+          "width": 705.34375,
+          "height": 316.6875
+        },
+        "transcript": {
+          "x": 636.65625,
+          "y": 613.15625,
+          "width": 705.34375,
+          "height": 270.3125
+        },
+        "rubric": {
+          "x": 264,
+          "y": 280.46875,
+          "width": 352.65625,
+          "height": 603
+        },
+        "firstCriterion": {
+          "x": 292,
+          "y": 362.265625,
+          "width": 281.65625,
+          "height": 32
+        },
+        "firstTranscriptText": {
+          "x": 664.65625,
+          "y": 769.84375,
+          "width": 636.34375,
+          "height": 40.28125
+        },
+        "firstSegment": {
+          "x": 651.65625,
+          "y": 734.34375,
+          "width": 660.34375,
+          "height": 86.78125
+        },
+        "activeRow": {
+          "x": 651.65625,
+          "y": 734.34375,
+          "width": 660.34375,
+          "height": 86.78125
+        },
+        "transcriptScrollRegion": {
+          "x": 649.65625,
+          "y": 732.34375,
+          "width": 679.34375,
+          "height": 138.125
+        }
+      }
+    },
+    {
+      "viewport": {
+        "width": 1366,
+        "height": 768
+      },
+      "route": "shared grader",
+      "following": "paused",
+      "geometry": {
+        "video": {
+          "x": 636.65625,
+          "y": 288.515625,
+          "width": 705.34375,
+          "height": 251.5
+        },
+        "transcript": {
+          "x": 636.65625,
+          "y": 556.015625,
+          "width": 705.34375,
+          "height": 195.5
+        },
+        "rubric": {
+          "x": 264,
+          "y": 288.515625,
+          "width": 352.65625,
+          "height": 463
+        },
+        "firstCriterion": {
+          "x": 292,
+          "y": 368.515625,
+          "width": 281.65625,
+          "height": 32
+        },
+        "firstTranscriptText": {
+          "x": 662.65625,
+          "y": 682.515625,
+          "width": 640.34375,
+          "height": 40.28125
+        },
+        "firstSegment": {
+          "x": 649.65625,
+          "y": 649.015625,
+          "width": 664.34375,
+          "height": 82.78125
+        },
+        "activeRow": {
+          "x": 649.65625,
+          "y": 649.015625,
+          "width": 664.34375,
+          "height": 82.78125
+        },
+        "transcriptScrollRegion": {
+          "x": 647.65625,
+          "y": 647.015625,
+          "width": 683.34375,
+          "height": 93.5
+        }
+      }
+    },
+    {
+      "viewport": {
+        "width": 375,
+        "height": 900
+      },
+      "horizontalOverflow": false
+    }
+  ],
+  "screenshots": {
+    "desktop.png": "Authenticated instructor1366x768,following playback",
+    "desktop-wide.png": "Authenticated instructor1366x900",
+    "following-paused-compact.png": "Shared grader1366x768,Resume following visible with a complete active row",
+    "narrow.png": "Authenticated instructor375px",
+    "active-and-cited.png": "Separate compiled real-component context harness; test-only controls are not in production"
+  }
+}
