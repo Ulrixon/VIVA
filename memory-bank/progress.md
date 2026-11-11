@@ -24,6 +24,17 @@
 - Section 24 and `GET /Transcript` for the 10.3 demo. Not committed, not on hosted. Remaining: hosted sections 19–24; worker and R2 secrets.
 - Frontend transcript panel and swap button done locally (instructor review and grader pages). Not visually checked in a browser.
 
+## Update 2026-11-08 — Task 9.7 part B (hosted) passes
+
+| Check | Result |
+| --- | --- |
+| 60 synth students `/UploadUrl` at once | 60/60, 2.2 s |
+| 3 × 500 MiB PUT to hosted R2 | 3/3, 21–22 s each |
+| `/CompleteUpload` after PR #54 | 3/3 200 verified (submissions 1–3); replay returns the same submission |
+| Refusals (422 missing, R2 403 length, 403 not_owner, 413/400/404/401) | All correct |
+
+Task 9.7 is complete (parts A and B). Test data cleaned up. Then 60 real mock-exam clips (V01–V10 in turn) uploaded as synth01–60's submissions 4–63: 60/60 verified, 1.2 GB in 21 s.
+
 ## Update 2026-11-07 — `POST /SubmitScore` route
 
 | Check | Result |
