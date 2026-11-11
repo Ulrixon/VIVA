@@ -1,5 +1,11 @@
 # Active Context
 
+## 2026-11-11 — Task 11.6 published separately as PR #65
+
+- User explicitly requested a separate 11.6 PR alongside independent student-preview/cloud integration work. Published verified implementation `2684ff6d70eeec68a369182736eb8192ba79645a` as open/non-draft [PR #65](https://github.com/Ulrixon/VIVA/pull/65) to main. GitHub read-back confirmed MERGEABLE and successful Backend pytest, Frontend tests and Pages deployment on that implementation head. This publication update needs its own latest-head CI read-back after push.
+- PR includes commit-pinned screenshots, the three-segment demo and the distinction between synthetic browser proof and real hosted data acceptance. No backend deployment, schema change or merge was performed for 11.6.
+- Separate student final-video/PDF preview plus real upload work starts from fetched main `effe72b` in `/tmp/viva-student-preview-cloud`, branch `feat/student-submission-preview-cloud`. It does not include unmerged task 11.6. Inspect that worktree and its own verification/publication state before assuming it is complete.
+
 ## 2026-11-11 — Task 11.6 synchronized transcript, local implementation
 
 - Fast-forwarded clean local main to fetched `effe72b` (merged PRs #59/#61), then created `feat/task-11-6-transcript-sync`. Existing 11.5 workspace, authenticated transcript contract, speaker swaps and 11.4 Video.js controller remain the integration points.

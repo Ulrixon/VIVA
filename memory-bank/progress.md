@@ -1,5 +1,10 @@
 # Progress
 
+## 2026-11-11 — Task 11.6 PR publication
+
+- Implementation `2684ff6` is published as open/non-draft [PR #65](https://github.com/Ulrixon/VIVA/pull/65), with embedded screenshots and demo/navigation instructions. GitHub reports MERGEABLE; Backend, Frontend and Pages checks passed for that implementation head. New documentation-only heads require fresh read-back. No merge or backend/SQL deployment.
+- The student file-preview/cloud-integration work is intentionally independent, on `feat/student-submission-preview-cloud` from main `effe72b`. This entry does not mark that work or hosted acceptance complete.
+
 ## 2026-11-11 — Task 11.6 playback/transcript synchronization
 
 - Implemented on `feat/task-11-6-transcript-sync` after syncing main `effe72b`: stable backend segment identities/mapped roles, safe seconds timeline, native row seeking, Current highlight, gap/overlap/end rules, pause/resume following and separate cited evidence state.
