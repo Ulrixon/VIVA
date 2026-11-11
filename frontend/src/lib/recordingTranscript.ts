@@ -14,6 +14,7 @@ export interface RecordingTranscriptController {
   subscribe(listener: () => void): () => void
   activate(): void
   deactivate(): void
+  suspend(): void
   start(): boolean
   stop(): void
   cancel(): void
@@ -90,6 +91,7 @@ export function createRecordingTranscriptController(options: {
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener) } },
     activate() { active = true },
     deactivate() { active = false; reset() },
+    suspend() { active = false; speech.cancel(); sync() },
     start() {
       if (!active || !snapshot.supported || overflowFinal !== null || ['starting', 'listening', 'stopping'].includes(snapshot.status)) return false
       prefix = snapshot.transcript

@@ -38,6 +38,40 @@ class StudentExamsRepository:
             raise HTTPException(401, "Account is inactive or unavailable", {"WWW-Authenticate": "Bearer"})
         raise HTTPException(503, "Exam service unavailable")
 
+    async def load_detail_rows(self, actor_id: str, exam_id: int) -> dict[str, Any]:
+        """Only explicit student-safe columns; caller checks eligibility before and after.
+
+        Exact question counts prevent a server-side row cap from silently dropping
+        prompts. No saved answer, rubric, user profile or storage key is returned
+        to the browser by the service.
+        """
+        unavailable = HTTPException(503, "Exam content is unavailable. Reload the exam.")
+        headers = {"apikey": self.key, "Prefer": "count=exact"}
+        queries = {
+            "exam": ("exams", {"select": "id,course_id,title,instructions,due_at,is_published,allow_multiple_attempts", "id": f"eq.{exam_id}", "limit": "2"}),
+            "questions": ("questions", {"select": "id,exam_id,question_number,prompt", "exam_id": f"eq.{exam_id}", "order": "question_number.asc,id.asc", "limit": "1001"}),
+            "submission": ("submissions", {"select": "id,student_id,exam_id,status,uploaded_at,report_r2_key", "exam_id": f"eq.{exam_id}", "student_id": f"eq.{actor_id}", "is_active": "eq.true", "limit": "2"}),
+        }
+        result: dict[str, Any] = {}
+        try:
+            async with AsyncClient(timeout=10) as client:
+                for name, (table, params) in queries.items():
+                    response = await client.get(f"{self.url.rstrip('/')}/rest/v1/{table}", params=params, headers=headers)
+                    if response.status_code != 200:
+                        raise unavailable
+                    rows = response.json()
+                    if not isinstance(rows, list):
+                        raise unavailable
+                    if name == "questions":
+                        interval, count = response.headers.get("content-range", "").split("/")
+                        total = int(count)
+                        if total < 0 or total > 1000 or len(rows) != total or (total and interval != f"0-{total - 1}"):
+                            raise unavailable
+                    result[name] = rows
+        except (HTTPError, ValueError, TypeError):
+            raise unavailable from None
+        return result
+
 
 def student_exams_repository(request: Request) -> StudentExamsRepository:
     return StudentExamsRepository(request)

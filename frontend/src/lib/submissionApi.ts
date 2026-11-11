@@ -1,7 +1,7 @@
 import { ApiClientError } from './authenticatedApiClient'
 import type { AuthenticatedUploadClient } from './authenticatedApiClient'
 import { checkUploadCancellation, SubmissionUploadError, SUBMISSION_REPORT_MAX_BYTES, SUBMISSION_VIDEO_MAX_BYTES, uploadCancelled } from './submissionUpload'
-import type { SubmissionUploadApi, SubmissionUploadReceipt, UploadFinalizationInput, UploadGrant, VerifiedUpload } from './submissionUpload'
+import type { SubmissionUploadApi, SubmissionUploadReceipt, UploadGrant, VerifiedUpload } from './submissionUpload'
 
 export interface MockSubmissionUploadOptions {
   readonly delayMs?: number
@@ -93,8 +93,6 @@ export function createMockSubmissionUploadApi({ delayMs = 70, failures = {}, isO
 export interface RealSubmissionUploadOptions {
   readonly client: Pick<AuthenticatedUploadClient, 'post200'>
   readonly allowedR2Hosts: readonly string[]
-  /** Required approved finalization integration. This module invents no endpoint. */
-  readonly finalize: (input: UploadFinalizationInput, signal?: AbortSignal) => Promise<SubmissionUploadReceipt>
   readonly xhrFactory?: () => XMLHttpRequest
   readonly isOnline?: () => boolean
 }
@@ -111,7 +109,7 @@ function backendError(error: unknown): SubmissionUploadError {
   return new SubmissionUploadError('unavailable', 'The upload service is unavailable. Your selected files and verified uploads are kept; retry later.')
 }
 function safeId(value: unknown): string {
-  if (typeof value !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(value)) return invalidReply()
+  if (typeof value !== 'string' || !/^[A-Za-z0-9._:-]{1,4096}$/.test(value)) return invalidReply()
   return value
 }
 function validSignedUrl(value: unknown, hosts: readonly string[]): string {
@@ -133,21 +131,21 @@ function parseGrant(raw: unknown, request: { kind: 'video' | 'report'; contentTy
     requiredHeaders: Object.freeze({ 'Content-Type': request.contentType }), maxSizeBytes: Number(raw.maxSizeBytes), expiresAt: raw.expiresAt })
 }
 function parseVerified(raw: unknown, uploadId: string): VerifiedUpload {
-  if (!record(raw) || raw.uploadId !== uploadId || !Number.isSafeInteger(raw.submissionId) || Number(raw.submissionId) <= 0 ||
+  if (!record(raw) || raw.uploadId !== uploadId || 'submissionId' in raw ||
       !['video', 'report'].includes(String(raw.kind)) || raw.status !== 'verified' || !Number.isInteger(raw.sizeBytes) || Number(raw.sizeBytes) <= 0 ||
       typeof raw.contentType !== 'string' || !['video/webm', 'video/mp4', 'application/pdf'].includes(raw.contentType) ||
       typeof raw.verifiedAt !== 'string' || !Number.isFinite(Date.parse(raw.verifiedAt))) return invalidReply()
-  return Object.freeze({ uploadId, submissionId: String(raw.submissionId), kind: raw.kind as 'video' | 'report', status: 'verified',
+  return Object.freeze({ uploadId, kind: raw.kind as 'video' | 'report', status: 'verified',
     sizeBytes: Number(raw.sizeBytes), contentType: raw.contentType, verifiedAt: raw.verifiedAt })
 }
 
-/** Opt-in real adapter only. The application currently injects the mock adapter. */
-export function createRealSubmissionUploadApi({ client, allowedR2Hosts, finalize, xhrFactory = () => new XMLHttpRequest(),
+/** Real authenticated staging, nonmutating verification and atomic exam submission. */
+export function createRealSubmissionUploadApi({ client, allowedR2Hosts, xhrFactory = () => new XMLHttpRequest(),
   isOnline = browserOnline }: RealSubmissionUploadOptions): SubmissionUploadApi {
   const hosts = allowedR2Hosts.map((host) => host.toLowerCase())
   if (!hosts.length || hosts.some((host) => !/^[a-f0-9]{32}(?:\.[a-z0-9-]+)?\.r2\.cloudflarestorage\.com$/.test(host)) ||
-      typeof client?.post200 !== 'function' || typeof finalize !== 'function') {
-    throw new SubmissionUploadError('invalid', 'Real uploads need configured R2 hosts and an approved final submission integration.', false)
+      typeof client?.post200 !== 'function') {
+    throw new SubmissionUploadError('invalid', 'Real uploads need configured R2 hosts and an authenticated submission client.', false)
   }
   return {
     demo: false, supportsPerQuestion: false,
@@ -201,15 +199,36 @@ export function createRealSubmissionUploadApi({ client, allowedR2Hosts, finalize
     },
     async verifyUpload(uploadId, signal) {
       checkUploadCancellation(signal); online(isOnline)
-      try { return parseVerified(await client.post200('/CompleteUpload', { uploadId: safeId(uploadId) }, signal), uploadId) }
+      try { return parseVerified(await client.post200('/VerifyUpload', { uploadId: safeId(uploadId) }, signal), uploadId) }
       catch (error) { checkUploadCancellation(signal); throw backendError(error) }
     },
     async finalize(input, signal) {
       checkUploadCancellation(signal); online(isOnline)
       if (input.mode !== 'whole-exam' || input.examId === 'practice') throw new SubmissionUploadError('invalid', 'The current cloud contract supports one whole-exam video only.', false)
-      // The injected implementation must enforce authorization and durable idempotency.
-      try { return await finalize(input, signal) }
-      catch (error) { checkUploadCancellation(signal); if (error instanceof SubmissionUploadError) throw error; throw new SubmissionUploadError('finalization', 'Submission is not confirmed. Retry Submit answers; verified uploads are kept.') }
+      const video = input.uploads.filter((upload) => upload.kind === 'video')
+      const reports = input.uploads.filter((upload) => upload.kind === 'report')
+      if (video.length !== 1 || reports.length !== 1 || input.uploads.length !== 2 || video[0].questionId !== null) {
+        throw new SubmissionUploadError('invalid', 'Upload one whole-exam video and one PDF report before submitting.', false)
+      }
+      try {
+        const videoUploadId = safeId(video[0].uploadId), reportUploadId = safeId(reports[0].uploadId)
+        const raw = await client.post200('/SubmitExam', { videoUploadId, reportUploadId }, signal)
+        checkUploadCancellation(signal)
+        const statuses = ['uploaded', 'transcribing', 'ready_for_grading', 'graded', 'approved', 'error']
+        if (!record(raw) || typeof raw.submissionId !== 'string' || !/^[1-9][0-9]{0,18}$/.test(raw.submissionId) ||
+            BigInt(raw.submissionId) > 9223372036854775807n || raw.examId !== input.examId || raw.studentId !== input.studentId ||
+            raw.videoUploadId !== videoUploadId || raw.reportUploadId !== reportUploadId || typeof raw.status !== 'string' ||
+            !statuses.includes(raw.status) || typeof raw.replay !== 'boolean' ||
+            typeof raw.submittedAt !== 'string' || !Number.isFinite(Date.parse(raw.submittedAt))) return invalidReply()
+        return Object.freeze({ demo: false, submissionId: raw.submissionId, studentId: input.studentId,
+          examId: input.examId, mode: input.mode, submittedAt: raw.submittedAt,
+          status: raw.status === 'transcribing' ? 'transcribing' : 'submitted', backendStatus: raw.status as NonNullable<SubmissionUploadReceipt['backendStatus']>,
+          uploads: Object.freeze(input.uploads.map((upload) => Object.freeze({ ...upload, submissionId: raw.submissionId as string }))) })
+      } catch (error) {
+        checkUploadCancellation(signal)
+        if (error instanceof ApiClientError) throw backendError(error)
+        throw new SubmissionUploadError('finalization', 'Submission is not confirmed. Retry Submit answers; verified uploads are kept.')
+      }
     },
   }
 }

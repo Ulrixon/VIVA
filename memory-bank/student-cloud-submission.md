@@ -1,0 +1,11 @@
+# Student cloud submission — AI continuity only
+
+## 2026-11-11 local checkpoint
+
+Branch `feat/student-submission-preview-cloud` starts from fetched main `effe72b`; separate task 11.6 is PR #65. The normal student route now fetches real `/StudentExam` content, stages files through `/UploadUrl`, validates with non-mutating `/VerifyUpload`, confirms the pair with `/SubmitExam`, and reloads saved work through existing submission readers. Student-safe questions exclude answers/rubric. Real readback shows saved video and signed PDF; file previews use the exact selected File objects and release URLs on replacement/unmount. No cloud credentials enter browser code.
+
+New additive SQL migration adds immutable-copy source keys and service-role-only atomic finalization. Legacy `/CompleteUpload` remains compatible; replay must recognize final source keys. Conditional R2 copies, stored-byte validation, owner/exam/roster checks and conservative cleanup avoid mutable final objects or deletion after ambiguous database writes.
+
+Verified locally before final audit fixes: 2,110 frontend tests, 1,278 backend tests, 199 database tests after audit fixes; lint/TypeScript/production build and all six production guards pass. Combined six-review build and six inclusion guards pass. Fifteen compiled-browser groups with synthetic Auth/API/R2 fixtures pass, including native video/PDF, retries, real XHR bytes/credential isolation, draft/recording preservation, reload readback and responsive layouts. These browser checks do not establish hosted success or real network progress timing. Independent audit findings (sparse missing-exam response and new-to-legacy replay) are corrected in source; 36 focused student-detail tests and all 199 SQL tests pass after the fixes; the final pre-PR run will recheck the entire backend.
+
+Authorized next: additive development SQL migration, existing development Worker deploy, small isolated live video/PDF smoke test with fixture cleanup, required backend pre-PR checks, then publish the independent PR with screenshots. No main merge, paid provisioning, secret rotation or production Pages deployment is implied. Human-facing contract and rollout instructions live in docs/api/student-cloud-submission.md and docs/frontend/student-cloud-submission.md.

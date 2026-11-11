@@ -706,3 +706,8 @@ For the next AI session: read `decisions-and-open-questions.md`, verify this dat
 ## 2026-11-09 — Student submission visibility fix
 
 Implemented independently from main `4712d9b` on `fix/student-submission-guidance` in `/tmp/viva-student-submission-clarity`; task 11.5 stays on separate PR #59. Adds prominent native-dialog chooser buttons, visible filenames, four numbered steps and a next-action explanation to the existing student upload view. No upload/backend/draft contracts changed; current submission remains an explicit local demo. Local 2,024 frontend tests, lint/build and 11 synthetic compiled-browser groups plus 3 final capture checks pass. User requested a fix PR with before/after screenshots; final publication checkpoint is in [student-submission-guidance.md](student-submission-guidance.md). This entry is appended to keep the independent 11.5 AI-memory edits from competing for the same prepend location.
+
+
+## 2026-11-11 — Student final-file previews and real cloud submission
+
+Work is isolated on `feat/student-submission-preview-cloud`, based on main `effe72b`, independently of transcript-sync PR #65. See [student-cloud-submission.md](student-cloud-submission.md) for the implementation/verification checkpoint. This supersedes older mock-only normal-exam descriptions; practice remains explicitly local. AI continuity only; source/tests and live checks take precedence.

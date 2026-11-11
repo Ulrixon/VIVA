@@ -373,6 +373,28 @@ describe('actual local recorder lifecycle', () => {
     expect(value.controller.start()).toBe(false)
     expect(value.getUserMedia).not.toHaveBeenCalled(); expect(Audio.instances).toHaveLength(0)
   })
+  it('keeps a completed take when a PDF preview hides the page, but still cleans it on actual disposal', async () => {
+    const value = setup(); await ready(value)
+    const take = value.controller.getSnapshot().take
+    value.controller.suspend()
+    expect(value.controller.getSnapshot().take).toBe(take)
+    expect(value.controller.getSnapshot().status).toBe('ready')
+    expect(value.revokeObjectURL).not.toHaveBeenCalled()
+    expect(value.controller.start()).toBe(false)
+    value.controller.activate()
+    expect(value.controller.getSnapshot().take).toBe(take)
+    value.controller.deactivate()
+    expect(value.controller.getSnapshot().take).toBeNull()
+    expect(value.revokeObjectURL).toHaveBeenCalledOnce()
+  })
+  it('suspending an active recording still releases camera, microphone and pending callbacks', async () => {
+    const value = setup(); await begin(value)
+    value.controller.suspend()
+    expect(value.controller.getSnapshot().take).toBeNull()
+    expect(value.controller.getSnapshot().stream).toBeNull()
+    expect(value.stream.audio.stop).toHaveBeenCalledOnce(); expect(value.stream.video.stop).toHaveBeenCalledOnce()
+    expect(value.controller.start()).toBe(false)
+  })
   it('StrictMode/BFCache cleanup is reusable but never restarts capture automatically', async () => {
     const value = setup(); value.controller.deactivate(); value.controller.activate()
     expect(value.getUserMedia).not.toHaveBeenCalled()

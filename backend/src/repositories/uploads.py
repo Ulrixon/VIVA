@@ -8,6 +8,7 @@ from httpx import AsyncClient, HTTPError
 
 from core.errors import CodedHTTPException
 from storage.presign import presign_url, r2_object_url
+from storage.submission_objects import SubmissionObject, copy_final_object, inspect_object
 
 # viva_upload_complete raises these fixed messages (schema section 19); each is also the contract code.
 COMPLETE_ERRORS = {
@@ -15,7 +16,8 @@ COMPLETE_ERRORS = {
           "not_owner": "This upload belongs to another user", "exam_not_published": "This exam is not published",
           "exam_closed": "The deadline for this exam has passed"},
     404: {"exam_not_found": "Exam not found"},
-    409: {"resubmission_not_allowed": "This exam allows one attempt"},
+    409: {"resubmission_not_allowed": "This exam allows one attempt",
+          "submission_upload_conflict": "This video is already submitted with a different report. Start a new attempt."},
 }
 
 
@@ -33,6 +35,10 @@ class UploadsRepository:
         self.access_key_id = getattr(env, "R2_ACCESS_KEY_ID", None)
         self.secret_access_key = getattr(env, "R2_SECRET_ACCESS_KEY", None)
         self.upload_token_secret = getattr(env, "UPLOAD_TOKEN_SECRET", None)
+        self.cleanup_buckets = {
+            self.recordings_bucket: getattr(env, "RECORDINGS_BUCKET", None),
+            self.reports_bucket: getattr(env, "EXAM_DOCUMENTS_BUCKET", None),
+        }
 
     async def eligibility(self, actor_id: str, exam_id: int) -> dict[str, Any]:
         # p_actor_id comes only from the verified token.
@@ -118,6 +124,53 @@ class UploadsRepository:
                 return size, content_type
         except (KeyError, ValueError):
             pass
+        raise unavailable
+
+    async def inspect_submission_object(self, bucket: str, key: str, now: datetime) -> SubmissionObject | None:
+        return await inspect_object(self, bucket, key, now)
+
+    async def copy_submission_object(self, bucket: str, source_key: str, final_key: str, source: SubmissionObject, now: datetime) -> None:
+        await copy_final_object(self, bucket, source_key, final_key, source, now)
+
+    async def cleanup_submission_objects(self, targets: list[tuple[str, str]]) -> None:
+        # Only caller-generated, known-unlinked final keys are eligible. Native
+        # R2 bindings avoid the Python Workers/httpx bodyless DELETE bug.
+        for bucket, key in targets:
+            binding = self.cleanup_buckets.get(bucket)
+            if binding is None or not key.startswith("submissions/"):
+                continue
+            try:
+                await binding.delete(key)
+            except Exception:
+                pass  # Retain data and the original failure; operator cleanup is a fallback.
+
+    async def finalize_submission(self, actor_id: str, exam_id: int, video_upload_key: str, report_upload_key: str,
+                                  video_final_key: str | None = None, report_final_key: str | None = None) -> dict[str, Any] | None:
+        """No final keys means authorized replay lookup only; both final keys atomically link a new pair."""
+        unavailable = HTTPException(503, "Submission confirmation is unavailable")
+        payload = {"p_actor_id": actor_id, "p_exam_id": exam_id,
+                   "p_video_upload_key": video_upload_key, "p_report_upload_key": report_upload_key,
+                   "p_video_final_key": video_final_key, "p_report_final_key": report_final_key}
+        try:
+            async with AsyncClient(timeout=15) as client:
+                response = await client.post(f"{self.url.rstrip('/')}/rest/v1/rpc/viva_submit_exam",
+                                             headers={"apikey": self.key, "Content-Type": "application/json"}, json=payload)
+        except HTTPError:
+            raise unavailable from None
+        try:
+            data = response.json()
+        except ValueError:
+            raise unavailable from None
+        if response.status_code == 200 and isinstance(data, dict):
+            return None if data == {"found": False} else data
+        code = data.get("code") if isinstance(data, dict) else None
+        message = data.get("message") if isinstance(data, dict) else None
+        if code == "PT401" and response.status_code == 401:
+            raise HTTPException(401, "Account is inactive or unavailable", {"WWW-Authenticate": "Bearer"})
+        if isinstance(code, str) and code == f"PT{response.status_code}" and isinstance(message, str):
+            detail = COMPLETE_ERRORS.get(response.status_code, {}).get(message)
+            if detail:
+                raise CodedHTTPException(response.status_code, detail, message)
         raise unavailable
 
 

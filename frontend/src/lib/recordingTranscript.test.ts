@@ -122,6 +122,20 @@ describe('one-take recording transcript', () => {
     expect(controller.getSnapshot()).toMatchObject({ status: 'listening', transcript: 'Current take' })
   })
 
+  it('preserves final words while a PDF tab is open, retires recognition and clears only on actual leave', () => {
+    const { controller, start } = setup(), recognition = start()
+    recognition.onresult!(words(result('Final answer words.', true), result('unfinished')))
+    const late = recognition.onresult!
+    controller.suspend()
+    expect(controller.getSnapshot()).toMatchObject({ transcript: 'Final answer words.', interimTranscript: '', status: 'idle' })
+    expect(recognition.abort).toHaveBeenCalledOnce()
+    expect(controller.start()).toBe(false)
+    late(words(result('Must not arrive.', true)))
+    expect(controller.getSnapshot().transcript).toBe('Final answer words.')
+    controller.activate()
+    expect(controller.getSnapshot().transcript).toBe('Final answer words.')
+    controller.deactivate(); expect(controller.getSnapshot().transcript).toBe('')
+  })
   it('context cleanup cancels immediately and StrictMode-style reactivation stays usable', () => {
     const { controller, start, instance } = setup(), old = start()
     old.onresult!(words(result('Old context', true)))

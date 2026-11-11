@@ -51,4 +51,19 @@ describe('exam recorder hook lifecycle', () => {
     second()
     expect(controller.deactivate).toHaveBeenCalledTimes(3)
   })
+  it('uses suspension for temporary tab hiding and full disposal only for leaving/unmounting', () => {
+    const controller = { activate: vi.fn(), deactivate: vi.fn(), suspend: vi.fn() }
+    const windowTarget = new EventTarget(), documentTarget = new Visibility()
+    const detach = attachExamRecorderLifecycle(controller, windowTarget, documentTarget)
+    documentTarget.hidden = true; documentTarget.visibilityState = 'hidden'
+    documentTarget.dispatchEvent(new Event('visibilitychange'))
+    expect(controller.suspend).toHaveBeenCalledOnce(); expect(controller.deactivate).not.toHaveBeenCalled()
+    documentTarget.hidden = false; documentTarget.visibilityState = 'visible'
+    documentTarget.dispatchEvent(new Event('visibilitychange'))
+    expect(controller.activate).toHaveBeenCalledTimes(2)
+    windowTarget.dispatchEvent(new Event('pagehide'))
+    expect(controller.deactivate).toHaveBeenCalledOnce()
+    detach(); expect(controller.deactivate).toHaveBeenCalledTimes(2)
+  })
+
 })

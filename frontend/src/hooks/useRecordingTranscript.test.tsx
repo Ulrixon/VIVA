@@ -58,4 +58,14 @@ describe('recording transcript lifecycle binding', () => {
     expect(html).toContain('&quot;controls&quot;:true')
     expect(recognition).not.toHaveBeenCalled(); expect(fetcher).not.toHaveBeenCalled()
   })
+  it('suspends final words only for a hidden tab and fully disposes on leave', () => {
+    const win = new EventTarget(), doc = Object.assign(new EventTarget(), { hidden: false, visibilityState: 'visible' as DocumentVisibilityState })
+    const controller = { activate: vi.fn(), deactivate: vi.fn(), suspend: vi.fn() }
+    const cleanup = attachRecordingTranscriptLifecycle(controller, win, doc)
+    doc.hidden = true; doc.visibilityState = 'hidden'; doc.dispatchEvent(new Event('visibilitychange'))
+    expect(controller.suspend).toHaveBeenCalledOnce(); expect(controller.deactivate).not.toHaveBeenCalled()
+    win.dispatchEvent(new Event('pagehide')); expect(controller.deactivate).toHaveBeenCalledOnce()
+    cleanup(); expect(controller.deactivate).toHaveBeenCalledTimes(2)
+  })
+
 })
