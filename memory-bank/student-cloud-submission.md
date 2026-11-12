@@ -23,3 +23,10 @@ PR publication/latest-head CI/Pages read-back remains next; main is still `effe7
 ## 2026-11-11 — PR #66 published separately from transcript sync
 
 Student final-preview/cloud implementation is open/non-draft [PR #66](https://github.com/Ulrixon/VIVA/pull/66) against main `effe72b`, independent of [Task11.6 PR #65](https://github.com/Ulrixon/VIVA/pull/65). GitHub reports MERGEABLE at publication. Six synthetic screenshots, real cloud acceptance and backend pre-PR report are linked in the description. Preview target is https://pr-66.viva-dev.pages.dev/student; an eligible signed-in student is required for the normal cloud flow. Latest-head CI/Pages and mergeability must be read live; this bank is not release state. No merge or frontend production deployment is performed.
+
+
+## 2026-11-11 — Actual local browser to hosted cloud verified
+
+User explicitly requested testing the local UI against cloud. On PR66 branch, Vite at localhost:5173 used real Supabase authentication, hosted Worker3fba84e, private R2 and Postgres, with no Auth/API/storage request interception. Selected MP4+PDF upload, server-confirmed submission and reload passed; a separate narrowed camera WebM+PDF browser run passed through MyExams review. Saved bytes matched original SHA-256 hashes, actual native XHR progress events fired, and the final camera run had zero page errors or failed cloud requests. Physical devices were synthetic; no load test. Test harness selectors were scoped to the visible recorder because inactive whole/per-question cards intentionally remain mounted; no application code fix was required.
+
+All synthetic R2/SQL/Auth fixtures were removed with zero counts and the audit guard enabled. No test credentials or identities retained in this bank. Sanitized human evidence: docs/previews/student-cloud-submission/local-cloud-verification.json. Local frontend left running for the user at http://localhost:5173/student; use an existing eligible student account because ephemeral test accounts were removed. No main merge, redeployment, infrastructure change or secret change was needed.

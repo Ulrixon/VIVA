@@ -26,3 +26,7 @@ The [live verification summary](cloud-verification.json) records nine successful
 All test R2 objects and SQL/Auth fixtures were removed and absence verified. The transcription poller created automatic audit references during the run, so cleanup required a short locked maintenance transaction removing only the synthetic transcription audit rows; the append-only guard was restored and verified enabled. Real audit history was untouched. This does not add an application audit-deletion capability.
 
 The [required backend pre-PR report](backend-pre-pr-check.md) has no failing checks, with the measured Python snapshot startup warning preserved. No new paid resource or main merge was performed. These live API checks supplement the separately labeled synthetic browser screenshots; they do not turn the screenshots into real-user evidence.
+
+## Local UI with real cloud services
+
+The [local-browser verification](local-cloud-verification.json) records a real `localhost:5173` frontend using actual Supabase login, Worker APIs, private R2 and hosted Postgres, without intercepted Auth/API/storage responses. Selected MP4/PDF submission survived reload; camera-recorded WebM/PDF submission reopened through My Exams. Saved bytes matched the originals, real XHR progress events fired, and the final camera run had no browser or failed cloud-request errors. Synthetic camera/microphone devices and small isolated files were used. All test data was removed; no application code change was required.

@@ -1,0 +1,99 @@
+{
+  "date": "2026-11-11",
+  "local_frontend": "http://localhost:5173/student",
+  "frontend_implementation_commit": "3fba84e",
+  "backend_build": "3fba84e",
+  "real_supabase_authentication": true,
+  "real_cloudflare_worker": true,
+  "real_private_r2": true,
+  "real_hosted_postgres": true,
+  "api_auth_and_storage_interception": false,
+  "selected_mp4_plus_pdf": {
+    "verified": true,
+    "final_byte_hashes_match": true,
+    "reload_persistence": true,
+    "note": "Verified before narrowing the harness to the camera case; its initial broader run stopped at a test-only hidden-recorder timer assertion."
+  },
+  "recorded_webm_plus_pdf": {
+    "verified": true,
+    "final_byte_hashes_match": true,
+    "video_bytes": 240927,
+    "pdf_bytes": 611,
+    "my_exams_review": true,
+    "direct_r2_uploads": 2,
+    "actual_upload_progress_events": 2,
+    "confirmed_submissions": 1,
+    "page_errors": 0,
+    "failed_cloud_requests": 0,
+    "api_responses": [
+      {
+        "route": "/Exams",
+        "status": 200
+      },
+      {
+        "route": "/StudentExam",
+        "status": 200
+      },
+      {
+        "route": "/UploadUrl",
+        "status": 200
+      },
+      {
+        "route": "/VerifyUpload",
+        "status": 200
+      },
+      {
+        "route": "/UploadUrl",
+        "status": 200
+      },
+      {
+        "route": "/VerifyUpload",
+        "status": 200
+      },
+      {
+        "route": "/SubmitExam",
+        "status": 200
+      },
+      {
+        "route": "/IndividualSubmission",
+        "status": 200
+      },
+      {
+        "route": "/Exams",
+        "status": 200
+      },
+      {
+        "route": "/StudentExam",
+        "status": 200
+      },
+      {
+        "route": "/IndividualSubmission",
+        "status": 200
+      }
+    ]
+  },
+  "cleanup": {
+    "cleanup_complete": true,
+    "cleanup_failures": [],
+    "r2_objects_deleted": 4,
+    "r2_objects_remaining": 0,
+    "database_fixture_counts": {
+      "courses": 0,
+      "exams": 0,
+      "submissions": 0,
+      "audit_references": 0
+    },
+    "identity_fixture_counts": {
+      "auth_users": 0,
+      "profiles": 0
+    },
+    "synthetic_audit_maintenance_only": true,
+    "audit_guard_enabled": true
+  },
+  "test_limits": [
+    "Camera and microphone were synthetic browser devices; physical hardware was not tested.",
+    "Small isolated files; this is not a load or 500 MiB acceptance test.",
+    "Deliberate media-request cancellations during navigation are excluded from failed-request counts."
+  ],
+  "application_code_changes_required": false
+}

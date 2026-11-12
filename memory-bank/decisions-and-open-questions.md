@@ -642,3 +642,6 @@ Confirmed: normal assigned exams use authenticated student-safe content and real
 
 
 Confirmed 2026-11-11 by real cloud test: old staging PUT grants cannot mutate final copies; identical new/legacy completion retries preserve the canonical video/PDF pair. Synthetic acceptance cleanup must account for background transcription's append-only audit references. General retention/real-user audit policy is unchanged. No blanket staging deletion or frontend credentials were introduced.
+
+
+Confirmed 2026-11-11 by actual local-browser cloud test: selected MP4 and browser-recorded WebM can both complete the real video/PDF pipeline. Browser tests must scope timer/recorder selectors to the visible answer wrapper; inactive answer cards are intentionally mounted to preserve mode state. No application code or cloud configuration change was needed.
