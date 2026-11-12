@@ -711,3 +711,8 @@ Implemented independently from main `4712d9b` on `fix/student-submission-guidanc
 ## 2026-11-11 — Student final-file previews and real cloud submission
 
 Work is isolated on `feat/student-submission-preview-cloud`, based on main `effe72b`, independently of transcript-sync PR #65. See [student-cloud-submission.md](student-cloud-submission.md) for the implementation/verification checkpoint. This supersedes older mock-only normal-exam descriptions; practice remains explicitly local. AI continuity only; source/tests and live checks take precedence.
+
+
+### 2026-11-11 — Student preview/cloud acceptance follow-up
+
+Student implementation `3fba84e` now has real development SQL/Worker deployment and nine successful authenticated cloud groups, including complete video/PDF persistence, retry/readback and immutable final bytes. All synthetic fixtures removed; audit guard verified enabled after scoped synthetic transcription cleanup. Latest suites: 2,110 frontend / 1,279 backend / 199 SQL, 15 synthetic browser groups, 12 artifact guards. See student-cloud-submission.md for dated evidence/limits. Publication and latest-head CI read-back remain pending; no main merge.

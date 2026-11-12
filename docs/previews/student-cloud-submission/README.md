@@ -18,3 +18,11 @@ Native XHR file bytes, credential isolation and progress-handler attachment are 
 The fixture server records a submission only after `/SubmitExam`; `/VerifyUpload` does not create one. This establishes frontend integration with the implemented contract, not hosted database/R2 acceptance. Any separate live backend checks and deployment status belong in the PR's rollout report.
 
 Temporary Playwright harnesses are outside the application. Production receives no fixture provider, synthetic credentials, debug controls or mock fallback for normal assigned exams.
+
+## Separate real development-cloud acceptance
+
+The [live verification summary](cloud-verification.json) records nine successful authenticated checks against the deployed Worker, real private R2 storage and hosted Postgres. A small isolated synthetic student/exam submitted a video/PDF pair; saved readback matched both source hashes. Missing PDF rejection created no row, retries returned one canonical receipt, legacy completion preserved the pair, and overwriting staging objects did not alter submitted files. Pages-origin API/upload/view CORS and video range requests passed.
+
+All test R2 objects and SQL/Auth fixtures were removed and absence verified. The transcription poller created automatic audit references during the run, so cleanup required a short locked maintenance transaction removing only the synthetic transcription audit rows; the append-only guard was restored and verified enabled. Real audit history was untouched. This does not add an application audit-deletion capability.
+
+The [required backend pre-PR report](backend-pre-pr-check.md) has no failing checks, with the measured Python snapshot startup warning preserved. No new paid resource or main merge was performed. These live API checks supplement the separately labeled synthetic browser screenshots; they do not turn the screenshots into real-user evidence.

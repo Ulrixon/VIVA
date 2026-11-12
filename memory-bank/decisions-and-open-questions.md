@@ -639,3 +639,6 @@ Decision: keep this fix on its own main-based branch/worktree while publishing t
 ## 2026-11-11 — Student cloud submission boundary
 
 Confirmed: normal assigned exams use authenticated student-safe content and real upload/verification/finalization/readback APIs. Practice retains explicit mocks. The current database supports one whole-exam video plus a PDF; per-question cloud submission remains unavailable rather than silently discarding clips. Finalization requires both verified files and an explicit review checkbox. Conditional private final copies prevent a still-valid staging PUT URL from replacing submitted bytes; SQL commits the pair atomically and recognizes retries from both new and legacy completion paths. Successful uploads survive retry of the other file. Opening PDF previews suspends live devices while preserving completed recordings/drafts. No blanket staging-object deletion policy is safe because legacy submissions may reference staging keys.
+
+
+Confirmed 2026-11-11 by real cloud test: old staging PUT grants cannot mutate final copies; identical new/legacy completion retries preserve the canonical video/PDF pair. Synthetic acceptance cleanup must account for background transcription's append-only audit references. General retention/real-user audit policy is unchanged. No blanket staging deletion or frontend credentials were introduced.
