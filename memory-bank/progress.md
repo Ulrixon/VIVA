@@ -680,3 +680,8 @@ Work is isolated on `feat/student-submission-preview-cloud`, based on main `effe
 ### 2026-11-11 — Student preview/cloud acceptance follow-up
 
 Student implementation `3fba84e` now has real development SQL/Worker deployment and nine successful authenticated cloud groups, including complete video/PDF persistence, retry/readback and immutable final bytes. All synthetic fixtures removed; audit guard verified enabled after scoped synthetic transcription cleanup. Latest suites: 2,110 frontend / 1,279 backend / 199 SQL, 15 synthetic browser groups, 12 artifact guards. See student-cloud-submission.md for dated evidence/limits. Publication and latest-head CI read-back remain pending; no main merge.
+
+
+## 2026-11-11 — PR #66 published separately from transcript sync
+
+Student final-preview/cloud implementation is open/non-draft [PR #66](https://github.com/Ulrixon/VIVA/pull/66) against main `effe72b`, independent of [Task11.6 PR #65](https://github.com/Ulrixon/VIVA/pull/65). GitHub reports MERGEABLE at publication. Six synthetic screenshots, real cloud acceptance and backend pre-PR report are linked in the description. Preview target is https://pr-66.viva-dev.pages.dev/student; an eligible signed-in student is required for the normal cloud flow. Latest-head CI/Pages and mergeability must be read live; this bank is not release state. No merge or frontend production deployment is performed.

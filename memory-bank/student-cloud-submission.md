@@ -18,3 +18,8 @@ Implementation committed as `3fba84e`. Additive section-25 migration installed o
 Nine real authenticated cloud groups pass: safe saved questions, nonmutating verification, missing-PDF rejection, atomic pair, signed readback hashes, same-pair replay, legacy replay and staging overwrite immutability, plus Pages-origin CORS and video range support. Synthetic R2/SQL/Auth fixtures were removed and zero counts verified. Background transcription generated audit references, requiring a short locked transaction removing only synthetic transcription audit rows, then restoring/verifying the append-only guard. No real audit history was changed. No secrets, identities, signed URLs or object keys are retained in this bank. Human evidence is sanitized in docs/previews/student-cloud-submission/.
 
 PR publication/latest-head CI/Pages read-back remains next; main is still `effe72b` and no main merge/frontend production deploy is performed. Task11.6 remains separate open PR65.
+
+
+## 2026-11-11 — PR #66 published separately from transcript sync
+
+Student final-preview/cloud implementation is open/non-draft [PR #66](https://github.com/Ulrixon/VIVA/pull/66) against main `effe72b`, independent of [Task11.6 PR #65](https://github.com/Ulrixon/VIVA/pull/65). GitHub reports MERGEABLE at publication. Six synthetic screenshots, real cloud acceptance and backend pre-PR report are linked in the description. Preview target is https://pr-66.viva-dev.pages.dev/student; an eligible signed-in student is required for the normal cloud flow. Latest-head CI/Pages and mergeability must be read live; this bank is not release state. No merge or frontend production deployment is performed.
