@@ -1,5 +1,9 @@
 # Active Context
 
+## 2026-11-13 — Task 11.7 published for review as PR #67
+
+Published implementation `388f576` as open/non-draft [PR #67](https://github.com/Ulrixon/VIVA/pull/67) to main; MERGEABLE at read-back. It explicitly depends on PR65 being merged first and links the11.7-only comparison. Two screenshots embedded; additional desktop/narrow/Current+Cited captures, demo and contract guides linked. Preview target: https://pr-67.viva-dev.pages.dev/previews/submission-video/#evidence. Initial Backend CI passed; Frontend/Pages were running at publication. Latest-head checks and deployment must be verified live, especially after this documentation follow-up. No main merge or reviewer notifications requested; production citation integration remains pending and normal routes have no sample fallback.
+
 ## 2026-11-13 — Task 11.7 criterion evidence navigation
 
 Implemented on `feat/task-11-7-evidence-navigation` from synced main `effe72b` plus unmerged11.6 prerequisite `d3eeee8`/PR65. Reuses workspace selection, current transcript IDs and existing Video.js; accepted citations highlight and jump chronologically, no-citation activation preserves playback, refresh never seeks, and pending jumps are revoked when their target is cleared/changed. No new score/AI write behavior. See [criterion-evidence-navigation.md](criterion-evidence-navigation.md).

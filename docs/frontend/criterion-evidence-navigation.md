@@ -39,7 +39,9 @@ The review entry and fixtures are excluded from ordinary production artifacts. S
 
 ## Branch prerequisite
 
-This branch starts from newest main `effe72b` and includes Task 11.6 prerequisite `d3eeee8`, which was still in open PR #65 when checked on November 13, 2026. Task 11.7 does not change that PR or deploy cloud resources. Normal main synchronization is needed when the prerequisite merges.
+This branch starts from newest main `effe72b` and includes Task 11.6 prerequisite `d3eeee8`, which was still in open PR #65 when checked on November 13, 2026. Task 11.7 does not change that PR or provision cloud resources. Normal main synchronization is needed when the prerequisite merges.
+
+[PR #67](https://github.com/Ulrixon/VIVA/pull/67) contains the implementation and screenshots. **Merge PR #65 first.** After its Pages deployment passes, the review demo is [pr-67.viva-dev.pages.dev/previews/submission-video/#evidence](https://pr-67.viva-dev.pages.dev/previews/submission-video/#evidence). This remains a labeled development fixture demo; production citation integration is pending.
 
 ## Implementation map
 

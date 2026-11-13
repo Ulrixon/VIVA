@@ -1,5 +1,9 @@
 # Task 11.7 — AI continuity only
 
+## 2026-11-13 publication
+
+Implementation `388f576` is open/non-draft [PR #67](https://github.com/Ulrixon/VIVA/pull/67) to main. MERGEABLE at publication; must merge PR65 first. Description embeds screenshots and links the11.7-only diff and human guides. Pages target is https://pr-67.viva-dev.pages.dev/previews/submission-video/#evidence. The documentation follow-up needs its own live CI/Pages check. Production citation source remains unavailable; no main merge or backend/data mutation was performed. The local implementation checkpoint below predates publication.
+
 ## 2026-11-13 implementation
 
 Created `feat/task-11-7-evidence-navigation` after syncing main to `effe72b`. Main has task11.5, but task11.6 is still open PR65; fast-forwarded this new branch to its tested prerequisite `d3eeee8` without changing that PR. Task11.7 changes are separate work on top. Recheck Git before relying on dated branch/PR claims.

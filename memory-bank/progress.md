@@ -1,5 +1,10 @@
 # Progress
 
+## 2026-11-13 — Task 11.7 review PR publication
+
+- Implementation `388f576` pushed as open/non-draft [PR #67](https://github.com/Ulrixon/VIVA/pull/67), targeting main so existing CI/Pages reviews run. Depends on PR65; merge it first. GitHub reports MERGEABLE. Screenshots,20-group browser evidence,2,269-test frontend results and production citation dependency are included.
+- Expected review URL: https://pr-67.viva-dev.pages.dev/previews/submission-video/#evidence. Initial Backend check succeeded; remaining/latest-head CI/Pages require live read-back. No main merge, production deployment, backend/schema/data/secret change or direct reviewer messages. Earlier local-only entries retain their checkpoint dates.
+
 ## 2026-11-13 — Task 11.7 evidence navigation
 
 - Implemented criterion selection→accepted current-submission citations→chronological seek+transcript-only scroll, independent evidence/playback styles, no-citation unchanged playback and refresh without navigation. Readiness-aware guarded seeks cancel stale targets without losing the signed-link restoration baseline or newer manual seeks.
