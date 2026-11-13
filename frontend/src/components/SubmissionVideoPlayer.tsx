@@ -11,7 +11,8 @@ import './SubmissionVideoPlayer.css'
 
 export interface SubmissionVideoPlayerHandle {
   getCurrentTime(): number
-  seekTo(seconds: number): void
+  /** A deferred evidence jump is applied only while its owner still validates it. */
+  seekTo(seconds: number, isStillValid?: () => boolean): void
   refreshViewingLink(): void
 }
 
@@ -66,7 +67,7 @@ const SubmissionVideoPlayer = forwardRef<SubmissionVideoPlayerHandle, Submission
 
   useImperativeHandle(ref, () => ({
     getCurrentTime: () => controller.current?.getCurrentTime() ?? 0,
-    seekTo: (seconds) => { controller.current?.seekTo(seconds) },
+    seekTo: (seconds, isStillValid) => { controller.current?.seekTo(seconds, isStillValid) },
     refreshViewingLink: () => { controller.current?.refreshViewingLink() },
   }), [])
 

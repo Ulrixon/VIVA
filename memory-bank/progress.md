@@ -1,5 +1,12 @@
 # Progress
 
+## 2026-11-13 — Task 11.7 evidence navigation
+
+- Implemented criterion selection→accepted current-submission citations→chronological seek+transcript-only scroll, independent evidence/playback styles, no-citation unchanged playback and refresh without navigation. Readiness-aware guarded seeks cancel stale targets without losing the signed-link restoration baseline or newer manual seeks.
+- Source dependency: synced main `effe72b`, including tested unmerged11.6 prerequisite `d3eeee8`/PR65. Task11.7 local branch is independent of student/cloud PR66.
+- **2,269 frontend tests /87files** pass; focused60citation/57playback cases, clean lint/TypeScript and final production/combined-six-review builds+12guards. **20 native-browser groups** pass against actual compiled components/local media, including1366×900/768 and375px, metadata cancellation, refresh/state, keyboard, reset and scrolling. The browser harness waits for new-source restoration and allows native1px scroll-anchor rounding; no fixture acceptance is presented as production data.
+- Production read/checker API for13.1–13.3 remains absent. Typed normalized adapter and labeled review-only demo delivered as explicitly authorized; normal routes have no sample fallback. No grade/AI generation, cloud writes, deployment, schema/secret mutation, main merge or11.7 publication.
+
 ## 2026-11-11 — Task 11.6 PR publication
 
 - Implementation `2684ff6` is published as open/non-draft [PR #65](https://github.com/Ulrixon/VIVA/pull/65), with embedded screenshots and demo/navigation instructions. GitHub reports MERGEABLE; Backend, Frontend and Pages checks passed for that implementation head. New documentation-only heads require fresh read-back. No merge or backend/SQL deployment.

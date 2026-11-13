@@ -1,5 +1,13 @@
 # Active Context
 
+## 2026-11-13 — Task 11.7 criterion evidence navigation
+
+Implemented on `feat/task-11-7-evidence-navigation` from synced main `effe72b` plus unmerged11.6 prerequisite `d3eeee8`/PR65. Reuses workspace selection, current transcript IDs and existing Video.js; accepted citations highlight and jump chronologically, no-citation activation preserves playback, refresh never seeks, and pending jumps are revoked when their target is cleared/changed. No new score/AI write behavior. See [criterion-evidence-navigation.md](criterion-evidence-navigation.md).
+
+Production citation integration remains missing: current DB defines same-submission citation relationships, but no authenticated suggestion/checker read contract exists. Normal routes show evidence unavailable; the explicit review demo alone injects labeled local fixtures. Backend version/checker semantics after transcript/speaker changes remain a team dependency.
+
+Verified final source: **2,269 frontend tests /87files**, clean lint/TypeScript, production and combined-six-review builds with all12artifact guards, and **20 compiled native-browser groups** using local synthetic evidence/media. Readable first cited speech at1366×900/768,375px layout, keyboard, independent Current+Cited, no-citation state, metadata queues/cancellation, signed-link refresh and submission reset all pass. No cloud writes/deployment, schema/secret change, main merge or11.7 publication. Human evidence and limits are under docs/previews/criterion-evidence/.
+
 ## 2026-11-11 — Task 11.6 published separately as PR #65
 
 - User explicitly requested a separate 11.6 PR alongside independent student-preview/cloud integration work. Published verified implementation `2684ff6d70eeec68a369182736eb8192ba79645a` as open/non-draft [PR #65](https://github.com/Ulrixon/VIVA/pull/65) to main. GitHub read-back confirmed MERGEABLE and successful Backend pytest, Frontend tests and Pages deployment on that implementation head. This publication update needs its own latest-head CI read-back after push.

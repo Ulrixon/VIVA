@@ -49,7 +49,7 @@ export default function SubmissionWorkDetails({ submissionId, reviewApi, onWorkL
   const player = useRef<SubmissionVideoPlayerHandle>(null)
   useImperativeHandle(playerRef, () => ({
     getCurrentTime: () => player.current?.getCurrentTime() ?? 0,
-    seekTo: (seconds) => player.current?.seekTo(seconds),
+    seekTo: (seconds, isStillValid) => player.current?.seekTo(seconds, isStillValid),
     refreshViewingLink: () => player.current?.refreshViewingLink(),
   }), [])
   const scope = useMemo(() => createScope(submissionId, reviewApi), [submissionId, reviewApi])

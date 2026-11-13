@@ -1,5 +1,11 @@
 # Decisions and Open Questions
 
+## 2026-11-13 — Task 11.7 citation trust and activation
+
+- Confirmed main's citation tables and their same-submission FKs, but no suggestion/citation read DTO/controller or13.3 checker response. Use a small typed normalized frontend boundary, not an invented endpoint; production remains unavailable. Future backend contract must provide checker-backed acceptance, current suggestion revision and transcript/speaker-change consistency. Never infer evidence from text or frontend speaker assumptions.
+- Only explicit criterion activation seeks/scrolls. Initial/default definition selection and refreshed data cannot navigate. No-citation/unsupported states clear evidence without moving video. Duplicate rejected/pending verdicts take precedence; raw IDs are limited to current accepted citations.
+- Evidence queues are revocable until metadata applies them. Forward the optional validity predicate through the details/player handle; keep deferred evidence separate from saved playback restoration and allow newer manual seeks to win. Backend source remains unimplemented; no production integration claim.
+
 ## 2026-11-11 — Task 11.6 transcript/player boundaries
 
 - Keep the existing authenticated `/Transcript` contract, millisecond API DTO and backend speaker mapping. Normalize only the display/player timeline to seconds; retain backend IDs for row/citation identity. Reason: avoid mixed units, provider logic and fabricated role inference in the frontend.

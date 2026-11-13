@@ -1,0 +1,102 @@
+{
+  "success": true,
+  "origin": "http://127.0.0.1:4287",
+  "syntheticFixtures": true,
+  "realVideoPlayback": true,
+  "productionCitationIntegration": false,
+  "checks": [
+    {
+      "label": "Compiled review demo explicitly labels fixture-backed citations, loads one real Video.js player, and does not navigate or highlight before activation"
+    },
+    {
+      "label": "1366 px desktop rubric, video and transcript retain non-overlapping split panels",
+      "rubric": {
+        "left": 264,
+        "right": 616.65625,
+        "top": 359.6875,
+        "bottom": 883.6875
+      },
+      "evidence": {
+        "left": 636.65625,
+        "right": 1342,
+        "top": 359.6875,
+        "bottom": 883.6875
+      },
+      "scroll": 1366,
+      "width": 1366
+    },
+    {
+      "label": "Multiple out-of-order and duplicate citations resolve to two unique highlights, seek earliest 4 s and scroll only the transcript while manual following is paused"
+    },
+    {
+      "label": "No-citation criterion clears prior evidence and leaves paused video time, speed and player identity unchanged"
+    },
+    {
+      "label": "Keyboard Enter activates a single accepted citation at 9 s, omits its rejected reference, replaces prior highlights and retains keyboard focus"
+    },
+    {
+      "label": "Keyboard Space follows the same criterion navigation path as pointer activation"
+    },
+    {
+      "label": "Selecting a no-evidence criterion during playback leaves playback running at the same speed and does not seek"
+    },
+    {
+      "label": "Current-playback and cited-evidence states coexist independently; manual seeking and transcript gaps update Current without dropping evidence"
+    },
+    {
+      "label": "Signed-link/source refresh preserves time, playback rate, paused state, evidence and transcript synchronization on the same player"
+    },
+    {
+      "label": "Refreshing citation data replaces the selected mapping without automatically seeking, scrolling or replacing the player"
+    },
+    {
+      "label": "A new deliberate activation of the same criterion scrolls again even when its video time is unchanged"
+    },
+    {
+      "label": "Resuming playback following does not replay the consumed evidence-scroll activation"
+    },
+    {
+      "label": "Nested annotation/input and action clicks do not bubble into criterion evidence navigation"
+    },
+    {
+      "label": "Unsupported/rejected citation fixtures cannot highlight or navigate the video"
+    },
+    {
+      "label": "Changing submissions resets evidence/clock and resolves only the new submission\u2019s segment identities"
+    },
+    {
+      "label": "Repeated submission navigation leaves one player and one Current segment without stale evidence"
+    },
+    {
+      "label": "1366\u00d7768 split view and 375 px responsive layout retain accessible evidence controls without horizontal overlap"
+    },
+    {
+      "label": "Criterion activation before media metadata queues the existing player seek and restores first cited 4 s without forcing playback"
+    },
+    {
+      "label": "Selecting no evidence before metadata cancels the earlier queued citation seek and preserves the zero baseline"
+    },
+    {
+      "label": "A mapping refresh before metadata cancels stale queued evidence without automatically seeking the replacement citation"
+    }
+  ],
+  "pageErrors": [],
+  "unexpectedRequests": [],
+  "error": null,
+  "capturedDate": "2026-11-13",
+  "artifact": "local compiled opt-in review build",
+  "physicalHardwareTested": false,
+  "realCloudSignedLinksTested": false,
+  "delayedMediaScope": "Only local MP4 fixture requests are delayed in the three metadata-readiness cases.",
+  "scrollTolerancePixels": 2,
+  "readableFirstCitedTextVerifiedAt": [
+    {
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "width": 1366,
+      "height": 768
+    }
+  ]
+}

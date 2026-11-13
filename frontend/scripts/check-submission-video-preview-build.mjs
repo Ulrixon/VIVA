@@ -16,12 +16,15 @@ if (mode === 'preview') {
   const html = readFileSync(resolve(directory, 'index.html'), 'utf8')
   assert(/<script[^>]+src="\/assets\//.test(html), 'Video preview must use compiled assets')
   assert(!html.includes('/src/'), 'Video preview must not reference source')
+  assert(assets.filter((name) => name.endsWith('.js')).some((name) => readFileSync(resolve(dist, 'assets', name), 'utf8').includes('Change citation fixture and refresh')), 'Review artifact must include the explicitly labelled evidence demo')
 } else {
   assert(!existsSync(directory), 'Production must exclude the synthetic video preview')
   for (const name of assets.filter((name) => name.endsWith('.js'))) {
     const code = readFileSync(resolve(dist, 'assets', name), 'utf8')
     assert(!code.includes('Synthetic video preview. Playback is real'), 'Production must exclude the isolated recovery demo')
     assert(!code.includes('Use a 5-second viewing link'), 'Production must exclude test controls')
+    assert(!code.includes('Development citation fixtures — production citation API is not connected.'), 'Production must exclude development citation fixtures')
+    assert(!code.includes('Change citation fixture and refresh'), 'Production must exclude citation mutation controls')
   }
 }
 console.log(`${mode}: submission video preview ${mode === 'preview' ? 'included' : 'excluded'}`)

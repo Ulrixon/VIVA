@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import type { ReactNode } from 'react'
 import type { SavedCriterion } from '../lib/examBuilder'
 
 interface GradingRubricPanelProps {
@@ -8,19 +9,21 @@ interface GradingRubricPanelProps {
   loading?: boolean
   error?: string | null
   onRetry?: () => void
+  evidence?: ReactNode
 }
 
 function points(value: string): string { return value.replace(/\.00$/, '').replace(/(\.\d)0$/, '$1') }
 
 /** Saved rubric definitions stay visible while selection is shared by the workspace. */
 export default function GradingRubricPanel({ rubric, selectedCriterionId, onSelect, loading = false,
-  error = null, onRetry }: GradingRubricPanelProps) {
+  error = null, onRetry, evidence }: GradingRubricPanelProps) {
   const id = useId()
   return <section className="grading-workspace__rubric-panel" aria-labelledby={`${id}-rubric-heading`}>
     <header className="grading-workspace__panel-heading"><div><h2 id={`${id}-rubric-heading`}>Rubric</h2>
       <p className="grading-workspace__panel-count">{rubric.length} {rubric.length === 1 ? 'criterion' : 'criteria'}</p></div>
       {onRetry && <button type="button" className="grading-workspace__reload" disabled={loading} onClick={onRetry}>Refresh rubric</button>}
     </header>
+    {evidence}
     <div className="grading-workspace__rubric-scroll" role="region" aria-label="Rubric definitions" tabIndex={0} aria-busy={loading || undefined}>
       {loading && <p className="grading-workspace__panel-status" role="status">Loading rubric definitions…</p>}
       {error && <p className="grading-workspace__panel-error" role="alert">{error}</p>}
