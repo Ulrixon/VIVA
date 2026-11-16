@@ -12,7 +12,7 @@ from pydantic import ValidationError
 
 from core.auth import CurrentUser
 from repositories.student_exams import StudentExamsRepository, student_exams_repository
-from schemas.student_exams import StudentExamList
+from schemas.student_exams import StudentExamContent, StudentExamList
 
 
 class StudentExamsService:
@@ -32,6 +32,17 @@ class StudentExamsService:
             or len(set(exam_ids)) != len(exam_ids)
             or len(set(submission_ids)) != len(submission_ids)
         ):
+            raise unexpected
+        return result
+
+    async def read_exam(self, user: CurrentUser, exam_id: str) -> StudentExamContent:
+        unexpected = HTTPException(503, "Unexpected exam service response")
+        try:
+            result = StudentExamContent.model_validate(await self.repository.read_for_student(user.id, exam_id))
+        except ValidationError:
+            raise unexpected from None
+        numbers = [question.question_number for question in result.questions]
+        if result.exam_id != exam_id or numbers != sorted(set(numbers)):
             raise unexpected
         return result
 

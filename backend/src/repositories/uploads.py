@@ -1,4 +1,4 @@
-"""Server-only data access for POST /UploadUrl and POST /CompleteUpload (tasks 9.3, 9.4; schema sections 17, 18)."""
+"""Server-only data access for POST /UploadUrl and POST /CompleteUpload (tasks 9.3, 9.4; schema sections 17, 19, 25)."""
 
 from datetime import datetime
 from typing import Any
@@ -9,13 +9,16 @@ from httpx import AsyncClient, HTTPError
 from core.errors import CodedHTTPException
 from storage.presign import presign_url, r2_object_url
 
-# viva_upload_complete raises these fixed messages (schema section 19); each is also the contract code.
+# viva_upload_complete and viva_report_attach raise these fixed messages (schema sections 19, 25);
+# each is also the contract code.
 COMPLETE_ERRORS = {
     403: {"not_course_student": "You are not a student in this course", "not_rostered": "You are not on this exam's roster",
           "not_owner": "This upload belongs to another user", "exam_not_published": "This exam is not published",
           "exam_closed": "The deadline for this exam has passed"},
     404: {"exam_not_found": "Exam not found"},
-    409: {"resubmission_not_allowed": "This exam allows one attempt"},
+    409: {"resubmission_not_allowed": "This exam allows one attempt",
+          "submission_required": "Upload your video before your report",
+          "grades_locked": "Grades for this exam are approved"},
 }
 
 
@@ -60,13 +63,20 @@ class UploadsRepository:
 
     async def complete_video(self, actor_id: str, exam_id: int, key: str) -> dict[str, Any]:
         # p_actor_id comes from the verified session; exam and key from the signed upload token.
+        return await self._complete("viva_upload_complete", {"p_actor_id": actor_id, "p_exam_id": exam_id, "p_video_r2_key": key})
+
+    async def complete_report(self, actor_id: str, exam_id: int, key: str) -> dict[str, Any]:
+        # Links the report to the student's active submission (schema section 25).
+        return await self._complete("viva_report_attach", {"p_actor_id": actor_id, "p_exam_id": exam_id, "p_report_r2_key": key})
+
+    async def _complete(self, function: str, args: dict[str, Any]) -> dict[str, Any]:
         unavailable = HTTPException(503, "Upload service unavailable")
         try:
             async with AsyncClient(timeout=10) as client:
                 response = await client.post(
-                    f"{self.url.rstrip('/')}/rest/v1/rpc/viva_upload_complete",
+                    f"{self.url.rstrip('/')}/rest/v1/rpc/{function}",
                     headers={"apikey": self.key, "Content-Type": "application/json"},
-                    json={"p_actor_id": actor_id, "p_exam_id": exam_id, "p_video_r2_key": key},
+                    json=args,
                 )
         except HTTPError:
             # The link may have committed; a retry replays it instead of duplicating.

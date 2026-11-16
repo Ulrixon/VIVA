@@ -3,9 +3,10 @@ import { parseStudentExamsResponse } from './studentExamsApi'
 import type { StudentExamsApi } from './studentExamsTypes'
 
 export const STUDENT_RECORDING_MOCK_NOTICE = 'Mock exam content—recordings stay local'
+export const STUDENT_RECORDING_EXAM_NOTICE = 'Your instructor’s exam questions'
 
 export interface StudentRecordingQuestion {
-  /** Synthetic UI key, never a saved database question ID. */
+  /** The saved question ID for exam content; a synthetic key for mock content. */
   id: string
   prompt: string
 }
@@ -17,9 +18,12 @@ export interface StudentRecordingExam {
   dueAt: string | null
   instructions: string
   questions: readonly StudentRecordingQuestion[]
-  contentSource: 'mock'
-  notice: typeof STUDENT_RECORDING_MOCK_NOTICE
+  contentSource: 'mock' | 'exam'
+  notice: typeof STUDENT_RECORDING_MOCK_NOTICE | typeof STUDENT_RECORDING_EXAM_NOTICE
 }
+
+/** GET /StudentExam?exam_id= (schema section 26): the reply, unparsed. */
+export type StudentExamContentLoader = (examId: string, signal?: AbortSignal) => Promise<unknown>
 
 export interface StudentRecordingApi {
   load(examId: string, signal?: AbortSignal): Promise<StudentRecordingExam>
@@ -28,6 +32,8 @@ export interface StudentRecordingApi {
 export interface StudentRecordingMockOptions {
   /** Local response latency only; no network, upload, or persistence request. */
   delayMs?: number
+  /** The exam's real instructions and prompts. Without it, the questions are synthetic. */
+  content?: StudentExamContentLoader
 }
 
 const ID = /^[1-9][0-9]{0,18}$/
@@ -70,13 +76,38 @@ function questions(): StudentRecordingQuestion[] {
   return SYNTHETIC_QUESTIONS.map((prompt, index) => ({ id: 'mock-question-' + (index + 1), prompt }))
 }
 
+const record = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+const sameKeys = (value: Record<string, unknown>, names: readonly string[]) =>
+  Object.keys(value).length === names.length && names.every((name) => Object.hasOwn(value, name))
+// Instructor text: line breaks and tabs are allowed, other control characters are not.
+const text = (value: unknown, max: number): value is string =>
+  typeof value === 'string' && value.length <= max && !/[\p{Cc}\p{Cs}]/u.test(value.replace(/[\t\n\r]/g, ''))
+
+/** Strict check of the GET /StudentExam reply; it must be the exam asked for, in its course. */
+export function parseStudentExamContent(value: unknown, examId: string, courseId: string): { instructions: string; questions: StudentRecordingQuestion[] } {
+  const invalid = () => new ApiClientError(503, 'The exam questions could not be verified. Return to My Exams and try again.')
+  if (!record(value) || !sameKeys(value, ['exam_id', 'course_id', 'title', 'instructions', 'due_at', 'questions']) ||
+      value.exam_id !== examId || value.course_id !== courseId || !Array.isArray(value.questions) ||
+      (value.instructions !== null && !text(value.instructions, 20_000))) throw invalid()
+  const parsed = value.questions.map((entry: unknown, index) => {
+    if (!record(entry) || !sameKeys(entry, ['question_id', 'question_number', 'prompt']) || !isValidStudentRecordingExamId(entry.question_id) ||
+        entry.question_number !== index + 1 || !text(entry.prompt, 20_000) || !entry.prompt.trim()) throw invalid()
+    return Object.freeze({ id: entry.question_id, prompt: entry.prompt })
+  })
+  if (new Set(parsed.map((question) => question.id)).size !== parsed.length || parsed.length > 1000) throw invalid()
+  // Recording and drafts are keyed by question, so an exam needs at least one.
+  if (!parsed.length) throw new ApiClientError(409, 'Your instructor has not added questions to this exam yet. Check back later.')
+  return { instructions: (value.instructions as string | null) ?? '', questions: parsed }
+}
+
 /**
  * Student eligibility is real and rechecked for each load through the injected
- * authenticated GET /Exams adapter. Only instructions/questions are mocked.
+ * authenticated GET /Exams adapter. With a content loader, the instructions and
+ * questions are the exam's own (GET /StudentExam); without one they are mocked.
  * This adapter has no fetch, upload, save, token, or fake-auth implementation.
  */
 export function createStudentRecordingApi(studentId: string, eligibilityApi: StudentExamsApi,
-  { delayMs = 120 }: StudentRecordingMockOptions = {}): StudentRecordingApi {
+  { delayMs = 120, content }: StudentRecordingMockOptions = {}): StudentRecordingApi {
   // Reuse the canonical identity boundary without requesting or fabricating a
   // session. The real caller binds eligibilityApi to fresh Supabase credentials.
   parseStudentExamsResponse({ student_id: studentId, exams: [] }, studentId)
@@ -95,11 +126,17 @@ export function createStudentRecordingApi(studentId: string, eligibilityApi: Stu
       if (selected.submission !== null) {
         throw new ApiClientError(409, 'A response already exists for this exam. Return to My Exams to view its status.')
       }
+      if (content) {
+        const saved = parseStudentExamContent(await content(examId, signal), selected.exam_id, selected.course_id)
+        signal?.throwIfAborted()
+        return { examId: selected.exam_id, courseId: selected.course_id, title: selected.title, dueAt: selected.due_at,
+          ...saved, contentSource: 'exam', notice: STUDENT_RECORDING_EXAM_NOTICE }
+      }
       await delay(delayMs, signal)
       signal?.throwIfAborted()
       return {
         examId: selected.exam_id, courseId: selected.course_id, title: selected.title, dueAt: selected.due_at,
-        instructions: 'These are synthetic practice instructions for the local recorder, not your instructor’s saved exam content. Explain your reasoning using the sample prompts. Recording does not upload or submit a response.',
+        instructions: 'These are synthetic practice instructions for the local recorder, not your instructor’s saved exam content. Explain your reasoning using the sample prompts. Recording alone does not submit a response.',
         questions: questions(),
         contentSource: 'mock', notice: STUDENT_RECORDING_MOCK_NOTICE,
       }

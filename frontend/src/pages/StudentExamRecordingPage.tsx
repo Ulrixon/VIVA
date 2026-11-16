@@ -14,18 +14,22 @@ import { createBrowserRecordingDraftStore, RecordingDraftError } from '../lib/re
 import type { RecordingDraft } from '../lib/recordingDraft'
 import { createMockSubmissionUploadApi } from '../lib/submissionApi'
 import { createDemoSubmissionReceiptStore } from '../lib/submissionReceiptStore'
-import type { SubmissionUploadReceipt } from '../lib/submissionUpload'
+import type { SubmissionUploadApi, SubmissionUploadReceipt } from '../lib/submissionUpload'
 import './StudentExamRecordingPage.css'
 
-export interface StudentExamRecordingPageProps { studentId: string; examId: string; api: StudentRecordingApi | null }
+export interface StudentExamRecordingPageProps {
+  studentId: string; examId: string; api: StudentRecordingApi | null
+  /** The hosted uploader; null or absent keeps the local demo uploader. */
+  uploadApi?: SubmissionUploadApi | null
+}
 type RecordingLoadState = { api: StudentRecordingApi; attempt: number; exam: StudentRecordingExam | null; error: string | null }
 
 /** The real student role/session boundary is in App/StudentHome; only questions are mocked. */
-export default function StudentExamRecordingPage({ studentId, examId, api }: StudentExamRecordingPageProps) {
-  return <StudentRecordingLoader key={studentId + ':' + examId} studentId={studentId} examId={examId} api={api} />
+export default function StudentExamRecordingPage({ studentId, examId, api, uploadApi = null }: StudentExamRecordingPageProps) {
+  return <StudentRecordingLoader key={studentId + ':' + examId} studentId={studentId} examId={examId} api={api} uploadApi={uploadApi} />
 }
 
-function StudentRecordingLoader({ studentId, examId, api }: { studentId: string; examId: string; api: StudentRecordingApi | null }) {
+function StudentRecordingLoader({ studentId, examId, api, uploadApi }: StudentExamRecordingPageProps & { uploadApi: SubmissionUploadApi | null }) {
   const [attempt, setAttempt] = useState(0)
   const [loaded, setLoaded] = useState<RecordingLoadState | null>(null)
   useEffect(() => {
@@ -33,7 +37,8 @@ function StudentRecordingLoader({ studentId, examId, api }: { studentId: string;
     const request = new AbortController()
     api.load(examId, request.signal).then((exam) => {
       if (request.signal.aborted) return
-      if (exam.examId !== examId || exam.contentSource !== 'mock') {
+      // Practice is always synthetic; an assigned exam may carry its saved questions.
+      if (exam.examId !== examId || (exam.contentSource !== 'mock' && (exam.contentSource !== 'exam' || examId === 'practice'))) {
         setLoaded({ api, attempt, exam: null, error: 'The exam response could not be verified. Return to My Exams and try again.' }); return
       }
       setLoaded({ api, attempt, exam, error: null })
@@ -43,14 +48,14 @@ function StudentRecordingLoader({ studentId, examId, api }: { studentId: string;
     return () => request.abort()
   }, [api, examId, attempt])
   const current = api && loaded?.api === api && loaded.attempt === attempt ? loaded : null
-  if (current?.exam) return <RecordingAnswers key={studentId + ':' + examId} studentId={studentId} exam={current.exam} />
+  if (current?.exam) return <RecordingAnswers key={studentId + ':' + examId} studentId={studentId} exam={current.exam} hostedUploads={uploadApi} />
   return <section className="student-recording"><Link to="/student">← My Exams</Link><h1>Take Your Oral Exam</h1>
     {!api ? <p role="alert">The exam service is not configured. Return to My Exams or use Practice recording.</p>
       : current?.error ? <><p role="alert">{current.error}</p><button type="button" onClick={() => setAttempt((value) => value + 1)}>Retry loading exam</button></>
       : <p role="status">Loading your exam…</p>}</section>
 }
 
-export function RecordingAnswers({ studentId, exam }: { studentId: string; exam: StudentRecordingExam }) {
+export function RecordingAnswers({ studentId, exam, hostedUploads = null }: { studentId: string; exam: StudentRecordingExam; hostedUploads?: SubmissionUploadApi | null }) {
   const [mode, setMode] = useState<RecordingMode>('whole-exam')
   const [questionIndex, setQuestionIndex] = useState(0)
   const [answers, setAnswers] = useState<Record<string, RecordingAnswerState>>({})
@@ -76,16 +81,20 @@ export function RecordingAnswers({ studentId, exam }: { studentId: string; exam:
   const context = useMemo(() => ({ studentId, examId: exam.examId, questionIds }), [studentId, exam.examId, questionIds])
   const store = useMemo(() => createBrowserRecordingDraftStore(context), [context])
   const receiptStore = useMemo(() => createDemoSubmissionReceiptStore(context), [context])
-  const uploadApi = useMemo(() => createMockSubmissionUploadApi({ persistReceipt: async (receipt, signal) => { await receiptStore.save(receipt, signal) } }), [receiptStore])
+  const uploadApi = useMemo(() => hostedUploads ?? createMockSubmissionUploadApi({ persistReceipt: async (receipt, signal) => { await receiptStore.save(receipt, signal) } }), [hostedUploads, receiptStore])
+  // Hosted submissions live in the database; the browser keeps no receipt of them.
+  const hosted = !uploadApi.demo
+  const perQuestion = uploadApi.supportsPerQuestion
+  const savedQuestions = exam.contentSource === 'exam'
   useEffect(() => {
     mounted.current = true
     const load = new AbortController()
     store.load(load.signal).then((draft) => { if (!load.signal.aborted) { setSaved(draft); setDraftLoading(false) } }, () => {
       if (!load.signal.aborted) { setMessage('Saved drafts could not be checked. You can still record and submit the demo.'); setDraftLoading(false) }
     })
-    receiptStore.load(load.signal).then((receipt) => { if (!load.signal.aborted) setSavedReceipt(receipt) }, () => { /* Recording and explicit draft save remain usable when receipt storage is unavailable. */ })
+    if (!hosted) receiptStore.load(load.signal).then((receipt) => { if (!load.signal.aborted) setSavedReceipt(receipt) }, () => { /* Recording and explicit draft save remain usable when receipt storage is unavailable. */ })
     return () => { mounted.current = false; load.abort(); request.current?.abort() }
-  }, [store, receiptStore])
+  }, [store, receiptStore, hosted])
 
   const report = useCallback((key: string, value: RecordingAnswerState) => {
     if (!['requesting', 'recording', 'stopping'].includes(value.status) && captureOwner.current === key) captureOwner.current = null
@@ -105,7 +114,10 @@ export function RecordingAnswers({ studentId, exam }: { studentId: string; exam:
   const busy = draftLoading || operation !== null || uploadBusy || recordingBusy || speechBusy
   const activeKey = mode === 'whole-exam' ? 'whole' : questionIds[questionIndex]
   const selected = answers[activeKey]
-  function selectMode(next: RecordingMode) { if (!busy && !captureOwner.current && !lock.current && !uploadLock.current) { setMode(next); setError('') } }
+  function selectMode(next: RecordingMode) {
+    if (next === 'per-question' && !perQuestion) return
+    if (!busy && !captureOwner.current && !lock.current && !uploadLock.current) { setMode(next); setError('') }
+  }
   function selectQuestion(index: number) { if (!busy && !captureOwner.current && !lock.current && !uploadLock.current) setQuestionIndex(index) }
 
   const recordings = useMemo<RecordingAnswer[]>(() => {
@@ -152,7 +164,7 @@ export function RecordingAnswers({ studentId, exam }: { studentId: string; exam:
     setInitial(Object.fromEntries(saved.answers.map((answer) => [answer.questionId ?? 'whole', { take: answer.take, transcript: answer.transcript }])))
     const selection = saved.uploadSelection ?? { report: null, externalVideo: null, videoSource: 'recording' as const }
     setUploadSelection(selection); setInitialUploadSelection(selection)
-    setAnswers({}); setMode(saved.mode); setQuestionIndex(0); setEpoch((value) => value + 1)
+    setAnswers({}); setMode(perQuestion ? saved.mode : 'whole-exam'); setQuestionIndex(0); setEpoch((value) => value + 1)
     setReplaceSaved(false); setError(''); setMessage('Saved draft loaded. Review the recordings and report before uploading.')
   }
   const uploadBusyChange = useCallback((pending: boolean) => {
@@ -164,12 +176,18 @@ export function RecordingAnswers({ studentId, exam }: { studentId: string; exam:
   return <section className="student-recording" data-node-id="10:205">
     <nav aria-label="Breadcrumb"><Link to="/student">My Exams</Link><span aria-hidden="true">›</span><span>{exam.title}</span></nav>
     <header className="student-recording__heading"><h1>Take Your Oral Exam</h1><p>Choose how to record, review each answer, save a draft, then submit your answers.</p></header>
-    <p className="student-recording__mock" role="note"><strong>Demo exam · mock submission.</strong> Questions are samples. Submit answers returns a mock receipt; it does not upload to R2 or change your hosted exam status.</p>
+    {hosted
+      ? <p className="student-recording__mock" role="note"><strong>{savedQuestions ? 'Real submission.' : 'Sample questions · real submission.'}</strong>{' '}
+        {savedQuestions ? '' : 'The questions are samples, but '}Submit answers uploads your video and PDF report and submits this exam.</p>
+      : <p className="student-recording__mock" role="note"><strong>{savedQuestions ? 'Demo submission.' : 'Demo exam · mock submission.'}</strong>{' '}
+        {savedQuestions ? 'These are your instructor’s questions. ' : 'Questions are samples. '}Submit answers returns a mock receipt; it does not upload to R2 or change your hosted exam status.</p>}
     <fieldset className="student-recording__mode" disabled={busy}>
       <legend>How would you like to answer?</legend>
       <label><input type="radio" name="recording-mode" value="whole-exam" checked={mode === 'whole-exam'} onChange={() => selectMode('whole-exam')} /> One video for the whole exam</label>
-      <label><input type="radio" name="recording-mode" value="per-question" checked={mode === 'per-question'} onChange={() => selectMode('per-question')} /> Separate video for each question</label>
-      <p>Each mode keeps its own recordings. Stop recording and finish transcription before switching.</p>
+      <label><input type="radio" name="recording-mode" value="per-question" checked={mode === 'per-question'} disabled={!perQuestion}
+        onChange={() => selectMode('per-question')} /> Separate video for each question</label>
+      <p>{perQuestion ? 'Each mode keeps its own recordings. Stop recording and finish transcription before switching.'
+        : 'Submitted exams take one video for the whole exam, so separate videos per question are not available.'}</p>
     </fieldset>
     <label className="student-recording__transcription"><input type="checkbox" checked={transcriptionEnabled} disabled={operation !== null}
       onChange={(event) => setTranscriptionEnabled(event.currentTarget.checked)} /> Enable live transcript while recording</label>
@@ -180,7 +198,7 @@ export function RecordingAnswers({ studentId, exam }: { studentId: string; exam:
           <h2 id="recording-exam-title">{exam.title}</h2><p>{exam.examId === 'practice' ? 'Practice session' : `Course #${exam.courseId}`} · {exam.dueAt ? `Due ${studentExamDeadline(exam.dueAt)}` : 'No due date'}</p>
           <p>{exam.instructions}</p>
         </section>
-        <section className="student-recording__card" aria-label="Sample exam questions"><h2>Exam prompts</h2><ol>{exam.questions.map((question, index) =>
+        <section className="student-recording__card" aria-label={savedQuestions ? 'Exam questions' : 'Sample exam questions'}><h2>Exam prompts</h2><ol>{exam.questions.map((question, index) =>
           <li key={question.id}><span className="student-recording__question-label">Question {index + 1}</span><p>{question.prompt}</p>
             {mode === 'per-question' && <button type="button" disabled={busy} aria-current={questionIndex === index ? 'step' : undefined}
               onClick={() => selectQuestion(index)}>{answers[question.id]?.take ? 'Review' : 'Answer'} question {index + 1}</button>}</li>)}</ol></section>
@@ -213,7 +231,11 @@ export function RecordingAnswers({ studentId, exam }: { studentId: string; exam:
         </section>
         {error && <p role="alert" className="student-recording__feedback">{error}</p>}
         {message && <p role="status" className="student-recording__feedback">{message}</p>}
-        {savedReceipt && <section className="student-recording__card student-recording__receipt" aria-label="Saved demo submission"><h2>Submitted (demo)</h2>
+        {savedReceipt && !savedReceipt.demo && <section className="student-recording__card student-recording__receipt" aria-label="Submitted exam"><h2>Submitted</h2>
+          <p>{savedReceipt.uploads.length} verified files · submission #{savedReceipt.submissionId}</p>
+          <p>Submitted {new Date(savedReceipt.submittedAt).toLocaleString()}. Transcription starts automatically; check My Exams for your status.</p>
+        </section>}
+        {savedReceipt?.demo && <section className="student-recording__card student-recording__receipt" aria-label="Saved demo submission"><h2>Submitted (demo)</h2>
           <p>{savedReceipt.uploads.length} verified files · {savedReceipt.submissionId}</p>
           <p>Latest demo receipt: {new Date(savedReceipt.submittedAt).toLocaleString()}. Saved on this device and restored after refresh. Your hosted exam status is unchanged.</p>
           <button type="button" disabled={busy} onClick={() => void perform('clear-receipt')}>Clear local demo receipt</button>

@@ -1,19 +1,31 @@
 # Active Context
 
-## 2026-11-11 — Task 11.6 published separately as PR #65
+Current task context is recorded in separate [task notes](tasks/) to avoid concurrent PRs rewriting this shared summary. Find relevant notes with `rg --files memory-bank/tasks`; the dated snapshots below remain historical evidence.
 
-- User explicitly requested a separate 11.6 PR alongside independent student-preview/cloud integration work. Published verified implementation `2684ff6d70eeec68a369182736eb8192ba79645a` as open/non-draft [PR #65](https://github.com/Ulrixon/VIVA/pull/65) to main. GitHub read-back confirmed MERGEABLE and successful Backend pytest, Frontend tests and Pages deployment on that implementation head. This publication update needs its own latest-head CI read-back after push.
-- PR includes commit-pinned screenshots, the three-segment demo and the distinction between synthetic browser proof and real hosted data acceptance. No backend deployment, schema change or merge was performed for 11.6.
-- Separate student final-video/PDF preview plus real upload work starts from fetched main `effe72b` in `/tmp/viva-student-preview-cloud`, branch `feat/student-submission-preview-cloud`. It does not include unmerged task 11.6. Inspect that worktree and its own verification/publication state before assuming it is complete.
+## Handoff 2026-11-11 — Two student-side frontend items for Cheng-Shun Chuang (not started)
 
-## 2026-11-11 — Task 11.6 synchronized transcript, local implementation
+Recorded by Anil Kommineni. Both are frontend work on top of routes that already exist; nothing below is implemented.
 
-- Fast-forwarded clean local main to fetched `effe72b` (merged PRs #59/#61), then created `feat/task-11-6-transcript-sync`. Existing 11.5 workspace, authenticated transcript contract, speaker swaps and 11.4 Video.js controller remain the integration points.
-- Added chronological, stable-ID transcript rows with backend-mapped roles; explicit milliseconds-to-seconds normalization; half-open matching, deterministic overlaps, gap/end clearing, whole-row keyboard seeking and independent Current/Cited evidence visuals. Manual reading pauses transcript-only following; Resume does not start video or move focus.
-- Added actual current-source playback subscriptions with cleanup, queued metadata-ready seeks and clock preservation during signed-link replacement. Native ended/source races and blocked/null forwarding are handled. Workspace/API ownership guards retire old clocks, citations and retained seek callbacks. Context exposes validated segments and ID-based selection/seek interfaces for 11.7 without adding citation/scoring persistence.
-- Verified **2,172 frontend tests / 85 files**, lint, TypeScript/production build; combined-six-preview build and 12 artifact guards. **20 strict normal-route native browser groups plus 3 separate compiled-context groups pass**, with zero page errors/unexpected requests. Checks include 1366×900/768 and 768/375/320 widths, follow-paused compact fit, real synthetic video seeking/renewal/end, backend role mappings, subscription cleanup and submission/API identity changes. Fixtures/media are synthetic; this is not live Supabase/R2/transcription acceptance.
-- Inspected Figma node `10:275` with context/screenshot; retained current app hierarchy/palette. Follow/error/cited/responsive details use application conventions because the illustration does not specify them. Fixed inherited transcript margins and compact-height fit without shrinking video controls or spoken text.
-- Human guide: `docs/frontend/transcript-synchronization.md`; synthetic browser evidence: `docs/previews/transcript-sync/`. Source is local/unpublished at this checkpoint: no commit, push, PR, deployment, SQL application, secret change or hosted-data write. Existing API/schema/media prerequisites and a real-account walkthrough remain separate deployment checks.
+1. **Resubmission on Take Your Oral Exam.** `frontend/src/lib/studentRecordingApi.ts` (`createStudentRecordingApi.load`) throws 409 "A response already exists" whenever `GET /Exams` lists a submission, so a student can never record again, even when the exam allows more attempts.
+   - The backend already allows it: `/UploadUrl` and `/CompleteUpload` refuse a second video only when `allow_multiple_attempts` is false (409 `resubmission_not_allowed`) or the deadline passed (403 `exam_closed`); a new video makes the older submission inactive (schema section 19), and its report must be uploaded again (section 25).
+   - Missing data: neither `GET /Exams` nor `GET /StudentExam` returns `allow_multiple_attempts`, so the page cannot tell in advance. Anil to add it to `GET /StudentExam` (schema section 26) when asked; until then the page could open and let `/UploadUrl` refuse.
+   - Expected UI: open the page when attempts remain and the deadline hasn't passed; say that submitting replaces the earlier answer; keep the 409 text for single-attempt exams.
+2. **Students see their own transcript.** `GET /Transcript?submission_id=` already allows the student who owns the submission (if still actively rostered; schema section 24). There is no student submission page yet: student routes are only `/student`, `/student/recording-demo` and `/student/exams/:examId/record` (`frontend/src/App.tsx`). `GET /IndividualSubmission` also allows the owner (video link).
+   - Reuse `frontend/src/components/SubmissionTranscriptPanel.tsx` read-only: hide Swap speakers for students (`POST /SwapSpeakers` returns 403 for them).
+   - Product decision still open: whether students should see the transcript before grades are approved.
+
+## Update 2026-11-11 — Student exam questions (Anil Kommineni, on `main`, uncommitted)
+
+- Schema section 26 `viva_student_exam_read` + `GET /StudentExam?exam_id=` (student accounts; same visibility as `GET /Exams`, everything else 404; no sample answers or rubric). Doc: `docs/api/student-exams.md` (new section at the end).
+- Frontend: `createStudentRecordingApi` takes a `content` loader (StudentHome passes `GET /StudentExam`); `contentSource` is now `'mock' | 'exam'`; practice stays synthetic. An exam with no questions shows "not added questions yet" (drafts/uploads need at least one question ID).
+- `deploy-frontend.yml` now passes `VITE_R2_UPLOAD_HOSTS` from a repository variable (the variable itself is not created).
+- Applied section 26 locally; local `~/viva-demo` seed now adds 3 synthetic questions. Not checked in a browser.
+
+## Update 2026-11-11 — Report attachment (Anil Kommineni, on `main`, uncommitted)
+
+- Schema section 25 `viva_report_attach` + column `submissions.report_uploaded_at`; `/CompleteUpload` now completes `kind: report` (reports bucket check, then the RPC); `/UploadUrl` refuses a report before any submission (`409 submission_required`). Contract C2 marked resolved in `docs/api/upload-contract.md`. Decision entry dated 2026-11-11.
+- Applied to local Supabase only. Hosted still needs sections 19-25.
+- 2026-11-11 later: the Take Your Oral Exam page now uses the real uploader when `VITE_R2_UPLOAD_HOSTS` is set (`createHostedSubmissionUploadApi` in `frontend/src/lib/submissionApi.ts`; finalize builds the receipt from the `/CompleteUpload` replies, no extra route). Hosted mode: whole-exam video only (per-question radio disabled), "real submission" notice, no local receipt. Empty setting keeps the demo uploader. Questions are still synthetic (no student-facing exam content route). Checked locally against real R2: report before video 409, video 200, report 200, same submission, status `uploaded`. Not checked in a browser. Pages/hosted need `VITE_R2_UPLOAD_HOSTS` and `UPLOAD_TOKEN_SECRET` (local `.dev.vars` had none until today).
 
 ## 2026-11-09 — PR #59 integrates main’s transcript API and speaker controls
 
