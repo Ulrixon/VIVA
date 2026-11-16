@@ -1,0 +1,136 @@
+{
+  "origin": "local compiled app",
+  "groups": 23,
+  "captures": [
+    {
+      "viewport": {
+        "width": 1366,
+        "height": 768
+      },
+      "geometry": {
+        "video": {
+          "x": 636.65625,
+          "y": 280.46875,
+          "width": 705.34375,
+          "height": 251.5
+        },
+        "transcript": {
+          "x": 636.65625,
+          "y": 547.96875,
+          "width": 705.34375,
+          "height": 203.5
+        },
+        "rubric": {
+          "x": 264,
+          "y": 280.46875,
+          "width": 352.65625,
+          "height": 471
+        },
+        "firstCriterion": {
+          "x": 292,
+          "y": 362.265625,
+          "width": 281.65625,
+          "height": 32
+        },
+        "firstTranscriptText": {
+          "x": 789.65625,
+          "y": 656.40625,
+          "width": 517.34375,
+          "height": 40.28125
+        },
+        "firstSegment": {
+          "x": 649.65625,
+          "y": 641.15625,
+          "width": 664.34375,
+          "height": 62.53125
+        }
+      },
+      "bottom": {
+        "lastRubric": {
+          "x": 292,
+          "y": 686.203125,
+          "width": 281.65625,
+          "height": 37.1875
+        },
+        "lastTranscript": {
+          "x": 789.65625,
+          "y": 690.375,
+          "width": 517.34375,
+          "height": 40.28125
+        },
+        "windowY": 0
+      }
+    },
+    {
+      "viewport": {
+        "width": 1366,
+        "height": 900
+      },
+      "geometry": {
+        "video": {
+          "x": 636.65625,
+          "y": 280.46875,
+          "width": 705.34375,
+          "height": 316.6875
+        },
+        "transcript": {
+          "x": 636.65625,
+          "y": 613.15625,
+          "width": 705.34375,
+          "height": 270.3125
+        },
+        "rubric": {
+          "x": 264,
+          "y": 280.46875,
+          "width": 352.65625,
+          "height": 603
+        },
+        "firstCriterion": {
+          "x": 292,
+          "y": 362.265625,
+          "width": 281.65625,
+          "height": 32
+        },
+        "firstTranscriptText": {
+          "x": 789.65625,
+          "y": 721.59375,
+          "width": 517.34375,
+          "height": 40.28125
+        },
+        "firstSegment": {
+          "x": 649.65625,
+          "y": 706.34375,
+          "width": 664.34375,
+          "height": 62.53125
+        }
+      },
+      "bottom": {
+        "lastRubric": {
+          "x": 292,
+          "y": 818.203125,
+          "width": 281.65625,
+          "height": 37.1875
+        },
+        "lastTranscript": {
+          "x": 789.65625,
+          "y": 822.5625,
+          "width": 517.34375,
+          "height": 40.28125
+        },
+        "windowY": 0
+      }
+    }
+  ],
+  "pageErrors": 0,
+  "unexpectedRequests": 0,
+  "checks": [
+    "strict separate Transcript DTO",
+    "desired-state SwapSpeakers POST with persisted Reload",
+    "timestamp seek",
+    "stable player across criteria, Swap and Reload",
+    "Transcript403 clears private workspace",
+    "native signed renewal and playback controls",
+    "independent first/last row visibility",
+    "normal instructor navigation and authorized course-TA"
+  ]
+}

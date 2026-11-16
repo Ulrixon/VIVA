@@ -4,6 +4,25 @@
 
 Decision (schema owner): PDF reports are stored in `viva-dev-reports` (already the bucket `/UploadUrl` signs for `kind: report`) and linked to the student's active submission through `submissions.report_r2_key`, with new column `submissions.report_uploaded_at`. Schema section 25 `viva_report_attach`. Rules: video first (`409 submission_required` at `/UploadUrl` and `/CompleteUpload`); one report per submission, a newer one replaces the key (old object stays in R2, retention R1 still open); a newer video starts without a report (frontend already re-uploads it); refused after grade approval (`409 grades_locked`); status unchanged. Reasons: every `submissions` row needs a `video_r2_key`, and the frontend uploads videos before the report, so no separate report table is needed. Resolves C2.
 
+## 2026-11-09 — Preserve main’s transcript ownership while resolving PR #59
+
+Confirmed from source/main `2e6249c`: PR #60 now implements the previously missing transcript read and speaker-swap UI. Narrow task 11.5’s unreleased `/SubmissionWorkspace` to grader-only rubric/context rather than retaining duplicate transcript queries or two independently cached transcript models. Use main’s existing `SubmissionTranscriptPanel`/client exactly once inside the split layout, preserving timestamp seeking and desired-state speaker corrections. This supersedes the earlier same-date "no public transcript read" and direct segment-paging implementation decisions below.
+
+Keep rubric authorization stronger than owning-student video/transcript access through existing section-18 SQL helpers. Keep API objects/player loader stable across criterion changes, reloads and swaps; terminal transcript access changes invalidate the shared workspace. Preserve incoming schema/runtime prerequisites without running SQL, deployment or secret provisioning. Actual hosted completion still needs the new rubric endpoint deployed and main’s transcript functions/runtime present, followed by real authorized instructor/TA checks. Synthetic tests and a mergeable PR are review evidence, not hosted acceptance or merge permission.
+
+Publication decision (2026-11-09): publish task 11.5 as open/non-draft PR #59 with the verified synthetic screenshots, following the user's explicit request. Backend deployment/pre-PR live report and actual hosted acceptance remain pending; publishing source for review does not mark those gates complete or authorize a merge.
+
+## 2026-11-09 — Task 11.5 workspace read and ownership boundary
+
+Implementation decisions (verified against main `4712d9b`, not a claim of hosted rollout or teammate sign-off):
+
+- Add supplemental grader-only `GET /SubmissionWorkspace` instead of widening instructor-only exam content access or overloading signed media refresh. Reason: the existing IndividualSubmission contract excludes rubric/transcript, owning students may call it, and no public transcript read exists. Reuse existing service-role-only submission/staff SQL helpers and saved-rubric shape; no new migration or secrets.
+- Consume stored mapped `student`/`examiner`/`unknown` roles without frontend diarization/provider inference. Reason: WhisperX/pyannote processing and speaker correction already live behind the backend; labels describe recorded voices, not app account roles. Check transcript metadata again after paging to reject concurrent mapping changes; reads remain a composition rather than a new transactional snapshot RPC.
+- Keep one selected-criterion state and context with existing player time/seek methods. Keep player loader identity independent of selection and transcript refresh. Scoring, persistence, AI generation, live synchronization and evidence seeking remain their owning tasks.
+- Figma grading illustration was accessible; preserve its split hierarchy while retaining current app shell/report features. Responsive and failure states use existing conventions because no such frames are supplied.
+
+Open release dependency: deploy the new backend read route with the frontend, then verify actual hosted rubric/transcript completeness, instructor/TA authorization and R2 viewing-link recovery. Local synthetic browser/backend tests do not resolve hosted pipeline or schema/runtime state. No external coordination messages, deployment or data changes were performed.
+
 ## 2026-11-07 — Transcription trigger (10.1): status polling, signed off
 
 Decision: the 10.1 trigger is the CS Launch worker polling `POST /internal/transcription/next`, not a Cloudflare Queue. Signed off 2026-11-07 by Rahil Desai (10.1 owner); built in PR #49, approved and merged by Anil Kommineni 2026-11-06, running on CS Launch since. Reasons: the 2026-11-05 entry below (Workers Free keeps Queue messages 24 hours; pull consumers delete messages at `max_retries`; no Workers Paid). Resolves the 2026-11-05 polling-vs-Queue question and the 2026-11-04 trigger and sync-vs-async questions. The Sprint 3 sheet still names a Queue for 10.1.
@@ -613,3 +632,9 @@ Reason: Why it was chosen.
 Consequences: What must change or be accepted.
 Supersedes: Earlier document/decision, if any.
 ```
+
+## 2026-11-09 — Clear student upload controls without changing submission semantics
+
+Decision: use large, labelled real buttons to open native file dialogs, keep selected filenames in the existing React selection state, and show the four required steps plus the next unmet requirement. Reason: Tailwind's reset left native choose-file controls visually weak; native inputs are reset after selection, so their empty text did not represent the retained valid file. Native dialog/validation handlers and upload/review/confirmation gating stay authoritative; no automatic upload or bypass is added.
+
+Decision: keep this fix on its own main-based branch/worktree while publishing task 11.5 separately as PR #59. Append compact active/progress pointers and keep detailed fix memory in its own AI-only file to reduce conflicts between independent PRs. The user explicitly authorized a fix PR with screenshot comparison. Backend activation and changing required report/per-question contracts remain separate decisions; this UI fix does not resolve them.

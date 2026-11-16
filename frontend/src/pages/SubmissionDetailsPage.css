@@ -1,4 +1,4 @@
-.submission-details { max-width: 1000px; margin: 0 auto; color: #0f172a; }
+.submission-details { max-width: 1160px; margin: 0 auto; color: #0f172a; min-width: 0; }
 .submission-details__heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; }
 .submission-details__heading h1 { margin: 0; font-size: 1.65rem; font-weight: 650; }
 .submission-details__heading a { color: #0369a1; text-decoration: underline; font-size: .875rem; }

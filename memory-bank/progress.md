@@ -9,6 +9,25 @@
 - Tests: database 193 pass (8 new), backend 1112 pass. Not committed; not on hosted.
 - Real student uploader wired on the recording page: frontend 2052 tests, tsc, oxlint, build pass; local API + R2 end-to-end check passed.
 
+## 2026-11-09 — PR #59 latest-main integration checkpoint
+
+- Incorporated fetched main `2e6249c`/PR #60 normally into task 11.5 and resolved frontend/memory conflicts. Retained main’s `GET /Transcript`, `POST /SwapSpeakers`, native timestamp seek and mapped transcript UI. Narrowed the unreleased workspace endpoint to grader-only rubric/context and removed duplicate transcript query/state/display logic.
+- Verified integrated source: **2,068 frontend tests / 84 files; 1,150 backend tests**, lint/TypeScript, production and combined six-preview builds and all **12 inclusion/exclusion guards**. Backend workspace has 38 focused cases; main’s transcript/speaker regressions remain. Existing chunk-size/TestClient warnings remain non-failing.
+- **23 fresh compiled-browser groups pass**, synthetic Auth/API/media only: real browser playback, one transcript panel, strict transcript API, saved speaker swap and reload, time seek, stable player/criterion state, desktop/mobile scroll/layout, terminal permissions and transient failures. Recaptured screenshots replace the pre-PR60 panel evidence; do not infer hosted deployment or real data success.
+- Commit/push/latest-head GitHub CI/Pages/mergeability are pending at this documentation checkpoint. User authorizes updating PR #59, not merging it. Backend route deployment, installed main transcript SQL/runtime prerequisites and populated hosted instructor/TA acceptance remain separate. No provisioning, SQL/secret/real-data mutation is performed.
+
+## 2026-11-09 — Task 11.5 PR publication
+
+- Published implementation `3c20be8369d929482de43b3e21d395601bca88d3` in open/non-draft [PR #59](https://github.com/Ulrixon/VIVA/pull/59); MERGEABLE against verified main `4712d9b`, desktop/scrolled screenshots embedded, narrow/wide screenshots and guides linked. No review requests, merge or backend deployment.
+- Backend/Frontend/Pages checks are running at the publication checkpoint. The memory-only follow-up needs its own latest-head read-back; existing local 2,042/1,130 tests and 19 browser groups are unchanged. Hosted endpoint/deployment and real data acceptance remain pending.
+
+## 2026-11-09 — Task 11.5, local implementation from main `4712d9b`
+
+- Done in source: existing instructor/assigned-TA details flow now includes rubric definitions on the left and existing Video.js/transcript on the right; independent scrolling, shared criterion/player context, loading/error/processing/empty states, unchanged viewing-link and report behavior. New real grader-only read endpoint fills the verified rubric/transcript read gap using existing SQL/table definitions. No scoring or provider logic added.
+- Local verification on final source: **2,042 frontend tests / 83 files; 1,130 backend tests** (48 new workspace cases plus route-guard expansion); oxlint clean; production and combined six-preview builds pass; six production exclusions and six review inclusions pass. Existing Vite chunk-size and Starlette TestClient deprecation warnings remain non-failing.
+- **19 compiled-browser check groups pass** with no page errors or unexpected requests: 1366×900/768 layout and readable first segments, independent/max scrolling, same player during paused/playing criterion changes, six speed/media controls/fullscreen, manual and five-second expiry refresh, transcript reload without media reload, focus, submission identity changes, instructor list/back, assigned-TA access, denied-before-media, 503 retry/404 navigation, processing/failure/empty states and access-revocation/sign-out cleanup. Synthetic sign-in/intercepted APIs and real native playback of synthetic byte-range MP4s; responsive checks at 768/375/320 px. Final captures/verification are in `docs/previews/grading-workspace/`; do not infer real hosted data or deployment from them.
+- Pending release: commit/push/PR if requested, teammate review, backend/frontend deployment, actual hosted instructor/TA and populated transcript walkthrough. No schema migration required by this task; existing schema/runtime/transcription prerequisites still apply. No cloud/SQL/account/media writes or deployment were performed.
+
 ## Update 2026-11-08 — GET /Transcript done locally
 
 - Section 24 and `GET /Transcript` for the 10.3 demo. Not committed, not on hosted. Remaining: hosted sections 19–24; worker and R2 secrets.
@@ -654,3 +673,9 @@ The user authorized PR #4 before every completion criterion passes, then request
 ## AI memory update rule
 
 This file is for AI-session continuity, not human-facing reporting. Move an item to **Implemented** only when corresponding source/configuration exists. Mark it **Verified** only after an appropriate test, local run, or deployed check succeeds; record evidence and date. Recheck Git and live services before relying on an older snapshot.
+
+## 2026-11-09 — Student submission control/instruction fix
+
+- Implemented on separate `fix/student-submission-guidance` from main `4712d9b`: visible choose/replace buttons and selected filenames, numbered video/PDF/upload/review steps and specific disabled-submit guidance. Actual validation, retries, receipt persistence and demo/backend boundary preserved.
+- Verified: **2,024 frontend tests / 79 files**, 25 focused upload-view cases, clean lint/TypeScript/production and all-six-preview builds; **11 actual compiled-browser groups plus 3 final capture checks** with synthetic Auth/API/media, native file choosers and synthetic-device capture, 375/320 layouts, validation retention, recovery disclosure and both recording-mode demo submissions. Before/after captures are in `docs/previews/student-submission-guidance/`.
+- User explicitly requested fix PR and screenshot comparison. Publication/current-head CI checkpoint: [student-submission-guidance.md](student-submission-guidance.md). No real student/cloud/SQL/secret write or backend deployment performed. Task 11.5 is independently published in PR #59.

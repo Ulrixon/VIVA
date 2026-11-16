@@ -1,0 +1,30 @@
+{
+  "origin": "local compiled app",
+  "test_groups": 11,
+  "final_capture_cases": 3,
+  "viewports": [
+    {
+      "width": 1280,
+      "height": 1000
+    },
+    {
+      "width": 375,
+      "height": 1000
+    },
+    {
+      "width": 320,
+      "height": 1000
+    }
+  ],
+  "native_file_chooser_keyboard_and_pointer": true,
+  "native_recovery_disclosure_keyboard_and_pointer": true,
+  "synthetic_recording_and_files": true,
+  "confirmed_flows": [
+    "selected video and PDF",
+    "native whole-exam recording and PDF",
+    "three per-question recordings and PDF"
+  ],
+  "page_errors": 0,
+  "unexpected_requests": 0,
+  "hosted_data_writes": 0
+}

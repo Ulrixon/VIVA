@@ -52,7 +52,7 @@ function parseQuestions(value: unknown, fail: () => never): SavedQuestion[] {
   })
 }
 
-function parseRubric(value: unknown, fail: () => never): SavedCriterion[] {
+export function parseSavedRubric(value: unknown, fail: () => never): SavedCriterion[] {
   if (!Array.isArray(value)) fail()
   const criterionIds = new Set<string>()
   const levelIds = new Set<string>()
@@ -84,7 +84,7 @@ export function parseSavedExam(value: unknown, message = UNVERIFIED): SavedExam 
   return {
     exam_id: exam.exam_id, course_id: exam.course_id, title: exam.title, instructions: exam.instructions,
     is_published: exam.is_published, total_points: exam.total_points, updated_at: exam.updated_at,
-    content_locked: exam.content_locked, questions: parseQuestions(exam.questions, fail), rubric: parseRubric(exam.rubric, fail),
+    content_locked: exam.content_locked, questions: parseQuestions(exam.questions, fail), rubric: parseSavedRubric(exam.rubric, fail),
   }
 }
 
