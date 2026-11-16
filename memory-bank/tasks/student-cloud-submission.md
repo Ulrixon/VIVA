@@ -2,13 +2,14 @@
 
 ## 2026-11-16 — Main synchronization
 
-The user requested conflict resolution for their PRs #65, #66 and #67 only, plus prevention of repeated merge conflicts. Latest fetched main is `e47e124`. This work uses an isolated local worktree; the primary checkout and its local setup changes remain separate. No PR merge, cloud deployment, SQL application or shared-data write is part of this update.
+The user requested conflict resolution for their PRs #65, #66 and #67 only, plus prevention of repeated merge conflicts. Latest fetched main is `df3c4fc`. This work uses an isolated local worktree; the primary checkout and its local setup changes remain separate. No PR merge, cloud deployment, SQL application or shared-data write is part of this update.
 
 ### Progress and verification
 
 - Integrated main's student content and legacy report-upload changes with the existing atomic submission implementation. The existing `GET /StudentExam` contract is unchanged; the normal recording page now reads the richer `GET /StudentExamSubmission` context. `/CompleteUpload` remains available for legacy video/report clients.
 - Fresh suites: **2,112 frontend tests / 87 files, 1,323 backend tests, 213 SQL tests** pass, as do lint, TypeScript, production and combined six-preview builds and all **12 artifact guards**.
 - **Seven fresh compiled Chrome groups** pass with synthetic intercepted Auth/API/R2 and actual native file inputs/previews/XHR: normal saved content; exact-file previews; explicit atomic staging/verification; confirmation/readback; reload without resubmission; denied exam without fallback; separate practice. Zero page exceptions or unexpected requests. Evidence: `docs/previews/student-cloud-submission/main-integration-verification.json`. Temporary preview server stopped after verification.
+- Main advanced during verification with only transcriber/deployment changes. Those files are identical across the three updated PRs, and the 31 transcriber tests passed in PR #65. Frontend/backend/database trees remain the verified integration.
 - The November 11 hosted reports below remain historical. This integration requires the updated section-27 migration and backend deployment before the frontend, followed by fresh hosted acceptance; none was performed in this conflict-resolution task. Latest-head publication, CI and mergeability require live read-back.
 
 ### Confirmed decisions — 2026-11-16

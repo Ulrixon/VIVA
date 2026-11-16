@@ -25,9 +25,13 @@ spec:
           env:
             - name: VIVA_API_URL
               value: https://viva-dev-api.cchengshun.workers.dev
+            # Keep equal to the CPU request: 4 -> 24 threads made a 131 s clip 3.4x faster (2026-11-10 probe).
+            - name: OMP_NUM_THREADS
+              value: "24"
           resources:
-            requests: {cpu: "2", memory: 6Gi}
-            limits: {memory: 8Gi}
+            # large-v3 peaked at 6.8 GiB on a 131 s clip at 24 threads (2026-11-10 probe).
+            requests: {cpu: "24", memory: 8Gi}
+            limits: {memory: 12Gi}
           securityContext:
             allowPrivilegeEscalation: false
           volumeMounts:

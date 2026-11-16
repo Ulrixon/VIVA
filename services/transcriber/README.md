@@ -25,6 +25,7 @@ If the models fail to load at startup (for example, Hugging Face is down), the p
 | `DIARIZE_MODEL_DIR` | `/opt/pyannote/speaker-diarization-community-1` | Speaker model folder; if it is missing, the model is downloaded from Hugging Face |
 | `WHISPER_MODEL` | `large-v3` | Smaller models (`medium`, `small`) use less RAM and time |
 | `DEVICE` | `cpu` | `cuda` also needs a CUDA PyTorch build; the image installs the CPU-only one |
+| `OMP_NUM_THREADS` | unset: speech-to-text 4, PyTorch all cores | CPU threads for every model step; match the Deployment's CPU request |
 | `POLL_SECONDS` | `30` | Wait between polls when there is no work |
 
 ## Run
