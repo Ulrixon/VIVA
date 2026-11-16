@@ -1,5 +1,30 @@
 # Active Context
 
+## Handoff 2026-11-11 — Two student-side frontend items for Cheng-Shun Chuang (not started)
+
+Recorded by Anil Kommineni. Both are frontend work on top of routes that already exist; nothing below is implemented.
+
+1. **Resubmission on Take Your Oral Exam.** `frontend/src/lib/studentRecordingApi.ts` (`createStudentRecordingApi.load`) throws 409 "A response already exists" whenever `GET /Exams` lists a submission, so a student can never record again, even when the exam allows more attempts.
+   - The backend already allows it: `/UploadUrl` and `/CompleteUpload` refuse a second video only when `allow_multiple_attempts` is false (409 `resubmission_not_allowed`) or the deadline passed (403 `exam_closed`); a new video makes the older submission inactive (schema section 19), and its report must be uploaded again (section 25).
+   - Missing data: neither `GET /Exams` nor `GET /StudentExam` returns `allow_multiple_attempts`, so the page cannot tell in advance. Anil to add it to `GET /StudentExam` (schema section 26) when asked; until then the page could open and let `/UploadUrl` refuse.
+   - Expected UI: open the page when attempts remain and the deadline hasn't passed; say that submitting replaces the earlier answer; keep the 409 text for single-attempt exams.
+2. **Students see their own transcript.** `GET /Transcript?submission_id=` already allows the student who owns the submission (if still actively rostered; schema section 24). There is no student submission page yet: student routes are only `/student`, `/student/recording-demo` and `/student/exams/:examId/record` (`frontend/src/App.tsx`). `GET /IndividualSubmission` also allows the owner (video link).
+   - Reuse `frontend/src/components/SubmissionTranscriptPanel.tsx` read-only: hide Swap speakers for students (`POST /SwapSpeakers` returns 403 for them).
+   - Product decision still open: whether students should see the transcript before grades are approved.
+
+## Update 2026-11-11 — Student exam questions (Anil Kommineni, on `main`, uncommitted)
+
+- Schema section 26 `viva_student_exam_read` + `GET /StudentExam?exam_id=` (student accounts; same visibility as `GET /Exams`, everything else 404; no sample answers or rubric). Doc: `docs/api/student-exams.md` (new section at the end).
+- Frontend: `createStudentRecordingApi` takes a `content` loader (StudentHome passes `GET /StudentExam`); `contentSource` is now `'mock' | 'exam'`; practice stays synthetic. An exam with no questions shows "not added questions yet" (drafts/uploads need at least one question ID).
+- `deploy-frontend.yml` now passes `VITE_R2_UPLOAD_HOSTS` from a repository variable (the variable itself is not created).
+- Applied section 26 locally; local `~/viva-demo` seed now adds 3 synthetic questions. Not checked in a browser.
+
+## Update 2026-11-11 — Report attachment (Anil Kommineni, on `main`, uncommitted)
+
+- Schema section 25 `viva_report_attach` + column `submissions.report_uploaded_at`; `/CompleteUpload` now completes `kind: report` (reports bucket check, then the RPC); `/UploadUrl` refuses a report before any submission (`409 submission_required`). Contract C2 marked resolved in `docs/api/upload-contract.md`. Decision entry dated 2026-11-11.
+- Applied to local Supabase only. Hosted still needs sections 19-25.
+- 2026-11-11 later: the Take Your Oral Exam page now uses the real uploader when `VITE_R2_UPLOAD_HOSTS` is set (`createHostedSubmissionUploadApi` in `frontend/src/lib/submissionApi.ts`; finalize builds the receipt from the `/CompleteUpload` replies, no extra route). Hosted mode: whole-exam video only (per-question radio disabled), "real submission" notice, no local receipt. Empty setting keeps the demo uploader. Questions are still synthetic (no student-facing exam content route). Checked locally against real R2: report before video 409, video 200, report 200, same submission, status `uploaded`. Not checked in a browser. Pages/hosted need `VITE_R2_UPLOAD_HOSTS` and `UPLOAD_TOKEN_SECRET` (local `.dev.vars` had none until today).
+
 ## Update 2026-11-08 — Transcript read route (Anil Kommineni, on `main`, uncommitted)
 
 - Checked first: neither a transcript segments read route nor a swap button existed on main or any fetched branch.

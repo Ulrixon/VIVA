@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiClientError } from './authenticatedApiClient'
-import { createPracticeStudentRecordingApi, createStudentRecordingApi, isValidStudentRecordingExamId, STUDENT_RECORDING_MOCK_NOTICE } from './studentRecordingApi'
+import { createPracticeStudentRecordingApi, createStudentRecordingApi, isValidStudentRecordingExamId, parseStudentExamContent, STUDENT_RECORDING_EXAM_NOTICE, STUDENT_RECORDING_MOCK_NOTICE } from './studentRecordingApi'
 import { STUDENT_SUBMISSION_STATES } from './studentExamsTypes'
 import type { StudentExam } from './studentExamsTypes'
 
@@ -23,7 +23,7 @@ describe('student recording mock metadata boundary', () => {
     expect(result).toMatchObject({ examId: exam.exam_id, courseId: exam.course_id, title: exam.title,
       dueAt: exam.due_at, contentSource: 'mock', notice: STUDENT_RECORDING_MOCK_NOTICE })
     expect(result.instructions).toContain('synthetic practice instructions')
-    expect(result.instructions).toContain('does not upload or submit')
+    expect(result.instructions).toContain('does not submit')
     expect(result.questions).toHaveLength(3)
     expect(result.questions.map((question) => question.id)).toEqual(['mock-question-1', 'mock-question-2', 'mock-question-3'])
   })
@@ -187,5 +187,53 @@ describe('separate signed-in recording practice fixture', () => {
     controller.abort()
     await rejected
     expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+describe('saved exam content (GET /StudentExam)', () => {
+  const reply = () => ({ exam_id: exam.exam_id, course_id: exam.course_id, title: exam.title, instructions: 'Explain your reasoning.\nUse examples.',
+    due_at: '2026-10-01T12:00:00.000000Z', questions: [
+      { question_id: '31', question_number: 1, prompt: 'Explain stacks.' }, { question_id: '32', question_number: 2, prompt: 'Explain queues.' }] })
+  const withContent = (value: unknown = reply()) => {
+    const list = vi.fn().mockResolvedValue([{ ...exam }])
+    const content = vi.fn().mockResolvedValue(value)
+    return { list, content, api: createStudentRecordingApi(actor, { list }, { delayMs: 0, content }) }
+  }
+
+  it('checks eligibility first, then returns the instructor’s instructions and questions', async () => {
+    const { list, content, api } = withContent()
+    const controller = new AbortController()
+    const result = await api.load(exam.exam_id, controller.signal)
+    expect(list).toHaveBeenCalledBefore(content)
+    expect(content).toHaveBeenCalledExactlyOnceWith(exam.exam_id, controller.signal)
+    expect(result).toEqual({ examId: exam.exam_id, courseId: exam.course_id, title: exam.title, dueAt: exam.due_at,
+      instructions: 'Explain your reasoning.\nUse examples.', questions: [{ id: '31', prompt: 'Explain stacks.' }, { id: '32', prompt: 'Explain queues.' }],
+      contentSource: 'exam', notice: STUDENT_RECORDING_EXAM_NOTICE })
+  })
+  it('does not ask for content when the student may not take the exam or already submitted', async () => {
+    const { content, api } = withContent()
+    await expect(api.load('9007199254740995')).rejects.toMatchObject({ status: 404 })
+    const list = vi.fn().mockResolvedValue([{ ...exam, submission: { submission_id: '21', status: 'uploaded' } }])
+    await expect(createStudentRecordingApi(actor, { list }, { content }).load(exam.exam_id)).rejects.toMatchObject({ status: 409 })
+    expect(content).not.toHaveBeenCalled()
+  })
+  it('accepts a null instruction text as empty', () => {
+    expect(parseStudentExamContent({ ...reply(), instructions: null }, exam.exam_id, exam.course_id).instructions).toBe('')
+  })
+  it('says the exam is not ready when it has no questions', async () => {
+    await expect(withContent({ ...reply(), questions: [] }).api.load(exam.exam_id)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('not added questions') })
+  })
+  it.each([
+    ['another exam', { ...reply(), exam_id: '9007199254740995' }],
+    ['another course', { ...reply(), course_id: '13' }],
+    ['a sample answer', { ...reply(), questions: [{ ...reply().questions[0], sample_answer: 'SECRET' }] }],
+    ['an extra field', { ...reply(), rubric: [] }],
+    ['questions out of order', { ...reply(), questions: [...reply().questions].reverse() }],
+    ['a repeated question', { ...reply(), questions: [reply().questions[0], { ...reply().questions[0], question_number: 2 }] }],
+    ['a blank prompt', { ...reply(), questions: [{ ...reply().questions[0], prompt: '  ' }] }],
+    ['a control character', { ...reply(), instructions: 'bad\u0007' }],
+    ['a list', [reply()]],
+  ])('rejects a reply with %s', async (_name, value) => {
+    await expect(withContent(value).api.load(exam.exam_id)).rejects.toMatchObject({ status: 503, message: expect.not.stringContaining('SECRET') })
   })
 })

@@ -1,5 +1,14 @@
 # Progress
 
+## Update 2026-11-11 — Student exam questions done locally
+
+- Tests: database 198, backend 1143, frontend 2066; tsc, oxlint, build pass. Local route check: student 200 without sample answers, instructor 403.
+
+## Update 2026-11-11 — Report attachment (C2) done locally
+
+- Tests: database 193 pass (8 new), backend 1112 pass. Not committed; not on hosted.
+- Real student uploader wired on the recording page: frontend 2052 tests, tsc, oxlint, build pass; local API + R2 end-to-end check passed.
+
 ## Update 2026-11-08 — GET /Transcript done locally
 
 - Section 24 and `GET /Transcript` for the 10.3 demo. Not committed, not on hosted. Remaining: hosted sections 19–24; worker and R2 secrets.

@@ -1,5 +1,9 @@
 # Decisions and Open Questions
 
+## 2026-11-11 — Reports linked to the active submission (upload contract C2), decided by Anil Kommineni
+
+Decision (schema owner): PDF reports are stored in `viva-dev-reports` (already the bucket `/UploadUrl` signs for `kind: report`) and linked to the student's active submission through `submissions.report_r2_key`, with new column `submissions.report_uploaded_at`. Schema section 25 `viva_report_attach`. Rules: video first (`409 submission_required` at `/UploadUrl` and `/CompleteUpload`); one report per submission, a newer one replaces the key (old object stays in R2, retention R1 still open); a newer video starts without a report (frontend already re-uploads it); refused after grade approval (`409 grades_locked`); status unchanged. Reasons: every `submissions` row needs a `video_r2_key`, and the frontend uploads videos before the report, so no separate report table is needed. Resolves C2.
+
 ## 2026-11-07 — Transcription trigger (10.1): status polling, signed off
 
 Decision: the 10.1 trigger is the CS Launch worker polling `POST /internal/transcription/next`, not a Cloudflare Queue. Signed off 2026-11-07 by Rahil Desai (10.1 owner); built in PR #49, approved and merged by Anil Kommineni 2026-11-06, running on CS Launch since. Reasons: the 2026-11-05 entry below (Workers Free keeps Queue messages 24 hours; pull consumers delete messages at `max_retries`; no Workers Paid). Resolves the 2026-11-05 polling-vs-Queue question and the 2026-11-04 trigger and sync-vs-async questions. The Sprint 3 sheet still names a Queue for 10.1.

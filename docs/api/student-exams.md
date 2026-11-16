@@ -113,3 +113,26 @@ Rahil: approve exact response fields/envelope/submission-null semantics, state m
 Anil: implement the verified caller's eligible published list across their courses; require active `public.users`, course-student membership and active exam roster. Include only their active submission; no other student's state, private object keys, unpublished metadata or privileged service secrets. Recheck access on detail/submission/feedback routes separately. Align with the schema and course-specific TA roles; do not add fictional enrollment flags or use browser filtering as permission enforcement.
 
 After contract/endpoint review, wire the approved response mapping and deploy the backend through its normal reviewed process, then verify with **two real approved synthetic student Auth accounts** and a third no-exams account: disjoint/appropriate eligible exams, correct own shared-exam submission state, published/roster/profile/course changes reflected, successful empty, real auth/failure/retry and no stale data on account changes. Those hosted checks are pending, not proven by sample fixtures or a health/CI check. No new student accounts/records, SQL migration, infrastructure apply or secret change is authorized by this frontend task.
+
+## `GET /StudentExam?exam_id=` — one exam's instructions and questions (2026-11-11)
+
+Added for the Take Your Oral Exam page, which until now showed synthetic questions. Student accounts only (other roles get 403). Schema section 26, `viva_student_exam_read`.
+
+- **Who sees it:** the same students `GET /Exams` lists the exam for (active account, published exam, active roster row, `student` enrollment in the course). Anything else, including a missing exam, is `404 Exam not found`, so the reply never shows that an exam the caller may not take exists. Past-due exams stay readable; the upload routes enforce the deadline.
+- **Never included:** sample answers (they go to the AI grading assistant only) and the rubric.
+- **Errors:** `401` inactive account, `403` not a student account, `404` as above, `422` an ID that isn't a positive BIGINT (checked before any database call), `503` anything unexpected. Database messages are never passed on. The reply is `Cache-Control: no-store`.
+
+```json
+{
+  "exam_id": "41",
+  "course_id": "12",
+  "title": "Data structures oral exam",
+  "instructions": "Explain your reasoning.",
+  "due_at": "2026-11-25T23:59:00.000000Z",
+  "questions": [
+    { "question_id": "31", "question_number": 1, "prompt": "Explain what a stack is." }
+  ]
+}
+```
+
+`instructions` and `due_at` may be `null`; `questions` is ordered by `question_number` (1, 2, 3…) and may be empty. The frontend (`frontend/src/lib/studentRecordingApi.ts`) checks the student's eligibility with `GET /Exams` first, then loads this, and refuses a reply for another exam or course, with extra fields, or with questions out of order. An exam with no questions is shown as not ready, because recordings and drafts are kept per question.
