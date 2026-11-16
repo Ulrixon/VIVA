@@ -2,7 +2,7 @@
 
 ## 2026-11-16 — Main synchronization
 
-The user requested conflict resolution for their PRs #65, #66 and #67 only, plus prevention of repeated merge conflicts. Latest fetched main is `e47e124`. This work uses an isolated local worktree; the primary checkout and its local setup changes remain separate. Verification passed: 2,191 frontend tests, 1,192 backend tests and 198 PGlite SQL tests; lint, TypeScript, production/all-six-preview builds and all 12 artifact guards. No application changes were needed beyond main integration. Commit/push/latest-head CI are tracked by the PR; no new native browser acceptance is claimed. No PR merge, cloud deployment, SQL application or shared-data write is part of this update.
+The user requested conflict resolution for their PRs #65, #66 and #67 only, plus prevention of repeated merge conflicts. Latest fetched main is `df3c4fc` (including the transcriber update that landed during verification). This work uses an isolated local worktree; the primary checkout and its local setup changes remain separate. Verification passed: 2,191 frontend tests, 1,192 backend tests and 198 PGlite SQL tests; lint, TypeScript, production/all-six-preview builds and all 12 artifact guards. The latest main update changes only transcriber/deployment files; its 31 transcriber tests also pass. Frontend/backend/database trees remain those already verified. No application changes were needed beyond main integration. Commit/push/latest-head CI are tracked by the PR; no new native browser acceptance is claimed. No PR merge, cloud deployment, SQL application or shared-data write is part of this update.
 
 ## Confirmed decisions
 

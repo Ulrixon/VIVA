@@ -283,6 +283,51 @@ def test_failed_model_load_is_retried(monkeypatch):
     assert service.run_whisperx("x") == [{"words": []}]
 
 
+def fake_whisperx(monkeypatch, seen):
+    import sys
+    import types
+
+    class Asr:
+        def transcribe(self, audio, **kw):
+            return {"segments": []}
+
+    fake = types.ModuleType("whisperx")
+    fake.load_model = lambda *a, **kw: seen.update(asr=kw) or Asr()
+    fake.load_align_model = lambda **kw: ("align", "meta")
+    fake.load_audio = lambda path: [0.0] * 16000 * 90  # 90 s at 16 kHz
+    fake.align = lambda segments, *a, **kw: {"segments": segments}
+    fake.assign_word_speakers = lambda turns, result: {"segments": []}
+    diarize_module = types.ModuleType("whisperx.diarize")
+    diarize_module.DiarizationPipeline = lambda **kw: (lambda audio, **kw: "turns")
+    monkeypatch.setitem(sys.modules, "whisperx", fake)
+    monkeypatch.setitem(sys.modules, "whisperx.diarize", diarize_module)
+    monkeypatch.setattr(service, "_models", {})
+
+
+def test_asr_threads_follow_omp_num_threads(monkeypatch):
+    seen = {}
+    fake_whisperx(monkeypatch, seen)
+    monkeypatch.setenv("OMP_NUM_THREADS", "12")
+    service.load_models()
+    assert seen["asr"]["threads"] == 12
+
+
+def test_asr_threads_default_to_four(monkeypatch):
+    seen = {}
+    fake_whisperx(monkeypatch, seen)
+    monkeypatch.delenv("OMP_NUM_THREADS", raising=False)
+    service.load_models()
+    assert seen["asr"]["threads"] == 4
+
+
+def test_run_logs_audio_length_and_step_times(monkeypatch, caplog):
+    fake_whisperx(monkeypatch, {})
+    with caplog.at_level(logging.INFO, logger="whisper-worker"):
+        service.run_whisperx("x")
+    [line] = [r.getMessage() for r in caplog.records if "audio" in r.getMessage()]
+    assert line.startswith("audio 90s:") and all(f"{step} " in line for step in ("asr", "align", "diarize"))
+
+
 def test_diarize_model_uses_baked_folder_when_present(tmp_path, monkeypatch):
     monkeypatch.setenv("DIARIZE_MODEL_DIR", str(tmp_path))
     assert service.diarize_model() == str(tmp_path)
