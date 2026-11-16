@@ -1,28 +1,15 @@
 # Progress
 
-## 2026-11-13 — Task 11.7 review PR publication
+Current task progress and verification are recorded in separate [task notes](tasks/) to avoid concurrent PRs rewriting this shared summary. Find relevant notes with `rg --files memory-bank/tasks`; recheck every dated claim below.
 
-- Implementation `388f576` pushed as open/non-draft [PR #67](https://github.com/Ulrixon/VIVA/pull/67), targeting main so existing CI/Pages reviews run. Depends on PR65; merge it first. GitHub reports MERGEABLE. Screenshots,20-group browser evidence,2,269-test frontend results and production citation dependency are included.
-- Expected review URL: https://pr-67.viva-dev.pages.dev/previews/submission-video/#evidence. Initial Backend check succeeded; remaining/latest-head CI/Pages require live read-back. No main merge, production deployment, backend/schema/data/secret change or direct reviewer messages. Earlier local-only entries retain their checkpoint dates.
+## Update 2026-11-11 — Student exam questions done locally
 
-## 2026-11-13 — Task 11.7 evidence navigation
+- Tests: database 198, backend 1143, frontend 2066; tsc, oxlint, build pass. Local route check: student 200 without sample answers, instructor 403.
 
-- Implemented criterion selection→accepted current-submission citations→chronological seek+transcript-only scroll, independent evidence/playback styles, no-citation unchanged playback and refresh without navigation. Readiness-aware guarded seeks cancel stale targets without losing the signed-link restoration baseline or newer manual seeks.
-- Source dependency: synced main `effe72b`, including tested unmerged11.6 prerequisite `d3eeee8`/PR65. Task11.7 local branch is independent of student/cloud PR66.
-- **2,269 frontend tests /87files** pass; focused60citation/57playback cases, clean lint/TypeScript and final production/combined-six-review builds+12guards. **20 native-browser groups** pass against actual compiled components/local media, including1366×900/768 and375px, metadata cancellation, refresh/state, keyboard, reset and scrolling. The browser harness waits for new-source restoration and allows native1px scroll-anchor rounding; no fixture acceptance is presented as production data.
-- Production read/checker API for13.1–13.3 remains absent. Typed normalized adapter and labeled review-only demo delivered as explicitly authorized; normal routes have no sample fallback. No grade/AI generation, cloud writes, deployment, schema/secret mutation, main merge or11.7 publication.
+## Update 2026-11-11 — Report attachment (C2) done locally
 
-## 2026-11-11 — Task 11.6 PR publication
-
-- Implementation `2684ff6` is published as open/non-draft [PR #65](https://github.com/Ulrixon/VIVA/pull/65), with embedded screenshots and demo/navigation instructions. GitHub reports MERGEABLE; Backend, Frontend and Pages checks passed for that implementation head. New documentation-only heads require fresh read-back. No merge or backend/SQL deployment.
-- The student file-preview/cloud-integration work is intentionally independent, on `feat/student-submission-preview-cloud` from main `effe72b`. This entry does not mark that work or hosted acceptance complete.
-
-## 2026-11-11 — Task 11.6 playback/transcript synchronization
-
-- Implemented on `feat/task-11-6-transcript-sync` after syncing main `effe72b`: stable backend segment identities/mapped roles, safe seconds timeline, native row seeking, Current highlight, gap/overlap/end rules, pause/resume following and separate cited evidence state.
-- Existing Video.js player now publishes actual playback/seek time, preserves queued seeks and signed-link synchronization, and disposes time listeners. Workspace/standalone details flow forward the clock and scope state/callbacks to submission/API identity. Task 11.7 gets ID-based context interfaces; no new backend or grade/citation writes.
-- Final frontend suite **2,172/85 files**, lint, TypeScript and production build pass. Six review entries compile; all 12 production/review guards pass. **23 strict native browser groups** pass using synthetic Auth/API/media: 20 actual-route and 3 compiled-context groups, zero page errors/unexpected requests. Compact 1366×768 includes a complete row with Resume visible; desktop/phone screenshots and sanitized evidence are in `docs/previews/transcript-sync/`.
-- Documentation and AI-only memory updated. Local implementation only; no publication/deployment or hosted acceptance is inferred. Normal routes still require the existing rubric/submission/transcript APIs, database functions and authorized real-account/media verification.
+- Tests: database 193 pass (8 new), backend 1112 pass. Not committed; not on hosted.
+- Real student uploader wired on the recording page: frontend 2052 tests, tsc, oxlint, build pass; local API + R2 end-to-end check passed.
 
 ## 2026-11-09 — PR #59 latest-main integration checkpoint
 

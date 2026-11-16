@@ -173,6 +173,7 @@ def test_issues_a_presigned_put_for_a_video(api):
 
 def test_a_report_goes_to_the_reports_bucket(api):
     client, _ = api
+    use(FakeRepository(OPEN | {"has_submission": True}))
     response = post(client, VIDEO | {"kind": "report", "contentType": "application/pdf"})
     assert response.status_code == 200, response.text
     path = urlsplit(response.json()["uploadUrl"]).path
@@ -253,6 +254,7 @@ def test_unsupported_content_types(api, kind, content_type):
 @pytest.mark.parametrize("kind, content_type, limit", [("video", "video/mp4", 524288000), ("report", "application/pdf", 26214400)])
 def test_size_limit_is_inclusive(api, kind, content_type, limit):
     client, _ = api
+    use(FakeRepository(OPEN | {"has_submission": True}))
     body = VIDEO | {"kind": kind, "contentType": content_type}
     assert post(client, body | {"sizeBytes": limit}).status_code == 200
     response = post(client, body | {"sizeBytes": limit + 1})
@@ -267,6 +269,13 @@ def test_single_attempt_exam_blocks_a_second_video_but_not_a_report(api):
     response = post(client, VIDEO)
     assert (response.status_code, response.json()["code"]) == (409, "resubmission_not_allowed")
     assert post(client, VIDEO | {"kind": "report", "contentType": "application/pdf"}).status_code == 200
+
+
+def test_a_report_needs_a_video_first(api):
+    client, _ = api
+    response = post(client, VIDEO | {"kind": "report", "contentType": "application/pdf"})
+    assert (response.status_code, response.json()["code"]) == (409, "submission_required")
+    assert "uploadUrl" not in response.text
 
 
 def test_multiple_attempt_exam_allows_another_video(api):

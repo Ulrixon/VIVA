@@ -1,18 +1,10 @@
 # Decisions and Open Questions
 
-## 2026-11-13 — Task 11.7 citation trust and activation
+New task-specific decisions and open questions belong in separate [task notes](tasks/), with dates and reasons. Find relevant notes with `rg --files memory-bank/tasks`. Shared decisions and earlier histories below remain available for reference.
 
-- Confirmed main's citation tables and their same-submission FKs, but no suggestion/citation read DTO/controller or13.3 checker response. Use a small typed normalized frontend boundary, not an invented endpoint; production remains unavailable. Future backend contract must provide checker-backed acceptance, current suggestion revision and transcript/speaker-change consistency. Never infer evidence from text or frontend speaker assumptions.
-- Only explicit criterion activation seeks/scrolls. Initial/default definition selection and refreshed data cannot navigate. No-citation/unsupported states clear evidence without moving video. Duplicate rejected/pending verdicts take precedence; raw IDs are limited to current accepted citations.
-- Evidence queues are revocable until metadata applies them. Forward the optional validity predicate through the details/player handle; keep deferred evidence separate from saved playback restoration and allow newer manual seeks to win. Backend source remains unimplemented; no production integration claim.
+## 2026-11-11 — Reports linked to the active submission (upload contract C2), decided by Anil Kommineni
 
-## 2026-11-11 — Task 11.6 transcript/player boundaries
-
-- Keep the existing authenticated `/Transcript` contract, millisecond API DTO and backend speaker mapping. Normalize only the display/player timeline to seconds; retain backend IDs for row/citation identity. Reason: avoid mixed units, provider logic and fabricated role inference in the frontend.
-- Use `start <= time < end`; clear gaps/end and choose the latest overlapping start, then lowest segment number and lexical ID. Omit invalid/ambiguous decoded rows while the network parser continues to reject malformed responses. Reason: one deterministic current segment without unsafe seeks or misleading stale highlights.
-- Respect manual transcript reading by suspending following on pointer/scroll/keyboard intent; resume explicitly and scroll only the transcript. Current playback and cited evidence are independent visual/context states. Citation persistence and owning-task scoring/interval controls remain out of scope.
-- Extend the existing player with cleaned-up clock subscriptions rather than remounting or polling another player. Retain valid time across link renewal until restoration, queue premature seeks, clear ended/unavailable states and scope callbacks to the authorized submission/API. Reason: preserve 11.4 recovery and 11.5 independent layout/criterion selection.
-- Real hosted data/media acceptance remains unverified by this local change. Synthetic fixtures and 23 browser groups establish frontend behavior only; no publication, deployment or schema/service change was performed.
+Decision (schema owner): PDF reports are stored in `viva-dev-reports` (already the bucket `/UploadUrl` signs for `kind: report`) and linked to the student's active submission through `submissions.report_r2_key`, with new column `submissions.report_uploaded_at`. Schema section 25 `viva_report_attach`. Rules: video first (`409 submission_required` at `/UploadUrl` and `/CompleteUpload`); one report per submission, a newer one replaces the key (old object stays in R2, retention R1 still open); a newer video starts without a report (frontend already re-uploads it); refused after grade approval (`409 grades_locked`); status unchanged. Reasons: every `submissions` row needs a `video_r2_key`, and the frontend uploads videos before the report, so no separate report table is needed. Resolves C2.
 
 ## 2026-11-09 — Preserve main’s transcript ownership while resolving PR #59
 
