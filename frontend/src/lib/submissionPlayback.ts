@@ -2,6 +2,7 @@ import type { SubmissionPlayback, SubmissionPlaybackLoader } from './submissionP
 
 export const SUBMISSION_PLAYBACK_RATES = Object.freeze([0.5, 0.75, 1, 1.25, 1.5, 2])
 export const SUBMISSION_PLAYBACK_TIMEOUT_MS = 20_000
+export type PlaybackTimeListener = (seconds: number | null) => void
 
 /** The small media boundary makes refresh/recovery independently testable. */
 export interface SubmissionVideoAdapter {
@@ -13,6 +14,8 @@ export interface SubmissionVideoAdapter {
   play(): Promise<void> | void
   pause(): void
   isPaused(): boolean
+  /** Native ended state disambiguates queued events from a replaced source. */
+  isEnded?(): boolean
   getCurrentTime(): number
   setCurrentTime(seconds: number): void
   getDuration(): number
@@ -64,11 +67,22 @@ export function createSubmissionPlaybackController({ submissionId, loadPlayback,
   let automaticRecoveryUsed = false
   let lastSuccessfulPosition = 0
   let replacingSource = false
+  let playbackTime: number | null = null
+  let queuedPosition: number | null = null
+  let ended = false
   const subscribers = new Set<() => void>()
+  const timeSubscribers = new Set<PlaybackTimeListener>()
+
+  function publishTime(seconds: number | null) {
+    if (Object.is(playbackTime, seconds)) return
+    playbackTime = seconds
+    for (const notify of [...timeSubscribers]) notify(seconds)
+  }
 
   function publish(change: Partial<SubmissionPlaybackState>) {
     if (!active) return
     state = Object.freeze({ ...state, ...change })
+    if (state.status === 'error' || state.status === 'missing' || state.status === 'expired') publishTime(null)
     for (const notify of [...subscribers]) notify()
   }
   function clearRequestTimer() { if (requestTimer !== null) clearTimeout(requestTimer); requestTimer = null }
@@ -84,6 +98,7 @@ export function createSubmissionPlaybackController({ submissionId, loadPlayback,
   }
   function removeSource() {
     clearMediaTimer(); clearExpiryTimer(); pause(); link = null; restore = null; intendedPlaying = false
+    ended = false; publishTime(null)
     replacingSource = true
     try { player.reset() } catch { /* Cleanup never discloses media errors. */ }
     replacingSource = false
@@ -115,7 +130,8 @@ export function createSubmissionPlaybackController({ submissionId, loadPlayback,
     if (automatic && automaticRecoveryUsed) return false
     if (automatic) automaticRecoveryUsed = true
     else automaticRecoveryUsed = false
-    const saved = preserve ? snapshot() : { position: 0, rate: 1, playing: false }
+    const saved = preserve ? snapshot() : { position: queuedPosition ?? 0, rate: 1, playing: false }
+    queuedPosition = null
     restore = saved
     pause(); clearExpiryTimer(); clearMediaTimer()
     const operation = ++generation
@@ -171,8 +187,19 @@ export function createSubmissionPlaybackController({ submissionId, loadPlayback,
     void load(true, true)
   }
   function currentSource() { return !!link && player.getSource() === link.url }
+  function reportCurrentTime() {
+    // Source replacement briefly resets native currentTime to zero. Keep the
+    // previous valid clock until metadata restores the requested position.
+    if (!active || replacingSource || request || restore || state.status === 'loading' || state.status === 'refreshing') return
+    if (player.isEnded?.()) ended = true
+    if (ended || state.status !== 'ready' || !currentSource() || expired()) { publishTime(null); return }
+    const seconds = player.getCurrentTime()
+    publishTime(Number.isFinite(seconds) && seconds >= 0 ? seconds : null)
+  }
   function metadataReady() {
-    if (!active || !currentSource() || !restore || request || (state.status !== 'loading' && state.status !== 'refreshing')) return
+    if (!active || !currentSource()) return
+    if (!restore) { reportCurrentTime(); return }
+    if (request || (state.status !== 'loading' && state.status !== 'refreshing')) return
     clearMediaTimer()
     const saved = restore
     restore = null
@@ -189,7 +216,10 @@ export function createSubmissionPlaybackController({ submissionId, loadPlayback,
     }
     lastSuccessfulPosition = target
     intendedPlaying = saved.playing
+    ended = false
     publish({ status: 'ready', error: null, message: started && saved.position > 0 ? 'Viewing link ready. Playback position and speed restored.' : 'Video ready. Press Play to watch the response.', retryable: true })
+    if (!active) return
+    reportCurrentTime()
     if (!active) return
     scheduleExpiry()
     if (expired()) { recoverAutomatically(); return }
@@ -223,41 +253,74 @@ export function createSubmissionPlaybackController({ submissionId, loadPlayback,
     if (!active || replacingSource || request || !link) return
     if (state.status === 'error' || state.status === 'missing') { pause(); return }
     intendedPlaying = true
+    ended = false
     if (expired()) recoverAutomatically()
+    else reportCurrentTime()
   }
   function paused() { if (active && !replacingSource && !request && !restore && player.isPaused()) intendedPlaying = false }
   function progressed() {
-    if (!active || !currentSource() || restore || state.status !== 'ready') return
+    if (!active) return
+    reportCurrentTime()
+    if (!currentSource() || restore || state.status !== 'ready') return
     // Only successful playback progress opens a new recovery incident.
     if (intendedPlaying && !player.isPaused() && player.getCurrentTime() > lastSuccessfulPosition + 0.5) {
       automaticRecoveryUsed = false
       lastSuccessfulPosition = player.getCurrentTime()
     }
   }
+  function seeking() {
+    if (!active || replacingSource || request || restore) return
+    ended = false
+    if (expired()) recoverAutomatically()
+    else reportCurrentTime()
+  }
+  function playbackEnded() {
+    if (!active || replacingSource || request || restore || !currentSource() || state.status !== 'ready') return
+    const actuallyEnded = player.isEnded?.()
+    // Video.js can deliver an old source's queued event after a replacement is
+    // already playing. Trust the current native state, not that event alone.
+    if (actuallyEnded === false) return
+    if (actuallyEnded === undefined) {
+      const duration = player.getDuration(), position = player.getCurrentTime()
+      if (!player.isPaused() || !Number.isFinite(duration) || duration <= 0 ||
+          !Number.isFinite(position) || position < duration - 0.05) return
+    }
+    ended = true; intendedPlaying = false; publishTime(null)
+  }
   const listeners: [string, () => void][] = [['loadedmetadata', metadataReady], ['error', mediaError], ['play', playingRequested],
-    ['pause', paused], ['timeupdate', progressed], ['seeking', () => { if (active && !restore && expired()) recoverAutomatically() }]]
+    ['pause', paused], ['timeupdate', progressed], ['seeking', seeking], ['seeked', reportCurrentTime], ['ended', playbackEnded]]
   for (const [name, callback] of listeners) player.on(name, callback)
 
   return {
     getSnapshot: () => state,
     getServerSnapshot: () => INITIAL,
     subscribe(listener: () => void) { subscribers.add(listener); return () => { subscribers.delete(listener) } },
+    /** Immediately replays the clock; replacing a listener never replaces the player. */
+    subscribeToTime(listener: PlaybackTimeListener) {
+      if (!active) { listener(null); return () => {} }
+      timeSubscribers.add(listener)
+      listener(playbackTime)
+      return () => { timeSubscribers.delete(listener) }
+    },
     start() { if (active && !started) { started = true; void load(false) } },
     refreshViewingLink() { void load(!!link || !!restore) },
     getCurrentTime() { return active ? finiteTime(restore?.position ?? player.getCurrentTime()) : 0 },
     seekTo(seconds: number) {
       if (!active || !Number.isFinite(seconds) || seconds < 0 || state.status === 'error' || state.status === 'missing') return
-      const duration = player.getDuration()
+      // A pending replacement can have a different duration. Clamp against its
+      // own metadata, rather than a previous source's duration or placeholder.
+      const duration = link && !restore && currentSource() ? player.getDuration() : Number.NaN
       const position = Number.isFinite(duration) && duration > 0 ? Math.min(seconds, duration) : seconds
       if (restore) restore = { ...restore, position }
       else if (link) {
         if (expired()) { restore = { ...snapshot(), position }; recoverAutomatically() }
-        else try { player.setCurrentTime(position) } catch { /* Metadata may not be ready yet. */ }
-      }
+        else try { player.setCurrentTime(position); ended = false; reportCurrentTime() } catch { /* Metadata may not be ready yet. */ }
+      } else queuedPosition = seconds
     },
     dispose() {
       if (!active) return
       active = false; ++generation; request?.abort(); request = null
+      publishTime(null); timeSubscribers.clear()
       clearRequestTimer(); clearMediaTimer(); clearExpiryTimer()
       for (const [name, callback] of listeners) player.off(name, callback)
       subscribers.clear(); removeSource()

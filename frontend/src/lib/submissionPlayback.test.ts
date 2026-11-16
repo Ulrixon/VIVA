@@ -15,6 +15,7 @@ class Media implements SubmissionVideoAdapter {
   play = vi.fn(() => { this.paused = false; this.emit('play'); return Promise.resolve() })
   pause = vi.fn(() => { this.paused = true; this.emit('pause') })
   isPaused = () => this.paused
+  isEnded?: () => boolean
   getCurrentTime = () => this.time
   setCurrentTime = vi.fn((value: number) => { this.time = value })
   getDuration = () => this.duration
@@ -42,6 +43,145 @@ beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-02T12:
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers() })
 
 describe('submission playback and signed-link renewal', () => {
+  it('publishes the actual ready-source clock for metadata, progress and seeks', async () => {
+    const { media, controller, ready } = setup(), clock = vi.fn()
+    controller.subscribeToTime(clock)
+    expect(clock.mock.calls).toEqual([[null]])
+    await ready(); expect(clock).toHaveBeenLastCalledWith(0)
+    media.time = 3.25; media.emit('timeupdate')
+    media.time = 17.5; media.emit('seeking')
+    media.time = 17.75; media.emit('seeked')
+    expect(clock.mock.calls).toEqual([[null], [0], [3.25], [17.5], [17.75]])
+    media.emit('timeupdate'); expect(clock).toHaveBeenCalledTimes(5)
+    media.time = Number.NaN; media.emit('timeupdate'); expect(clock).toHaveBeenLastCalledWith(null)
+    media.time = 0; media.emit('loadedmetadata'); expect(clock).toHaveBeenLastCalledWith(0)
+  })
+
+  it('keeps the latest seek before startup or metadata without reporting an unplayed target', async () => {
+    const pending = deferred<SubmissionPlayback>()
+    const { media, controller } = setup(() => pending.promise), clock = vi.fn()
+    controller.subscribeToTime(clock)
+    media.duration = 2 // An old/placeholder duration must not truncate the queued seek.
+    controller.seekTo(12); controller.start(); controller.seekTo(24)
+    media.emit('seeking'); media.emit('seeked')
+    expect(clock.mock.calls).toEqual([[null]])
+    pending.resolve(playback()); await flush(); controller.seekTo(31.5)
+    expect(media.setCurrentTime).not.toHaveBeenCalled()
+    media.duration = 60
+    media.emit('loadedmetadata')
+    expect(media.time).toBe(31.5); expect(media.paused).toBe(true)
+    expect(clock.mock.calls).toEqual([[null], [31.5]])
+    expect(media.play).not.toHaveBeenCalled()
+  })
+
+  it('preserves the reported clock across signed-link replacement and publishes restored seeks', async () => {
+    let grant = 0
+    const { media, controller, ready } = setup(async () => playback({ video: {
+      url: `https://storage.invalid/${++grant}.mp4`, expiresAt: new Date(Date.now() + 900000).toISOString(),
+    } })), clock = vi.fn()
+    controller.subscribeToTime(clock); await ready()
+    media.time = 18; media.rate = 1.5; await media.play(); media.emit('timeupdate')
+    controller.refreshViewingLink()
+    media.time = 0; media.emit('timeupdate'); media.emit('seeked'); media.emit('ended')
+    await flush(); media.emit('timeupdate'); media.emit('seeking'); media.emit('seeked')
+    expect(clock.mock.calls).toEqual([[null], [0], [18]])
+    controller.seekTo(22); media.emit('loadedmetadata'); await flush()
+    expect(clock).toHaveBeenLastCalledWith(22)
+    expect(media.time).toBe(22); expect(media.rate).toBe(1.5); expect(media.paused).toBe(false)
+  })
+
+  it('clears the active clock at the end and requires a new seek or Play to restore it', async () => {
+    const { media, controller, ready } = setup(), clock = vi.fn()
+    controller.subscribeToTime(clock); await ready()
+    media.time = 60; media.paused = true; media.emit('ended')
+    expect(clock).toHaveBeenLastCalledWith(null)
+    const calls = clock.mock.calls.length
+    media.emit('timeupdate'); media.emit('seeked'); media.emit('loadedmetadata')
+    expect(clock).toHaveBeenCalledTimes(calls)
+    controller.seekTo(6.75)
+    expect(clock).toHaveBeenLastCalledWith(6.75); expect(media.paused).toBe(true)
+  })
+
+  it('ignores a queued old ended event after renewal and accepts only the current native end', async () => {
+    let grant = 0, nativeEnded = false
+    const { media, controller, ready } = setup(async () => playback({ video: {
+      url: `https://storage.invalid/${++grant}.mp4`, expiresAt: new Date(Date.now() + 900000).toISOString(),
+    } })), clock = vi.fn()
+    media.isEnded = () => nativeEnded
+    controller.subscribeToTime(clock); await ready(); media.time = 10; await media.play()
+    controller.refreshViewingLink(); await flush(); media.emit('loadedmetadata')
+    const calls = clock.mock.calls.length
+    media.emit('ended') // The previous source ended; the current source is playing at 10s.
+    expect(clock).toHaveBeenLastCalledWith(10); expect(clock).toHaveBeenCalledTimes(calls)
+    media.time = 11; media.emit('timeupdate'); expect(clock).toHaveBeenLastCalledWith(11)
+    nativeEnded = true; media.time = 60; media.paused = true; media.emit('ended')
+    expect(clock).toHaveBeenLastCalledWith(null)
+    media.emit('seeking'); media.emit('timeupdate') // Old queued seeks cannot revive an actually ended video.
+    expect(clock).toHaveBeenLastCalledWith(null)
+    nativeEnded = false; media.time = 0; await media.play()
+    expect(clock).toHaveBeenLastCalledWith(0)
+  })
+
+  it('replays the current clock to a replacement subscriber without fetching or replacing media', async () => {
+    const { media, controller, ready, load } = setup(), first = vi.fn(), second = vi.fn()
+    const off = controller.subscribeToTime(first); await ready()
+    media.time = 11; media.emit('timeupdate'); off()
+    const firstCalls = first.mock.calls.length
+    const offSecond = controller.subscribeToTime(second)
+    expect(second.mock.calls).toEqual([[11]])
+    media.time = 12; media.emit('timeupdate')
+    expect(first).toHaveBeenCalledTimes(firstCalls); expect(second).toHaveBeenLastCalledWith(12)
+    expect(load).toHaveBeenCalledTimes(1); expect(media.setSource).toHaveBeenCalledTimes(1)
+    offSecond(); media.time = 13; media.emit('timeupdate')
+    expect(second.mock.calls).toEqual([[11], [12]])
+  })
+
+  it.each([401, 403, 404, 503])('clears the clock on failed renewal%s and ignores late native events', async (status) => {
+    let reads = 0
+    const { media, controller, ready } = setup(async () => {
+      if (++reads > 1) throw Object.assign(new Error('Private error'), { status })
+      return playback()
+    }), clock = vi.fn()
+    controller.subscribeToTime(clock); await ready(); media.time = 8; media.emit('timeupdate')
+    controller.refreshViewingLink(); await flush()
+    expect(clock).toHaveBeenLastCalledWith(null)
+    const calls = clock.mock.calls.length
+    media.time = 9; media.emit('timeupdate'); media.emit('seeked'); media.emit('loadedmetadata')
+    expect(clock).toHaveBeenCalledTimes(calls)
+  })
+
+  it('clears clocks for missing media, unmatched sources, paused expiration and disposal', async () => {
+    const missing = setup(async () => playback({ video: null })), missingClock = vi.fn()
+    missing.controller.subscribeToTime(missingClock); await missing.ready()
+    expect(missingClock.mock.calls).toEqual([[null]])
+    const { media, controller, ready } = setup(async () => playback({ video: {
+      url: 'https://storage.invalid/current.mp4', expiresAt: new Date(Date.now() + 5000).toISOString(),
+    } })), clock = vi.fn()
+    controller.subscribeToTime(clock); await ready(); media.time = 4; media.emit('timeupdate')
+    media.source = 'https://storage.invalid/another-student.mp4'; media.emit('timeupdate')
+    expect(clock).toHaveBeenLastCalledWith(null)
+    media.source = 'https://storage.invalid/current.mp4'; media.emit('timeupdate')
+    expect(clock).toHaveBeenLastCalledWith(4)
+    vi.advanceTimersByTime(5000); expect(clock).toHaveBeenLastCalledWith(null)
+    controller.dispose(); expect([...media.listeners.values()].every((listeners) => listeners.size === 0)).toBe(true)
+    const retired = vi.fn(); controller.subscribeToTime(retired)
+    media.emit('timeupdate'); expect(retired.mock.calls).toEqual([[null]])
+  })
+
+  it('publishes null on disposal and never lets captured old events update the new submission', async () => {
+    const { media, controller, ready } = setup(), clock = vi.fn()
+    controller.subscribeToTime(clock); await ready(); media.time = 5; media.emit('timeupdate')
+    const lateProgress = [...media.listeners.get('timeupdate')!][0]
+    const lateSeek = [...media.listeners.get('seeked')!][0]
+    controller.dispose(); expect(clock).toHaveBeenLastCalledWith(null)
+    const calls = clock.mock.calls.length
+    media.time = 19; lateProgress(); lateSeek(); controller.seekTo(23)
+    expect(clock).toHaveBeenCalledTimes(calls)
+    const next = setup(), nextClock = vi.fn()
+    next.controller.subscribeToTime(nextClock); await next.ready()
+    expect(nextClock.mock.calls).toEqual([[null], [0]])
+  })
+
   it('does not fetch or play until started and starts only once', async () => {
     const { media, load, controller } = setup()
     const listener = vi.fn(), off = controller.subscribe(listener)

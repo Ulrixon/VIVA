@@ -4,7 +4,7 @@ import type Player from 'video.js/dist/types/player'
 import 'video.js/dist/video-js.css'
 import type { SubmissionPlaybackLoader } from '../lib/submissionPlaybackApi'
 import { createSubmissionPlaybackController, SUBMISSION_PLAYBACK_RATES } from '../lib/submissionPlayback'
-import type { SubmissionPlaybackController, SubmissionPlaybackState, SubmissionVideoAdapter } from '../lib/submissionPlayback'
+import type { PlaybackTimeListener, SubmissionPlaybackController, SubmissionPlaybackState, SubmissionVideoAdapter } from '../lib/submissionPlayback'
 import { sanitizeVideoPlayerErrors } from '../lib/videoPlayerErrors'
 import { videoPlayerSource } from '../lib/videoPlayerSource'
 import './SubmissionVideoPlayer.css'
@@ -19,6 +19,8 @@ export interface SubmissionVideoPlayerProps {
   submissionId: string
   loadPlayback: SubmissionPlaybackLoader
   title?: string
+  /** Actual current-source time; null when playback ends or becomes unavailable. */
+  onPlaybackTimeChange?: PlaybackTimeListener
 }
 
 const INITIAL: SubmissionPlaybackState = Object.freeze({ status: 'loading', error: null,
@@ -42,6 +44,7 @@ function mediaAdapter(player: Player): SubmissionVideoAdapter {
     play: () => player.play(),
     pause: () => { player.pause() },
     isPaused: () => player.paused(),
+    isEnded: () => player.ended(),
     getCurrentTime: () => player.currentTime() ?? 0,
     setCurrentTime: (seconds) => { player.currentTime(seconds) },
     getDuration: () => player.duration() ?? Number.NaN,
@@ -53,7 +56,7 @@ function mediaAdapter(player: Player): SubmissionVideoAdapter {
 
 /** Real Video.js controls; the caller injects the authenticated API or demo. */
 const SubmissionVideoPlayer = forwardRef<SubmissionVideoPlayerHandle, SubmissionVideoPlayerProps>(function SubmissionVideoPlayer(
-  { submissionId, loadPlayback, title = 'Student response video' }, ref,
+  { submissionId, loadPlayback, title = 'Student response video', onPlaybackTimeChange }, ref,
 ) {
   const host = useRef<HTMLDivElement>(null)
   const controller = useRef<SubmissionPlaybackController | null>(null)
@@ -117,6 +120,14 @@ const SubmissionVideoPlayer = forwardRef<SubmissionVideoPlayerHandle, Submission
       container.replaceChildren()
     }
   }, [submissionId, loadPlayback, title])
+
+  // A changing consumer callback only replaces the subscription, never the
+  // Video.js instance, source, speed or playback position.
+  useLayoutEffect(() => {
+    if (!onPlaybackTimeChange) return
+    if (!controller.current) { onPlaybackTimeChange(null); return }
+    return controller.current.subscribeToTime(onPlaybackTimeChange)
+  }, [onPlaybackTimeChange, submissionId, loadPlayback, title])
 
   const busy = state.status === 'loading' || state.status === 'refreshing'
   return <section className="submission-video" aria-label="Submission video player" aria-labelledby={headingId}>

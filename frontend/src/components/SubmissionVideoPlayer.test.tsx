@@ -6,9 +6,10 @@ import { sanitizeVideoPlayerErrors } from '../lib/videoPlayerErrors'
 
 describe('submission video player presentation and private diagnostics', () => {
   it('renders loading safely without calling the API or initializing media on the server', () => {
-    const loadPlayback = vi.fn()
-    const html = renderToStaticMarkup(<SubmissionVideoPlayer submissionId="21" loadPlayback={loadPlayback} />)
+    const loadPlayback = vi.fn(), onPlaybackTimeChange = vi.fn()
+    const html = renderToStaticMarkup(<SubmissionVideoPlayer submissionId="21" loadPlayback={loadPlayback} onPlaybackTimeChange={onPlaybackTimeChange} />)
     expect(loadPlayback).not.toHaveBeenCalled()
+    expect(onPlaybackTimeChange).not.toHaveBeenCalled()
     expect(html).toContain('Student response video'); expect(html).toContain('Loading submission video')
     expect(html).toContain('data-vjs-player'); expect(html).toContain('Refresh viewing link')
     expect(html).toMatch(/disabled=""[^>]*>Refresh viewing link/)

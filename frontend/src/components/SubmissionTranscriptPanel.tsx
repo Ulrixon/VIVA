@@ -1,6 +1,7 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { applySpeakerMapping, formatTranscriptTime, SPEAKER_LABELS, TranscriptApiError } from '../lib/submissionTranscriptApi'
 import type { SubmissionTranscript, SubmissionTranscriptApi } from '../lib/submissionTranscriptApi'
+import { activeTranscriptSegment, normalizeTranscriptTimeline, transcriptFollowScrollTop } from '../lib/transcriptTimeline'
 import './SubmissionTranscriptPanel.css'
 
 export type TranscriptLoadState =
@@ -20,7 +21,8 @@ function message(error: unknown, fallback: string): string {
  * a segment seeks the video to it; "Swap speakers" fixes reversed Examiner and
  * Student labels through POST /SwapSpeakers. Access is decided by the API.
  */
-export default function SubmissionTranscriptPanel({ submissionId, api, onSeek, initial, onAccessFailure, submissionStatus }: {
+export default function SubmissionTranscriptPanel({ submissionId, api, onSeek, initial, onAccessFailure, submissionStatus,
+  currentTime = null, citedSegmentIds = [], onActiveSegmentChange, onTranscriptChange }: {
   submissionId: string
   api: SubmissionTranscriptApi
   onSeek?: (seconds: number) => void
@@ -29,6 +31,12 @@ export default function SubmissionTranscriptPanel({ submissionId, api, onSeek, i
   /** Workspace owners clear private rubric/media when authorization changes. */
   onAccessFailure?: (status: number) => void
   submissionStatus?: string
+  /** Actual player seconds; null clears highlighting when no playable position exists. */
+  currentTime?: number | null
+  /** Evidence selection is independent from the blue current-playback segment. */
+  citedSegmentIds?: readonly string[]
+  onActiveSegmentChange?: (segmentId: string | null) => void
+  onTranscriptChange?: (transcript: SubmissionTranscript | null) => void
 }) {
   const headingId = useId()
   const [attempt, setAttempt] = useState(0)
@@ -41,6 +49,12 @@ export default function SubmissionTranscriptPanel({ submissionId, api, onSeek, i
   const accessFailure = useRef(onAccessFailure)
   const currentStatus = useRef(submissionStatus)
   useLayoutEffect(() => { accessFailure.current = onAccessFailure; currentStatus.current = submissionStatus }, [onAccessFailure, submissionStatus])
+  const observers = useRef({ onActiveSegmentChange, onTranscriptChange })
+  useLayoutEffect(() => { observers.current = { onActiveSegmentChange, onTranscriptChange } }, [onActiveSegmentChange, onTranscriptChange])
+  const scrollRegion = useRef<HTMLOListElement>(null)
+  const segmentElements = useRef(new Map<string, HTMLLIElement>())
+  const [follow, setFollow] = useState({ owner: submissionId, api, paused: false })
+  const followPaused = follow.owner === submissionId && follow.api === api && follow.paused
 
   useEffect(() => {
     const controller = new AbortController()
@@ -99,7 +113,25 @@ export default function SubmissionTranscriptPanel({ submissionId, api, onSeek, i
   }
 
   const reload = () => { setSwap({ owner: submissionId, api, saving: false, error: null, message: '' }); setAttempt((value) => value + 1) }
-  const transcript = state.status === 'ready' ? state.transcript : null
+  const transcript = state.status === 'ready' && state.transcript.submissionId === submissionId ? state.transcript : null
+  const timeline = useMemo(() => normalizeTranscriptTimeline(transcript?.segments), [transcript?.segments])
+  const activeSegmentId = activeTranscriptSegment(timeline, currentTime)?.segmentId ?? null
+  const cited = useMemo(() => new Set(citedSegmentIds), [citedSegmentIds])
+  useEffect(() => { observers.current.onActiveSegmentChange?.(activeSegmentId) }, [activeSegmentId, submissionId, api])
+  useEffect(() => { observers.current.onTranscriptChange?.(transcript) }, [transcript, state.status, submissionId, api, attempt])
+
+  useLayoutEffect(() => {
+    if (followPaused || !activeSegmentId) return
+    const container = scrollRegion.current, row = segmentElements.current.get(activeSegmentId)
+    if (!container || !row) return
+    const viewport = container.getBoundingClientRect(), bounds = row.getBoundingClientRect()
+    const target = transcriptFollowScrollTop({ scrollTop: container.scrollTop, viewportHeight: container.clientHeight,
+      rowTop: Math.max(0, bounds.top - viewport.top - container.clientTop + container.scrollTop), rowHeight: bounds.height })
+    // Set only this scroll region. scrollIntoView can move the document or
+    // rubric panel, and focusing the active row would steal keyboard input.
+    if (target !== null) container.scrollTop = target
+  }, [activeSegmentId, followPaused, submissionId, api])
+  const pauseFollowing = () => setFollow({ owner: submissionId, api, paused: true })
 
   return <section className="submission-transcript" aria-labelledby={headingId} aria-busy={state.status === 'loading' || undefined}>
     <header>
@@ -114,22 +146,53 @@ export default function SubmissionTranscriptPanel({ submissionId, api, onSeek, i
     {state.status === 'loading' && <p role="status">Loading transcript…</p>}
     {state.status === 'not-ready' && <p role={submissionStatus === 'error' ? 'alert' : 'status'}>{state.message}</p>}
     {state.status === 'error' && <p className="submission-transcript__error" role="alert">{state.message}</p>}
+    {state.status === 'ready' && !transcript && <p className="submission-transcript__error" role="alert">The transcript could not be matched to this submission. Reload the transcript.</p>}
     {transcript && <>
       <p id={`${headingId}-swap-help`} className="submission-transcript__help">
         {transcript.speakersSwapped
           ? 'A grader swapped the Examiner and Student labels on this recording. Swap again to restore the original labels.'
           : 'Labels were assigned automatically: the person who speaks most is the student. If they are reversed, swap them.'}
       </p>
-      <ol className="submission-transcript__segments" role="region" aria-label="Transcript segments" tabIndex={0}>
-        {transcript.segments.map((segment) => <li key={segment.segmentId} className={`submission-transcript__segment submission-transcript__segment--${segment.speaker}`}>
-          {onSeek
-            ? <button type="button" className="submission-transcript__time" aria-label={`Play from ${formatTranscriptTime(segment.startMs)}`}
-              onClick={() => onSeek(segment.startMs / 1000)}>{formatTranscriptTime(segment.startMs)}</button>
-            : <span className="submission-transcript__time">{formatTranscriptTime(segment.startMs)}</span>}
-          <span className="submission-transcript__speaker">{SPEAKER_LABELS[segment.speaker]}</span>
-          <p>{segment.text}</p>
-        </li>)}
-      </ol>
+      {timeline.length === 0 ? <p className="submission-transcript__empty" role="status">No transcript segments are available.</p> : <>
+        <div className="submission-transcript__follow">
+          <p id={`${headingId}-follow-help`} role="status">{followPaused ? 'Following paused. Read or scroll freely.' : 'Following playback. Scroll to read freely.'}</p>
+          {followPaused && <button type="button" onClick={() => setFollow({ owner: submissionId, api, paused: false })}>Resume following</button>}
+        </div>
+        <ol ref={scrollRegion} className="submission-transcript__segments" role="region" aria-label="Transcript segments" tabIndex={0}
+          aria-describedby={`${headingId}-follow-help`} data-following={followPaused ? 'paused' : 'active'}
+          onWheel={pauseFollowing} onTouchMove={pauseFollowing}
+          onPointerDown={(event) => { if (event.target === event.currentTarget) pauseFollowing() }}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey) return
+            if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', 'Tab'].includes(event.key) ||
+                (event.key === ' ' && event.target === event.currentTarget)) pauseFollowing()
+          }}>
+          {timeline.map((segment) => {
+            const active = activeSegmentId === segment.segmentId, evidence = cited.has(segment.segmentId)
+            const content = <>
+              <span id={`${headingId}-segment-${segment.segmentId}-meta`} className="submission-transcript__segment-meta">
+                <span className="submission-transcript__time">{formatTranscriptTime(segment.startSeconds * 1000)} – {formatTranscriptTime(segment.endSeconds * 1000)}</span>
+                <span className="submission-transcript__speaker">{SPEAKER_LABELS[segment.speaker]}</span>
+                {active && <span className="submission-transcript__current">Current</span>}
+                {evidence && <span className="submission-transcript__citation">Cited evidence</span>}
+              </span>
+              <span id={`${headingId}-segment-${segment.segmentId}`} className="submission-transcript__text">{segment.text}</span>
+            </>
+            return <li key={segment.segmentId} ref={(element) => {
+              if (element) segmentElements.current.set(segment.segmentId, element)
+              else segmentElements.current.delete(segment.segmentId)
+            }} data-segment-id={segment.segmentId} data-active={active ? 'true' : undefined} data-cited={evidence ? 'true' : undefined}
+              aria-current={active ? 'time' : undefined}
+              className={`submission-transcript__segment submission-transcript__segment--${segment.speaker}${active ? ' submission-transcript__segment--active' : ''}${evidence ? ' submission-transcript__segment--cited' : ''}`}>
+              {onSeek ? <button type="button" className="submission-transcript__row"
+                aria-label={`Play from ${formatTranscriptTime(segment.startSeconds * 1000)}`}
+                aria-describedby={`${headingId}-segment-${segment.segmentId}-meta ${headingId}-segment-${segment.segmentId}`}
+                onClick={() => onSeek(segment.startSeconds)}>{content}</button>
+                : <div className="submission-transcript__row">{content}</div>}
+            </li>
+          })}
+        </ol>
+      </>}
     </>}
     {swapState.error && <p className="submission-transcript__error" role="alert">{swapState.error}</p>}
     <p className="submission-transcript__message" role="status">{swapState.message}</p>
