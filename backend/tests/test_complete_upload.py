@@ -1,6 +1,8 @@
 import asyncio
 import json
+import re
 from datetime import datetime, timezone
+from pathlib import Path
 
 import httpx
 import pytest
@@ -10,6 +12,7 @@ from fastapi.testclient import TestClient
 from app import app
 from core.auth import CurrentUser, current_user
 from core.errors import CodedHTTPException
+from repositories.uploads import COMPLETE_ERRORS
 from services.uploads import UploadsService
 from storage.upload_token import sign_upload_token
 from test_upload_url import OTHER, STUDENT, VIDEO, FakeRepository, api, make_repository, use  # noqa: F401  (api is a fixture)
@@ -23,12 +26,13 @@ def complete(client, body):
 
 SECRET = "synthetic-token-secret-0123456789"
 STORED = {"submission_id": 1187, "uploaded_at": "2026-11-04T20:00:00.5+00:00", "replay": False}
+ATTACHED = {"submission_id": 1187, "attached_at": "2026-11-04T20:05:00+00:00", "replay": False}
 
 
 class CompletingRepository(FakeRepository):
-    def __init__(self, head=(1000, "video/webm"), result=STORED, **env):
+    def __init__(self, head=(1000, "video/webm"), result=STORED, report=ATTACHED, **env):
         super().__init__(**env)
-        self.head, self.result, self.heads, self.completions = head, result, [], []
+        self.head, self.result, self.report, self.heads, self.completions, self.reports = head, result, report, [], [], []
 
     async def head_object(self, bucket, key, now):
         self.heads.append((bucket, key))
@@ -39,6 +43,12 @@ class CompletingRepository(FakeRepository):
         if isinstance(self.result, Exception):
             raise self.result
         return self.result
+
+    async def complete_report(self, actor_id, exam_id, key):
+        self.reports.append((actor_id, exam_id, key))
+        if isinstance(self.report, Exception):
+            raise self.report
+        return self.report
 
 
 def issue(client, body=VIDEO):
@@ -100,12 +110,45 @@ def test_another_students_upload_is_403(api):
     assert repo.heads == repo.completions == []
 
 
-def test_reports_wait_for_report_storage(api):
+def report_token(**claims):
+    return token(kind="report", type="application/pdf", key=f"uploads/42/{STUDENT}/r.pdf", **claims)
+
+
+def test_a_report_is_checked_in_the_reports_bucket_and_linked(api):
     client, _ = api
-    repo = use(CompletingRepository())
-    response = complete(client, {"uploadId": token(kind="report", type="application/pdf")})
+    repo = use(CompletingRepository(head=(1000, "application/pdf")))
+    upload_id = report_token()
+    response = complete(client, {"uploadId": upload_id})
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "uploadId": upload_id, "submissionId": 1187, "kind": "report", "status": "verified",
+        "sizeBytes": 1000, "contentType": "application/pdf", "verifiedAt": "2026-11-04T20:05:00Z",
+    }
+    assert repo.heads == [("viva-dev-reports", f"uploads/42/{STUDENT}/r.pdf")]
+    assert repo.reports == [(STUDENT, 42, f"uploads/42/{STUDENT}/r.pdf")] and repo.completions == []
+
+
+def test_a_report_needs_the_reports_bucket(api):
+    client, _ = api
+    repo = use(CompletingRepository(head=(1000, "application/pdf"), R2_REPORTS_BUCKET=None))
+    response = complete(client, {"uploadId": report_token()})
     assert (response.status_code, response.json()["code"]) == (503, "storage_unavailable")
-    assert repo.heads == repo.completions == []
+    assert repo.heads == repo.reports == []
+
+
+def test_a_report_without_a_video_is_refused(api):
+    client, _ = api
+    use(CompletingRepository(head=(1000, "application/pdf"),
+                             report=CodedHTTPException(409, "Upload your video before your report", "submission_required")))
+    response = complete(client, {"uploadId": report_token()})
+    assert (response.status_code, response.json()["code"]) == (409, "submission_required")
+
+
+@pytest.mark.parametrize("reply", [{"submission_id": 1187}, ATTACHED | {"attached_at": None}, STORED])
+def test_an_unexpected_report_reply_is_503(api, reply):
+    client, _ = api
+    use(CompletingRepository(head=(1000, "application/pdf"), report=reply))
+    assert complete(client, {"uploadId": report_token()}).status_code == 503
 
 
 @pytest.mark.parametrize("head, code", [
@@ -160,6 +203,32 @@ def test_complete_video_posts_the_rpc(monkeypatch):
     }
 
 
+@pytest.mark.parametrize("start, end", [
+    ("-- 19. SERVER-ONLY UPLOAD COMPLETION", "-- 20. SERVER-ONLY GRADE EXPORT"),
+    ("-- 25. SERVER-ONLY REPORT ATTACHMENT", None),
+])
+def test_every_coded_refusal_in_the_schema_is_mapped(start, end):
+    schema = (Path(__file__).parents[2] / "database" / "viva_schema.sql").read_text()
+    section = schema[schema.index(start):schema.index(end) if end else None]
+    found = re.findall(r"ERRCODE = 'PT(40[349])', MESSAGE = '([a-z_]+)'", section)
+    assert found and all(message in COMPLETE_ERRORS[int(status)] for status, message in found)
+
+
+def test_complete_report_posts_the_rpc(monkeypatch):
+    seen = {}
+
+    def handler(request):
+        seen.update(url=str(request.url), body=json.loads(request.content))
+        return httpx.Response(200, json=ATTACHED)
+
+    repo = make_repository(monkeypatch, handler)
+    assert asyncio.run(repo.complete_report(STUDENT, 42, "uploads/42/r.pdf")) == ATTACHED
+    assert seen == {
+        "url": "https://db.example/rest/v1/rpc/viva_report_attach",
+        "body": {"p_actor_id": STUDENT, "p_exam_id": 42, "p_report_r2_key": "uploads/42/r.pdf"},
+    }
+
+
 @pytest.mark.parametrize("status, message, expected", [
     (403, "not_course_student", (403, "not_course_student")),
     (403, "not_rostered", (403, "not_rostered")),
@@ -168,6 +237,8 @@ def test_complete_video_posts_the_rpc(monkeypatch):
     (403, "exam_closed", (403, "exam_closed")),
     (404, "exam_not_found", (404, "exam_not_found")),
     (409, "resubmission_not_allowed", (409, "resubmission_not_allowed")),
+    (409, "submission_required", (409, "submission_required")),
+    (409, "grades_locked", (409, "grades_locked")),
 ])
 def test_complete_video_maps_contract_errors(monkeypatch, status, message, expected):
     body = {"code": f"PT{status}", "message": message}

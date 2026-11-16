@@ -104,7 +104,9 @@ function backendError(error: unknown): SubmissionUploadError {
   if (error instanceof SubmissionUploadError) return error
   if (error instanceof ApiClientError) {
     if (error.status === 401) return new SubmissionUploadError('denied', 'Your session expired. Sign in again before uploading.', false)
-    if (error.status === 403 || error.status === 409) return new SubmissionUploadError('denied', 'This account cannot upload or replace this exam response. Check the exam deadline and permissions.', false)
+    if (error.status === 403) return new SubmissionUploadError('denied', 'This account cannot upload or replace this exam response. Check the exam deadline and permissions.', false)
+    // 409: one attempt already used, report before video, or approved grades.
+    if (error.status === 409) return new SubmissionUploadError('denied', 'This exam no longer accepts this upload. Return to My Exams to check your submission.', false)
     if (error.status === 410) return new SubmissionUploadError('expired', 'The upload expired. Retry to request a new upload link.', true, true)
     if (error.status === 422) return new SubmissionUploadError('verification', 'The stored file could not be verified. Retry to start a new upload, or choose a corrected file.', true, true)
   }
@@ -141,7 +143,34 @@ function parseVerified(raw: unknown, uploadId: string): VerifiedUpload {
     sizeBytes: Number(raw.sizeBytes), contentType: raw.contentType, verifiedAt: raw.verifiedAt })
 }
 
-/** Opt-in real adapter only. The application currently injects the mock adapter. */
+/**
+ * Finalization for the hosted upload contract. POST /CompleteUpload already linked each
+ * verified file to the student's active submission (schema sections 19 and 25), so the
+ * receipt is built from those replies; nothing else is sent.
+ */
+export function confirmVerifiedUploads(input: UploadFinalizationInput, now: () => Date = () => new Date()): SubmissionUploadReceipt {
+  const videos = input.uploads.filter((upload) => upload.kind === 'video')
+  const submissionId = videos[0]?.submissionId
+  if (input.mode !== 'whole-exam' || videos.length !== 1 || input.uploads.some((upload) => upload.submissionId !== submissionId)) {
+    throw new SubmissionUploadError('finalization', 'Your video and report were not linked to the same submission. Upload them again before submitting.', true)
+  }
+  return Object.freeze({ demo: false, submissionId, studentId: input.studentId, examId: input.examId, mode: input.mode,
+    submittedAt: now().toISOString(), status: 'submitted', uploads: Object.freeze(input.uploads.map((upload) => Object.freeze({ ...upload }))) })
+}
+
+/** VITE_R2_UPLOAD_HOSTS: comma-separated R2 S3 hostnames the browser may PUT to. Not a secret. */
+export function r2UploadHosts(setting: string | undefined): string[] {
+  return (setting ?? '').split(',').map((host) => host.trim()).filter(Boolean)
+}
+
+/** The real adapter, or null when no R2 upload host is configured (the page then uses the demo adapter). */
+export function createHostedSubmissionUploadApi(client: Pick<AuthenticatedUploadClient, 'post200'>, setting: string | undefined): SubmissionUploadApi | null {
+  const allowedR2Hosts = r2UploadHosts(setting)
+  if (!allowedR2Hosts.length) return null
+  return createRealSubmissionUploadApi({ client, allowedR2Hosts, finalize: async (input) => confirmVerifiedUploads(input) })
+}
+
+/** Real adapter. createHostedSubmissionUploadApi configures it for the student recording page. */
 export function createRealSubmissionUploadApi({ client, allowedR2Hosts, finalize, xhrFactory = () => new XMLHttpRequest(),
   isOnline = browserOnline }: RealSubmissionUploadOptions): SubmissionUploadApi {
   const hosts = allowedR2Hosts.map((host) => host.toLowerCase())

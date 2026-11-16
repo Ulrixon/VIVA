@@ -1,5 +1,14 @@
 # Progress
 
+## Update 2026-11-11 — Student exam questions done locally
+
+- Tests: database 198, backend 1143, frontend 2066; tsc, oxlint, build pass. Local route check: student 200 without sample answers, instructor 403.
+
+## Update 2026-11-11 — Report attachment (C2) done locally
+
+- Tests: database 193 pass (8 new), backend 1112 pass. Not committed; not on hosted.
+- Real student uploader wired on the recording page: frontend 2052 tests, tsc, oxlint, build pass; local API + R2 end-to-end check passed.
+
 ## 2026-11-09 — PR #59 latest-main integration checkpoint
 
 - Incorporated fetched main `2e6249c`/PR #60 normally into task 11.5 and resolved frontend/memory conflicts. Retained main’s `GET /Transcript`, `POST /SwapSpeakers`, native timestamp seek and mapped transcript UI. Narrowed the unreleased workspace endpoint to grader-only rubric/context and removed duplicate transcript query/state/display logic.

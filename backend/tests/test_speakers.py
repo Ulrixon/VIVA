@@ -99,9 +99,9 @@ def test_unexpected_replies_are_503(client, monkeypatch, reply):
 
 def test_passed_on_messages_match_the_schema():
     schema = (Path(__file__).parents[2] / "database" / "viva_schema.sql").read_text()
-    section = schema[schema.index("-- 23. SERVER-ONLY SPEAKER SWAP"):]
+    section = schema[schema.index("-- 23. SERVER-ONLY SPEAKER SWAP"):schema.index("-- 24. SERVER-ONLY TRANSCRIPT READ")]
     assert set(re.findall(r"ERRCODE = 'PT409', MESSAGE = '([^']*)'", section)) == set(module.PT409_MESSAGES)
-    read = schema[schema.index("-- 24. SERVER-ONLY TRANSCRIPT READ"):]
+    read = schema[schema.index("-- 24. SERVER-ONLY TRANSCRIPT READ"):schema.index("-- 25. SERVER-ONLY REPORT ATTACHMENT")]
     assert set(re.findall(r"ERRCODE = 'PT409', MESSAGE = '([^']*)'", read)) <= set(module.PT409_MESSAGES)
     for code in ("PT403", "PT422"):
         assert re.findall(rf"ERRCODE = '{code}', MESSAGE = '([^']*)'", read) == [module.READ_CODES[code][2]]

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApiClientError } from './authenticatedApiClient'
-import { createRealSubmissionUploadApi } from './submissionApi'
+import { confirmVerifiedUploads, createHostedSubmissionUploadApi, createRealSubmissionUploadApi, r2UploadHosts } from './submissionApi'
 import type { RealSubmissionUploadOptions } from './submissionApi'
 import type { SubmissionUploadReceipt, UploadFinalizationInput, UploadGrant } from './submissionUpload'
 
@@ -169,5 +169,38 @@ describe('opt-in real upload adapter', () => {
     await expect(api.finalize(input)).rejects.toThrow('one whole-exam video')
     await expect(api.finalize({ ...input, mode: 'whole-exam', examId: 'practice' })).rejects.toThrow('one whole-exam video')
     expect(finalize).not.toHaveBeenCalled()
+  })
+})
+
+describe('hosted finalization', () => {
+  const student = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  const asset = (kind: 'video' | 'report', submissionId = '1187') => ({ uploadId: 'upload-' + kind, submissionId, kind, status: 'verified' as const,
+    sizeBytes: 5, contentType: kind === 'video' ? 'video/webm' : 'application/pdf', verifiedAt: '2026-11-11T12:00:00Z', assetId: kind === 'video' ? 'whole' : 'report', questionId: null })
+  const input = (uploads = [asset('video'), asset('report')], mode: 'whole-exam' | 'per-question' = 'whole-exam') =>
+    ({ studentId: student, examId: '41', questionIds: ['q1'], mode, operationId: 'op-1', uploads, transcripts: [] })
+
+  it('builds the receipt from the verified uploads, which CompleteUpload already linked', () => {
+    const receipt = confirmVerifiedUploads(input(), () => new Date('2026-11-11T12:01:00Z'))
+    expect(receipt).toEqual({ demo: false, submissionId: '1187', studentId: student, examId: '41', mode: 'whole-exam',
+      submittedAt: '2026-11-11T12:01:00.000Z', status: 'submitted', uploads: [asset('video'), asset('report')] })
+    expect(Object.isFrozen(receipt)).toBe(true)
+  })
+  it('refuses files linked to different submissions, no video, or per-question mode', () => {
+    expect(() => confirmVerifiedUploads(input([asset('video'), asset('report', '1188')]))).toThrow('same submission')
+    expect(() => confirmVerifiedUploads(input([asset('report')]))).toThrow('same submission')
+    expect(() => confirmVerifiedUploads(input([asset('video'), asset('video')]))).toThrow('same submission')
+    expect(() => confirmVerifiedUploads(input(undefined, 'per-question'))).toThrow('same submission')
+  })
+  it('reads the R2 host list and creates the real adapter only when one is configured', async () => {
+    expect(r2UploadHosts(undefined)).toEqual([])
+    expect(r2UploadHosts(` ${host} , ,${host.toUpperCase()}`)).toEqual([host, host.toUpperCase()])
+    const client = { post200: vi.fn() }
+    expect(createHostedSubmissionUploadApi(client, undefined)).toBeNull()
+    expect(createHostedSubmissionUploadApi(client, ' ')).toBeNull()
+    expect(() => createHostedSubmissionUploadApi(client, 'other.example')).toThrow('configured R2 hosts')
+    const api = createHostedSubmissionUploadApi(client, host)!
+    expect([api.demo, api.supportsPerQuestion]).toEqual([false, false])
+    await expect(api.finalize(input())).resolves.toMatchObject({ demo: false, submissionId: '1187', status: 'submitted' })
+    expect(client.post200).not.toHaveBeenCalled()
   })
 })

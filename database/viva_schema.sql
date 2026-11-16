@@ -42,6 +42,8 @@
 --  22. Server-only transcription jobs (claim, save, retry)
 --  23. Server-only speaker swap
 --  24. Server-only transcript read
+--  25. Server-only report attachment (POST /CompleteUpload, reports)
+--  26. Server-only student exam read (instructions and question prompts)
 --
 -- Change history
 --   2026-10-03  Initial schema: users, courses, exams, rubrics, rosters,
@@ -148,6 +150,17 @@
 --               mapping for GET /Transcript (section 24), to the same
 --               people who may read the submission. No new columns,
 --               indexes or browser RLS grants.
+--   2026-11-11  Report attachment (task 9.4, upload contract C2):
+--               viva_report_attach links a verified PDF report in the
+--               reports bucket to the student's active submission
+--               (section 25). A video must be completed first. New column
+--               submissions.report_uploaded_at (added by section 25 on an
+--               existing database). No new browser RLS grants.
+--   2026-11-11  Student exam read: viva_student_exam_read returns an
+--               exam's instructions and question prompts, never sample
+--               answers or the rubric, to students who may take it, for
+--               GET /StudentExam (section 26). No new columns, indexes or
+--               browser RLS grants.
 -- =====================================================================
 
 
@@ -435,6 +448,9 @@ CREATE TRIGGER trg_enroll_rostered_student
 -- video_r2_key / report_r2_key
 --               R2 object keys. Files are uploaded directly from the
 --               browser to R2 and never pass through the backend.
+--               Reports are in the reports bucket, videos in the
+--               recordings bucket.
+-- report_uploaded_at  When the current report was attached (section 25).
 -- duration_ms   Recording length. Empty until transcription finishes.
 -- status        Processing state:
 --                 uploaded           file stored, waiting for transcription
@@ -458,6 +474,7 @@ CREATE TABLE IF NOT EXISTS public.submissions (
     student_id    UUID   NOT NULL,
     video_r2_key  TEXT NOT NULL UNIQUE,
     report_r2_key TEXT UNIQUE,
+    report_uploaded_at TIMESTAMPTZ,
     duration_ms   INTEGER CHECK (duration_ms IS NULL OR duration_ms > 0),
     status        VARCHAR(30) NOT NULL DEFAULT 'uploaded'
                   CHECK (status IN ('uploaded', 'transcribing', 'ready_for_grading',
@@ -3296,5 +3313,191 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.viva_transcript_read(uuid, bigint) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.viva_transcript_read(uuid, bigint) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 25. SERVER-ONLY REPORT ATTACHMENT
+-- Backs POST /CompleteUpload for PDF reports (task 9.4, upload contract
+-- C2). The report is stored in the reports bucket and linked to the
+-- student's active submission through submissions.report_r2_key. The
+-- backend calls it only after checking the signed upload token and the
+-- R2 object's real size and type; p_actor_id comes from the verified
+-- session, p_exam_id and p_report_r2_key from the signed token.
+--
+-- A video must be completed first: the frontend uploads videos before
+-- the report, and a new video creates a new submission without a report,
+-- so the student attaches the report again. A newer report replaces the
+-- older key; the older object stays in R2 (retention is open, R1).
+--
+-- Order: account, exam, course student, roster (the roster row is locked,
+-- as in section 19, so a report and a video for the same student run one
+-- at a time), then a replay check: a submission already holding this key
+-- is returned as it is, even after the deadline. Only then are the
+-- published, deadline, active-submission and approved-grades rules
+-- checked.
+--
+-- Errors use the contract's codes as the message (fixed text, no data):
+-- PT401 inactive account; PT404 exam_not_found; PT403 not_course_student,
+-- not_rostered, not_owner, exam_not_published, exam_closed; PT409
+-- submission_required, grades_locked. Only service_role may execute it.
+-- =====================================================================
+ALTER TABLE public.submissions ADD COLUMN IF NOT EXISTS report_uploaded_at TIMESTAMPTZ;
+
+CREATE OR REPLACE FUNCTION public.viva_report_attach(
+    p_actor_id uuid,
+    p_exam_id bigint,
+    p_report_r2_key text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_exam public.exams%ROWTYPE;
+    v_submission public.submissions%ROWTYPE;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+
+    SELECT * INTO v_exam FROM public.exams AS e WHERE e.id = p_exam_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'exam_not_found';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.enrollments AS en
+        WHERE en.course_id = v_exam.course_id
+          AND en.user_id = p_actor_id
+          AND en.course_role = 'student'
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'not_course_student';
+    END IF;
+    PERFORM 1 FROM public.exam_assignments AS a
+    WHERE a.exam_id = p_exam_id
+      AND a.student_id = p_actor_id
+      AND a.status = 'active'
+    FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'not_rostered';
+    END IF;
+
+    SELECT * INTO v_submission FROM public.submissions AS s WHERE s.report_r2_key = p_report_r2_key;
+    IF FOUND THEN
+        IF v_submission.student_id <> p_actor_id OR v_submission.exam_id <> p_exam_id THEN
+            RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'not_owner';
+        END IF;
+        RETURN jsonb_build_object(
+            'submission_id', v_submission.id, 'attached_at', v_submission.report_uploaded_at, 'replay', true);
+    END IF;
+
+    IF v_exam.is_published IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'exam_not_published';
+    END IF;
+    IF v_exam.due_at IS NOT NULL AND v_exam.due_at <= now() THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'exam_closed';
+    END IF;
+    SELECT * INTO v_submission FROM public.submissions AS s
+    WHERE s.exam_id = p_exam_id AND s.student_id = p_actor_id AND s.is_active;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'submission_required';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = p_exam_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'grades_locked';
+    END IF;
+
+    UPDATE public.submissions AS s
+    SET report_r2_key = p_report_r2_key, report_uploaded_at = now()
+    WHERE s.id = v_submission.id
+    RETURNING * INTO v_submission;
+    RETURN jsonb_build_object(
+        'submission_id', v_submission.id, 'attached_at', v_submission.report_uploaded_at, 'replay', false);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_report_attach(uuid, bigint, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_report_attach(uuid, bigint, text) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 26. SERVER-ONLY STUDENT EXAM READ
+-- GET /StudentExam: the instructions and question prompts a student sees
+-- on the Take Your Oral Exam page. Never sample answers or the rubric:
+-- sample answers go to the AI grading assistant only (section 2), and
+-- the rubric is for graders.
+--
+-- Visible to the same students as section 13 lists it for: active
+-- account (else PT401), published exam, active roster row, and a
+-- 'student' enrollment in the exam's course. Anything else, including a
+-- missing exam, is PT404 'Exam not found', so the reply never shows that
+-- an exam the caller may not take exists. Past-due exams stay readable,
+-- as in section 13; the upload endpoints enforce deadlines.
+--
+-- due_at uses section 13's format. Only service_role may execute it.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION public.viva_student_exam_read(
+    p_actor_id uuid,
+    p_exam_id bigint
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_exam public.exams%ROWTYPE;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_exam_id IS NULL OR p_exam_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive exam ID is required';
+    END IF;
+
+    SELECT e.* INTO v_exam
+    FROM public.exams AS e
+    JOIN public.exam_assignments AS a
+      ON a.exam_id = e.id
+     AND a.student_id = p_actor_id
+     AND a.status = 'active'
+    JOIN public.enrollments AS en
+      ON en.course_id = e.course_id
+     AND en.user_id = p_actor_id
+     AND en.course_role = 'student'
+    WHERE e.id = p_exam_id
+      AND e.is_published;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Exam not found';
+    END IF;
+
+    RETURN jsonb_build_object(
+        'exam_id', v_exam.id::text,
+        'course_id', v_exam.course_id::text,
+        'title', v_exam.title,
+        'instructions', v_exam.instructions,
+        'due_at', to_char(v_exam.due_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+        'questions', (
+            SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                       'question_id', q.id::text, 'question_number', q.question_number, 'prompt', q.prompt)
+                   ORDER BY q.question_number), '[]'::jsonb)
+            FROM public.questions AS q
+            WHERE q.exam_id = v_exam.id
+        )
+    );
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_student_exam_read(uuid, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_student_exam_read(uuid, bigint) TO service_role;
 
 NOTIFY pgrst, 'reload schema';
