@@ -8,6 +8,7 @@ The user requested updates to only their PRs #65, #66 and #67. PR #67 incorporat
 
 - Resolved shared-memory conflicts without changing the evidence-navigation implementation. Moved the root README evidence link to the documentation index so it does not collide with PR #66 replacing the adjacent student summary. Preserved task 11.6 ancestry; merge PR #65 using **Create a merge commit**, then merge #67. Simulated squash merges discard prerequisite ancestry and reintroduce source conflicts; a squash/rebase policy requires restacking after #65 lands.
 - Fresh checks: **2,288 frontend tests / 88 files**, lint, TypeScript, production and combined six-preview builds, and all **12 artifact guards** pass. Backend/database trees are identical to the verified PR #65 integration (1,192 backend and 198 SQL tests there). Latest main adds only transcriber/deployment changes; its identical transcriber tree passes 31 tests in PR #65.
+- Combined PR verification: an isolated simulated merge of #65/#66/#67 passes **2,300 frontend tests / 90 files**, lint, TypeScript and production build. All six normal merge orders produce the same tree; shared memory guidance is byte-identical and #67 retains #65 ancestry.
 - The 20 browser groups and screenshots below remain dated November 13 evidence; no new browser or hosted acceptance is claimed. Production citation integration remains pending. Latest-head publication, CI and mergeability require live read-back. No main merge or cloud deployment was performed.
 
 ### Confirmed decision — 2026-11-16
