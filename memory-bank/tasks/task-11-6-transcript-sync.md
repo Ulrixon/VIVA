@@ -6,7 +6,7 @@ The user requested conflict resolution for their PRs #65, #66 and #67 only, plus
 
 ## Confirmed decisions
 
-Move per-PR checkpoints into unique task notes; keep shared summaries as stable historical/routing documents. Identical guidance is carried by all three updated PRs. This removes the shared prepend/append collision without silently discarding either history. PR #67 must retain this updated PR #65 as an ancestor.
+Move per-PR checkpoints into unique task notes; keep shared summaries as stable historical/routing documents. Identical guidance is carried by all three updated PRs. This removes the shared prepend/append collision without silently discarding either history. PR #67 must retain this updated PR #65 as an ancestor. Local Git-object simulations confirmed all six normal merge orders are clean against main `df3c4fc`, but squash-merging either stacked PR first reintroduces source conflicts. Merge #65 with **Create a merge commit**, then merge #67. A squash/rebase policy would instead require restacking #67 after #65 lands. No repository-wide merge settings were changed.
 
 ## Preserved branch history
 
