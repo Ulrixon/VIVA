@@ -2,12 +2,12 @@
 
 ## 2026-11-16 — Main and prerequisite integration
 
-The user requested updates to only their PRs #65, #66 and #67. PR #67 incorporates the resolved PR #65 (`f751486`), preserving its ancestry and main `e47e124`. Shared memory guidance is identical; this task has its own note to avoid concurrent summary edits. The original detailed evidence note remains at `memory-bank/criterion-evidence-navigation.md`.
+The user requested updates to only their PRs #65, #66 and #67. PR #67 incorporates the resolved PR #65 (`bf1258c`), preserving its ancestry and main `df3c4fc`. Shared memory guidance is identical; this task has its own note to avoid concurrent summary edits. The original detailed evidence note remains at `memory-bank/criterion-evidence-navigation.md`.
 
 ### Progress and verification
 
-- Resolved shared-memory conflicts without changing the evidence-navigation implementation. Preserved task 11.6 ancestry; merge PR #65 before #67 for a clear review history.
-- Fresh checks: **2,288 frontend tests / 88 files**, lint, TypeScript, production and combined six-preview builds, and all **12 artifact guards** pass. Backend/database trees are identical to the verified PR #65 integration (1,192 backend and 198 SQL tests there).
+- Resolved shared-memory conflicts without changing the evidence-navigation implementation. Moved the root README evidence link to the documentation index so it does not collide with PR #66 replacing the adjacent student summary. Preserved task 11.6 ancestry; merge PR #65 before #67 for a clear review history.
+- Fresh checks: **2,288 frontend tests / 88 files**, lint, TypeScript, production and combined six-preview builds, and all **12 artifact guards** pass. Backend/database trees are identical to the verified PR #65 integration (1,192 backend and 198 SQL tests there). Latest main adds only transcriber/deployment changes; its identical transcriber tree passes 31 tests in PR #65.
 - The 20 browser groups and screenshots below remain dated November 13 evidence; no new browser or hosted acceptance is claimed. Production citation integration remains pending. Latest-head publication, CI and mergeability require live read-back. No main merge or cloud deployment was performed.
 
 ### Confirmed decision — 2026-11-16

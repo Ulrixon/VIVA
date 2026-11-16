@@ -6,8 +6,6 @@ VIVA is a proposed web platform for creating, taking, and grading recorded oral 
 
 > **Grading workspace (tasks 11.4–11.6):** **Submissions → Review work** opens rubric definitions beside Video.js and the mapped transcript. Transcript rows support keyboard seeking, automatic playback highlighting and controllable following; video position and speed survive criterion selection and signed-link refresh. Normal instructor/assigned-TA routes consume authenticated APIs. See the [workspace guide](docs/frontend/grading-workspace.md) and [transcript synchronization demo](docs/frontend/transcript-synchronization.md). Hosted API/media prerequisites and a real-account walkthrough remain deployment checks.
 
-> **Criterion evidence (task 11.7):** the workspace supports accepted-citation highlighting and navigation through a typed source. Production citation integration is pending the suggestion/checker read contract; normal routes do not use sample evidence. See the [development demo and behavior guide](docs/frontend/criterion-evidence-navigation.md).
-
 > **Student recording and submission demo (tasks 9.5/9.6, 2026-10-28):** sign in as a student for camera/microphone selection, whole-exam or per-question videos, live transcript/typing, local draft save/reload, PDF report selection, upload progress/retry and explicit submission confirmation. The default upload service is mocked; confirmed demo receipts survive refresh on this device. Hosted R2/Postgres submission is not activated. See the [demo and integration guide](docs/frontend/exam-recording.md).
 
 > **Instructor integration (2026-10-24):** **Exams → New Exam/Edit** includes task6.7 settings inside the Builder; task7.5 **Student List Upload** opens through the left sidebar at `/instructor/students`. The same navigation is available in the PR-only mock preview. Existing authenticated APIs, partial upload results, recovery and content/settings revision safeguards are retained alongside PR #32's rubric editor. See the [navigation guide](docs/frontend/instructor-exam-setup.md). No new backend/SQL/cloud resources, application-data writes or main merge are performed; PDF integration and hosted persistence acceptance remain separate.
@@ -96,6 +94,7 @@ VIVA/
 
 - [Capstone Project Proposal](docs/Capstone%20Project%20Proposal.pdf)
 - [VIVA Design Document](docs/VIVA_Design_doc.pdf)
+- [Criterion evidence navigation](docs/frontend/criterion-evidence-navigation.md) — task 11.7 accepted-citation highlighting and navigation; production suggestion/checker integration remains pending, with no sample fallback on normal routes
 - [Terraform infrastructure](infra/terraform/README.md) — Cloudflare and Supabase resources, prerequisites, security notes, and pre-CI task tracker
 - [Upload API contract](docs/api/upload-contract.md) — revised `/UploadUrl` and `/CompleteUpload` contract (Sprint 1 task 9.2, PR #10); student upload endpoints remain unimplemented
 - [Exam Builder contract](docs/api/exam-builder-contract.md) — task 6.5 form at `/instructor` and the proposed `POST /UploadAssignment` request/response for Anil's task 6.4; includes a mock preview at `/previews/exam-builder/`

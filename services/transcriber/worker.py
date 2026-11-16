@@ -62,7 +62,9 @@ def load_models() -> None:
         compute = "int8" if DEVICE == "cpu" else "float16"
         # Assign only after all three load, so a failed load is retried on the next call.
         _models.update(
-            asr=whisperx.load_model(MODEL, DEVICE, compute_type=compute, language="en"),
+            # torch reads OMP_NUM_THREADS itself; faster-whisper ignores it and defaults to 4.
+            asr=whisperx.load_model(MODEL, DEVICE, compute_type=compute, language="en",
+                                    threads=int(os.environ.get("OMP_NUM_THREADS", "4"))),
             align=whisperx.load_align_model(language_code="en", device=DEVICE),
             diarize=DiarizationPipeline(model_name=diarize_model(), token=os.environ.get("HF_TOKEN"), device=DEVICE),
         )
@@ -73,10 +75,15 @@ def run_whisperx(path: str) -> list[dict]:
 
     load_models()
     audio = whisperx.load_audio(path)
+    start = time.monotonic()
     result = _models["asr"].transcribe(audio, batch_size=4, language="en")
+    asr_done = time.monotonic()
     align_model, align_meta = _models["align"]
     result = whisperx.align(result["segments"], align_model, align_meta, audio, DEVICE, return_char_alignments=False)
+    align_done = time.monotonic()
     result = whisperx.assign_word_speakers(_models["diarize"](audio, num_speakers=2), result)
+    log.info("audio %.0fs: asr %.0fs, align %.0fs, diarize %.0fs", len(audio) / 16000,  # load_audio is 16 kHz
+             asr_done - start, align_done - asr_done, time.monotonic() - align_done)
     return result["segments"]
 
 
