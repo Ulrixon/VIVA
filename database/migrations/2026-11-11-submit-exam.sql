@@ -252,8 +252,13 @@ BEGIN
         IF v_submission.student_id <> p_actor_id OR v_submission.exam_id <> p_exam_id THEN
             RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'not_owner';
         END IF;
+        -- Earlier atomic migrations committed both files at uploaded_at but
+        -- had no report timestamp. Preserve a usable replay without backfill.
         RETURN jsonb_build_object(
-            'submission_id', v_submission.id, 'attached_at', v_submission.report_uploaded_at, 'replay', true);
+            'submission_id', v_submission.id,
+            'attached_at', COALESCE(v_submission.report_uploaded_at,
+                CASE WHEN v_submission.report_upload_key IS NOT NULL THEN v_submission.uploaded_at END),
+            'replay', true);
     END IF;
 
     IF v_exam.is_published IS NOT TRUE THEN

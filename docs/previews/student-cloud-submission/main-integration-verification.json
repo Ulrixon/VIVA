@@ -68,9 +68,10 @@
   "local_checks": {
     "frontend_tests": 2112,
     "backend_tests": 1323,
-    "sql_tests": 213,
+    "sql_tests": 214,
     "artifact_guards": 12,
     "lint_typecheck_builds": "passed"
   },
-  "hosted_acceptance": "Not repeated for the November 16 integration; updated migration and backend deployment required."
+  "hosted_acceptance": "Not repeated for the November 16 integration; updated migration and backend deployment required.",
+  "migration_upgrade_regression": "Earlier atomic pairs without report_uploaded_at replay using their existing uploaded_at; no saved-row mutation or backfill."
 }

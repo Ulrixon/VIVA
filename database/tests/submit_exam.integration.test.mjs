@@ -222,6 +222,22 @@ describe('atomic video and required PDF submission', () => {
     const { rows } = await db.query('SELECT report_r2_key, report_upload_key FROM public.submissions')
     assert.deepEqual(rows, [{ report_r2_key: finalReport(), report_upload_key: report() }])
   })
+  it('legacy report replay supports atomic pairs created before report timestamps were added', async () => {
+    const first = await submit()
+    await db.query('UPDATE public.submissions SET report_uploaded_at = NULL WHERE id = $1::bigint', [first.submission_id])
+    const migration = await readFile(new URL('../migrations/2026-11-11-submit-exam.sql', import.meta.url), 'utf8')
+    await db.exec('SET LOCAL ROLE postgres')
+    await db.exec(migration)
+    await db.exec('SET LOCAL ROLE service_role')
+    const { rows: [replay] } = await db.query(
+      'SELECT public.viva_report_attach($1::uuid,$2::bigint,$3::text) AS result', [actor.student, exam.open, report()])
+    assert.equal(String(replay.result.submission_id), first.submission_id)
+    assert.equal(replay.result.replay, true)
+    assert.equal(replay.result.attached_at, first.uploaded_at)
+    const { rows: [stored] } = await db.query('SELECT report_r2_key, report_uploaded_at FROM public.submissions')
+    assert.equal(stored.report_r2_key, finalReport())
+    assert.equal(stored.report_uploaded_at, null, 'Replay must not mutate or backfill the saved submission')
+  })
   it('migration is additive/re-applicable and its RPC is service-role-only',async()=>{
     const first=await submit()
     const migration=await readFile(new URL('../migrations/2026-11-11-submit-exam.sql',import.meta.url),'utf8')
