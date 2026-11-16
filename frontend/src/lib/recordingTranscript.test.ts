@@ -138,7 +138,8 @@ describe('one-take recording transcript', () => {
   it('keeps independent context controllers isolated during late stop completion', () => {
     const first = setup(), second = setup(), old = first.start()
     old.onresult!(words(result('Old exam', true))); first.controller.stop()
-    first.controller.deactivate()
+    // Context change: the lifecycle cleanup deactivates and then resets.
+    first.controller.deactivate(); first.controller.reset()
     const current = second.start(); current.onresult!(words(result('New exam', true)))
     old.onstart!()
     expect(second.controller.getSnapshot().transcript).toBe('New exam')
@@ -200,5 +201,23 @@ describe('one-take recording transcript', () => {
     const unsupported = createRecordingTranscriptController({ environment: null })
     unsupported.activate(); expect(unsupported.start()).toBe(false)
     expect(unsupported.getSnapshot()).toMatchObject({ status: 'unsupported', error: null })
+  })
+})
+
+describe('hidden page', () => {
+  it('keeps a finished transcript', () => {
+    const { controller, start } = setup(), session = start()
+    session.onresult!(words(result('Final answer', true))); controller.stop(); session.onend!()
+    expect(controller.getSnapshot().status).toBe('idle')
+    controller.deactivate()
+    expect(controller.getSnapshot().transcript).toBe('Final answer')
+  })
+
+  it('keeps the transcript when hidden while speech is still finishing after Stop', () => {
+    const { controller, start } = setup(), session = start()
+    session.onresult!(words(result('Last words', true))); controller.stop()
+    expect(controller.getSnapshot().status).toBe('stopping')
+    controller.deactivate()
+    expect(controller.getSnapshot()).toMatchObject({ status: 'idle', transcript: 'Last words' })
   })
 })
