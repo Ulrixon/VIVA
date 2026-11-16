@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router'
 import { createAuthenticatedApiClient } from '../lib/authenticatedApiClient'
 import { createStudentExamsApi } from '../lib/studentExamsApi'
 import { createPracticeStudentRecordingApi, createStudentRecordingApi, isValidStudentRecordingExamId } from '../lib/studentRecordingApi'
-import { createRealSubmissionUploadApi } from '../lib/submissionApi'
+import { createHostedSubmissionUploadApi } from '../lib/submissionApi'
 import { createSubmissionWorkApi } from '../lib/submissionWorkApi'
 import { supabase } from '../lib/supabase'
 import StudentExamsPage from './StudentExamsPage'
@@ -23,8 +23,10 @@ export default function StudentHome({ studentId, recordingExamId }: { studentId:
       })
       const exams = createStudentExamsApi(client)
       const account = import.meta.env.VITE_R2_ACCOUNT_ID ?? '9e218d6992d11d516d1047fae094426d'
-      const upload = /^[a-f0-9]{32}$/.test(account) ? createRealSubmissionUploadApi({ client,
-        allowedR2Hosts: [account + '.r2.cloudflarestorage.com'] }) : null
+      const configuredHosts = import.meta.env.VITE_R2_UPLOAD_HOSTS?.trim()
+      let upload = null
+      try { upload = createHostedSubmissionUploadApi(client, configuredHosts ||
+        (/^[a-f0-9]{32}$/.test(account) ? account + '.r2.cloudflarestorage.com' : '')) } catch { /* Fail closed in the real recording page. */ }
       return { exams, recording: createStudentRecordingApi(studentId, client), upload, review: createSubmissionWorkApi(client) }
     } catch { return null }
   }, [studentId])

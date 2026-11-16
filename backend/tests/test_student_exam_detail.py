@@ -77,7 +77,7 @@ def install(monkeypatch, *, facts=None, exam=None, questions=None, saved=None, c
 def test_safe_saved_content_and_real_submission_readback(client, monkeypatch):
     calls = install(monkeypatch, exam=EXAM | {"rubric": "PRIVATE", "sample_answers": "PRIVATE"},
                     questions=[QUESTIONS[1] | {"sample_answer": "PRIVATE"}, QUESTIONS[0]])
-    response = client.get(f"/StudentExam?exam_id=41&student_id={OTHER}")
+    response = client.get(f"/StudentExamSubmission?exam_id=41&student_id={OTHER}")
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     body = response.json()
@@ -92,25 +92,25 @@ def test_safe_saved_content_and_real_submission_readback(client, monkeypatch):
 
 def test_first_attempt_enabled_and_no_saved_submission(client, monkeypatch):
     install(monkeypatch, facts=FACTS | {"has_submission": False}, saved=[])
-    body = client.get("/StudentExam?exam_id=41").json()
+    body = client.get("/StudentExamSubmission?exam_id=41").json()
     assert body["can_submit"] is True and body["submission"] is None
 
 
 def test_saved_exam_title_uses_the_existing_255_character_contract(client, monkeypatch):
     install(monkeypatch, exam=EXAM | {"title": "x" * 255})
-    response = client.get("/StudentExam?exam_id=41")
+    response = client.get("/StudentExamSubmission?exam_id=41")
     assert response.status_code == 200 and len(response.json()["title"]) == 255
 
 
 def test_closed_exam_can_be_reviewed_but_not_submitted(client, monkeypatch):
     install(monkeypatch, facts=FACTS | {"closed": True})
-    body = client.get("/StudentExam?exam_id=41").json()
+    body = client.get("/StudentExamSubmission?exam_id=41").json()
     assert body["can_submit"] is False and body["submission"]["submission_id"] == "21"
 
 
 def test_saved_work_can_be_reviewed_after_questions_are_removed(client, monkeypatch):
     install(monkeypatch, questions=[])
-    response = client.get("/StudentExam?exam_id=41")
+    response = client.get("/StudentExamSubmission?exam_id=41")
     assert response.status_code == 200
     assert response.json()["questions"] == []
     assert response.json()["can_submit"] is False
@@ -119,25 +119,25 @@ def test_saved_work_can_be_reviewed_after_questions_are_removed(client, monkeypa
 
 def test_new_response_requires_saved_questions(client, monkeypatch):
     install(monkeypatch, facts=FACTS | {"has_submission": False}, questions=[], saved=[])
-    assert client.get("/StudentExam?exam_id=41").status_code == 503
+    assert client.get("/StudentExamSubmission?exam_id=41").status_code == 503
 
 
 @pytest.mark.parametrize("fact,status", [("exam_found", 404), ("course_student", 403), ("rostered", 403), ("published", 403)])
 def test_denied_before_any_content_read(client, monkeypatch, fact, status):
     calls = install(monkeypatch, facts=FACTS | {fact: False})
-    response = client.get("/StudentExam?exam_id=41")
+    response = client.get("/StudentExamSubmission?exam_id=41")
     assert response.status_code == status and len(calls) == 1
 
 
 def test_missing_exam_uses_sparse_real_sql_response(client, monkeypatch):
     calls = install(monkeypatch, facts={"exam_found": False})
-    response = client.get("/StudentExam?exam_id=41")
+    response = client.get("/StudentExamSubmission?exam_id=41")
     assert response.status_code == 404 and len(calls) == 1
 
 
 def test_roster_revoked_during_read_clears_content(client, monkeypatch):
     calls = install(monkeypatch, change=FACTS | {"rostered": False})
-    response = client.get("/StudentExam?exam_id=41")
+    response = client.get("/StudentExamSubmission?exam_id=41")
     assert response.status_code == 403 and len(calls) == 5
     assert "Explain stacks" not in response.text
 
@@ -146,12 +146,12 @@ def test_roster_revoked_during_read_clears_content(client, monkeypatch):
 def test_nonstudents_denied_before_data(client, monkeypatch, role):
     calls = install(monkeypatch)
     app.dependency_overrides[current_user] = lambda: CurrentUser(STUDENT, None, role)
-    assert client.get("/StudentExam?exam_id=41").status_code == 403 and not calls
+    assert client.get("/StudentExamSubmission?exam_id=41").status_code == 403 and not calls
 
 
 def test_requires_real_authentication():
     with TestClient(app) as client:
-        assert client.get("/StudentExam?exam_id=41").status_code == 401
+        assert client.get("/StudentExamSubmission?exam_id=41").status_code == 401
 
 
 @pytest.mark.parametrize("overrides", [
@@ -166,7 +166,7 @@ def test_requires_real_authentication():
 ])
 def test_bad_or_incomplete_upstream_data_fails_closed(client, monkeypatch, overrides):
     install(monkeypatch, **overrides)
-    response = client.get("/StudentExam?exam_id=41")
+    response = client.get("/StudentExamSubmission?exam_id=41")
     assert response.status_code == 503
     assert "Explain stacks" not in response.text and "PRIVATE" not in response.text
 
@@ -174,5 +174,5 @@ def test_bad_or_incomplete_upstream_data_fails_closed(client, monkeypatch, overr
 @pytest.mark.parametrize("value", ["0", "-1", "bad", "9223372036854775808"])
 def test_invalid_id_has_no_data_reads(client, monkeypatch, value):
     calls = install(monkeypatch)
-    assert client.get(f"/StudentExam?exam_id={value}").status_code in (400, 422)
+    assert client.get(f"/StudentExamSubmission?exam_id={value}").status_code in (400, 422)
     assert not calls

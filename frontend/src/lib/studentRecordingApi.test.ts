@@ -15,7 +15,7 @@ describe('student-safe real exam content', () => {
   it('uses the authenticated real content endpoint and stable saved question IDs', async () => {
     const { api, get } = fixture(), abort = new AbortController()
     const result = await api.load('41', abort.signal)
-    expect(get).toHaveBeenCalledExactlyOnceWith('/StudentExam', abort.signal, { exam_id: '41' })
+    expect(get).toHaveBeenCalledExactlyOnceWith('/StudentExamSubmission', abort.signal, { exam_id: '41' })
     expect(result).toMatchObject({ examId: '41', courseId: '12', title: 'Synthetic assigned exam', contentSource: 'api', canSubmit: true,
       questions: [{ id: '71', prompt: 'What is a stack?' }, { id: '72', prompt: 'Give an example.' }], submission: null })
     expect(result.instructions).not.toContain('synthetic practice')
@@ -34,7 +34,7 @@ describe('student-safe real exam content', () => {
     const { api, get } = fixture()
     get.mockResolvedValue({ ...response(), exam_id: id })
     await expect(api.load(id)).resolves.toMatchObject({ examId: id })
-    expect(get).toHaveBeenCalledWith('/StudentExam', undefined, { exam_id: id })
+    expect(get).toHaveBeenCalledWith('/StudentExamSubmission', undefined, { exam_id: id })
   })
   it.each(['', '0', '-1', '01', '1.0', '9223372036854775808', '1/record', '1?x=1', '1\n'])('refuses invalid ID %j before a request', async (id) => {
     const { api, get } = fixture()

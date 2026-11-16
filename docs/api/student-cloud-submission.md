@@ -2,7 +2,9 @@
 
 This additive API extends the existing `/UploadUrl` and `/CompleteUpload` contract. Legacy video completion remains compatible. All three routes require an active authenticated **student** account; identity comes from the verified session, never a supplied student ID.
 
-## GET /StudentExam
+The existing `GET /StudentExam` content contract remains unchanged. The richer submission context has its own `GET /StudentExamSubmission` route so existing clients retain their response shape. Atomic clients send `finalization: "atomic"` to `/UploadUrl`, allowing the PDF to be staged before a video submission exists. The default `"legacy"` mode keeps the video-first report rule. Both modes retain the same authentication, eligibility, deadline, type and size checks.
+
+## GET /StudentExamSubmission
 
 Query: `exam_id`, a positive decimal BIGINT string. Response uses snake_case:
 
@@ -43,4 +45,6 @@ Source-pair identity is durable. Replaying the same pair returns the same submis
 
 401/403 deny authentication/permission, 404 rejects missing/invalid uploads or exams, 410 requires renewed upload access, 422 rejects missing/changed/wrong-sized/wrong-type file bytes, 409 rejects single-attempt/conflicting finalization, and 503 reports unavailable storage/database. Messages are fixed and do not echo credential-bearing URLs or tokens. Retry errors never count as backend confirmation.
 
-Deployment requires [schema section 25's additive migration](../../database/migrations/2026-11-11-submit-exam.sql). `anon` and `authenticated` cannot execute the new database function; backend `service_role` is its caller. No browser table-write grants are added.
+Deployment requires [schema section 27's additive migration](../../database/migrations/2026-11-11-submit-exam.sql). `anon` and `authenticated` cannot execute the new database function; backend `service_role` is its caller. No browser table-write grants are added.
+
+The November 16 integration also preserves main's legacy report attachment function while preventing it from replacing the PDF in an atomic submission. Reapply the updated additive migration even if the November 11 version was installed; deploy the updated backend before the frontend. The earlier hosted acceptance report covers the November 11 revision, not this integration.

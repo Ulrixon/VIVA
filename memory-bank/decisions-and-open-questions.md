@@ -1,5 +1,11 @@
 # Decisions and Open Questions
 
+New task-specific decisions and open questions belong in separate [task notes](tasks/), with dates and reasons. Find relevant notes with `rg --files memory-bank/tasks`. Shared decisions and earlier histories below remain available for reference.
+
+## 2026-11-11 — Reports linked to the active submission (upload contract C2), decided by Anil Kommineni
+
+Decision (schema owner): PDF reports are stored in `viva-dev-reports` (already the bucket `/UploadUrl` signs for `kind: report`) and linked to the student's active submission through `submissions.report_r2_key`, with new column `submissions.report_uploaded_at`. Schema section 25 `viva_report_attach`. Rules: video first (`409 submission_required` at `/UploadUrl` and `/CompleteUpload`); one report per submission, a newer one replaces the key (old object stays in R2, retention R1 still open); a newer video starts without a report (frontend already re-uploads it); refused after grade approval (`409 grades_locked`); status unchanged. Reasons: every `submissions` row needs a `video_r2_key`, and the frontend uploads videos before the report, so no separate report table is needed. Resolves C2.
+
 ## 2026-11-09 — Preserve main’s transcript ownership while resolving PR #59
 
 Confirmed from source/main `2e6249c`: PR #60 now implements the previously missing transcript read and speaker-swap UI. Narrow task 11.5’s unreleased `/SubmissionWorkspace` to grader-only rubric/context rather than retaining duplicate transcript queries or two independently cached transcript models. Use main’s existing `SubmissionTranscriptPanel`/client exactly once inside the split layout, preserving timestamp seeking and desired-state speaker corrections. This supersedes the earlier same-date "no public transcript read" and direct segment-paging implementation decisions below.
@@ -634,14 +640,3 @@ Supersedes: Earlier document/decision, if any.
 Decision: use large, labelled real buttons to open native file dialogs, keep selected filenames in the existing React selection state, and show the four required steps plus the next unmet requirement. Reason: Tailwind's reset left native choose-file controls visually weak; native inputs are reset after selection, so their empty text did not represent the retained valid file. Native dialog/validation handlers and upload/review/confirmation gating stay authoritative; no automatic upload or bypass is added.
 
 Decision: keep this fix on its own main-based branch/worktree while publishing task 11.5 separately as PR #59. Append compact active/progress pointers and keep detailed fix memory in its own AI-only file to reduce conflicts between independent PRs. The user explicitly authorized a fix PR with screenshot comparison. Backend activation and changing required report/per-question contracts remain separate decisions; this UI fix does not resolve them.
-
-
-## 2026-11-11 — Student cloud submission boundary
-
-Confirmed: normal assigned exams use authenticated student-safe content and real upload/verification/finalization/readback APIs. Practice retains explicit mocks. The current database supports one whole-exam video plus a PDF; per-question cloud submission remains unavailable rather than silently discarding clips. Finalization requires both verified files and an explicit review checkbox. Conditional private final copies prevent a still-valid staging PUT URL from replacing submitted bytes; SQL commits the pair atomically and recognizes retries from both new and legacy completion paths. Successful uploads survive retry of the other file. Opening PDF previews suspends live devices while preserving completed recordings/drafts. No blanket staging-object deletion policy is safe because legacy submissions may reference staging keys.
-
-
-Confirmed 2026-11-11 by real cloud test: old staging PUT grants cannot mutate final copies; identical new/legacy completion retries preserve the canonical video/PDF pair. Synthetic acceptance cleanup must account for background transcription's append-only audit references. General retention/real-user audit policy is unchanged. No blanket staging deletion or frontend credentials were introduced.
-
-
-Confirmed 2026-11-11 by actual local-browser cloud test: selected MP4 and browser-recorded WebM can both complete the real video/PDF pipeline. Browser tests must scope timer/recorder selectors to the visible answer wrapper; inactive answer cards are intentionally mounted to preserve mode state. No application code or cloud configuration change was needed.

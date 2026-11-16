@@ -68,6 +68,9 @@ class UploadsService:
             raise CodedHTTPException(413, "File is too large", "file_too_large", details={"maxSizeBytes": limit})
         if body.kind == "video" and fact("has_submission") and not fact("allow_multiple_attempts"):
             raise CodedHTTPException(409, "This exam allows one attempt", "resubmission_not_allowed")
+        # A report is linked to the active submission, so the video comes first (schema section 25).
+        if body.kind == "report" and body.finalization == "legacy" and not fact("has_submission"):
+            raise CodedHTTPException(409, "Upload your video before your report", "submission_required")
 
         repo = self.repository
         bucket = repo.recordings_bucket if body.kind == "video" else repo.reports_bucket
@@ -103,7 +106,7 @@ class UploadsService:
         # Contract section 8. The signed token stands in for the pending upload: it says what
         # /UploadUrl checked and promised, and nothing else is trusted from the client.
         repo = self.repository
-        if not (repo.upload_token_secret and repo.recordings_bucket):
+        if not repo.upload_token_secret:
             raise storage_unavailable()
         try:
             claims = read_upload_token(body.upload_id, repo.upload_token_secret, int(now.timestamp()))
@@ -115,19 +118,23 @@ class UploadsService:
             raise storage_unavailable() from None
         if claims["sub"] != user.id:
             raise CodedHTTPException(403, "This upload belongs to another user", "not_owner")
-        if claims["kind"] != "video":
-            # shortcut: reports wait for report storage in submissions (contract C2, schema owner).
+        kind = claims["kind"]
+        bucket = repo.recordings_bucket if kind == "video" else repo.reports_bucket
+        if kind not in TYPES or not bucket:
             raise storage_unavailable()
-        await self.verify_object(repo.recordings_bucket, claims["key"], claims["type"], claims["size"], now)
+        await self.verify_object(bucket, claims["key"], claims["type"], claims["size"], now)
         # Roster, deadline, single attempt and replay are checked inside the same transaction as the link.
-        linked = await repo.complete_video(user.id, claims["exam"], claims["key"])
+        if kind == "video":
+            linked, at = await repo.complete_video(user.id, claims["exam"], claims["key"]), "uploaded_at"
+        else:
+            linked, at = await repo.complete_report(user.id, claims["exam"], claims["key"]), "attached_at"
         try:
-            verified_at = datetime.fromisoformat(linked["uploaded_at"]).astimezone(timezone.utc)
+            verified_at = datetime.fromisoformat(linked[at]).astimezone(timezone.utc)
             submission_id = linked["submission_id"]
         except (KeyError, TypeError, ValueError):
             raise HTTPException(503, "Unexpected upload service response") from None
         return CompleteUploadResponse(
-            upload_id=body.upload_id, submission_id=submission_id, kind="video", status="verified",
+            upload_id=body.upload_id, submission_id=submission_id, kind=kind, status="verified",
             size_bytes=claims["size"], content_type=claims["type"], verified_at=verified_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
         )
 

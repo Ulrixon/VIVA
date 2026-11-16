@@ -1,5 +1,5 @@
 -- =====================================================================
--- 25. SERVER-ONLY ATOMIC VIDEO + REPORT SUBMISSION
+-- 27. SERVER-ONLY ATOMIC VIDEO + REPORT SUBMISSION
 -- =====================================================================
 -- Additive migration for POST /SubmitExam. The backend verifies both signed
 -- uploads and conditionally copies each to a unique private final key before
@@ -8,6 +8,7 @@
 -- The API best-effort removes known-unlinked final copies. Interrupted
 -- requests and staged uploads still need a reviewed reference-aware retention
 -- policy; this migration installs no storage sweeper.
+ALTER TABLE public.submissions ADD COLUMN IF NOT EXISTS report_uploaded_at TIMESTAMPTZ;
 ALTER TABLE public.submissions ADD COLUMN IF NOT EXISTS video_upload_key text;
 ALTER TABLE public.submissions ADD COLUMN IF NOT EXISTS report_upload_key text;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_submission_video_upload_key
@@ -105,8 +106,8 @@ BEGIN
     END IF;
     UPDATE public.submissions AS s SET is_active = false
     WHERE s.exam_id = p_exam_id AND s.student_id = p_actor_id AND s.is_active;
-    INSERT INTO public.submissions (exam_id, student_id, video_r2_key, report_r2_key, video_upload_key, report_upload_key)
-    VALUES (p_exam_id, p_actor_id, p_video_final_key, p_report_final_key, p_video_upload_key, p_report_upload_key)
+    INSERT INTO public.submissions (exam_id, student_id, video_r2_key, report_r2_key, video_upload_key, report_upload_key, report_uploaded_at)
+    VALUES (p_exam_id, p_actor_id, p_video_final_key, p_report_final_key, p_video_upload_key, p_report_upload_key, now())
     RETURNING * INTO v_submission;
     RETURN jsonb_build_object('submission_id', v_submission.id::text,
         'exam_id', v_submission.exam_id::text, 'student_id', v_submission.student_id::text,
@@ -201,5 +202,90 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.viva_upload_complete(uuid, bigint, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.viva_upload_complete(uuid, bigint, text) TO service_role;
+
+-- Retain legacy report attachment, but protect atomic pairs and replay their source tokens.
+CREATE OR REPLACE FUNCTION public.viva_report_attach(
+    p_actor_id uuid,
+    p_exam_id bigint,
+    p_report_r2_key text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_exam public.exams%ROWTYPE;
+    v_submission public.submissions%ROWTYPE;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+
+    SELECT * INTO v_exam FROM public.exams AS e WHERE e.id = p_exam_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'exam_not_found';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.enrollments AS en
+        WHERE en.course_id = v_exam.course_id
+          AND en.user_id = p_actor_id
+          AND en.course_role = 'student'
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'not_course_student';
+    END IF;
+    PERFORM 1 FROM public.exam_assignments AS a
+    WHERE a.exam_id = p_exam_id
+      AND a.student_id = p_actor_id
+      AND a.status = 'active'
+    FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'not_rostered';
+    END IF;
+
+    SELECT * INTO v_submission FROM public.submissions AS s WHERE s.report_r2_key = p_report_r2_key OR s.report_upload_key = p_report_r2_key;
+    IF FOUND THEN
+        IF v_submission.student_id <> p_actor_id OR v_submission.exam_id <> p_exam_id THEN
+            RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'not_owner';
+        END IF;
+        RETURN jsonb_build_object(
+            'submission_id', v_submission.id, 'attached_at', v_submission.report_uploaded_at, 'replay', true);
+    END IF;
+
+    IF v_exam.is_published IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'exam_not_published';
+    END IF;
+    IF v_exam.due_at IS NOT NULL AND v_exam.due_at <= now() THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'exam_closed';
+    END IF;
+    SELECT * INTO v_submission FROM public.submissions AS s
+    WHERE s.exam_id = p_exam_id AND s.student_id = p_actor_id AND s.is_active;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'submission_required';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = p_exam_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'grades_locked';
+    END IF;
+
+    -- Atomic submissions are immutable pairs. Legacy callers may replay the
+    -- original report token above, but cannot replace a confirmed pair's PDF.
+    IF v_submission.video_upload_key IS NOT NULL THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'submission_upload_conflict';
+    END IF;
+
+    UPDATE public.submissions AS s
+    SET report_r2_key = p_report_r2_key, report_uploaded_at = now()
+    WHERE s.id = v_submission.id
+    RETURNING * INTO v_submission;
+    RETURN jsonb_build_object(
+        'submission_id', v_submission.id, 'attached_at', v_submission.report_uploaded_at, 'replay', false);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_report_attach(uuid, bigint, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_report_attach(uuid, bigint, text) TO service_role;
 
 NOTIFY pgrst, 'reload schema';

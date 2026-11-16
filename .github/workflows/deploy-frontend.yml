@@ -14,6 +14,9 @@
 #     VITE_SUPABASE_URL       Hosted Supabase API URL
 #     VITE_SUPABASE_ANON_KEY  Hosted Supabase anon key
 #     VITE_API_BASE_URL       Deployed backend Worker URL
+#     VITE_R2_UPLOAD_HOSTS    R2 S3 hostname for student uploads
+#                             (<account-id>.r2.cloudflarestorage.com); unset
+#                             keeps the demo uploader on Take Your Oral Exam
 
 
 name: Deploy frontend
@@ -80,6 +83,7 @@ jobs:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VITE_R2_UPLOAD_HOSTS: ${{ vars.VITE_R2_UPLOAD_HOSTS }}
           VITE_BUILD_VERSION: ${{ env.COMMIT_SHA }}
           # Include isolated review demos in PR previews, not main releases.
           VIVA_EXAM_SETTINGS_PREVIEW: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}

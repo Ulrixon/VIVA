@@ -8,7 +8,7 @@ Status on `feat/exam-settings-panel` (2026-10-13): main's merged task-6.3 upload
 
 The proposed upload contract (`/UploadUrl`, recommended as `POST` pending team confirmation, and upload completion under the working name `POST /UploadMedia`) is in [docs/api/upload-contract.md](../docs/api/upload-contract.md).
 
-Student cloud submission adds `GET /StudentExam`, nonmutating `POST /VerifyUpload`, and atomic `POST /SubmitExam`. Apply the additive schema migration before backend/frontend rollout; legacy `/CompleteUpload` remains compatible. See the [API contract](../docs/api/student-cloud-submission.md) and [rollout guide](../docs/frontend/student-cloud-submission.md#rollout).
+Student cloud submission adds `GET /StudentExamSubmission` (leaving main’s `/StudentExam` contract unchanged), nonmutating `POST /VerifyUpload`, and atomic `POST /SubmitExam`. Apply the additive schema migration before backend/frontend rollout; legacy `/CompleteUpload` remains compatible. See the [API contract](../docs/api/student-cloud-submission.md) and [rollout guide](../docs/frontend/student-cloud-submission.md#rollout).
 
 ## Layout
 

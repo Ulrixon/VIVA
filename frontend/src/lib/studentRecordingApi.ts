@@ -126,7 +126,7 @@ export function createStudentRecordingApi(studentId: string, client: Pick<Authen
       if (!isValidStudentRecordingExamId(examId)) throw new ApiClientError(400, 'Use a valid exam ID.')
       signal?.throwIfAborted()
       try {
-        const raw = await client.get('/StudentExam', signal, { exam_id: examId })
+        const raw = await client.get('/StudentExamSubmission', signal, { exam_id: examId })
         signal?.throwIfAborted()
         return parseStudentRecordingExam(raw, studentId, examId)
       } catch (error) {

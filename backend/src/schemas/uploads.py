@@ -13,6 +13,8 @@ class UploadUrlRequest(BaseModel):
 
     exam_id: StrictInt = Field(gt=0, le=2**63 - 1)
     kind: Literal["video", "report"]
+    # Legacy callers complete their video first; atomic callers stage both files.
+    finalization: Literal["legacy", "atomic"] = "legacy"
     content_type: StrictStr
     size_bytes: StrictInt = Field(ge=1)
 

@@ -17,20 +17,20 @@ Opening a file in another tab stops active camera/microphone/recognition work bu
 
 | Operation | Responsibility |
 | --- | --- |
-| `GET /StudentExam?exam_id=…` | Recheck student/course/roster/publication access, return saved instructions/prompts and current submission metadata. Never return sample answers, rubric or storage keys. |
+| `GET /StudentExamSubmission?exam_id=…` | Recheck student/course/roster/publication access, return saved instructions/prompts and current submission metadata. Never return sample answers, rubric or storage keys. |
 | `POST /UploadUrl` | Check upload eligibility/type/size and return a signed R2 PUT URL plus signed upload token. |
 | Browser `PUT` to R2 | Transfer file bytes and report native upload progress. No Supabase/Worker Bearer token or storage credential is sent to R2. |
 | `POST /VerifyUpload` | Check ownership, eligibility and the actual stored file's size, MIME type and header. This creates no submission row. |
 | `POST /SubmitExam` | Verify both owned same-exam tokens/files, make private final copies and atomically save the video/PDF pair. Identical retries return the canonical submission; a conflicting report is rejected. |
-| `GET /Exams`, `/StudentExam`, `/IndividualSubmission` | Retrieve persistent submission status and authorized signed viewing links after reload. |
+| `GET /Exams`, `/StudentExamSubmission`, `/IndividualSubmission` | Retrieve persistent submission status and authorized signed viewing links after reload. |
 
 The backend's `uploaded`, `transcribing`, `ready_for_grading`, `error`, `graded` and `approved` states all represent an already recorded submission. Transcription failure is not a reason to send duplicate answers. A legacy video-only submission is shown honestly without claiming that it contains a report.
 
-`VITE_API_BASE_URL` and Supabase's publishable browser configuration remain the existing public settings. Optional `VITE_R2_ACCOUNT_ID` selects the public account used for the strict signed-upload host allowlist; its default is this repository's configured development account. R2 write credentials, Supabase service credentials and the upload-token secret remain backend-only. Upload tokens and signed URLs are transient, never local demo receipts or application log messages.
+`VITE_API_BASE_URL` and Supabase's publishable browser configuration remain the existing public settings. `VITE_R2_UPLOAD_HOSTS` accepts comma-separated public R2 hostnames and takes precedence over `VITE_R2_ACCOUNT_ID`. When the host setting is empty, the account setting or this repository's configured development account supplies the strict upload allowlist. Invalid configuration disables real uploads; it never enables simulated submission on normal exams. R2 write credentials, Supabase service credentials and the upload-token secret remain backend-only. Upload tokens and signed URLs are transient, never local demo receipts or application log messages.
 
 ## Rollout
 
-1. Apply the additive [SubmitExam migration](../../database/migrations/2026-11-11-submit-exam.sql) to the target Supabase project. It adds durable upload identity columns/index and a service-only atomic function; it does not reset or backfill existing submissions.
+1. Apply the updated additive [SubmitExam migration (section 27)](../../database/migrations/2026-11-11-submit-exam.sql) to the target Supabase project, even if its November 11 version was installed. It adds durable upload identity columns/index and service-only atomic functions, and prevents legacy report replacement of an atomic pair; it does not reset or backfill existing submissions.
 2. Deploy the backend with existing `SUPABASE_SECRET_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `UPLOAD_TOKEN_SECRET` secrets and recordings/reports R2 bindings. Deploy the frontend only after the three new API routes are available.
 3. Verify the Pages origin is allowed by the existing API and R2 PUT/GET CORS rules. No new bucket, paid plan, queue, compute instance or secret is required by this change.
 4. Test with a small isolated synthetic exam/student: video + report upload, final confirmation, refresh/readback and duplicate retry. Remove only those test fixtures after verification.
@@ -39,6 +39,6 @@ Private final keys prevent a still-valid staging PUT URL from changing submitted
 
 Rollback: revert the frontend/backend changes together. The additive columns/function can remain installed; existing `/CompleteUpload` behavior is preserved. Do not remove final objects or alter existing student submissions as part of a code rollback.
 
-Development acceptance on November 11, 2026: the additive migration is installed and backend `3fba84e` is deployed. The [verification report](../previews/student-cloud-submission/cloud-verification.json) confirms real upload/finalization, replay, signed-file hash readback, staging immutability and Pages-origin CORS/range support. All isolated fixtures were removed. The frontend still requires PR review/merge/deployment before the production Pages site receives these changes.
+Historical development acceptance on November 11, 2026: that revision's additive migration was installed and backend `3fba84e` was deployed. The [verification report](../previews/student-cloud-submission/cloud-verification.json) confirms real upload/finalization, replay, signed-file hash readback, staging immutability and Pages-origin CORS/range support for that revision. All isolated fixtures were removed. The November 16 main integration adds `/StudentExamSubmission`, explicit atomic upload grants and the updated legacy-report guard; those changes require the rollout above and fresh hosted acceptance. They have not been deployed as part of resolving PR conflicts.
 
 Review: [PR #66](https://github.com/Ulrixon/VIVA/pull/66) contains the implementation, screenshots and cloud acceptance report. Its Pages preview is `https://pr-66.viva-dev.pages.dev/student` after the PR deployment passes. Sign in with your own eligible student account; test credentials and synthetic live fixtures are not retained. Task 11.6 is reviewed independently in [PR #65](https://github.com/Ulrixon/VIVA/pull/65).

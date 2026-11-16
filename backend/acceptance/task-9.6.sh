@@ -5,7 +5,7 @@
 
 expect GET /health 200 '.status == "ok" and .version == $sha' \
   "The deployed backend matches the reviewed backend commit"
-expect GET '/StudentExam?exam_id=1' 401 '.detail != null' \
+expect GET '/StudentExamSubmission?exam_id=1' 401 '.detail != null' \
   "Student exam content requires authentication"
 expect POST /VerifyUpload 401 '.detail != null' \
   "Upload verification requires authentication before reading files"

@@ -64,3 +64,24 @@ class StudentExamDetail(BaseModel):
     can_submit: StrictBool
     questions: list[StudentExamQuestion] = Field(max_length=1000)
     submission: StudentSavedSubmission | None
+
+
+class StudentQuestion(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question_id: str = Field(pattern=r"^[1-9][0-9]{0,18}$")
+    question_number: int = Field(ge=1)
+    prompt: str
+
+
+class StudentExamContent(BaseModel):
+    """What the Take Your Oral Exam page shows; never sample answers or the rubric (schema section 26)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    exam_id: str = Field(pattern=r"^[1-9][0-9]{0,18}$")
+    course_id: str = Field(pattern=r"^[1-9][0-9]{0,18}$")
+    title: str
+    instructions: str | None
+    due_at: AwareDatetime | None
+    questions: list[StudentQuestion]

@@ -207,12 +207,27 @@ describe('atomic video and required PDF submission', () => {
     await db.exec('ROLLBACK TO SAVEPOINT expected_error; RELEASE SAVEPOINT expected_error')
     assert.deepEqual(await submissions(),[{video_r2_key:finalVideo(),is_active:true}])
   })
+  it('legacy report completion replays an atomic source and cannot replace its immutable PDF', async () => {
+    const first = await submit()
+    const attach = (who, reportKey) => db.query(
+      'SELECT public.viva_report_attach($1::uuid,$2::bigint,$3::text) AS result', [who, exam.open, reportKey])
+    const { rows: [replay] } = await attach(actor.student, report())
+    assert.equal(String(replay.result.submission_id), first.submission_id)
+    assert.equal(replay.result.replay, true)
+    assert.equal(typeof replay.result.attached_at, 'string')
+    await expectSqlError('PT409', 'submission_upload_conflict', () => attach(actor.student, report(actor.student, 2)))
+    await expectSqlError('PT403', 'not_owner', () => attach(actor.other, report()))
+    await setExam({ due_at: 'now()' })
+    assert.equal((await attach(actor.student, report())).rows[0].result.replay, true)
+    const { rows } = await db.query('SELECT report_r2_key, report_upload_key FROM public.submissions')
+    assert.deepEqual(rows, [{ report_r2_key: finalReport(), report_upload_key: report() }])
+  })
   it('migration is additive/re-applicable and its RPC is service-role-only',async()=>{
     const first=await submit()
     const migration=await readFile(new URL('../migrations/2026-11-11-submit-exam.sql',import.meta.url),'utf8')
     const canonical=await readFile(new URL('../viva_schema.sql',import.meta.url),'utf8')
     assert(canonical.endsWith(migration))
-    const legacyStart=canonical.indexOf('CREATE OR REPLACE FUNCTION public.viva_upload_complete(')
+    const legacyStart=canonical.lastIndexOf('CREATE OR REPLACE FUNCTION public.viva_upload_complete(')
     const legacyEnd=canonical.indexOf('GRANT EXECUTE ON FUNCTION public.viva_upload_complete(uuid, bigint, text) TO service_role;',legacyStart)+'GRANT EXECUTE ON FUNCTION public.viva_upload_complete(uuid, bigint, text) TO service_role;'.length
     assert(migration.includes(canonical.slice(legacyStart,legacyEnd)),'Additive migration must deploy the canonical legacy replay fix')
     await db.exec('SET LOCAL ROLE postgres')

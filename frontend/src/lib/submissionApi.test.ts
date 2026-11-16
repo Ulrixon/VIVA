@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApiClientError } from './authenticatedApiClient'
-import { createRealSubmissionUploadApi } from './submissionApi'
+import { createHostedSubmissionUploadApi, createRealSubmissionUploadApi, r2UploadHosts } from './submissionApi'
 import type { RealSubmissionUploadOptions } from './submissionApi'
 import type { UploadFinalizationInput, UploadGrant } from './submissionUpload'
 
@@ -34,11 +34,26 @@ function setup(options: Partial<RealSubmissionUploadOptions> = {}) {
 }
 
 describe('real staged-upload and atomic submission adapter', () => {
+  it('uses the deployment host allowlist for real atomic uploads', () => {
+    const client = { post200: vi.fn() }
+    expect(r2UploadHosts(` ${host}, , ${host} `)).toEqual([host, host])
+    const api = createHostedSubmissionUploadApi(client, ` ${host} `)
+    expect(api?.demo).toBe(false)
+    expect(api?.supportsPerQuestion).toBe(false)
+    expect(client.post200).not.toHaveBeenCalled()
+  })
+  it('does not substitute demo uploads for missing or invalid deployment hosts', () => {
+    const client = { post200: vi.fn() }
+    expect(createHostedSubmissionUploadApi(client, undefined)).toBeNull()
+    expect(createHostedSubmissionUploadApi(client, ' , ')).toBeNull()
+    expect(() => createHostedSubmissionUploadApi(client, 'unsafe.example')).toThrow('configured R2 hosts')
+    expect(client.post200).not.toHaveBeenCalled()
+  })
   it('uses authenticated HTTP200 routes with camelCase bodies and no caller-controlled identity or object key', async () => {
     const { api, client } = setup()
     const abort = new AbortController()
     const result = await api.requestUpload(request, abort.signal)
-    expect(client.post200).toHaveBeenCalledExactlyOnceWith('/UploadUrl', { examId: 41, kind: 'video', contentType: 'video/webm', sizeBytes: 5 }, abort.signal)
+    expect(client.post200).toHaveBeenCalledExactlyOnceWith('/UploadUrl', { examId: 41, kind: 'video', contentType: 'video/webm', sizeBytes: 5, finalization: 'atomic' }, abort.signal)
     expect(result).toEqual(grant())
     expect(Object.isFrozen(result.requiredHeaders)).toBe(true)
     expect(api.demo).toBe(false)

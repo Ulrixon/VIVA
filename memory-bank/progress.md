@@ -1,5 +1,16 @@
 # Progress
 
+Current task progress and verification are recorded in separate [task notes](tasks/) to avoid concurrent PRs rewriting this shared summary. Find relevant notes with `rg --files memory-bank/tasks`; recheck every dated claim below.
+
+## Update 2026-11-11 — Student exam questions done locally
+
+- Tests: database 198, backend 1143, frontend 2066; tsc, oxlint, build pass. Local route check: student 200 without sample answers, instructor 403.
+
+## Update 2026-11-11 — Report attachment (C2) done locally
+
+- Tests: database 193 pass (8 new), backend 1112 pass. Not committed; not on hosted.
+- Real student uploader wired on the recording page: frontend 2052 tests, tsc, oxlint, build pass; local API + R2 end-to-end check passed.
+
 ## 2026-11-09 — PR #59 latest-main integration checkpoint
 
 - Incorporated fetched main `2e6249c`/PR #60 normally into task 11.5 and resolved frontend/memory conflicts. Retained main’s `GET /Transcript`, `POST /SwapSpeakers`, native timestamp seek and mapped transcript UI. Narrowed the unreleased workspace endpoint to grader-only rubric/context and removed duplicate transcript query/state/display logic.
@@ -670,25 +681,3 @@ This file is for AI-session continuity, not human-facing reporting. Move an item
 - Implemented on separate `fix/student-submission-guidance` from main `4712d9b`: visible choose/replace buttons and selected filenames, numbered video/PDF/upload/review steps and specific disabled-submit guidance. Actual validation, retries, receipt persistence and demo/backend boundary preserved.
 - Verified: **2,024 frontend tests / 79 files**, 25 focused upload-view cases, clean lint/TypeScript/production and all-six-preview builds; **11 actual compiled-browser groups plus 3 final capture checks** with synthetic Auth/API/media, native file choosers and synthetic-device capture, 375/320 layouts, validation retention, recovery disclosure and both recording-mode demo submissions. Before/after captures are in `docs/previews/student-submission-guidance/`.
 - User explicitly requested fix PR and screenshot comparison. Publication/current-head CI checkpoint: [student-submission-guidance.md](student-submission-guidance.md). No real student/cloud/SQL/secret write or backend deployment performed. Task 11.5 is independently published in PR #59.
-
-
-## 2026-11-11 — Student final-file previews and real cloud submission
-
-Work is isolated on `feat/student-submission-preview-cloud`, based on main `effe72b`, independently of transcript-sync PR #65. See [student-cloud-submission.md](student-cloud-submission.md) for the implementation/verification checkpoint. This supersedes older mock-only normal-exam descriptions; practice remains explicitly local. AI continuity only; source/tests and live checks take precedence.
-
-
-### 2026-11-11 — Student preview/cloud acceptance follow-up
-
-Student implementation `3fba84e` now has real development SQL/Worker deployment and nine successful authenticated cloud groups, including complete video/PDF persistence, retry/readback and immutable final bytes. All synthetic fixtures removed; audit guard verified enabled after scoped synthetic transcription cleanup. Latest suites: 2,110 frontend / 1,279 backend / 199 SQL, 15 synthetic browser groups, 12 artifact guards. See student-cloud-submission.md for dated evidence/limits. Publication and latest-head CI read-back remain pending; no main merge.
-
-
-## 2026-11-11 — PR #66 published separately from transcript sync
-
-Student final-preview/cloud implementation is open/non-draft [PR #66](https://github.com/Ulrixon/VIVA/pull/66) against main `effe72b`, independent of [Task11.6 PR #65](https://github.com/Ulrixon/VIVA/pull/65). GitHub reports MERGEABLE at publication. Six synthetic screenshots, real cloud acceptance and backend pre-PR report are linked in the description. Preview target is https://pr-66.viva-dev.pages.dev/student; an eligible signed-in student is required for the normal cloud flow. Latest-head CI/Pages and mergeability must be read live; this bank is not release state. No merge or frontend production deployment is performed.
-
-
-## 2026-11-11 — Actual local browser to hosted cloud verified
-
-User explicitly requested testing the local UI against cloud. On PR66 branch, Vite at localhost:5173 used real Supabase authentication, hosted Worker3fba84e, private R2 and Postgres, with no Auth/API/storage request interception. Selected MP4+PDF upload, server-confirmed submission and reload passed; a separate narrowed camera WebM+PDF browser run passed through MyExams review. Saved bytes matched original SHA-256 hashes, actual native XHR progress events fired, and the final camera run had zero page errors or failed cloud requests. Physical devices were synthetic; no load test. Test harness selectors were scoped to the visible recorder because inactive whole/per-question cards intentionally remain mounted; no application code fix was required.
-
-All synthetic R2/SQL/Auth fixtures were removed with zero counts and the audit guard enabled. No test credentials or identities retained in this bank. Sanitized human evidence: docs/previews/student-cloud-submission/local-cloud-verification.json. Local frontend left running for the user at http://localhost:5173/student; use an existing eligible student account because ephemeral test accounts were removed. No main merge, redeployment, infrastructure change or secret change was needed.

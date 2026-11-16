@@ -1,5 +1,32 @@
 # Active Context
 
+Current task context is recorded in separate [task notes](tasks/) to avoid concurrent PRs rewriting this shared summary. Find relevant notes with `rg --files memory-bank/tasks`; the dated snapshots below remain historical evidence.
+
+## Handoff 2026-11-11 — Two student-side frontend items for Cheng-Shun Chuang (not started)
+
+Recorded by Anil Kommineni. Both are frontend work on top of routes that already exist; nothing below is implemented.
+
+1. **Resubmission on Take Your Oral Exam.** `frontend/src/lib/studentRecordingApi.ts` (`createStudentRecordingApi.load`) throws 409 "A response already exists" whenever `GET /Exams` lists a submission, so a student can never record again, even when the exam allows more attempts.
+   - The backend already allows it: `/UploadUrl` and `/CompleteUpload` refuse a second video only when `allow_multiple_attempts` is false (409 `resubmission_not_allowed`) or the deadline passed (403 `exam_closed`); a new video makes the older submission inactive (schema section 19), and its report must be uploaded again (section 25).
+   - Missing data: neither `GET /Exams` nor `GET /StudentExam` returns `allow_multiple_attempts`, so the page cannot tell in advance. Anil to add it to `GET /StudentExam` (schema section 26) when asked; until then the page could open and let `/UploadUrl` refuse.
+   - Expected UI: open the page when attempts remain and the deadline hasn't passed; say that submitting replaces the earlier answer; keep the 409 text for single-attempt exams.
+2. **Students see their own transcript.** `GET /Transcript?submission_id=` already allows the student who owns the submission (if still actively rostered; schema section 24). There is no student submission page yet: student routes are only `/student`, `/student/recording-demo` and `/student/exams/:examId/record` (`frontend/src/App.tsx`). `GET /IndividualSubmission` also allows the owner (video link).
+   - Reuse `frontend/src/components/SubmissionTranscriptPanel.tsx` read-only: hide Swap speakers for students (`POST /SwapSpeakers` returns 403 for them).
+   - Product decision still open: whether students should see the transcript before grades are approved.
+
+## Update 2026-11-11 — Student exam questions (Anil Kommineni, on `main`, uncommitted)
+
+- Schema section 26 `viva_student_exam_read` + `GET /StudentExam?exam_id=` (student accounts; same visibility as `GET /Exams`, everything else 404; no sample answers or rubric). Doc: `docs/api/student-exams.md` (new section at the end).
+- Frontend: `createStudentRecordingApi` takes a `content` loader (StudentHome passes `GET /StudentExam`); `contentSource` is now `'mock' | 'exam'`; practice stays synthetic. An exam with no questions shows "not added questions yet" (drafts/uploads need at least one question ID).
+- `deploy-frontend.yml` now passes `VITE_R2_UPLOAD_HOSTS` from a repository variable (the variable itself is not created).
+- Applied section 26 locally; local `~/viva-demo` seed now adds 3 synthetic questions. Not checked in a browser.
+
+## Update 2026-11-11 — Report attachment (Anil Kommineni, on `main`, uncommitted)
+
+- Schema section 25 `viva_report_attach` + column `submissions.report_uploaded_at`; `/CompleteUpload` now completes `kind: report` (reports bucket check, then the RPC); `/UploadUrl` refuses a report before any submission (`409 submission_required`). Contract C2 marked resolved in `docs/api/upload-contract.md`. Decision entry dated 2026-11-11.
+- Applied to local Supabase only. Hosted still needs sections 19-25.
+- 2026-11-11 later: the Take Your Oral Exam page now uses the real uploader when `VITE_R2_UPLOAD_HOSTS` is set (`createHostedSubmissionUploadApi` in `frontend/src/lib/submissionApi.ts`; finalize builds the receipt from the `/CompleteUpload` replies, no extra route). Hosted mode: whole-exam video only (per-question radio disabled), "real submission" notice, no local receipt. Empty setting keeps the demo uploader. Questions are still synthetic (no student-facing exam content route). Checked locally against real R2: report before video 409, video 200, report 200, same submission, status `uploaded`. Not checked in a browser. Pages/hosted need `VITE_R2_UPLOAD_HOSTS` and `UPLOAD_TOKEN_SECRET` (local `.dev.vars` had none until today).
+
 ## 2026-11-09 — PR #59 integrates main’s transcript API and speaker controls
 
 - Explicit user direction: resolve current PR conflicts and sync task 11.5 with newest main. Fetched origin/main `2e6249c`, including merged PR #60, then started a normal merge into existing `feat/task-11-5-grading-workspace` (published head `a5c361a`). Resolved two frontend and two memory conflicts while retaining both dated histories. A second fetch still reported the same main revision. No force push or PR/main merge.
@@ -706,25 +733,3 @@ For the next AI session: read `decisions-and-open-questions.md`, verify this dat
 ## 2026-11-09 — Student submission visibility fix
 
 Implemented independently from main `4712d9b` on `fix/student-submission-guidance` in `/tmp/viva-student-submission-clarity`; task 11.5 stays on separate PR #59. Adds prominent native-dialog chooser buttons, visible filenames, four numbered steps and a next-action explanation to the existing student upload view. No upload/backend/draft contracts changed; current submission remains an explicit local demo. Local 2,024 frontend tests, lint/build and 11 synthetic compiled-browser groups plus 3 final capture checks pass. User requested a fix PR with before/after screenshots; final publication checkpoint is in [student-submission-guidance.md](student-submission-guidance.md). This entry is appended to keep the independent 11.5 AI-memory edits from competing for the same prepend location.
-
-
-## 2026-11-11 — Student final-file previews and real cloud submission
-
-Work is isolated on `feat/student-submission-preview-cloud`, based on main `effe72b`, independently of transcript-sync PR #65. See [student-cloud-submission.md](student-cloud-submission.md) for the implementation/verification checkpoint. This supersedes older mock-only normal-exam descriptions; practice remains explicitly local. AI continuity only; source/tests and live checks take precedence.
-
-
-### 2026-11-11 — Student preview/cloud acceptance follow-up
-
-Student implementation `3fba84e` now has real development SQL/Worker deployment and nine successful authenticated cloud groups, including complete video/PDF persistence, retry/readback and immutable final bytes. All synthetic fixtures removed; audit guard verified enabled after scoped synthetic transcription cleanup. Latest suites: 2,110 frontend / 1,279 backend / 199 SQL, 15 synthetic browser groups, 12 artifact guards. See student-cloud-submission.md for dated evidence/limits. Publication and latest-head CI read-back remain pending; no main merge.
-
-
-## 2026-11-11 — PR #66 published separately from transcript sync
-
-Student final-preview/cloud implementation is open/non-draft [PR #66](https://github.com/Ulrixon/VIVA/pull/66) against main `effe72b`, independent of [Task11.6 PR #65](https://github.com/Ulrixon/VIVA/pull/65). GitHub reports MERGEABLE at publication. Six synthetic screenshots, real cloud acceptance and backend pre-PR report are linked in the description. Preview target is https://pr-66.viva-dev.pages.dev/student; an eligible signed-in student is required for the normal cloud flow. Latest-head CI/Pages and mergeability must be read live; this bank is not release state. No merge or frontend production deployment is performed.
-
-
-## 2026-11-11 — Actual local browser to hosted cloud verified
-
-User explicitly requested testing the local UI against cloud. On PR66 branch, Vite at localhost:5173 used real Supabase authentication, hosted Worker3fba84e, private R2 and Postgres, with no Auth/API/storage request interception. Selected MP4+PDF upload, server-confirmed submission and reload passed; a separate narrowed camera WebM+PDF browser run passed through MyExams review. Saved bytes matched original SHA-256 hashes, actual native XHR progress events fired, and the final camera run had zero page errors or failed cloud requests. Physical devices were synthetic; no load test. Test harness selectors were scoped to the visible recorder because inactive whole/per-question cards intentionally remain mounted; no application code fix was required.
-
-All synthetic R2/SQL/Auth fixtures were removed with zero counts and the audit guard enabled. No test credentials or identities retained in this bank. Sanitized human evidence: docs/previews/student-cloud-submission/local-cloud-verification.json. Local frontend left running for the user at http://localhost:5173/student; use an existing eligible student account because ephemeral test accounts were removed. No main merge, redeployment, infrastructure change or secret change was needed.

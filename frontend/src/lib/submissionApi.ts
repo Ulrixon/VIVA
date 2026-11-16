@@ -139,6 +139,17 @@ function parseVerified(raw: unknown, uploadId: string): VerifiedUpload {
     sizeBytes: Number(raw.sizeBytes), contentType: raw.contentType, verifiedAt: raw.verifiedAt })
 }
 
+/** Public R2 hostname allowlist; shared with the existing deployment setting. */
+export function r2UploadHosts(setting: string | undefined): string[] {
+  return (setting ?? '').split(',').map((host) => host.trim()).filter(Boolean)
+}
+
+/** Configure the real atomic adapter; missing configuration never fabricates a receipt. */
+export function createHostedSubmissionUploadApi(client: Pick<AuthenticatedUploadClient, 'post200'>, setting: string | undefined): SubmissionUploadApi | null {
+  const allowedR2Hosts = r2UploadHosts(setting)
+  return allowedR2Hosts.length ? createRealSubmissionUploadApi({ client, allowedR2Hosts }) : null
+}
+
 /** Real authenticated staging, nonmutating verification and atomic exam submission. */
 export function createRealSubmissionUploadApi({ client, allowedR2Hosts, xhrFactory = () => new XMLHttpRequest(),
   isOnline = browserOnline }: RealSubmissionUploadOptions): SubmissionUploadApi {
@@ -155,7 +166,7 @@ export function createRealSubmissionUploadApi({ client, allowedR2Hosts, xhrFacto
         throw new SubmissionUploadError('invalid', 'This exam ID cannot be sent safely through the current upload contract.', false)
       }
       try { return parseGrant(await client.post200('/UploadUrl', { examId: Number(request.examId), kind: request.kind,
-        contentType: request.contentType, sizeBytes: request.sizeBytes }, signal), request, hosts) }
+        contentType: request.contentType, sizeBytes: request.sizeBytes, finalization: 'atomic' }, signal), request, hosts) }
       catch (error) { checkUploadCancellation(signal); throw backendError(error) }
     },
     put(grant, file, progress, signal) {

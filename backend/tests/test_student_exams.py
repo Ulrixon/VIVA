@@ -1,4 +1,6 @@
 import json
+import re
+from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
@@ -175,3 +177,75 @@ def test_pages_cors_preflight_allows_the_student_list():
         })
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == "https://pr-23.viva-dev.pages.dev"
+
+
+# --- GET /StudentExam (schema section 26) -----------------------------------
+
+CONTENT = {
+    "exam_id": "9007199254740993", "course_id": "12", "title": "Synthetic oral exam", "instructions": "Explain your reasoning.",
+    "due_at": "2026-11-01T20:00:00.000000Z",
+    "questions": [{"question_id": "31", "question_number": 1, "prompt": "Explain stacks."},
+                  {"question_id": "32", "question_number": 2, "prompt": "Explain queues."}],
+}
+
+
+def test_reads_one_exam_for_the_verified_student(client, monkeypatch):
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, json=CONTENT)
+
+    install_transport(monkeypatch, handler)
+    response = client.get(f"/StudentExam?exam_id=9007199254740993&student_id={OTHER}")
+    assert response.status_code == 200, response.text
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == CONTENT | {"due_at": "2026-11-01T20:00:00Z"}
+    [request] = calls
+    assert str(request.url) == "https://db.example/rest/v1/rpc/viva_student_exam_read"
+    assert json.loads(request.content) == {"p_actor_id": STUDENT, "p_exam_id": "9007199254740993"}
+
+
+def test_an_empty_exam_and_no_deadline_are_valid(client, monkeypatch):
+    install_transport(monkeypatch, lambda r: httpx.Response(200, json=CONTENT | {"questions": [], "due_at": None, "instructions": None}))
+    body = client.get("/StudentExam?exam_id=9007199254740993").json()
+    assert [body["questions"], body["due_at"], body["instructions"]] == [[], None, None]
+
+
+@pytest.mark.parametrize("reply", [
+    CONTENT | {"exam_id": "9007199254740994"},
+    CONTENT | {"sample_answer": "SECRET"},
+    CONTENT | {"questions": [CONTENT["questions"][0] | {"sample_answer": "SECRET"}]},
+    CONTENT | {"questions": list(reversed(CONTENT["questions"]))},
+    CONTENT | {"questions": [CONTENT["questions"][0], CONTENT["questions"][0]]},
+    [CONTENT],
+])
+def test_unexpected_replies_are_503_without_their_content(client, monkeypatch, reply):
+    install_transport(monkeypatch, lambda r: httpx.Response(200, json=reply))
+    response = client.get("/StudentExam?exam_id=9007199254740993")
+    assert response.status_code == 503 and "SECRET" not in response.text
+
+
+@pytest.mark.parametrize("status, code, expected", [
+    (404, "PT404", 404), (422, "PT422", 422), (401, "PT401", 401), (403, "PT404", 503), (500, "XX000", 503),
+])
+def test_database_refusals_map_to_fixed_replies(client, monkeypatch, status, code, expected):
+    install_transport(monkeypatch, lambda r: httpx.Response(status, json={"code": code, "message": "secret detail"}))
+    response = client.get("/StudentExam?exam_id=7")
+    assert response.status_code == expected and "secret" not in response.text
+
+
+@pytest.mark.parametrize("query", ["", "?exam_id=0", "?exam_id=abc", "?exam_id=99999999999999999999", "?exam_id=9223372036854775808"])
+def test_invalid_exam_ids_never_reach_the_database(client, monkeypatch, query):
+    calls = []
+    install_transport(monkeypatch, lambda r: calls.append(r) or httpx.Response(200, json=CONTENT))
+    assert client.get("/StudentExam" + query).status_code == 422
+    assert calls == []
+
+
+def test_schema_messages_match_the_repository():
+    schema = (Path(__file__).parents[2] / "database" / "viva_schema.sql").read_text()
+    section = schema[schema.index("-- 26. SERVER-ONLY STUDENT EXAM READ"):schema.index("-- 27. SERVER-ONLY ATOMIC")]
+    assert set(re.findall(r"ERRCODE = '(PT40[34]|PT422)', MESSAGE = '([^']*)'", section)) == {
+        ("PT404", "Exam not found"), ("PT422", "A positive exam ID is required"),
+    }
