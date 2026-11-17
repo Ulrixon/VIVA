@@ -1,5 +1,13 @@
 # PR #67 — AI task continuity
 
+## 2026-11-17 — Prerequisite merged; latest-main synchronization
+
+Active context: the user's current open PRs are #66 and #67. PR #65 is merged with its history preserved; it no longer needs a merge-order warning. Integrated current main `032c148` normally, including hosted-test history, request-body authorization, recorder cleanup and transcriber diagnostics. This branch had no merge conflicts and its evidence-navigation implementation is unchanged by this synchronization.
+
+Progress and verification: **2,291 frontend tests / 88 files, 1,198 backend tests and 33 transcriber tests** pass, plus lint, TypeScript, production/all-six-preview builds and all **12 artifact guards**. Database source is unchanged by the new main updates. Earlier browser evidence remains dated November 13; this update does not establish production citation API/checker integration. The normal route still has no fixture fallback.
+
+Confirmed decision: retain task notes and current shared memory guidance; #65's merge commit supplies the common ancestor for both remaining PRs. Verify #66/#67 in both normal and squash merge orders before publication. No PR merge, backend deployment, SQL application or hosted-data write is part of this request. Preserve the primary checkout's local setup changes.
+
 ## 2026-11-16 — Main and prerequisite integration
 
 The user requested updates to only their PRs #65, #66 and #67. PR #67 incorporates the resolved PR #65 (`5659b51`), preserving its ancestry and main `df3c4fc`. Shared memory guidance is identical; this task has its own note to avoid concurrent summary edits. The original detailed evidence note remains at `memory-bank/criterion-evidence-navigation.md`.

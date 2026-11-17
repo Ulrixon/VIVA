@@ -12,7 +12,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
-from controllers.exams import read_body
+from controllers.body import read_body
 from controllers.submissions import bigint
 from core.auth import CurrentUser, current_user
 from schemas.speakers import SpeakerMapping, SwapRequest, Transcript

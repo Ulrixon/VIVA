@@ -5,7 +5,7 @@ import type { RecordingTranscriptController, RecordingTranscriptControls } from 
 export type { RecordingTranscriptControls, RecordingTranscriptSnapshot } from '../lib/recordingTranscript'
 
 /** Hidden/leaving cancels immediately; BFCache restore can be used again without auto-start. */
-export function attachRecordingTranscriptLifecycle(controller: Pick<RecordingTranscriptController, 'activate' | 'deactivate'>,
+export function attachRecordingTranscriptLifecycle(controller: Pick<RecordingTranscriptController, 'activate' | 'deactivate' | 'reset'>,
   windowTarget: EventTarget, documentTarget: EventTarget & Pick<Document, 'hidden' | 'visibilityState'>): () => void {
   const hide = () => controller.deactivate()
   const show = () => { if (!documentTarget.hidden && documentTarget.visibilityState !== 'hidden') controller.activate() }
@@ -19,6 +19,7 @@ export function attachRecordingTranscriptLifecycle(controller: Pick<RecordingTra
     windowTarget.removeEventListener('pageshow', show)
     documentTarget.removeEventListener('visibilitychange', visibility)
     controller.deactivate()
+    controller.reset()
   }
 }
 

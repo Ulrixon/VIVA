@@ -27,9 +27,6 @@ class ScoreRequest(Strict):
     # The grader is the caller (contract): a grader_id in the body is accepted and never used.
     grader_id: Any = Field(default=None, exclude=True)
 
-    def cross_field_error(self) -> None:  # required by read_body
-        return None
-
 
 class Score(Strict):
     score_id: Id

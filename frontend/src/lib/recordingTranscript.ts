@@ -89,7 +89,8 @@ export function createRecordingTranscriptController(options: {
     getServerSnapshot: speech.getServerSnapshot,
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener) } },
     activate() { active = true },
-    deactivate() { active = false; reset() },
+    // Hidden page: drop speech of a take still recording (the recorder discards it too); keep text once Stop was pressed.
+    deactivate() { active = false; if (['starting', 'listening'].includes(snapshot.status)) reset(); else speech.cancel() },
     start() {
       if (!active || !snapshot.supported || overflowFinal !== null || ['starting', 'listening', 'stopping'].includes(snapshot.status)) return false
       prefix = snapshot.transcript
