@@ -6,7 +6,7 @@ Active context: the user's current open PRs are #66 and #67. PR #65 is merged wi
 
 Progress and verification: **2,291 frontend tests / 88 files, 1,198 backend tests and 33 transcriber tests** pass, plus lint, TypeScript, production/all-six-preview builds and all **12 artifact guards**. Database source is unchanged by the new main updates. Earlier browser evidence remains dated November 13; this update does not establish production citation API/checker integration. The normal route still has no fixture fallback.
 
-Confirmed decision: retain task notes and current shared memory guidance; #65's merge commit supplies the common ancestor for both remaining PRs. Verify #66/#67 in both normal and squash merge orders before publication. No PR merge, backend deployment, SQL application or hosted-data write is part of this request. Preserve the primary checkout's local setup changes.
+Confirmed decision: retain task notes and current shared memory guidance; #65's merge commit supplies the common ancestor for both remaining PRs. Verified #66/#67 in both normal and squash merge orders: all four are conflict-free and produce identical content. The combined tree passes **2,302 frontend tests / 90 files**, lint, TypeScript, production build and six production exclusion guards. Shared guidance is identical; latest-head publication and CI require live read-back. No PR merge, backend deployment, SQL application or hosted-data write is part of this request. Preserve the primary checkout's local setup changes.
 
 ## 2026-11-16 — Main and prerequisite integration
 
