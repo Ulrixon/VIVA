@@ -16,7 +16,7 @@ describe('exam recorder hook lifecycle', () => {
     expect(renderToStaticMarkup(createElement(Probe))).toBe('<span>unsupported:true:0</span>')
   })
   it('binds immediate hidden/pagehide cleanup and pageshow reactivation without starting capture', () => {
-    const controller = { activate: vi.fn(), deactivate: vi.fn(), start: vi.fn() }
+    const controller = { activate: vi.fn(), deactivate: vi.fn(), discard: vi.fn(), start: vi.fn() }
     const windowTarget = new EventTarget(), documentTarget = new Visibility()
     const detach = attachExamRecorderLifecycle(controller, windowTarget, documentTarget)
     expect(controller.activate).toHaveBeenCalledOnce()
@@ -39,7 +39,7 @@ describe('exam recorder hook lifecycle', () => {
     expect(controller.activate).toHaveBeenCalledTimes(3)
   })
   it('keeps an initially hidden page inactive and supports StrictMode bind/cleanup/bind', () => {
-    const controller = { activate: vi.fn(), deactivate: vi.fn() }
+    const controller = { activate: vi.fn(), deactivate: vi.fn(), discard: vi.fn() }
     const windowTarget = new EventTarget(), documentTarget = new Visibility()
     documentTarget.hidden = true; documentTarget.visibilityState = 'hidden'
     const first = attachExamRecorderLifecycle(controller, windowTarget, documentTarget)

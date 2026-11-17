@@ -6,7 +6,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-import controllers.exams as controller
+import controllers.body
 import repositories.exams as module
 from app import app
 from core.auth import CurrentUser, current_user
@@ -293,7 +293,7 @@ def test_missing_secret_fails_closed(client, monkeypatch):
 
 
 def test_body_limit_matches_the_contract():
-    assert controller.MAX_BODY_BYTES == 256 * 1024
+    assert controllers.body.MAX_BODY_BYTES == 256 * 1024
 
 
 def test_route_is_registered_with_cors_for_pages():
