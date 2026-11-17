@@ -125,7 +125,10 @@ def poll_once(client: httpx.Client, api_url: str, secret: str) -> bool:
             download(url, media)
             segments = run_whisperx(media.name)
     except Exception as error:  # one bad recording must not stop the worker; the claim already counted
-        log.warning("submission %s failed: %s", submission_id, type(error).__name__)
+        # Name the cause (HTTP status or error type), never its text: httpx messages contain the signed URL.
+        cause = error.__cause__
+        detail = f"HTTP {cause.response.status_code}" if isinstance(cause, httpx.HTTPStatusError) else type(cause).__name__
+        log.warning("submission %s failed: %s%s", submission_id, type(error).__name__, f" ({detail})" if cause else "")
         report_failure(client, base, headers, submission_id, error)
         return False
     body = {"submission_id": submission_id, "model": MODEL, "utterances": utterances_from(segments, 0)}
