@@ -1,5 +1,15 @@
 # PR #66 — AI task continuity
 
+## 2026-11-17 — Repeat main synchronization
+
+Active context: the user requested resolving their open PRs again. Live inventory contains only #66 and #67; #65 was merged with its ancestry preserved. Integrated main `032c148`, including #63 hosted-test history, #65 transcript synchronization, #69 request-body/recorder fixes and #70 transcriber diagnostics. The primary checkout and its uncommitted local setup remain separate.
+
+Progress: resolved four recorder/transcript conflicts by using main's controllers and lifecycle bindings unchanged. Removed the parallel `suspend` API from this branch; `deactivate` preserves stopped results, while unmount explicitly discards/resets them. Preserved task-9.6 preview/upload behavior and main's authentication-before-body checks. The memory migration no longer conflicts.
+
+Confirmed decision: use one shared recording lifecycle from main to avoid repeated competing fixes. Regression coverage now drives the actual lifecycle binding with real controllers, verifying ready and still-finishing takes across hidden/pagehide/restore, stopped final transcript text, no automatic restart and unmount cleanup. Active capture is still discarded when hidden. No cloud rollout or SQL application is part of conflict resolution.
+
+Verification: **2,205 frontend tests / 88 files, 1,329 backend tests and 214 SQL tests** pass. The shared transcriber tree passes **33 tests** in #67. Lint, TypeScript, production/all-six-preview builds and all **12 artifact guards** pass. **Seven fresh compiled Chrome groups pass** with synthetic intercepted Auth/API/R2, zero page exceptions and no unexpected requests; see `docs/previews/student-cloud-submission/main-refresh-2026-11-17.json`. The harness waits for draft loading to enable file inputs before selection. Temporary preview stopped after verification. Combined-PR verification/publication are tracked in the follow-up; November 16/11 evidence retains its original date and scope. Updated migration/backend rollout remains required before frontend release.
+
 ## 2026-11-16 — Main synchronization
 
 The user requested conflict resolution for their PRs #65, #66 and #67 only, plus prevention of repeated merge conflicts. Latest fetched main is `df3c4fc`. This work uses an isolated local worktree; the primary checkout and its local setup changes remain separate. No PR merge, cloud deployment, SQL application or shared-data write is part of this update.

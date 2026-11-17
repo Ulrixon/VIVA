@@ -243,3 +243,13 @@ def test_course_role_routes_defer_to_the_database_check(api, route, session):
     assert response.status_code == 503
     assert len(api.database_calls) == 1
     assert api.storage_calls == []
+
+
+@pytest.mark.parametrize("method,path", [
+    ("POST", "/UploadStudentList"), ("PUT", "/UpdateStudentList"), ("PUT", "/exams/1/settings"),
+])
+@pytest.mark.parametrize("content", [b"{not json", b"x" * (4 * 1024 * 1024)], ids=["bad-json", "4MiB"])
+def test_write_routes_check_the_token_before_reading_the_body(method, path, content):
+    with TestClient(app) as client:
+        response = client.request(method, path, content=content, headers={"Content-Type": "application/json"})
+    assert response.status_code == 401

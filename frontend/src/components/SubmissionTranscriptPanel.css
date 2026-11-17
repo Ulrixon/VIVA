@@ -7,19 +7,31 @@
 .submission-transcript__actions button { min-height: 40px; border: 1px solid #cbd5e1; border-radius: 7px; padding: 8px 12px; color: #075985; background: #f8fafc; font-size: 13px; font-weight: 600; cursor: pointer; }
 .submission-transcript__actions button:disabled { cursor: default; opacity: .5; }
 .submission-transcript__help { color: #64748b; font-size: 13px; }
-.submission-transcript__segments { display: grid; gap: 4px; max-height: 480px; margin: 14px 0 0; padding: 0; overflow-y: auto; list-style: none; }
-.submission-transcript__segment { display: grid; grid-template-columns: 64px 112px minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 8px 10px; border-left: 3px solid #cbd5e1; border-radius: 4px; }
-.submission-transcript__segment--student { border-left-color: #0369a1; background: #f0f9ff; }
-.submission-transcript__segment--examiner { border-left-color: #a16207; background: #fefce8; }
-.submission-transcript__segment p { margin: 0; color: #0f172a; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; }
+.submission-transcript__segments { display: grid; align-content: start; gap: 6px; max-height: 480px; margin: 14px 0 0; padding: 2px; overflow-y: auto; overscroll-behavior-y: contain; list-style: none; }
+.submission-transcript .submission-transcript__segments .submission-transcript__segment { display: block; min-width: 0; padding: 0; border: 1px solid #d9e3ef; border-left: 3px solid #cbd5e1; border-radius: 8px; background: #fff; }
+.submission-transcript .submission-transcript__segments .submission-transcript__segment--student { border-left-color: #0369a1; }
+.submission-transcript .submission-transcript__segments .submission-transcript__segment--examiner { border-left-color: #a16207; }
+.submission-transcript .submission-transcript__segments .submission-transcript__segment--active { border-color: #93c5fd; border-left-color: #0069eb; background: #e9f3ff; }
+.submission-transcript .submission-transcript__segments .submission-transcript__segment--cited { box-shadow: inset 0 0 0 1px #b7791f; }
+.submission-transcript__row { display: grid; gap: 5px; width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 10px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: left; }
+button.submission-transcript__row { cursor: pointer; }
+button.submission-transcript__row:hover { background: #f3f8fc; }
+.submission-transcript__segment--active button.submission-transcript__row:hover { background: #e9f3ff; }
+.submission-transcript__segment-meta { display: flex; flex-wrap: wrap; gap: 5px 10px; align-items: center; min-width: 0; }
+.submission-transcript__text { display: block; color: #101a35; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; }
 .submission-transcript__time { padding: 0; border: 0; color: #075985; background: none; font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; text-align: left; }
-button.submission-transcript__time { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.submission-transcript__segment--active .submission-transcript__time { color: #0069eb; font-weight: 650; }
 .submission-transcript__speaker { color: #334155; font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .03em; }
+.submission-transcript__current, .submission-transcript__citation { display: inline-block; border-radius: 4px; padding: 1px 5px; font-size: 11px; font-weight: 650; }
+.submission-transcript__current { background: #0069eb; color: #fff; }
+.submission-transcript__citation { border: 1px solid #b7791f; background: #fff7e6; color: #8d5c16; }
+.submission-transcript__follow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-top: 8px; flex-shrink: 0; }
+.submission-transcript__follow p { margin: 0; color: #60728c; font-size: 12px; line-height: 1.5; }
+.submission-transcript__follow button { min-height: 36px; border: 1px solid #cbd5e1; border-radius: 7px; padding: 5px 8px; color: #075985; background: #f8fafc; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .submission-transcript :focus-visible { outline: 2px solid #0369a1; outline-offset: 3px; }
 .submission-transcript__error { color: #b91c1c; font-size: 14px; }
 .submission-transcript__message:empty { display: none; }
 @media (max-width: 600px) {
   .submission-transcript { padding: 14px; }
-  .submission-transcript__segment { grid-template-columns: auto minmax(0, 1fr); }
-  .submission-transcript__segment p { grid-column: 1 / -1; }
+  .submission-transcript__row { padding: 9px; }
 }

@@ -336,3 +336,17 @@ def test_diarize_model_uses_baked_folder_when_present(tmp_path, monkeypatch):
 def test_diarize_model_falls_back_to_hub_without_folder(tmp_path, monkeypatch):
     monkeypatch.setenv("DIARIZE_MODEL_DIR", str(tmp_path / "missing"))
     assert service.diarize_model() is None
+
+
+@pytest.mark.parametrize("handler,expected", [
+    (lambda request: httpx.Response(403), "HTTP 403"),
+    (lambda request: (_ for _ in ()).throw(httpx.ReadTimeout("slow", request=request)), "ReadTimeout"),
+], ids=["status", "timeout"])
+def test_download_failure_log_names_the_cause_not_the_url(monkeypatch, caplog, handler, expected):
+    fake_stream(monkeypatch, handler)
+    caplog.set_level(logging.DEBUG)
+    client, _ = api(next_job())
+    assert service.poll_once(client, API, SECRET) is False
+    [line] = [r.getMessage() for r in caplog.records if "failed:" in r.getMessage()]
+    assert line == f"submission 42 failed: DownloadFailed ({expected})"
+    assert "sig-synthetic" not in caplog.text and "r2.example" not in caplog.text

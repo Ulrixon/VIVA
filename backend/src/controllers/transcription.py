@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from controllers.exams import read_body
+from controllers.body import read_body
 from core.errors import CodedHTTPException
 from core.worker_auth import require_worker
 from repositories.transcripts import TranscriptSaveFailed, TranscriptsRepository
@@ -30,17 +30,11 @@ class TranscriptResult(BaseModel):
     model: str = Field(min_length=1, max_length=60)
     utterances: list
 
-    def cross_field_error(self) -> None:  # required by read_body
-        return None
-
 
 class TranscriptFailure(BaseModel):
     submission_id: str = Field(pattern=r"^[1-9][0-9]{0,18}$")
     # Codes only: worker or provider text is never stored.
     reason: Literal["download_failed", "transcriber_failed"]
-
-    def cross_field_error(self) -> None:  # required by read_body
-        return None
 
 
 def transcripts_repository(request: Request) -> TranscriptsRepository:

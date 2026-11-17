@@ -9,7 +9,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
 
-from controllers.exams import read_body
+from controllers.body import read_body
 from core.auth import CurrentUser, current_user
 from schemas.scores import Score, ScoreRequest
 from services.scores import ScoresService, scores_service

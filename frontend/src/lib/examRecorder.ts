@@ -78,7 +78,6 @@ export interface ExamRecorderController {
   cancel(): void
   activate(): void
   deactivate(): void
-  suspend(): void
 }
 
 // Reviewed upload contract's configurable video default; no network is used here.
@@ -353,7 +352,7 @@ export function createExamRecorderController(options: ExamRecorderOptions = {}):
     start, stop, discard, cancel: discard,
     reRecord(selection) { if (current || !active) return false; discard(); return start(selection) },
     activate() { active = true },
-    deactivate() { active = false; discard() },
-    suspend() { active = false; if (current || snapshot.status !== 'ready') discard() },
+    // Hidden page: drop only a take still being captured; a finished take survives a tab switch or file picker.
+    deactivate() { active = false; if (snapshot.status === 'requesting' || snapshot.status === 'recording') discard() },
   }
 }

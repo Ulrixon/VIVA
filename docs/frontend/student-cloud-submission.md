@@ -11,7 +11,7 @@ Sign in as a student, open **My Exams → Record response**, and read the instru
 5. After both files are verified, tick the review checkbox and choose **Submit answers**. Submitted appears only after the backend confirms an atomic video/PDF submission.
 6. Return to **My Exams → Review submission**, or reload the exam page. The saved server submission is read again, with its cloud video, written-report actions and inline final PDF. Processing/transcription continues after submission confirmation.
 
-Opening a file in another tab stops active camera/microphone/recognition work but preserves an already completed take and final recognized words. Leaving the recorder route still disposes resources. Preview URLs are released when files are replaced/removed or their owner unmounts, not when upload progress changes. **Save draft** remains local to this device and is separate from cloud submission.
+Opening a file in another tab stops active camera/microphone/recognition work but preserves an already stopped take and its final recognized words. A take still finishing after Stop can complete while hidden; capture still in progress is discarded. Leaving the recorder route disposes resources. Preview URLs are released when files are replaced/removed or their owner unmounts, not when upload progress changes. **Save draft** remains local to this device and is separate from cloud submission.
 
 ## API flow
 

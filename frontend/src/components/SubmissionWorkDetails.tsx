@@ -1,4 +1,4 @@
-import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { ReactNode, Ref } from 'react'
 import SubmissionTranscriptPanel from './SubmissionTranscriptPanel'
 import SubmissionVideoPlayer from './SubmissionVideoPlayer'
@@ -37,9 +37,10 @@ function errorMessage(error: unknown): string {
 }
 
 /** One initial detail request, shared by video, metadata and report controls. */
-export default function SubmissionWorkDetails({ submissionId, reviewApi, onWorkLoaded, onAccessFailure, panels, playerRef, examTitle, examId }: {
+export default function SubmissionWorkDetails({ submissionId, reviewApi, onWorkLoaded, onAccessFailure, onPlaybackTimeChange, panels, playerRef, examTitle, examId }: {
   submissionId: string; reviewApi: SubmissionWorkApi & { transcript?: SubmissionTranscriptApi }; onWorkLoaded?: (work: SubmissionWorkDetail) => void
   onAccessFailure?: (status: number) => void
+  onPlaybackTimeChange?: (seconds: number | null) => void
   panels?: { rubric: ReactNode; transcript: ReactNode }
   playerRef?: Ref<SubmissionVideoPlayerHandle>
   examTitle?: string
@@ -52,6 +53,16 @@ export default function SubmissionWorkDetails({ submissionId, reviewApi, onWorkL
     refreshViewingLink: () => player.current?.refreshViewingLink(),
   }), [])
   const scope = useMemo(() => createScope(submissionId, reviewApi), [submissionId, reviewApi])
+  const [clock, setClock] = useState<{ scope: Scope; seconds: number | null } | null>(null)
+  const currentScope = useRef(scope)
+  const timeCallback = useRef(onPlaybackTimeChange)
+  useLayoutEffect(() => { currentScope.current = scope; timeCallback.current = onPlaybackTimeChange }, [scope, onPlaybackTimeChange])
+  const onTimeChange = useCallback((seconds: number | null) => {
+    if (currentScope.current !== scope || !scope.active) return
+    const valid = !scope.blocked && seconds !== null && Number.isFinite(seconds) && seconds >= 0 ? seconds : null
+    setClock((previous) => previous?.scope === scope && previous.seconds === valid ? previous : { scope, seconds: valid })
+    timeCallback.current?.(valid)
+  }, [scope])
   const callback = useRef(onWorkLoaded)
   useLayoutEffect(() => { callback.current = onWorkLoaded }, [onWorkLoaded])
   const accessCallback = useRef(onAccessFailure)
@@ -181,13 +192,14 @@ export default function SubmissionWorkDetails({ submissionId, reviewApi, onWorkL
       <div><dt>Uploaded</dt><dd>{work.uploadedAt ? new Date(work.uploadedAt).toLocaleString() : 'Not available'}</dd></div></dl>}
     {!current.blocked && (panels ? <div className="grading-workspace__panels">
       {panels.rubric}<div className="grading-workspace__evidence">
-        <SubmissionVideoPlayer ref={player} key={submissionId} submissionId={submissionId} loadPlayback={loadPlayback} />
+        <SubmissionVideoPlayer ref={player} key={submissionId} submissionId={submissionId} loadPlayback={loadPlayback} onPlaybackTimeChange={onTimeChange} />
         {panels.transcript}
       </div>
     </div> : <>
-      <SubmissionVideoPlayer ref={player} key={submissionId} submissionId={submissionId} loadPlayback={loadPlayback} />
+      <SubmissionVideoPlayer ref={player} key={submissionId} submissionId={submissionId} loadPlayback={loadPlayback} onPlaybackTimeChange={onTimeChange} />
       {reviewApi.transcript && <SubmissionTranscriptPanel key={`transcript:${submissionId}`} submissionId={submissionId}
-        api={reviewApi.transcript} onSeek={(seconds) => player.current?.seekTo(seconds)} onAccessFailure={onAccessFailure} />}
+        api={reviewApi.transcript} currentTime={clock?.scope === scope ? clock.seconds : null}
+        onSeek={(seconds) => player.current?.seekTo(seconds)} onAccessFailure={onAccessFailure} submissionStatus={work?.playback.status} />}
     </>)}
     {current.blocked && current.error && <p className="submission-work__error" role="alert">{current.error}</p>}
     {!current.blocked && <section className="submission-work__report" aria-labelledby={reportHeadingId}>

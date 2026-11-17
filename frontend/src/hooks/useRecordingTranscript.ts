@@ -5,23 +5,21 @@ import type { RecordingTranscriptController, RecordingTranscriptControls } from 
 export type { RecordingTranscriptControls, RecordingTranscriptSnapshot } from '../lib/recordingTranscript'
 
 /** Hidden/leaving cancels immediately; BFCache restore can be used again without auto-start. */
-export function attachRecordingTranscriptLifecycle(controller: Pick<RecordingTranscriptController, 'activate' | 'deactivate'> & Partial<Pick<RecordingTranscriptController, 'suspend'>>,
+export function attachRecordingTranscriptLifecycle(controller: Pick<RecordingTranscriptController, 'activate' | 'deactivate' | 'reset'>,
   windowTarget: EventTarget, documentTarget: EventTarget & Pick<Document, 'hidden' | 'visibilityState'>): () => void {
   const hide = () => controller.deactivate()
   const show = () => { if (!documentTarget.hidden && documentTarget.visibilityState !== 'hidden') controller.activate() }
-  const visibility = () => {
-    if (documentTarget.hidden || documentTarget.visibilityState === 'hidden') { if (controller.suspend) controller.suspend(); else hide() }
-    else show()
-  }
+  const visibility = () => { if (documentTarget.hidden || documentTarget.visibilityState === 'hidden') hide(); else show() }
   windowTarget.addEventListener('pagehide', hide)
   windowTarget.addEventListener('pageshow', show)
   documentTarget.addEventListener('visibilitychange', visibility)
-  if (documentTarget.hidden || documentTarget.visibilityState === 'hidden') visibility(); else show()
+  if (documentTarget.hidden || documentTarget.visibilityState === 'hidden') hide(); else show()
   return () => {
     windowTarget.removeEventListener('pagehide', hide)
     windowTarget.removeEventListener('pageshow', show)
     documentTarget.removeEventListener('visibilitychange', visibility)
     controller.deactivate()
+    controller.reset()
   }
 }
 

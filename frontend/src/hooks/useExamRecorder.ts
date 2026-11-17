@@ -5,24 +5,22 @@ import type { ExamRecorderController, ExamRecorderControls } from '../lib/examRe
 export type { ExamRecorderControls, ExamRecorderSnapshot, RecordedExamTake, ExamRecorderDeviceSelection } from '../lib/examRecorder'
 
 /** Separate browser-event binding so cleanup/BFCache behavior is testable without a DOM emulator. */
-export function attachExamRecorderLifecycle(controller: Pick<ExamRecorderController, 'activate' | 'deactivate'> & Partial<Pick<ExamRecorderController, 'suspend'>>,
+export function attachExamRecorderLifecycle(controller: Pick<ExamRecorderController, 'activate' | 'deactivate' | 'discard'>,
   windowTarget: EventTarget, documentTarget: EventTarget & Pick<Document, 'hidden' | 'visibilityState'>): () => void {
   controller.activate()
   const hide = () => controller.deactivate()
   const show = () => { if (!documentTarget.hidden && documentTarget.visibilityState !== 'hidden') controller.activate() }
-  const visibility = () => {
-    if (documentTarget.hidden || documentTarget.visibilityState === 'hidden') { if (controller.suspend) controller.suspend(); else hide() }
-    else show()
-  }
+  const visibility = () => { if (documentTarget.hidden || documentTarget.visibilityState === 'hidden') hide(); else show() }
   windowTarget.addEventListener('pagehide', hide)
   windowTarget.addEventListener('pageshow', show)
   documentTarget.addEventListener('visibilitychange', visibility)
-  if (documentTarget.hidden || documentTarget.visibilityState === 'hidden') visibility()
+  if (documentTarget.hidden || documentTarget.visibilityState === 'hidden') hide()
   return () => {
     windowTarget.removeEventListener('pagehide', hide)
     windowTarget.removeEventListener('pageshow', show)
     documentTarget.removeEventListener('visibilitychange', visibility)
     controller.deactivate()
+    controller.discard()
   }
 }
 
