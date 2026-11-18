@@ -21,7 +21,9 @@ describe('recording transcript lifecycle binding', () => {
     documentTarget.hidden = false; documentTarget.visibilityState = 'visible'
     windowTarget.dispatchEvent(new Event('pageshow'))
     expect(controller.activate).toHaveBeenCalledTimes(2)
+    expect(controller.reset).not.toHaveBeenCalled()
     cleanup()
+    expect(controller.reset).toHaveBeenCalledOnce()
     expect(controller.deactivate).toHaveBeenCalledTimes(3)
     windowTarget.dispatchEvent(new Event('pagehide'))
     windowTarget.dispatchEvent(new Event('pageshow'))

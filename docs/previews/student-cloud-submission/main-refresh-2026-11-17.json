@@ -1,0 +1,78 @@
+{
+  "date": "2026-11-17T21:07:39.601Z",
+  "scope": "PR66 main integration; compiled actual routes with synthetic intercepted Auth/API/R2, no cloud writes",
+  "groups": [
+    "Authenticated normal route uses saved submission context without side effects",
+    "Selected native files preview before upload and confirmation",
+    "Two atomic grants, native PUTs and nonmutating verification",
+    "Explicit submit confirms atomic pair and loads saved work",
+    "Reload reads server submission without another finalization",
+    "Denied normal exam fails closed without practice fallback",
+    "Separate practice route retains labeled simulation"
+  ],
+  "passed": 7,
+  "pageExceptions": [],
+  "unexpectedRequests": [],
+  "navigationCancelledRequests": [],
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/StudentExamSubmission"
+    },
+    {
+      "method": "POST",
+      "path": "/UploadUrl"
+    },
+    {
+      "method": "PUT",
+      "path": "/video"
+    },
+    {
+      "method": "POST",
+      "path": "/VerifyUpload"
+    },
+    {
+      "method": "POST",
+      "path": "/UploadUrl"
+    },
+    {
+      "method": "PUT",
+      "path": "/report"
+    },
+    {
+      "method": "POST",
+      "path": "/VerifyUpload"
+    },
+    {
+      "method": "POST",
+      "path": "/SubmitExam"
+    },
+    {
+      "method": "GET",
+      "path": "/IndividualSubmission"
+    },
+    {
+      "method": "GET",
+      "path": "/StudentExamSubmission"
+    },
+    {
+      "method": "GET",
+      "path": "/IndividualSubmission"
+    },
+    {
+      "method": "GET",
+      "path": "/StudentExamSubmission"
+    }
+  ],
+  "base_commit": "032c148",
+  "local_checks": {
+    "frontend_tests": 2205,
+    "backend_tests": 1329,
+    "sql_tests": 214,
+    "transcriber_tests_shared_tree": 33,
+    "lifecycle_regressions": 85,
+    "artifact_guards": 12,
+    "lint_typecheck_builds": "passed"
+  },
+  "hosted_acceptance": "Synthetic services only. Updated migration/backend rollout and real hosted acceptance remain separate."
+}

@@ -278,6 +278,20 @@ def test_a_report_needs_a_video_first(api):
     assert "uploadUrl" not in response.text
 
 
+def test_atomic_report_can_be_staged_before_any_submission_exists(api):
+    client, _ = api
+    response = post(client, VIDEO | {"kind": "report", "contentType": "application/pdf", "finalization": "atomic"})
+    assert response.status_code == 200
+    assert "submissionId" not in response.json()
+
+
+def test_unknown_finalization_mode_does_not_issue_a_grant(api):
+    client, _ = api
+    response = post(client, VIDEO | {"finalization": "unknown"})
+    assert response.status_code == 400
+    assert "uploadUrl" not in response.text
+
+
 def test_multiple_attempt_exam_allows_another_video(api):
     client, _ = api
     use(FakeRepository(OPEN | {"has_submission": True}))

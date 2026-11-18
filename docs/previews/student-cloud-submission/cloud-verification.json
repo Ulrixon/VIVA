@@ -1,0 +1,35 @@
+{
+  "date": "2026-11-11",
+  "backend_commit": "3fba84e",
+  "worker_version": "699db1fe-ff1b-4d8e-ab7b-2c65096d9bf5",
+  "functional_checks_passed": true,
+  "assertions": [
+    "synthetic confirmed student sign-in and isolated exam setup",
+    "real student-safe exam content loaded",
+    "video transfer and verification create no submission",
+    "missing PDF cannot finalize or damage an existing roster",
+    "both verified files remain unsubmitted until explicit confirmation",
+    "real atomic submission persists and both final objects match selected bytes",
+    "same-pair retry returns canonical receipt without duplication",
+    "legacy completion replay preserves the complete final pair",
+    "reusing staging PUT grants cannot mutate final video or PDF"
+  ],
+  "bytes_uploaded_including_immutability_overwrites": 926822,
+  "bytes_downloaded_including_ranges": 926886,
+  "pages_origin_api_and_r2_cors": true,
+  "signed_video_range_requests": true,
+  "cleanup_complete": true,
+  "cleanup_recovery_required": true,
+  "cleanup_note": "The background transcription poller created automatic audit references during the test. Only those synthetic transcription audit rows were removed in a short locked maintenance transaction. The append-only guard was restored and verified enabled; real audit history was untouched.",
+  "remaining_test_r2_objects": 0,
+  "remaining_test_courses": 0,
+  "remaining_test_exams": 0,
+  "remaining_test_submissions": 0,
+  "remaining_test_auth_users": 0,
+  "remaining_test_profiles": 0,
+  "synthetic_data_only": true,
+  "limits": [
+    "Small isolated synthetic exam; no new 500 MiB or 60-student load test.",
+    "This report verifies actual authenticated API/R2/SQL operations and Pages-origin CORS; screenshots and browser media tests use intercepted fixtures."
+  ]
+}

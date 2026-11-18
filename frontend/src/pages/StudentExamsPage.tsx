@@ -80,13 +80,15 @@ export function StudentExamsContent({ state, onRetry, now, onRecordExam }: {
               {onRecordExam && exam.submission === null && <>
                 <button type="button" className="student-exams__primary student-exams__record" aria-label={'Record response for ' + exam.title}
                   onClick={() => onRecordExam(exam.exam_id)}>Record response</button>
-                <p className="student-exams__record-notice">Local recording preview with mock exam content. Upload and final submission are not available yet.</p>
+                <p className="student-exams__record-notice">Open your saved exam questions, record or choose one video, preview your PDF report, then upload and confirm submission.</p>
               </>}
+              {onRecordExam && exam.submission !== null && <button type="button" className="student-exams__secondary"
+                aria-label={'Review submission for ' + exam.title} onClick={() => onRecordExam(exam.exam_id)}>Review submission</button>}
             </li>
           })}
         </ul>
         <p className="student-exams__footnote">{onRecordExam
-          ? 'Record response opens a local recording preview. Upload, final submission and approved feedback access are separate features.'
+          ? 'Record response opens the assigned exam. Review submission opens your saved cloud video, report and current processing status.'
           : 'This page shows status only. Exam taking and approved feedback access are separate features.'}</p>
       </>}
     </section>
