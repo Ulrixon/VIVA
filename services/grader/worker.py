@@ -6,9 +6,13 @@ request and checks the reply; this worker only adds the ARC key. It never logs t
 the request (transcript text) or ARC's reply.
 """
 
+import argparse
 import json
+import os
 import logging
 import re
+import sys
+import time
 
 import httpx
 
@@ -16,7 +20,10 @@ ARC_MODEL = "gpt-oss-120b"  # the only model the API's prompt targets (backend/s
 MAX_BODY_CHARS = 300_000  # the API caps the prompt at 200,000 characters; this bounds the whole body
 ARC_TIMEOUT = httpx.Timeout(180, connect=10)  # a live call took ~52 s; the API's lease must be longer
 
+RESULT_TRIES = 3  # the API ignores a replayed result, so re-posting is safe
+
 log = logging.getLogger("grading-worker")
+logging.getLogger("httpx").setLevel(logging.WARNING)  # keep request lines out of the job log
 
 
 def valid_job_id(job_id: object) -> bool:
@@ -50,3 +57,70 @@ def grade(client: httpx.Client, arc_url: str, arc_key: str, job_id: str, request
     if not isinstance(response, dict):
         return {"job_id": job_id, "error": "arc_bad_json"}
     return {"job_id": job_id, "response": response}
+
+
+def post_result(client: httpx.Client, base: str, headers: dict, body: dict) -> bool:
+    """Post the outcome, retrying network and server errors. A 4xx means the API refused it
+    (job gone or no longer running), so re-posting cannot help."""
+    for attempt in range(1, RESULT_TRIES + 1):
+        try:
+            reply = client.post(f"{base}/result", headers=headers, json=body, timeout=60)
+        except httpx.HTTPError as error:
+            log.warning("result for job %s failed: %s", body["job_id"], type(error).__name__)
+        else:
+            if reply.status_code == 200:
+                return True
+            log.warning("result for job %s rejected: HTTP %s", body["job_id"], reply.status_code)
+            if reply.status_code < 500:
+                return False
+        if attempt < RESULT_TRIES:
+            time.sleep(5 * attempt)
+    return False
+
+
+def poll_once(client: httpx.Client, api_url: str, secret: str, arc_url: str, arc_key: str) -> bool:
+    """Run at most one job. True only when its outcome was stored, so main sleeps after any failure."""
+    headers = {"Authorization": f"Bearer {secret}"}
+    base = api_url.rstrip("/") + "/internal/grading"
+    try:
+        reply = client.post(f"{base}/next", headers=headers, timeout=30)
+    except httpx.HTTPError as error:
+        log.warning("next failed: %s", type(error).__name__)
+        return False
+    if reply.status_code == 204:
+        return False
+    try:
+        job = reply.json() if reply.status_code == 200 else None
+        job_id, request = job["job_id"], job["request"]
+    except (ValueError, KeyError, TypeError):
+        log.warning("next returned an unusable reply: HTTP %s", reply.status_code)
+        return False
+    if not valid_job_id(job_id):
+        log.warning("next returned an unusable job id")
+        return False
+    start = time.monotonic()
+    body = grade(client, arc_url, arc_key, job_id, request)
+    log.info("job %s: %s in %.0fs", job_id, body.get("error", "ok"), time.monotonic() - start)
+    return post_result(client, base, headers, body)
+
+
+def main(argv: list[str] | None = None) -> int:
+    argparse.ArgumentParser(description=__doc__.splitlines()[0]).parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    env = {name: os.environ.get(name, "") for name in ("VIVA_API_URL", "GRADING_WORKER_SECRET", "ARC_API_KEY")}
+    for name, value in env.items():
+        if not value:
+            sys.exit(f"{name} is not set")
+    arc_base = os.environ.get("ARC_API_BASE_URL") or "https://llm-api.arc.vt.edu/api/v1"
+    if not arc_base.startswith("https://"):
+        sys.exit("ARC_API_BASE_URL must use https")  # the key travels in a header
+    arc_url = arc_base.rstrip("/") + "/chat/completions"
+    poll_seconds = float(os.environ.get("POLL_SECONDS", "30"))
+    with httpx.Client() as client:
+        while True:
+            if not poll_once(client, env["VIVA_API_URL"], env["GRADING_WORKER_SECRET"], arc_url, env["ARC_API_KEY"]):
+                time.sleep(poll_seconds)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
