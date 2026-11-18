@@ -100,6 +100,21 @@ GitHub repository secrets are readable only by workflows, not by people, so they
 - `WorkersAIUnavailable`: no binding, or the call failed (for example, the daily free Neurons are used up). `WorkersAIOutputError`: the service reported that the model could not satisfy the schema, or the reply was not a JSON object. JSON Mode is not guaranteed and the client does not check the schema itself, so callers handle this error and check the keys they read. Neither error repeats the prompt, the reply or the binding's error text.
 - `uv run pywrangler dev` needs a Cloudflare login and calls the real Workers AI service on the account you are logged into, using that account's Neurons (10,000 free per day). Send only synthetic, team-written content; real transcripts need approval first.
 
+## ARC grading prompt (task 13.1)
+
+`llm/grading.py` builds the VT ARC `/chat/completions` request for AI grading and checks ARC's reply. It does no I/O. Design: [docs/superpowers/specs/2026-11-18-arc-grading-prompt-design.md](../docs/superpowers/specs/2026-11-18-arc-grading-prompt-design.md).
+
+- `build_request(questions, criteria, segments)` puts every question, rubric criterion and transcript line in the prompt, inside `<<<...>>>` blocks that the model is told are data, not instructions. Each line is flattened to one line and marker text inside data is neutralised. It raises `PromptTooLarge` above `MAX_PROMPT_CHARS`.
+- `check_reply(response, criteria)` returns one `Suggestion` per criterion. Any problem (cut-off reply, bad JSON, missing or extra fields, a score that is not a level, bad citation IDs, empty or long rationale) marks every criterion `failed` with a reason code and no points. It never copies ARC's text into the reason. Whether cited IDs are real student lines of the submission is the citation checker's job (task 13.3).
+
+To see it work, connect to the VT VPN, put `ARC_API_KEY` in `.dev.vars`, and run the synthetic mock exam (`scripts/fixtures/arc_grade_demo.json`):
+
+```bash
+(set -a; . ./.dev.vars; set +a; uv run python scripts/arc_grade_demo.py)
+```
+
+It prints the checked suggestions, never the key, prompt or raw reply. Off the VPN, ARC answers 403. A run on 2026-11-18 took about 50 seconds.
+
 ## Deployment
 
 Merging a change under `backend/` into `main` deploys it automatically. The [Backend deploy](../.github/workflows/backend-deploy.yml) workflow installs dependencies with `uv sync --locked`, runs pytest, runs `scripts/deploy.sh`, and then checks that `/health` reports the new version. Failing tests stop the deploy. The run's summary page shows the deployed version.
