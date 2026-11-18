@@ -231,7 +231,11 @@ def test_failure_reason_has_no_reply_text():
 
 
 def test_deep_nesting_fails_instead_of_raising():
-    assert_all_failed(check_reply(reply("[" * 10000 + "]" * 10000), CRITERIA), "invalid_json")
+    result = check_reply(reply("[" * 10000 + "]" * 10000), CRITERIA)
+    # json.loads' nesting limit is platform-dependent: it fails as invalid_json (RecursionError)
+    # or parses and then fails validation as invalid_shape. Either way it must not raise.
+    assert {s.reason for s in result} <= {"invalid_json", "invalid_shape"}
+    assert all(s.status == "failed" and s.points is None for s in result)
 
 
 def test_score_with_more_than_two_decimals_fails():
