@@ -1,3 +1,4 @@
+import json
 from decimal import Decimal
 
 import pytest
@@ -9,7 +10,9 @@ from llm.grading import (
     PromptTooLarge,
     Question,
     Segment,
+    Suggestion,
     build_request,
+    check_reply,
 )
 
 QUESTIONS = [Question(1, "What is the BST invariant?", "Left subtree keys are smaller, right are larger.")]
@@ -95,3 +98,130 @@ def test_oversize_prompt_raises():
     with pytest.raises(PromptTooLarge) as err:
         build_request(QUESTIONS, CRITERIA, big)
     assert "secret" not in str(err.value)
+
+
+# --- Task 2: check_reply ---------------------------------------------------
+
+
+EDGE = Criterion(
+    "3",
+    "Edge Cases",
+    None,
+    Decimal("3"),
+    (Level("Proficient", Decimal("3"), None), Level("Developing", Decimal("1.5"), None), Level("Missing", Decimal("0"), None)),
+)
+
+
+def reply(content, finish="stop"):
+    if not isinstance(content, str):
+        content = json.dumps(content)
+    return {"model": "gpt-oss-120b", "choices": [{"finish_reason": finish, "message": {"content": content}}]}
+
+
+def item(cid, score, ids=("102",), rationale="Clear answer."):
+    return {"criterion_id": cid, "score": score, "segment_ids": list(ids), "rationale": rationale}
+
+
+def good(**overrides):
+    items = {"1": item("1", 2), "2": item("2", 2.5)}
+    items.update(overrides)
+    return {"criteria": list(items.values())}
+
+
+def assert_all_failed(result, reason):
+    assert [s.criterion_id for s in result] == ["1", "2"]
+    for s in result:
+        assert s == Suggestion(s.criterion_id, "failed", None, None, (), reason)
+
+
+def test_valid_reply():
+    result = check_reply(reply(good()), CRITERIA)
+    assert result == [
+        Suggestion("1", "ok", Decimal("2"), "Clear answer.", ("102",), None),
+        Suggestion("2", "ok", Decimal("2.5"), "Clear answer.", ("102",), None),
+    ]
+
+
+def test_results_follow_criteria_order():
+    content = good()
+    content["criteria"].reverse()
+    assert [s.criterion_id for s in check_reply(reply(content), CRITERIA)] == ["1", "2"]
+
+
+def test_empty_citations_allowed():
+    result = check_reply(reply(good(**{"2": item("2", 0, ids=(), rationale="No student evidence.")})), CRITERIA)
+    assert result[1] == Suggestion("2", "ok", Decimal("0"), "No student evidence.", (), None)
+
+
+def test_truncated_fails():
+    assert_all_failed(check_reply(reply(good(), finish="length"), CRITERIA), "truncated")
+
+
+def test_missing_choices_fails():
+    assert_all_failed(check_reply({}, CRITERIA), "invalid_shape")
+    assert_all_failed(check_reply({"choices": []}, CRITERIA), "invalid_shape")
+    assert_all_failed(check_reply({"choices": [{"finish_reason": "stop", "message": {"content": None}}]}, CRITERIA), "invalid_shape")
+
+
+def test_invalid_json_fails():
+    assert_all_failed(check_reply(reply("not json"), CRITERIA), "invalid_json")
+
+
+def test_nan_score_fails():
+    content = json.dumps(good()).replace('"score": 2,', '"score": NaN,')
+    assert "NaN" in content
+    assert_all_failed(check_reply(reply(content), CRITERIA), "invalid_json")
+
+
+def test_bool_score_fails():
+    assert_all_failed(check_reply(reply(good(**{"1": item("1", True)})), CRITERIA), "invalid_shape")
+
+
+def test_extra_field_fails():
+    extra = item("1", 2) | {"confidence": 0.9}
+    assert_all_failed(check_reply(reply(good(**{"1": extra})), CRITERIA), "invalid_shape")
+    assert_all_failed(check_reply(reply(good() | {"note": "x"}), CRITERIA), "invalid_shape")
+
+
+def test_missing_duplicate_or_unknown_criterion_fails():
+    missing = {"criteria": [item("1", 2)]}
+    duplicate = {"criteria": [item("1", 2), item("1", 2), item("2", 1)]}
+    unknown = {"criteria": [item("1", 2), item("2", 1), item("9", 1)]}
+    for content in (missing, duplicate, unknown):
+        assert_all_failed(check_reply(reply(content), CRITERIA), "criteria_mismatch")
+
+
+def test_score_not_a_level_fails():
+    assert_all_failed(check_reply(reply(good(**{"1": item("1", 3)})), CRITERIA), "illegal_score")
+    for score in (-1, 3.5):
+        assert_all_failed(check_reply(reply(good(**{"2": item("2", score)})), CRITERIA), "illegal_score")
+
+
+def test_level_score_decimal_compare():
+    criteria = [EDGE]
+    ok = check_reply(reply('{"criteria": [{"criterion_id": "3", "score": 1.50, "segment_ids": [], "rationale": "Partly."}]}'), criteria)
+    assert ok == [Suggestion("3", "ok", Decimal("1.5"), "Partly.", (), None)]
+    bad = check_reply(reply({"criteria": [item("3", 1.5000001)]}), criteria)
+    assert bad == [Suggestion("3", "failed", None, None, (), "illegal_score")]
+
+
+def test_bad_citations_fail():
+    for ids in (["abc"], ["102", "102"], [str(200 + i) for i in range(21)], [""]):
+        assert_all_failed(check_reply(reply(good(**{"1": item("1", 2, ids=ids)})), CRITERIA), "bad_citations")
+
+
+def test_bad_rationale_fails():
+    for rationale in ("", "   ", "x" * 1001):
+        assert_all_failed(check_reply(reply(good(**{"1": item("1", 2, rationale=rationale)})), CRITERIA), "bad_rationale")
+
+
+def test_failure_reason_has_no_reply_text():
+    leaky = [
+        reply("SECRET-TRANSCRIPT"),
+        reply(good(**{"1": item("1", 2) | {"SECRET-TRANSCRIPT": 1}})),
+        reply(good(**{"1": item("1", "SECRET-TRANSCRIPT")})),
+    ]
+    for response in leaky:
+        for s in check_reply(response, CRITERIA):
+            assert s.status == "failed"
+            assert "SECRET" not in repr(s)

@@ -4,11 +4,14 @@ Pure functions, no I/O. The caller sends `build_request(...)` to ARC's
 `/chat/completions`. Design: docs/superpowers/specs/2026-11-18-arc-grading-prompt-design.md.
 """
 
+import json
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 MODEL = "gpt-oss-120b"
 PROMPT_VERSION = "13.1-v1"
@@ -146,3 +149,92 @@ def build_request(
             "json_schema": {"name": "grading", "strict": True, "schema": _schema(criteria)},
         },
     }
+
+
+@dataclass(frozen=True)
+class Suggestion:
+    criterion_id: str
+    status: Literal["ok", "failed"]
+    points: Decimal | None
+    rationale: str | None
+    segment_ids: tuple[str, ...]
+    reason: str | None
+
+
+class _Item(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    criterion_id: str
+    score: int | float
+    segment_ids: list[str]
+    rationale: str
+
+
+class _Reply(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    criteria: list[_Item]
+
+
+MAX_CITATIONS = 20
+MAX_RATIONALE = 1000
+
+
+class _Rejected(Exception):
+    """Carries a reason code only; never ARC's text."""
+
+
+def _reject_constant(_name: str):
+    raise ValueError("non-finite number")
+
+
+def _parse(response: dict, criteria: Sequence[Criterion]) -> dict[str, _Item]:
+    try:
+        choice = response["choices"][0]
+        finish, content = choice["finish_reason"], choice["message"]["content"]
+    except (KeyError, IndexError, TypeError):
+        raise _Rejected("invalid_shape") from None
+    if finish != "stop":
+        raise _Rejected("truncated")
+    if not isinstance(content, str):
+        raise _Rejected("invalid_shape")
+    try:
+        data = json.loads(content, parse_constant=_reject_constant)
+    except ValueError:
+        raise _Rejected("invalid_json") from None
+    try:
+        items = _Reply.model_validate(data).criteria
+    except ValidationError:
+        raise _Rejected("invalid_shape") from None
+    by_id = {i.criterion_id: i for i in items}
+    if len(items) != len(criteria) or set(by_id) != {c.id for c in criteria}:
+        raise _Rejected("criteria_mismatch")
+    for c in criteria:
+        i = by_id[c.id]
+        score = Decimal(str(i.score))
+        legal = score in {lv.points for lv in c.levels} if c.levels else 0 <= score <= c.max_points
+        if not legal:
+            raise _Rejected("illegal_score")
+        ids = i.segment_ids
+        if len(ids) > MAX_CITATIONS or len(set(ids)) != len(ids) or not all(re.fullmatch(r"[0-9]+", x) for x in ids):
+            raise _Rejected("bad_citations")
+        if not i.rationale.strip() or len(i.rationale) > MAX_RATIONALE:
+            raise _Rejected("bad_rationale")
+    return by_id
+
+
+def check_reply(response: dict, criteria: Sequence[Criterion]) -> list[Suggestion]:
+    """One Suggestion per criterion, in criteria order; any fault fails them all."""
+    try:
+        by_id = _parse(response, criteria)
+    except _Rejected as rejected:
+        return [Suggestion(c.id, "failed", None, None, (), str(rejected)) for c in criteria]
+    return [
+        Suggestion(
+            c.id,
+            "ok",
+            Decimal(str(by_id[c.id].score)),
+            by_id[c.id].rationale.strip(),
+            tuple(by_id[c.id].segment_ids),
+            None,
+        )
+        for c in criteria
+    ]
