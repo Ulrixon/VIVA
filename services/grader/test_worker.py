@@ -187,14 +187,14 @@ def test_happy_path_posts_arc_reply(sleeps):
 
 def test_arc_timeout_is_reported(sleeps):
     client, calls = world(job(), arc_respond=raises(httpx.ReadTimeout))
-    assert run(client) is True
+    assert run(client) is False  # stored, but main must still back off
     assert posted(calls) == [{"job_id": "7", "error": "arc_timeout"}]
     assert len(calls["arc"]) == 1
 
 
 def test_bad_job_is_reported_without_arc(sleeps):
     client, calls = world(job(request={**REQUEST, "model": "other"}))
-    assert run(client) is True
+    assert run(client) is False
     assert posted(calls) == [{"job_id": "7", "error": "bad_job"}]
     assert calls["arc"] == []
 
@@ -293,3 +293,30 @@ def test_main_polls_with_fixed_arc_url(monkeypatch, sleeps):
     with pytest.raises(KeyboardInterrupt):
         service.main([])
     assert seen[0] == (API, SECRET, ARC, KEY) and sleeps == [30.0]
+
+
+def test_arc_outage_backs_off_instead_of_draining_queue(sleeps):
+    """Off the VPN ARC answers 403 at once: each failure is reported, but poll_once returns False
+    so main sleeps instead of claiming and failing every queued job in seconds."""
+    client, calls = world(job(), arc_respond=lambda request: httpx.Response(403, text="forbidden"))
+    assert run(client) is False
+    assert posted(calls) == [{"job_id": "7", "error": "arc_http_403"}]
+
+
+def test_nan_request_is_bad_job_not_a_crash():
+    client, calls = arc(lambda request: httpx.Response(200, json=REPLY))
+    body = service.grade(client, ARC, KEY, "7", {**REQUEST, "temperature": float("nan")})
+    assert body == {"job_id": "7", "error": "bad_job"} and calls == []
+
+
+def test_size_guard_counts_characters_as_sent():
+    """httpx sends UTF-8 (ensure_ascii=False); "é" must count once, not as a 6-char escape."""
+    text = "é" * 60_000
+    assert service.valid_request({**REQUEST, "messages": [{"role": "user", "content": text}]})
+
+
+def test_deeply_nested_next_reply_is_skipped(sleeps):
+    nested = b"[" * 100_000 + b"]" * 100_000
+    client, calls = world(httpx.Response(200, content=nested, headers={"content-type": "application/json"}))
+    assert run(client) is False
+    assert calls["arc"] == [] and calls["result"] == []

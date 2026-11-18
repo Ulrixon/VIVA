@@ -33,8 +33,12 @@ def valid_job_id(job_id: object) -> bool:
 def valid_request(request: object) -> bool:
     """Only the grading request the API builds: the right model and a bounded size. The worker
     holds a personal ARC key, so it must not run whatever body it is handed."""
-    return (isinstance(request, dict) and request.get("model") == ARC_MODEL
-            and len(json.dumps(request)) <= MAX_BODY_CHARS)
+    if not isinstance(request, dict) or request.get("model") != ARC_MODEL:
+        return False
+    try:  # serialize as httpx sends it, so NaN is refused here instead of crashing the post
+        return len(json.dumps(request, ensure_ascii=False, allow_nan=False)) <= MAX_BODY_CHARS
+    except (ValueError, TypeError, RecursionError):
+        return False
 
 
 def grade(client: httpx.Client, arc_url: str, arc_key: str, job_id: str, request: object) -> dict:
@@ -79,7 +83,8 @@ def post_result(client: httpx.Client, base: str, headers: dict, body: dict) -> b
 
 
 def poll_once(client: httpx.Client, api_url: str, secret: str, arc_url: str, arc_key: str) -> bool:
-    """Run at most one job. True only when its outcome was stored, so main sleeps after any failure."""
+    """Run at most one job. True only when ARC's reply was stored, so main sleeps after any failure:
+    a systemic fault (VPN loss, revoked key, ARC full) must not fail every queued job in seconds."""
     headers = {"Authorization": f"Bearer {secret}"}
     base = api_url.rstrip("/") + "/internal/grading"
     try:
@@ -92,7 +97,7 @@ def poll_once(client: httpx.Client, api_url: str, secret: str, arc_url: str, arc
     try:
         job = reply.json() if reply.status_code == 200 else None
         job_id, request = job["job_id"], job["request"]
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, RecursionError):
         log.warning("next returned an unusable reply: HTTP %s", reply.status_code)
         return False
     if not valid_job_id(job_id):
@@ -101,7 +106,7 @@ def poll_once(client: httpx.Client, api_url: str, secret: str, arc_url: str, arc
     start = time.monotonic()
     body = grade(client, arc_url, arc_key, job_id, request)
     log.info("job %s: %s in %.0fs", job_id, body.get("error", "ok"), time.monotonic() - start)
-    return post_result(client, base, headers, body)
+    return post_result(client, base, headers, body) and "response" in body
 
 
 def main(argv: list[str] | None = None) -> int:
