@@ -9,6 +9,8 @@ export interface PushToTalkButtonProps {
   speech: SpeechRecognitionControls
   disabled?: boolean
   id?: string
+  /** Only the button (voice grading): the help and status stay for screen readers; the parent shows the words. */
+  compact?: boolean
 }
 
 const GESTURE_ERROR = 'Speech capture stopped unexpectedly. Release the button and try again, or keep typing.'
@@ -23,7 +25,7 @@ const STATUS_TEXT: Record<SpeechRecognitionControls['status'], string> = {
 }
 
 /** Dictation only: no commands, grade edits, saving, or microphone start on render. */
-export default function PushToTalkButton({ speech, disabled = false, id }: PushToTalkButtonProps) {
+export default function PushToTalkButton({ speech, disabled = false, id, compact = false }: PushToTalkButtonProps) {
   const generatedId = useId()
   const [held, setHeld] = useState(false)
   const [gestureError, setGestureError] = useState<string | null>(null)
@@ -130,10 +132,11 @@ export default function PushToTalkButton({ speech, disabled = false, id }: PushT
     hold.begin({ kind: 'keyboard', key: event.key }, speech)
   }
 
+  const hidden = compact ? ' push-to-talk__hidden' : ''
   return (
-    <section className="push-to-talk" aria-labelledby={`${generatedId}-heading`}>
-      <h2 id={`${generatedId}-heading`} className="push-to-talk__heading">Dictate words</h2>
-      <p id={`${generatedId}-privacy`} className="push-to-talk__privacy">
+    <section className={`push-to-talk${compact ? ' push-to-talk--compact' : ''}`} aria-labelledby={`${generatedId}-heading`}>
+      <h2 id={`${generatedId}-heading`} className={`push-to-talk__heading${hidden}`}>Dictate words</h2>
+      <p id={`${generatedId}-privacy`} className={`push-to-talk__privacy${hidden}`}>
         Your browser may send audio to its speech provider; use only approved content
       </p>
       <button
@@ -166,25 +169,27 @@ export default function PushToTalkButton({ speech, disabled = false, id }: PushT
         <span aria-hidden="true" className="push-to-talk__indicator" />
         {held ? 'Release to finish' : 'Hold to talk'}
       </button>
-      <p id={`${generatedId}-instructions`} className="push-to-talk__help">
+      <p id={`${generatedId}-instructions`} className={`push-to-talk__help${hidden}`}>
         Focus the button, then hold Space or Enter. Release to finish. Press Escape to cancel.
         {' '}You can always type comments and enter scores using the keyboard.
       </p>
-      <p id={`${generatedId}-status`} className="push-to-talk__status" role="status" aria-live="polite" aria-atomic="true">
+      <p id={`${generatedId}-status`} className={`push-to-talk__status${hidden}`} role="status" aria-live="polite" aria-atomic="true">
         {disabled ? 'Speech capture is disabled. You can keep typing.' : STATUS_TEXT[speech.status]}
       </p>
       {(gestureError || speech.error) && (
         <p className="push-to-talk__error" role="alert">{gestureError || speech.error}</p>
       )}
-      <div className="push-to-talk__words" aria-live="polite" aria-atomic="true">
-        <h3 className="push-to-talk__label">Recognized words</h3>
-        <p className="push-to-talk__transcript">{speech.transcript || 'No final words yet.'}</p>
-      </div>
-      <div className="push-to-talk__interim">
-        <h3 className="push-to-talk__label">Interim words — not final</h3>
-        <p className="push-to-talk__transcript">{speech.interimTranscript || 'No interim words.'}</p>
-      </div>
-      <p className="push-to-talk__help">Review recognized words before using them. Dictation does not change a score or save grading.</p>
+      {!compact && <>
+        <div className="push-to-talk__words" aria-live="polite" aria-atomic="true">
+          <h3 className="push-to-talk__label">Recognized words</h3>
+          <p className="push-to-talk__transcript">{speech.transcript || 'No final words yet.'}</p>
+        </div>
+        <div className="push-to-talk__interim">
+          <h3 className="push-to-talk__label">Interim words — not final</h3>
+          <p className="push-to-talk__transcript">{speech.interimTranscript || 'No interim words.'}</p>
+        </div>
+        <p className="push-to-talk__help">Review recognized words before using them. Dictation does not change a score or save grading.</p>
+      </>}
     </section>
   )
 }

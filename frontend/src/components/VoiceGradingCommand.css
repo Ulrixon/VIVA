@@ -1,0 +1,16 @@
+/* Voice grading: a spoken or typed command for the selected criterion, confirmed before it saves. */
+.voice-grading { display: grid; gap: 6px; padding-top: 8px; border-top: 1px dashed #bfdbfe; font-size: 12px; color: #334155; }
+.voice-grading p { margin: 0; }
+.voice-grading__label { font-size: 13px; font-weight: 600; color: #101a35; }
+.voice-grading__label span { font-weight: 400; color: #60728c; font-size: 12px; }
+.voice-grading__row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.voice-grading__row > input { flex: 1 1 160px; min-width: 0; }
+.voice-grading__muted { color: #60728c; }
+.voice-grading__error { color: #991b1b; }
+.voice-grading__command { color: #0f172a; }
+.voice-grading__command span { color: #60728c; }
+.voice-grading__review { display: grid; gap: 6px; padding: 8px; border: 1px solid #93c5fd; border-radius: 8px; background: #fff; }
+.voice-grading__actions { display: flex; justify-content: flex-end; gap: 6px; }
+.grading-score .voice-grading__confirm { color: #fff; background: #0369a1; border-color: #0369a1; }
+.voice-grading .voice-command-preview { margin: 0; }
+.voice-grading .voice-command-preview h2 { font-size: 13px; }

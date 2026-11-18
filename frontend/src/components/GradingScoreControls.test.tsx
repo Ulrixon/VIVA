@@ -33,6 +33,7 @@ describe('score controls (task 12.3)', () => {
     expect(html).toContain('aria-label="Keyboard shortcuts"'); expect(html).toContain('<kbd>J</kbd> Next')
     expect(html).toContain('Full 10'); expect(html).toContain('None 0')
     expect(submitScore).not.toHaveBeenCalled()
+    expect(html.match(/aria-label="Command for criterion/g)).toHaveLength(1)
   })
   it('enables Accept when a suggestion exists and shows its points and rationale', () => {
     const { html } = render({ aiSuggestions: [{ suggestionId: '301', criterionId: '7', suggestedPoints: '8.00', rationale: 'Says LIFO' }] })
