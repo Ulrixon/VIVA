@@ -1,15 +1,15 @@
 # Progress
 
-## 2026-11-11 — Task 11.8 grader intervals (branch `feat/task-11-8-grader-intervals`, uncommitted)
+Current task progress and verification are recorded in separate [task notes](tasks/) to avoid concurrent PRs rewriting this shared summary. Find relevant notes with `rg --files memory-bank/tasks`; recheck every dated claim below.
 
-| Check | Result |
-| --- | --- |
-| Frontend tests | 2,104 pass (22 new: `graderIntervals`, `GraderIntervalsPanel`, mock workspace) |
-| tsc, oxlint | Clean |
-| Production + all-preview builds, 12 guards | Pass |
-| Real Chrome on the preview build (synthetic) | Mark, refuse end-before-start, reload keeps times/criterion/note, click seeks, other submission empty, delete persists, transcript kept on tab switch, no page errors, no overflow at 375 px |
+## Update 2026-11-11 — Student exam questions done locally
 
-Pending: commit/PR; 12.2 (Rahil) to send the draft with /SubmitScore; server read-back.
+- Tests: database 198, backend 1143, frontend 2066; tsc, oxlint, build pass. Local route check: student 200 without sample answers, instructor 403.
+
+## Update 2026-11-11 — Report attachment (C2) done locally
+
+- Tests: database 193 pass (8 new), backend 1112 pass. Not committed; not on hosted.
+- Real student uploader wired on the recording page: frontend 2052 tests, tsc, oxlint, build pass; local API + R2 end-to-end check passed.
 
 ## 2026-11-09 — PR #59 latest-main integration checkpoint
 
@@ -34,6 +34,17 @@ Pending: commit/PR; 12.2 (Rahil) to send the draft with /SubmitScore; server rea
 
 - Section 24 and `GET /Transcript` for the 10.3 demo. Not committed, not on hosted. Remaining: hosted sections 19–24; worker and R2 secrets.
 - Frontend transcript panel and swap button done locally (instructor review and grader pages). Not visually checked in a browser.
+
+## Update 2026-11-08 — Task 9.7 part B (hosted) passes
+
+| Check | Result |
+| --- | --- |
+| 60 synth students `/UploadUrl` at once | 60/60, 2.2 s |
+| 3 × 500 MiB PUT to hosted R2 | 3/3, 21–22 s each |
+| `/CompleteUpload` after PR #54 | 3/3 200 verified (submissions 1–3); replay returns the same submission |
+| Refusals (422 missing, R2 403 length, 403 not_owner, 413/400/404/401) | All correct |
+
+Task 9.7 is complete (parts A and B). Test data cleaned up. Then 60 real mock-exam clips (V01–V10 in turn) uploaded as synth01–60's submissions 4–63: 60/60 verified, 1.2 GB in 21 s.
 
 ## Update 2026-11-07 — `POST /SubmitScore` route
 

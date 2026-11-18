@@ -1,11 +1,10 @@
 # Decisions and Open Questions
 
-## 2026-11-11 — Task 11.8 marked intervals saved through /SubmitScore
+New task-specific decisions and open questions belong in separate [task notes](tasks/), with dates and reasons. Find relevant notes with `rg --files memory-bank/tasks`. Shared decisions and earlier histories below remain available for reference.
 
-- Decision (user, Wei-Ju): marked intervals are saved by `POST /SubmitScore` (task 12.2, Rahil), not a separate 11.8 endpoint. Reason: 12.2's task text already covers "marked intervals"; avoids two write paths into `grader_intervals`.
-- Consequence: until 12.2 ships, marks live only in the grader's browser (`localStorage`, per grader and submission), so the 11.8 "reload and show saved times" check passes in the same browser only.
-- Proposed (Rahil to confirm): `intervals` field = the grader's whole set for the submission, server replaces that grader's rows in the same transaction. Details in `docs/api/submit-score-contract.md`.
-- Open: reading saved intervals back from the server (e.g. in `/SubmissionWorkspace`) after 12.2.
+## 2026-11-11 — Reports linked to the active submission (upload contract C2), decided by Anil Kommineni
+
+Decision (schema owner): PDF reports are stored in `viva-dev-reports` (already the bucket `/UploadUrl` signs for `kind: report`) and linked to the student's active submission through `submissions.report_r2_key`, with new column `submissions.report_uploaded_at`. Schema section 25 `viva_report_attach`. Rules: video first (`409 submission_required` at `/UploadUrl` and `/CompleteUpload`); one report per submission, a newer one replaces the key (old object stays in R2, retention R1 still open); a newer video starts without a report (frontend already re-uploads it); refused after grade approval (`409 grades_locked`); status unchanged. Reasons: every `submissions` row needs a `video_r2_key`, and the frontend uploads videos before the report, so no separate report table is needed. Resolves C2.
 
 ## 2026-11-09 — Preserve main’s transcript ownership while resolving PR #59
 

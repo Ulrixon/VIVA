@@ -3,6 +3,8 @@ import { useNavigate, useParams } from 'react-router'
 import { createAuthenticatedApiClient } from '../lib/authenticatedApiClient'
 import { createStudentExamsApi } from '../lib/studentExamsApi'
 import { createPracticeStudentRecordingApi, createStudentRecordingApi, isValidStudentRecordingExamId } from '../lib/studentRecordingApi'
+import { createHostedSubmissionUploadApi } from '../lib/submissionApi'
+import { createSubmissionWorkApi } from '../lib/submissionWorkApi'
 import { supabase } from '../lib/supabase'
 import StudentExamsPage from './StudentExamsPage'
 import StudentExamRecordingPage from './StudentExamRecordingPage'
@@ -20,14 +22,20 @@ export default function StudentHome({ studentId, recordingExamId }: { studentId:
         return data.session.access_token
       })
       const exams = createStudentExamsApi(client)
-      return { exams, recording: createStudentRecordingApi(studentId, exams) }
+      const account = import.meta.env.VITE_R2_ACCOUNT_ID ?? '9e218d6992d11d516d1047fae094426d'
+      const configuredHosts = import.meta.env.VITE_R2_UPLOAD_HOSTS?.trim()
+      let upload = null
+      try { upload = createHostedSubmissionUploadApi(client, configuredHosts ||
+        (/^[a-f0-9]{32}$/.test(account) ? account + '.r2.cloudflarestorage.com' : '')) } catch { /* Fail closed in the real recording page. */ }
+      return { exams, recording: createStudentRecordingApi(studentId, client), upload, review: createSubmissionWorkApi(client) }
     } catch { return null }
   }, [studentId])
   const practiceApi = useMemo(() => {
     try { return createPracticeStudentRecordingApi(studentId) } catch { return null }
   }, [studentId])
   if (examId !== undefined) return <StudentExamRecordingPage key={studentId + ':' + (practiceRoute ? 'practice:' : 'exam:') + examId}
-    studentId={studentId} examId={examId} api={practiceRoute ? practiceApi : apis?.recording ?? null} />
+    studentId={studentId} examId={examId} api={practiceRoute ? practiceApi : apis?.recording ?? null} uploadApi={practiceRoute ? null : apis?.upload ?? null}
+    reviewApi={practiceRoute ? null : apis?.review ?? null} />
   return <StudentExamsPage studentId={studentId} api={apis?.exams ?? null} onRecordExam={(selectedId) => {
     if (isValidStudentRecordingExamId(selectedId)) navigate('/student/exams/' + selectedId + '/record')
   }} />

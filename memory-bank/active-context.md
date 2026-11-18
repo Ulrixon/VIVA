@@ -1,14 +1,31 @@
 # Active Context
 
-## 2026-11-11 — Task 11.8: graders mark their own video intervals
+Current task context is recorded in separate [task notes](tasks/) to avoid concurrent PRs rewriting this shared summary. Find relevant notes with `rg --files memory-bank/tasks`; the dated snapshots below remain historical evidence.
 
-- Branch `feat/task-11-8-grader-intervals` from main `effe72b` (includes 11.5 PR #59). Frontend only; no schema, backend or hosted changes.
-- UI: Mark start / Mark end (and Cancel) on the tab row under the video, using the workspace context's `getCurrentTime`; new intervals link to the selected criterion. The lower right panel is now two tabs, Transcript and "My intervals (n)"; the transcript stays mounted. First tried a separate panel and a separate bar row; both squeezed the transcript/video at 1366×768–900, so the tab row layout was chosen.
-- Storage: `localStorage` key `viva:grader-intervals:v1:<actorId>:<submissionId>`, saved in the event handlers on every change (not in an effect; oxlint flags setState in effects). Corrupt data, unknown criteria and blocked storage are handled. `GradingWorkspace` got an `actorId` prop, passed by both pages.
-- For 12.2: `toIntervalPayload`, `loadIntervalDraft`, `clearIntervalDraft` in `frontend/src/lib/graderIntervals.ts`; proposed `intervals` field in `docs/api/submit-score-contract.md`.
-- Demo: the instructor mock backend now has `workspace.load` (two-criterion synthetic rubric), so `/previews/submission-video/#overview` opens the full grading workspace instead of the old work-details view. The dead `SubmissionWorkDetails` fallback in `InstructorSubmissionsPage` was removed.
-- User found the tabs too small in the preview (the preview header pushes the workspace to its 420px minimum). Changed 11.5's height rule in `GradingWorkspace.tsx`: if the first screen leaves under 560px, the workspace uses min(window − 24, 760)px and the page scrolls. Tabs now ~390–440px at 1280×720 to 1440×900.
-- Browser checks used the installed Chrome (`channel: 'chrome'`); Playwright's Chromium cannot play the H.264 demo MP4s. Scripts in the session scratchpad only.
+## Handoff 2026-11-11 — Two student-side frontend items for Cheng-Shun Chuang (not started)
+
+Recorded by Anil Kommineni. Both are frontend work on top of routes that already exist; nothing below is implemented.
+
+1. **Resubmission on Take Your Oral Exam.** `frontend/src/lib/studentRecordingApi.ts` (`createStudentRecordingApi.load`) throws 409 "A response already exists" whenever `GET /Exams` lists a submission, so a student can never record again, even when the exam allows more attempts.
+   - The backend already allows it: `/UploadUrl` and `/CompleteUpload` refuse a second video only when `allow_multiple_attempts` is false (409 `resubmission_not_allowed`) or the deadline passed (403 `exam_closed`); a new video makes the older submission inactive (schema section 19), and its report must be uploaded again (section 25).
+   - Missing data: neither `GET /Exams` nor `GET /StudentExam` returns `allow_multiple_attempts`, so the page cannot tell in advance. Anil to add it to `GET /StudentExam` (schema section 26) when asked; until then the page could open and let `/UploadUrl` refuse.
+   - Expected UI: open the page when attempts remain and the deadline hasn't passed; say that submitting replaces the earlier answer; keep the 409 text for single-attempt exams.
+2. **Students see their own transcript.** `GET /Transcript?submission_id=` already allows the student who owns the submission (if still actively rostered; schema section 24). There is no student submission page yet: student routes are only `/student`, `/student/recording-demo` and `/student/exams/:examId/record` (`frontend/src/App.tsx`). `GET /IndividualSubmission` also allows the owner (video link).
+   - Reuse `frontend/src/components/SubmissionTranscriptPanel.tsx` read-only: hide Swap speakers for students (`POST /SwapSpeakers` returns 403 for them).
+   - Product decision still open: whether students should see the transcript before grades are approved.
+
+## Update 2026-11-11 — Student exam questions (Anil Kommineni, on `main`, uncommitted)
+
+- Schema section 26 `viva_student_exam_read` + `GET /StudentExam?exam_id=` (student accounts; same visibility as `GET /Exams`, everything else 404; no sample answers or rubric). Doc: `docs/api/student-exams.md` (new section at the end).
+- Frontend: `createStudentRecordingApi` takes a `content` loader (StudentHome passes `GET /StudentExam`); `contentSource` is now `'mock' | 'exam'`; practice stays synthetic. An exam with no questions shows "not added questions yet" (drafts/uploads need at least one question ID).
+- `deploy-frontend.yml` now passes `VITE_R2_UPLOAD_HOSTS` from a repository variable (the variable itself is not created).
+- Applied section 26 locally; local `~/viva-demo` seed now adds 3 synthetic questions. Not checked in a browser.
+
+## Update 2026-11-11 — Report attachment (Anil Kommineni, on `main`, uncommitted)
+
+- Schema section 25 `viva_report_attach` + column `submissions.report_uploaded_at`; `/CompleteUpload` now completes `kind: report` (reports bucket check, then the RPC); `/UploadUrl` refuses a report before any submission (`409 submission_required`). Contract C2 marked resolved in `docs/api/upload-contract.md`. Decision entry dated 2026-11-11.
+- Applied to local Supabase only. Hosted still needs sections 19-25.
+- 2026-11-11 later: the Take Your Oral Exam page now uses the real uploader when `VITE_R2_UPLOAD_HOSTS` is set (`createHostedSubmissionUploadApi` in `frontend/src/lib/submissionApi.ts`; finalize builds the receipt from the `/CompleteUpload` replies, no extra route). Hosted mode: whole-exam video only (per-question radio disabled), "real submission" notice, no local receipt. Empty setting keeps the demo uploader. Questions are still synthetic (no student-facing exam content route). Checked locally against real R2: report before video 409, video 200, report 200, same submission, status `uploaded`. Not checked in a browser. Pages/hosted need `VITE_R2_UPLOAD_HOSTS` and `UPLOAD_TOKEN_SECRET` (local `.dev.vars` had none until today).
 
 ## 2026-11-09 — PR #59 integrates main’s transcript API and speaker controls
 
@@ -44,6 +61,15 @@
 - Frontend added the same day: `SubmissionTranscriptPanel` (transcript list, click-to-seek, Swap speakers) on the instructor review page and the grader page; client `frontend/src/lib/submissionTranscriptApi.ts`; synthetic transcript in the demo review API. 2047 frontend tests, tsc, oxlint and vite build pass. Not checked visually in a browser.
 - 2026-11-08 R2 viewing CORS (applied live by Anil): both `viva-dev-recordings` and `viva-dev-reports` now have a second CORS rule `browser-view` (GET/HEAD from `viva-dev.pages.dev`, `*.viva-dev.pages.dev`, `localhost:5173`; allows `Range`; exposes range headers), next to the unchanged `browser-upload` rule (read back first; it matched Terraform). Reason: the Video.js player loads signed links with `crossorigin="anonymous"`, and report download uses `fetch`, so both need CORS. Declared in `infra/terraform/main.tf` (uncommitted); Terraform state does not record it, so Cheng-Shun's next apply should show no change in intent. Checked: 206 with `Access-Control-Allow-Origin: http://localhost:5173`, preflight 204, other origins get no allow header.
 - Synthetic demo videos (copies of the frontend's demo MP4s) are in `viva-dev-recordings` at `demo/videos/student1-4.mp4` for the local demo seed.
+
+## Update 2026-11-08 — Task 9.7 part B passes on hosted after PR #54
+
+- Hosted backend main `4712d9b` (includes #54, deployed 2026-11-08). Section 22 (`viva_transcription_claim`) still not on hosted, so the CS Launch worker cannot claim the test submissions.
+- Rerun with the same scratchpad scripts (`t97b/`, password in a temp file deleted after): step 1, 60/60 synth students got `/UploadUrl` grants at once (2.2 s wall), refusals 413/400/404/401 correct. Step 2: complete-before-upload and after a refused PUT → 422 `object_missing`; 999-byte PUT to a 1000-byte link → R2 403; synth01–03 each PUT 500 MiB in 21–22 s (~190 Mbps) and `/CompleteUpload` returned 200 `verified`, 524,288,000 bytes, submissions 1, 2, 3 (0.5–0.8 s); a second complete returned the same submission; cross-owner → 403 `not_owner`.
+- Cleanup done by the user 2026-11-08: random-byte submissions 1–3 deleted (SQL Editor) and `viva-dev-recordings/uploads/1/` emptied (dashboard).
+- Then, at the user's request, real mock-exam video for every synth student on hosted exam 1: the ten 10.6 clips (same scored windows as `eval/speaker_labels/logs`, cut to 720p H.264/AAC mp4, 13–24 MB, 3:37–6:01) in turn, **synthN gets V((N-1) % 10 + 1)**, so each clip has six students. 60/60 `/UploadUrl` → R2 PUT → `/CompleteUpload` 200 verified, 1,207 MB in 21 s wall with 20 parallel uploads (slowest PUT 11.4 s). Submissions 4–63 (IDs not in student order; read them by `student_id`). Clip time + the log's `offset_seconds` = original video time. Sources: YouTube 9vLn6q5H9v8 (Fastrack IELTS, V01–V03), ozMnSZvjoCI (V04–V06), zTV1EXwRGwE (V07–V08), mt-1XxKrzMk (V09–V10) (IELTS English Academy). Local copies in git-ignored `eval/speaker_labels/work/_video/`; keep the bucket private and delete when no longer needed.
+- These 60 will all queue for transcription once section 22 and `TRANSCRIPTION_WORKER_SECRET` are on hosted (about 10 min of Discovery CPU each, one at a time, so roughly 10 h). Tell Anil and Rahil before enabling.
+- Scripts are still only in the session scratchpad; moving them to `backend/acceptance/task-9.7/` was offered, not done.
 
 ## Update 2026-11-07 — `POST /SubmitScore` route (task 12.1 contract) on `feat/submit-score-route`
 

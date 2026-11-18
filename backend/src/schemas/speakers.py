@@ -16,9 +16,6 @@ class SwapRequest(Strict):
     # The state wanted, not a toggle: a repeated request cannot undo itself.
     speakers_swapped: StrictBool
 
-    def cross_field_error(self) -> None:  # required by read_body
-        return None
-
 
 Speaker = Literal["examiner", "student", "unknown"]
 

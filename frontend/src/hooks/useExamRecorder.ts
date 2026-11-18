@@ -5,7 +5,7 @@ import type { ExamRecorderController, ExamRecorderControls } from '../lib/examRe
 export type { ExamRecorderControls, ExamRecorderSnapshot, RecordedExamTake, ExamRecorderDeviceSelection } from '../lib/examRecorder'
 
 /** Separate browser-event binding so cleanup/BFCache behavior is testable without a DOM emulator. */
-export function attachExamRecorderLifecycle(controller: Pick<ExamRecorderController, 'activate' | 'deactivate'>,
+export function attachExamRecorderLifecycle(controller: Pick<ExamRecorderController, 'activate' | 'deactivate' | 'discard'>,
   windowTarget: EventTarget, documentTarget: EventTarget & Pick<Document, 'hidden' | 'visibilityState'>): () => void {
   controller.activate()
   const hide = () => controller.deactivate()
@@ -20,6 +20,7 @@ export function attachExamRecorderLifecycle(controller: Pick<ExamRecorderControl
     windowTarget.removeEventListener('pageshow', show)
     documentTarget.removeEventListener('visibilitychange', visibility)
     controller.deactivate()
+    controller.discard()
   }
 }
 

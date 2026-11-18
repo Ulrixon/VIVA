@@ -14,7 +14,8 @@ const rubric = [criterion('7', 1, 'Explains stacks'), criterion('8', 2, 'Uses ex
 function context(selectedCriterionId: string | null = '7'): GradingWorkspaceContextValue {
   return { submissionId: '21', selectedCriterionId, selectedCriterion: rubric.find((c) => c.criterion_id === selectedCriterionId) ?? null,
     data: { submissionId: '21', examId: '3', examTitle: 'Exam', status: 'transcribed', rubric, totalPoints: '20.00' },
-    selectCriterion: vi.fn(), getCurrentTime: () => 0, seekTo: vi.fn() }
+    selectCriterion: vi.fn(), getCurrentTime: () => 0, seekTo: vi.fn(),
+    transcriptSegments: [], activeTranscriptSegmentId: null, citedTranscriptSegmentIds: [], setCitedTranscriptSegmentIds: vi.fn(), seekToTranscriptSegment: () => false }
 }
 function render(props: { initial?: IntervalDraft; stored?: string | null; save?: boolean; selected?: string | null; tab?: 'transcript' | 'intervals' }) {
   const store = { load: vi.fn(() => props.stored ?? null), save: vi.fn(() => props.save ?? true) }

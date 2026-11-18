@@ -175,3 +175,94 @@ describe('upload completion', () => {
     assert.deepEqual([p.service_execute, p.anon_execute, p.authenticated_execute], [true, false, false])
   })
 })
+
+const reportKey = (who = actor.student, n = 1) => `uploads/${exam.open}/${who}/${n}.pdf`
+
+async function attach(caller = actor.student, examId = exam.open, objectKey = reportKey()) {
+  const { rows } = await db.query(
+    'SELECT public.viva_report_attach($1::uuid, $2::bigint, $3::text) AS result', [caller, examId, objectKey])
+  return rows[0].result
+}
+
+async function reports(who = actor.student) {
+  const { rows } = await db.query(
+    `SELECT video_r2_key, report_r2_key, report_uploaded_at IS NOT NULL AS has_time, is_active
+     FROM public.submissions WHERE student_id = $1::uuid ORDER BY id`, [who])
+  return rows
+}
+
+describe('report attachment', () => {
+  it('links a verified report to the active submission without changing its status', async () => {
+    const video = await complete()
+    const r = await attach()
+    assert.equal(r.replay, false)
+    assert.equal(r.submission_id, video.submission_id)
+    assert.ok(!Number.isNaN(Date.parse(r.attached_at)))
+    assert.deepEqual(await reports(), [{ video_r2_key: key(), report_r2_key: reportKey(), has_time: true, is_active: true }])
+    const { rows } = await db.query('SELECT status FROM public.submissions WHERE id = $1::bigint', [video.submission_id])
+    assert.equal(rows[0].status, 'uploaded')
+  })
+
+  it('returns the stored result when the same report completes again, even after the deadline', async () => {
+    await complete()
+    const first = await attach()
+    await setExam({ due_at: 'now()' })
+    assert.deepEqual(await attach(), { ...first, replay: true })
+    await expectSqlError('PT403', 'exam_closed', () => attach(actor.student, exam.open, reportKey(actor.student, 2)))
+  })
+
+  it('replaces an older report with a newer one', async () => {
+    await complete()
+    await attach()
+    await attach(actor.student, exam.open, reportKey(actor.student, 2))
+    assert.equal((await reports())[0].report_r2_key, reportKey(actor.student, 2))
+  })
+
+  it('needs a video first, and a newer video starts without a report', async () => {
+    await expectSqlError('PT409', 'submission_required', () => attach())
+    await complete()
+    await attach()
+    await complete(actor.student, exam.open, key(actor.student, 2))
+    assert.deepEqual((await reports()).map(r => [r.report_r2_key, r.is_active]), [[reportKey(), false], [null, true]])
+    await attach(actor.student, exam.open, reportKey(actor.student, 2))
+    assert.equal((await reports())[1].report_r2_key, reportKey(actor.student, 2))
+  })
+
+  it('refuses a report after the exam grades are approved', async () => {
+    await complete()
+    await db.query('INSERT INTO public.grade_approvals (exam_id, approved_by) VALUES ($1::bigint, $2::uuid)', [exam.open, actor.instructor])
+    await expectSqlError('PT409', 'grades_locked', () => attach())
+  })
+
+  it('refuses a key that belongs to another student', async () => {
+    await complete(actor.other, exam.open, key(actor.other))
+    await attach(actor.other, exam.open, reportKey(actor.other))
+    await complete()
+    await expectSqlError('PT403', 'not_owner', () => attach(actor.student, exam.open, reportKey(actor.other)))
+  })
+
+  it('refuses unpublished exams, missing exams, TAs, removed students and inactive accounts', async () => {
+    await complete()
+    await expectSqlError('PT404', 'exam_not_found', () => attach(actor.student, exam.missing))
+    await expectSqlError('PT403', 'not_course_student', () => attach(actor.ta, exam.open, reportKey(actor.ta)))
+    await expectSqlError('PT403', 'not_rostered', () => attach(actor.removed, exam.open, reportKey(actor.removed)))
+    await expectSqlError('PT401', 'Account is inactive or missing', () => attach(actor.inactive))
+    await expectSqlError('PT401', 'Account is inactive or missing', () => attach(actor.missing))
+    await setExam({ is_published: 'false' })
+    await expectSqlError('PT403', 'exam_not_published', () => attach())
+    assert.equal((await reports())[0].report_r2_key, null)
+  })
+
+  it('is INVOKER with an empty search_path and callable by service_role only', async () => {
+    const { rows } = await db.query(`
+      SELECT p.prosecdef, p.proconfig,
+             has_function_privilege('service_role', p.oid, 'EXECUTE') AS service_execute,
+             has_function_privilege('anon', p.oid, 'EXECUTE') AS anon_execute,
+             has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authenticated_execute
+      FROM pg_proc p WHERE p.oid = 'public.viva_report_attach(uuid,bigint,text)'::regprocedure`)
+    const p = rows[0]
+    assert.equal(p.prosecdef, false)
+    assert.ok(p.proconfig.includes('search_path=""'))
+    assert.deepEqual([p.service_execute, p.anon_execute, p.authenticated_execute], [true, false, false])
+  })
+})

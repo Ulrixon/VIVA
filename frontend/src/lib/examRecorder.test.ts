@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { attachExamRecorderLifecycle } from '../hooks/useExamRecorder'
 import {
   createExamRecorderController, EXAM_RECORDING_MAX_BYTES, EXAM_RECORDER_REQUEST_TIMEOUT_MS,
   EXAM_RECORDER_START_TIMEOUT_MS, EXAM_RECORDER_STOP_TIMEOUT_MS,
@@ -373,14 +374,48 @@ describe('actual local recorder lifecycle', () => {
     expect(value.controller.start()).toBe(false)
     expect(value.getUserMedia).not.toHaveBeenCalled(); expect(Audio.instances).toHaveLength(0)
   })
+  it.each(['ready', 'stopping'])('preserves a %s take through PDF/tab hiding and releases it on unmount', async (phase) => {
+    const value = setup(), win = new EventTarget()
+    const doc = Object.assign(new EventTarget(), { hidden: false, visibilityState: 'visible' as DocumentVisibilityState })
+    const cleanup = attachExamRecorderLifecycle(value.controller, win, doc)
+    const recorder = await begin(value)
+    value.tick(1234); value.controller.stop()
+    if (phase === 'ready') { recorder.data(); recorder.ended() }
+    doc.hidden = true; doc.visibilityState = 'hidden'; doc.dispatchEvent(new Event('visibilitychange'))
+    if (phase === 'stopping') { recorder.data(); recorder.ended() }
+    expect(value.controller.getSnapshot().status).toBe('ready')
+    const take = value.controller.getSnapshot().take
+    expect(take).not.toBeNull()
+    expect(value.revokeObjectURL).not.toHaveBeenCalled()
+    expect(value.controller.start()).toBe(false)
+    win.dispatchEvent(new Event('pagehide'))
+    expect(value.controller.getSnapshot().take).toBe(take)
+    doc.hidden = false; doc.visibilityState = 'visible'; doc.dispatchEvent(new Event('visibilitychange'))
+    expect(value.controller.getSnapshot().take).toBe(take)
+    expect(value.getUserMedia).toHaveBeenCalledOnce()
+    cleanup()
+    expect(value.controller.getSnapshot().take).toBeNull()
+    expect(value.revokeObjectURL).toHaveBeenCalledOnce()
+  })
+  it('hiding an active recording still releases camera, microphone and pending callbacks', async () => {
+    const value = setup(); await begin(value)
+    value.controller.deactivate()
+    expect(value.controller.getSnapshot().take).toBeNull()
+    expect(value.controller.getSnapshot().stream).toBeNull()
+    expect(value.stream.audio.stop).toHaveBeenCalledOnce(); expect(value.stream.video.stop).toHaveBeenCalledOnce()
+    expect(value.controller.start()).toBe(false)
+  })
   it('StrictMode/BFCache cleanup is reusable but never restarts capture automatically', async () => {
     const value = setup(); value.controller.deactivate(); value.controller.activate()
     expect(value.getUserMedia).not.toHaveBeenCalled()
     await ready(value)
     value.controller.deactivate()
+    expect(value.controller.getSnapshot()).toMatchObject({ status: 'ready' })
+    expect(value.controller.getSnapshot().take).not.toBeNull()
+    expect(value.controller.start()).toBe(false)
+    value.controller.discard()
     expect(value.revokeObjectURL).toHaveBeenCalledOnce()
     expect(value.controller.getSnapshot().take).toBeNull()
-    expect(value.controller.start()).toBe(false)
     value.controller.activate()
     expect(value.getUserMedia).toHaveBeenCalledOnce()
     expect(value.controller.start()).toBe(true); await settle(); value.controller.cancel()
@@ -444,5 +479,17 @@ describe('actual recorded MIME/empty/size validation', () => {
     expect(value.controller.getSnapshot().error).toContain('500 MiB')
     expect(value.controller.getSnapshot().take).toBeNull()
     expect(value.stream.video.stop).toHaveBeenCalledOnce()
+  })
+})
+
+describe('hidden page', () => {
+  it('discards a take still recording but keeps a finished one', async () => {
+    const recording = setup(); await begin(recording)
+    recording.controller.deactivate()
+    expect(recording.controller.getSnapshot()).toMatchObject({ status: 'idle', take: null })
+    const finished = setup(); await ready(finished)
+    finished.controller.deactivate()
+    expect(finished.controller.getSnapshot().take).not.toBeNull()
+    expect(finished.revokeObjectURL).not.toHaveBeenCalled()
   })
 })

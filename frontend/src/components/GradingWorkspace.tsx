@@ -7,7 +7,8 @@ import type { SubmissionWorkspaceApi, SubmissionWorkspaceDetail } from '../lib/s
 import { workspaceErrorMessage } from '../lib/submissionWorkspaceApi'
 import type { SubmissionWorkApi, SubmissionWorkDetail } from '../lib/submissionWorkApi'
 import type { SubmissionVideoPlayerHandle } from './SubmissionVideoPlayer'
-import type { SubmissionTranscriptApi } from '../lib/submissionTranscriptApi'
+import type { SubmissionTranscript, SubmissionTranscriptApi, TranscriptSegment } from '../lib/submissionTranscriptApi'
+import { normalizeTranscriptTimeline } from '../lib/transcriptTimeline'
 import SubmissionTranscriptPanel from './SubmissionTranscriptPanel'
 import GradingRubricPanel from './GradingRubricPanel'
 import GraderIntervalsPanel from './GraderIntervalsPanel'
@@ -24,6 +25,8 @@ function createScope(submissionId: string, workspaceApi: SubmissionWorkspaceApi,
   }
 }
 interface View { scope: object; data: SubmissionWorkspaceDetail | null; error: string | null; terminal: boolean; loading: boolean }
+const NO_SEGMENTS: readonly TranscriptSegment[] = Object.freeze([])
+const NO_CITATIONS: readonly string[] = Object.freeze([])
 
 export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi, onWorkLoaded, actorId, children }: {
   submissionId: string
@@ -39,6 +42,12 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
   const [view, setView] = useState<View | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [selection, setSelection] = useState<{ scope: object; id: string } | null>(null)
+  const [clock, setClock] = useState<{ scope: object; seconds: number | null } | null>(null)
+  const [transcriptView, setTranscriptView] = useState<{ scope: object; transcript: SubmissionTranscript | null } | null>(null)
+  const [activeSegment, setActiveSegment] = useState<{ scope: object; id: string | null } | null>(null)
+  const [citations, setCitations] = useState<{ scope: object; ids: readonly string[] } | null>(null)
+  const currentScope = useRef(scope)
+  useLayoutEffect(() => { currentScope.current = scope }, [scope])
   const player = useRef<SubmissionVideoPlayerHandle>(null)
   const host = useRef<HTMLDivElement>(null)
   const current = view?.scope === scope ? view : null
@@ -101,23 +110,64 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
   }, [scope, submissionId, workspaceApi, attempt])
 
   const onAccessFailure = useCallback((status: number) => {
+    if (currentScope.current !== scope) return
     scope.deny()
     setView({ scope, data: null, error: workspaceErrorMessage(new ApiClientError(status, 'Access changed')), terminal: true, loading: false })
   }, [scope])
-  const getCurrentTime = useCallback(() => player.current?.getCurrentTime() ?? 0, [])
-  const seekTo = useCallback((seconds: number) => player.current?.seekTo(seconds), [])
+  const getCurrentTime = useCallback(() => currentScope.current === scope && !scope.denied ? player.current?.getCurrentTime() ?? 0 : 0, [scope])
+  const seekTo = useCallback((seconds: number) => {
+    if (currentScope.current === scope && !scope.denied) player.current?.seekTo(seconds)
+  }, [scope])
+  const onPlaybackTimeChange = useCallback((seconds: number | null) => {
+    if (currentScope.current !== scope || scope.denied) return
+    setClock((previous) => previous?.scope === scope && previous.seconds === seconds ? previous : { scope, seconds })
+  }, [scope])
+  const onTranscriptChange = useCallback((transcript: SubmissionTranscript | null) => {
+    if (currentScope.current !== scope || scope.denied) return
+    const verified = transcript?.submissionId === submissionId ? transcript : null
+    setTranscriptView((previous) => previous?.scope === scope && previous.transcript === verified ? previous : { scope, transcript: verified })
+  }, [scope, submissionId])
+  const onActiveSegmentChange = useCallback((id: string | null) => {
+    if (currentScope.current !== scope || scope.denied) return
+    setActiveSegment((previous) => previous?.scope === scope && previous.id === id ? previous : { scope, id })
+  }, [scope])
+  const transcriptSegments = useMemo(() => {
+    const segments = transcriptView?.scope === scope ? transcriptView.transcript?.segments : null
+    if (!segments || !Array.isArray(segments)) return NO_SEGMENTS
+    const byId = new Map(segments.map((segment) => [segment?.segmentId, segment]))
+    return normalizeTranscriptTimeline(segments).map((segment) => byId.get(segment.segmentId)!)
+  }, [scope, transcriptView])
+  const segmentsById = useMemo(() => new Map(transcriptSegments.map((segment) => [segment.segmentId, segment])), [transcriptSegments])
+  const activeTranscriptSegmentId = activeSegment?.scope === scope && activeSegment.id && segmentsById.has(activeSegment.id) ? activeSegment.id : null
+  const citedTranscriptSegmentIds = useMemo(() => citations?.scope === scope
+    ? citations.ids.filter((id) => segmentsById.has(id)) : NO_CITATIONS, [scope, citations, segmentsById])
+  const setCitedTranscriptSegmentIds = useCallback((ids: readonly string[]) => {
+    if (currentScope.current !== scope || scope.denied) return
+    setCitations({ scope, ids: Object.freeze([...new Set(ids.filter((id) => segmentsById.has(id)))]) })
+  }, [scope, segmentsById])
+  const seekToTranscriptSegment = useCallback((id: string) => {
+    if (currentScope.current !== scope || scope.denied) return false
+    const segment = segmentsById.get(id)
+    if (!segment || !Number.isFinite(segment.startMs) || segment.startMs < 0 || segment.endMs <= segment.startMs) return false
+    seekTo(segment.startMs / 1000)
+    return true
+  }, [scope, segmentsById, seekTo])
   const context = useMemo<GradingWorkspaceContextValue | null>(() => data ? {
     submissionId, data, selectedCriterionId,
     selectedCriterion: data.rubric.find((criterion) => criterion.criterion_id === selectedCriterionId) ?? null,
     selectCriterion,
     getCurrentTime, seekTo,
-  } : null, [submissionId, data, selectedCriterionId, selectCriterion, getCurrentTime, seekTo])
+    transcriptSegments, activeTranscriptSegmentId, citedTranscriptSegmentIds, setCitedTranscriptSegmentIds, seekToTranscriptSegment,
+  } : null, [submissionId, data, selectedCriterionId, selectCriterion, getCurrentTime, seekTo,
+    transcriptSegments, activeTranscriptSegmentId, citedTranscriptSegmentIds, setCitedTranscriptSegmentIds, seekToTranscriptSegment])
   const rubric = <GradingRubricPanel rubric={data?.rubric ?? []} selectedCriterionId={selectedCriterionId}
     onSelect={selectCriterion} loading={!data && (!current || current.loading)} />
   const transcriptPanel = <div className="grading-workspace__transcript-panel">
     {!data ? <section className="grading-workspace__loading"><h2>Transcript</h2><p role="status">Checking submission access…</p></section>
       : reviewApi.transcript ? <SubmissionTranscriptPanel key={`transcript:${submissionId}`} submissionId={submissionId}
-        api={reviewApi.transcript} onSeek={seekTo} onAccessFailure={onAccessFailure} submissionStatus={data.status} />
+        api={reviewApi.transcript} onSeek={seekTo} onAccessFailure={onAccessFailure} submissionStatus={data.status}
+        currentTime={clock?.scope === scope ? clock.seconds : null} citedSegmentIds={citedTranscriptSegmentIds}
+        onTranscriptChange={onTranscriptChange} onActiveSegmentChange={onActiveSegmentChange} />
         : <section className="grading-workspace__loading"><h2>Transcript</h2><p role="status">The transcript service is not configured for this submission.</p></section>}
   </div>
 
@@ -132,7 +182,8 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
       {rubric}<div className="grading-workspace__evidence"><section className="grading-workspace__loading"><h2>Student response video</h2><p role="status">Checking submission access…</p></section>{transcript}</div>
     </div> : <GradingWorkspaceContext.Provider value={context}>
       <SubmissionWorkDetails submissionId={submissionId} reviewApi={reviewApi} examId={data.examId} examTitle={data.examTitle}
-        onWorkLoaded={onWorkLoaded} onAccessFailure={onAccessFailure} playerRef={player} panels={{ rubric, transcript }} />
+        onWorkLoaded={onWorkLoaded} onAccessFailure={onAccessFailure} onPlaybackTimeChange={onPlaybackTimeChange}
+        playerRef={player} panels={{ rubric, transcript }} />
       {children}
     </GradingWorkspaceContext.Provider>}
   </div>

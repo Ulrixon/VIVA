@@ -26,7 +26,7 @@ export interface UploadGrant {
 }
 export interface VerifiedUpload {
   readonly uploadId: string
-  readonly submissionId: string
+  readonly submissionId?: string
   readonly kind: SubmissionFileKind
   readonly status: 'verified'
   readonly sizeBytes: number
@@ -45,6 +45,7 @@ export interface SubmissionUploadReceipt {
   readonly mode: RecordingMode
   readonly submittedAt: string
   readonly status: 'submitted' | 'transcribing'
+  readonly backendStatus?: 'uploaded' | 'transcribing' | 'ready_for_grading' | 'graded' | 'approved' | 'error'
   readonly uploads: readonly VerifiedSubmissionAsset[]
 }
 export interface UploadFinalizationInput extends SubmissionUploadContext {
@@ -210,7 +211,7 @@ export function createSubmissionUploadController({ context, api, now = () => Dat
   function verifyReply(reply: VerifiedUpload, asset: Asset): VerifiedUpload {
     if (!reply || reply.uploadId !== asset.uploadId || reply.kind !== asset.kind || reply.status !== 'verified' ||
         reply.sizeBytes !== asset.file.size || reply.contentType !== submissionContentType(asset.file, asset.kind) ||
-        typeof reply.submissionId !== 'string' || !reply.submissionId || !Number.isFinite(Date.parse(reply.verifiedAt))) {
+        (api.demo && (typeof reply.submissionId !== 'string' || !reply.submissionId)) || !Number.isFinite(Date.parse(reply.verifiedAt))) {
       throw new SubmissionUploadError('verification', 'The backend upload result could not be verified. Retry verification before submitting.')
     }
     return Object.freeze({ ...reply })
@@ -307,18 +308,27 @@ export function createSubmissionUploadController({ context, api, now = () => Dat
       if (!receipt || receipt.demo !== api.demo || receipt.studentId !== bound.studentId || receipt.examId !== bound.examId || receipt.mode !== value.mode ||
           !['submitted', 'transcribing'].includes(receipt.status) || typeof receipt.submissionId !== 'string' || !receipt.submissionId ||
           !Number.isFinite(Date.parse(receipt.submittedAt)) || !Array.isArray(receipt.uploads) || receipt.uploads.length !== uploads.length ||
-          receipt.uploads.some((item, index) => item.assetId !== uploads[index].assetId || item.uploadId !== uploads[index].uploadId || item.submissionId !== uploads[index].submissionId ||
+          receipt.uploads.some((item, index) => item.assetId !== uploads[index].assetId || item.uploadId !== uploads[index].uploadId || item.submissionId !== (api.demo ? uploads[index].submissionId : receipt.submissionId) ||
             item.questionId !== uploads[index].questionId || item.kind !== uploads[index].kind || item.sizeBytes !== uploads[index].sizeBytes || item.contentType !== uploads[index].contentType)) {
         throw new SubmissionUploadError('finalization', 'The submission confirmation could not be verified. Your uploaded files are kept; retry Submit answers.')
       }
-      const verifiedReceipt = Object.freeze({ ...receipt, uploads })
+      const confirmedUploads = Object.freeze(uploads.map((upload) => Object.freeze({ ...upload, ...(!api.demo ? { submissionId: receipt.submissionId } : {}) })))
+      const verifiedReceipt = Object.freeze({ ...receipt, uploads: confirmedUploads })
       update({ status: 'submitted', error: null, errorStage: null, receipt: verifiedReceipt })
       return verifiedReceipt
     }).catch((error: unknown) => {
       if (runSerial !== serial) throw uploadCancelled()
       if (isAbort(error) || controller.signal.aborted) { update({ status: 'cancelled', error: 'Submission confirmation was cancelled. Verified uploads are kept; retry Submit answers.', errorStage: 'finalization' }); throw uploadCancelled() }
       const failure = safeError(error, true)
-      update({ status: 'error', error: failure.message, errorStage: 'finalization' }); throw failure
+      if (failure.restartUpload) {
+        readyForFinalize = false
+        for (const asset of selected) {
+          asset.verified = null; asset.grant = null; asset.uploadId = null; asset.putComplete = false
+          asset.loadedBytes = 0; asset.phase = 'error'; asset.error = failure.message; asset.retryable = true
+        }
+        update({ status: 'error', error: failure.message, errorStage: 'upload' })
+      } else update({ status: 'error', error: failure.message, errorStage: 'finalization' })
+      throw failure
     }).finally(() => { if (pending?.serial === runSerial) pending = null })
     pending = { kind: 'finalize', key: planKey, controller, serial: runSerial, promise }
     return promise

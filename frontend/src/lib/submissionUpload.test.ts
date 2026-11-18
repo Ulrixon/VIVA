@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createMockSubmissionUploadApi } from './submissionApi'
 import { createSubmissionUploadController, SubmissionUploadError, SUBMISSION_REPORT_MAX_BYTES, SUBMISSION_VIDEO_MAX_BYTES,
   validateSubmissionFile, validateSubmissionReport, validateSubmissionVideo } from './submissionUpload'
-import type { SubmissionUploadApi, SubmissionUploadInput } from './submissionUpload'
+import type { SubmissionUploadApi, SubmissionUploadInput, SubmissionUploadReceipt, UploadFinalizationInput } from './submissionUpload'
 
 const context = { studentId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', examId: '41', questionIds: ['question-1', 'question-2'] }
 const video = (name = 'exam.webm') => new File(['synthetic video bytes'], name, { type: 'video/webm;codecs=vp9,opus' })
@@ -291,4 +291,36 @@ describe('upload, verification and explicit submission', () => {
     await expect(practice.upload({ ...original, examId: 'practice' })).rejects.toThrow('Practice recordings')
     expect(api.requestUpload).not.toHaveBeenCalled()
   })
+  it('accepts nonmutating verification without a submission ID, then binds both receipt assets only to the confirmed real row', async () => {
+    const base = createMockSubmissionUploadApi({ delayMs: 0 })
+    const api: SubmissionUploadApi = { ...base, demo: false, supportsPerQuestion: false,
+      verifyUpload: async (id, signal) => {
+        const { submissionId: _unused, ...verified } = await base.verifyUpload(id, signal)
+        return verified
+      },
+      finalize: vi.fn(async (value: UploadFinalizationInput): Promise<SubmissionUploadReceipt> => ({ demo: false, studentId: value.studentId, examId: value.examId, mode: value.mode,
+        submissionId: '1187', submittedAt: '2026-11-11T12:00:00Z', status: 'submitted',
+        uploads: value.uploads.map((upload) => ({ ...upload, submissionId: '1187' })) })),
+    }
+    const controller = createSubmissionUploadController({ context, api })
+    await controller.upload(input())
+    expect(controller.getSnapshot()).toMatchObject({ status: 'uploaded', receipt: null })
+    const receipt = await controller.finalize()
+    expect(receipt.demo).toBe(false)
+    expect(receipt.uploads.every((upload) => upload.submissionId === '1187')).toBe(true)
+    expect(api.finalize).toHaveBeenCalledOnce()
+  })
+  it('recovers expired finalization tokens by requesting fresh uploads while keeping the same selected Files', async () => {
+    const { api, controller } = setup(), selected = input()
+    await controller.upload(selected)
+    vi.mocked(api.finalize).mockRejectedValueOnce(new SubmissionUploadError('expired', 'The completion window expired.', true, true))
+    await expect(controller.finalize()).rejects.toMatchObject({ code: 'expired' })
+    expect(controller.getSnapshot()).toMatchObject({ status: 'error', errorStage: 'upload', receipt: null })
+    expect(controller.getSnapshot().assets.every((asset) => asset.phase === 'error' && asset.retryable)).toBe(true)
+    await controller.retry()
+    const receipt = await controller.finalize()
+    expect(receipt.status).toBe('submitted')
+    expect(vi.mocked(api.put).mock.calls.map((call) => call[1])).toEqual([selected.videos[0].file, selected.report, selected.videos[0].file, selected.report])
+  })
+
 })

@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { SavedCriterion } from '../lib/examBuilder'
 import type { SubmissionWorkspaceDetail } from '../lib/submissionWorkspaceApi'
+import type { TranscriptSegment } from '../lib/submissionTranscriptApi'
 
 /** Shared read/selection/player boundary for 11.6, 11.7 and teammate controls. No grading writes. */
 export interface GradingWorkspaceContextValue {
@@ -11,6 +12,14 @@ export interface GradingWorkspaceContextValue {
   selectCriterion(id: string): void
   getCurrentTime(): number
   seekTo(seconds: number): void
+  /** API-validated segments retain backend IDs, mapped roles and millisecond timestamps. */
+  readonly transcriptSegments: readonly TranscriptSegment[]
+  readonly activeTranscriptSegmentId: string | null
+  /** Evidence is independent of the segment currently playing. No persistence is implied. */
+  readonly citedTranscriptSegmentIds: readonly string[]
+  setCitedTranscriptSegmentIds(ids: readonly string[]): void
+  /** Returns false for unknown IDs; uses the existing readiness-aware player. */
+  seekToTranscriptSegment(id: string): boolean
 }
 export const GradingWorkspaceContext = createContext<GradingWorkspaceContextValue | null>(null)
 export function useGradingWorkspace(): GradingWorkspaceContextValue {

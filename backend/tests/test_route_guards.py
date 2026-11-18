@@ -49,8 +49,12 @@ ROUTES = {
     ("POST", "/UploadStudentList"): ANY,
     ("PUT", "/UpdateStudentList"): ANY,
     ("GET", "/Exams"): {"student"},
+    ("GET", "/StudentExam"): {"student"},
+    ("GET", "/StudentExamSubmission"): {"student"},
     ("POST", "/UploadUrl"): {"student"},
     ("POST", "/CompleteUpload"): {"student"},
+    ("POST", "/VerifyUpload"): {"student"},
+    ("POST", "/SubmitExam"): {"student"},
     ("POST", "/UploadAssignment"): {"instructor"},
     ("PUT", "/UpdateAssignment"): {"instructor"},
     ("GET", "/exams/{exam_id}/content"): {"instructor"},
@@ -78,8 +82,12 @@ REQUESTS = {
         "exam_id": "7", "expected_revision": "synthetic", "add": [{"email": "synthetic.a@vt.edu"}], "remove": [],
     }}),
     ("GET", "/Exams"): ("/Exams", {}),
+    ("GET", "/StudentExam"): ("/StudentExam?exam_id=7", {}),
+    ("GET", "/StudentExamSubmission"): ("/StudentExamSubmission?exam_id=7", {}),
     ("POST", "/UploadUrl"): ("/UploadUrl", {"json": {"examId": 7, "kind": "video", "contentType": "video/webm", "sizeBytes": 1}}),
     ("POST", "/CompleteUpload"): ("/CompleteUpload", {"json": {"uploadId": "u"}}),
+    ("POST", "/VerifyUpload"): ("/VerifyUpload", {"json": {"uploadId": "u"}}),
+    ("POST", "/SubmitExam"): ("/SubmitExam", {"json": {"videoUploadId": "u", "reportUploadId": "r"}}),
     ("POST", "/UploadAssignment"): ("/UploadAssignment", {"json": EXAM_BODY}),
     ("PUT", "/UpdateAssignment"): ("/UpdateAssignment", {"json": {
         "exam_id": "7", "expected_updated_at": "2026-10-20T14:03:11.482913Z", "title": "Renamed",
@@ -97,7 +105,7 @@ REQUESTS = {
 }
 # /CompleteUpload checks its signed upload token before any database call; this harness sets no
 # UPLOAD_TOKEN_SECRET, so it stops at 503 storage_unavailable first.
-NO_DATABASE_YET = {("POST", "/CompleteUpload")}
+NO_DATABASE_YET = {("POST", "/CompleteUpload"), ("POST", "/VerifyUpload"), ("POST", "/SubmitExam")}
 REPOSITORIES = (
     repositories.exam_documents, repositories.exam_settings, repositories.exams, repositories.student_exams,
     repositories.uploads,
@@ -235,3 +243,13 @@ def test_course_role_routes_defer_to_the_database_check(api, route, session):
     assert response.status_code == 503
     assert len(api.database_calls) == 1
     assert api.storage_calls == []
+
+
+@pytest.mark.parametrize("method,path", [
+    ("POST", "/UploadStudentList"), ("PUT", "/UpdateStudentList"), ("PUT", "/exams/1/settings"),
+])
+@pytest.mark.parametrize("content", [b"{not json", b"x" * (4 * 1024 * 1024)], ids=["bad-json", "4MiB"])
+def test_write_routes_check_the_token_before_reading_the_body(method, path, content):
+    with TestClient(app) as client:
+        response = client.request(method, path, content=content, headers={"Content-Type": "application/json"})
+    assert response.status_code == 401

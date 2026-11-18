@@ -2,8 +2,9 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 
+from controllers.body import read_body
 from core.auth import CurrentUser, current_user
 from schemas.exam_settings import GraderOption, SettingsSnapshot, SettingsUpdate, VisibleExam
 from services.exam_settings import ExamSettingsService, exam_settings_service
@@ -26,7 +27,8 @@ async def read_settings(exam_id: ExamId, user: User, service: Service):
 
 
 @router.put("/exams/{exam_id}/settings", response_model=SettingsSnapshot)
-async def save_settings(exam_id: ExamId, body: SettingsUpdate, user: User, service: Service):
+async def save_settings(exam_id: ExamId, user: User, service: Service, request: Request):
+    body = await read_body(request, SettingsUpdate)
     return await service.save_settings(postgres_id(exam_id), body, user)
 
 

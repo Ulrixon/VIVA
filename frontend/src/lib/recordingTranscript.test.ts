@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { attachRecordingTranscriptLifecycle } from '../hooks/useRecordingTranscript'
 import { createRecordingTranscriptController, RECORDING_TRANSCRIPT_MAX_CHARACTERS } from './recordingTranscript'
 import { SPEECH_START_TIMEOUT_MS, SPEECH_STOP_TIMEOUT_MS } from './speechRecognition'
 import type { RecognitionLike, RecognitionResultEventLike, RecognitionResultLike } from './speechRecognition'
@@ -122,6 +123,26 @@ describe('one-take recording transcript', () => {
     expect(controller.getSnapshot()).toMatchObject({ status: 'listening', transcript: 'Current take' })
   })
 
+  it('preserves final words while a PDF tab is open, retires recognition and clears only on actual leave', () => {
+    const { controller, start } = setup(), win = new EventTarget()
+    const doc = Object.assign(new EventTarget(), { hidden: false, visibilityState: 'visible' as DocumentVisibilityState })
+    const cleanup = attachRecordingTranscriptLifecycle(controller, win, doc), recognition = start()
+    recognition.onresult!(words(result('Final answer words.', true), result('unfinished')))
+    const late = recognition.onresult!
+    controller.stop()
+    doc.hidden = true; doc.visibilityState = 'hidden'; doc.dispatchEvent(new Event('visibilitychange'))
+    expect(controller.getSnapshot()).toMatchObject({ transcript: 'Final answer words.', interimTranscript: '', status: 'idle' })
+    expect(recognition.abort).toHaveBeenCalledOnce()
+    expect(controller.start()).toBe(false)
+    late(words(result('Must not arrive.', true)))
+    expect(controller.getSnapshot().transcript).toBe('Final answer words.')
+    win.dispatchEvent(new Event('pagehide'))
+    expect(controller.getSnapshot().transcript).toBe('Final answer words.')
+    doc.hidden = false; doc.visibilityState = 'visible'; doc.dispatchEvent(new Event('visibilitychange'))
+    expect(controller.getSnapshot().transcript).toBe('Final answer words.')
+    expect(Recognition.instances).toHaveLength(1)
+    cleanup(); expect(controller.getSnapshot().transcript).toBe('')
+  })
   it('context cleanup cancels immediately and StrictMode-style reactivation stays usable', () => {
     const { controller, start, instance } = setup(), old = start()
     old.onresult!(words(result('Old context', true)))
@@ -138,7 +159,8 @@ describe('one-take recording transcript', () => {
   it('keeps independent context controllers isolated during late stop completion', () => {
     const first = setup(), second = setup(), old = first.start()
     old.onresult!(words(result('Old exam', true))); first.controller.stop()
-    first.controller.deactivate()
+    // Context change: the lifecycle cleanup deactivates and then resets.
+    first.controller.deactivate(); first.controller.reset()
     const current = second.start(); current.onresult!(words(result('New exam', true)))
     old.onstart!()
     expect(second.controller.getSnapshot().transcript).toBe('New exam')
@@ -200,5 +222,23 @@ describe('one-take recording transcript', () => {
     const unsupported = createRecordingTranscriptController({ environment: null })
     unsupported.activate(); expect(unsupported.start()).toBe(false)
     expect(unsupported.getSnapshot()).toMatchObject({ status: 'unsupported', error: null })
+  })
+})
+
+describe('hidden page', () => {
+  it('keeps a finished transcript', () => {
+    const { controller, start } = setup(), session = start()
+    session.onresult!(words(result('Final answer', true))); controller.stop(); session.onend!()
+    expect(controller.getSnapshot().status).toBe('idle')
+    controller.deactivate()
+    expect(controller.getSnapshot().transcript).toBe('Final answer')
+  })
+
+  it('keeps the transcript when hidden while speech is still finishing after Stop', () => {
+    const { controller, start } = setup(), session = start()
+    session.onresult!(words(result('Last words', true))); controller.stop()
+    expect(controller.getSnapshot().status).toBe('stopping')
+    controller.deactivate()
+    expect(controller.getSnapshot()).toMatchObject({ status: 'idle', transcript: 'Last words' })
   })
 })
