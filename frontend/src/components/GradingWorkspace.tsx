@@ -12,6 +12,7 @@ import { normalizeTranscriptTimeline } from '../lib/transcriptTimeline'
 import SubmissionTranscriptPanel from './SubmissionTranscriptPanel'
 import GradingRubricPanel from './GradingRubricPanel'
 import GraderIntervalsPanel from './GraderIntervalsPanel'
+import GradingScoreControls from './GradingScoreControls'
 import SubmissionWorkDetails from './SubmissionWorkDetails'
 import './GradingWorkspace.css'
 
@@ -160,8 +161,11 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
     transcriptSegments, activeTranscriptSegmentId, citedTranscriptSegmentIds, setCitedTranscriptSegmentIds, seekToTranscriptSegment,
   } : null, [submissionId, data, selectedCriterionId, selectCriterion, getCurrentTime, seekTo,
     transcriptSegments, activeTranscriptSegmentId, citedTranscriptSegmentIds, setCitedTranscriptSegmentIds, seekToTranscriptSegment])
-  const rubric = <GradingRubricPanel rubric={data?.rubric ?? []} selectedCriterionId={selectedCriterionId}
-    onSelect={selectCriterion} loading={!data && (!current || current.loading)} />
+  const submitScore = workspaceApi.submitScore
+  // Task 12.3: Accept / Override / Annotate per criterion once the workspace has loaded and the client can save.
+  const rubric = data && submitScore ? <GradingScoreControls key={`scores:${actorId ?? ''}:${submissionId}`} submitScore={submitScore} />
+    : <GradingRubricPanel rubric={data?.rubric ?? []} selectedCriterionId={selectedCriterionId}
+      onSelect={selectCriterion} loading={!data && (!current || current.loading)} />
   const transcriptPanel = <div className="grading-workspace__transcript-panel">
     {!data ? <section className="grading-workspace__loading"><h2>Transcript</h2><p role="status">Checking submission access…</p></section>
       : reviewApi.transcript ? <SubmissionTranscriptPanel key={`transcript:${submissionId}`} submissionId={submissionId}
