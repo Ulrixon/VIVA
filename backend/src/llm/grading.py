@@ -13,6 +13,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from schemas.exams import BIGINT_ID, UNSTORABLE
+
 MODEL = "gpt-oss-120b"
 PROMPT_VERSION = "13.1-v1"
 # ~50k tokens: well inside the model's 128k context, leaving room for the reply.
@@ -176,6 +178,7 @@ class _Reply(BaseModel):
 
 MAX_CITATIONS = 20
 MAX_RATIONALE = 1000
+CENTS = Decimal("0.01")  # ai_suggestions.suggested_points is NUMERIC(5,2)
 
 
 class _Rejected(Exception):
@@ -198,7 +201,7 @@ def _parse(response: dict, criteria: Sequence[Criterion]) -> dict[str, _Item]:
         raise _Rejected("invalid_shape")
     try:
         data = json.loads(content, parse_constant=_reject_constant)
-    except ValueError:
+    except (ValueError, RecursionError):  # RecursionError: absurdly deep nesting
         raise _Rejected("invalid_json") from None
     try:
         items = _Reply.model_validate(data).criteria
@@ -211,12 +214,13 @@ def _parse(response: dict, criteria: Sequence[Criterion]) -> dict[str, _Item]:
         i = by_id[c.id]
         score = Decimal(str(i.score))
         legal = score in {lv.points for lv in c.levels} if c.levels else 0 <= score <= c.max_points
-        if not legal:
+        # Range first: quantize on a huge value would raise InvalidOperation.
+        if not legal or score != score.quantize(CENTS):
             raise _Rejected("illegal_score")
         ids = i.segment_ids
-        if len(ids) > MAX_CITATIONS or len(set(ids)) != len(ids) or not all(re.fullmatch(r"[0-9]+", x) for x in ids):
+        if len(ids) > MAX_CITATIONS or len(set(ids)) != len(ids) or not all(re.fullmatch(BIGINT_ID, x) for x in ids):
             raise _Rejected("bad_citations")
-        if not i.rationale.strip() or len(i.rationale) > MAX_RATIONALE:
+        if not i.rationale.strip() or len(i.rationale) > MAX_RATIONALE or UNSTORABLE.search(i.rationale):
             raise _Rejected("bad_rationale")
     return by_id
 
@@ -231,7 +235,7 @@ def check_reply(response: dict, criteria: Sequence[Criterion]) -> list[Suggestio
         Suggestion(
             c.id,
             "ok",
-            Decimal(str(by_id[c.id].score)),
+            abs(Decimal(str(by_id[c.id].score))).quantize(CENTS),  # legal scores are >= 0; abs turns -0 into 0
             by_id[c.id].rationale.strip(),
             tuple(by_id[c.id].segment_ids),
             None,

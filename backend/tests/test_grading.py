@@ -225,3 +225,31 @@ def test_failure_reason_has_no_reply_text():
         for s in check_reply(response, CRITERIA):
             assert s.status == "failed"
             assert "SECRET" not in repr(s)
+
+
+# --- Final review fixes ----------------------------------------------------
+
+
+def test_deep_nesting_fails_instead_of_raising():
+    assert_all_failed(check_reply(reply("[" * 10000 + "]" * 10000), CRITERIA), "invalid_json")
+
+
+def test_score_with_more_than_two_decimals_fails():
+    for score in (2.333, 1e-7):
+        assert_all_failed(check_reply(reply(good(**{"2": item("2", score)})), CRITERIA), "illegal_score")
+
+
+def test_score_is_stored_with_two_decimals():
+    result = check_reply(reply(good(**{"1": item("1", -0.0), "2": item("2", 2.5)})), [Criterion("1", "Zero", None, Decimal("4"), (Level("Missing", Decimal("0"), None),)), CRITERIA[1]])
+    assert str(result[0].points) == "0.00"
+    assert str(result[1].points) == "2.50"
+
+
+def test_unstorable_rationale_fails():
+    for rationale in ("bad\u0000text", "bad\ud800text"):
+        assert_all_failed(check_reply(reply(good(**{"1": item("1", 2, rationale=rationale)})), CRITERIA), "bad_rationale")
+
+
+def test_citation_ids_must_be_bigint_ids():
+    for ids in (["102", "0102"], ["0"], ["99999999999999999999"]):
+        assert_all_failed(check_reply(reply(good(**{"1": item("1", 2, ids=ids)})), CRITERIA), "bad_citations")
