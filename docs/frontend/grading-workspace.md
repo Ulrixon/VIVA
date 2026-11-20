@@ -55,6 +55,30 @@ Tests: `npm test -- graderIntervals GraderIntervalsPanel submissionReviewApi` (r
 
 Code: `frontend/src/lib/graderIntervals.ts`, `frontend/src/components/GraderIntervalsPanel.tsx` (+ `.css`), wired in `GradingWorkspace.tsx` through the new `actorId` prop.
 
+## Scoring: Accept, Override, Annotate — task 12.3
+
+The selected rubric criterion shows the score controls under its levels. The other criteria show the grader's saved score ("Your score: 8 / 10 · Overridden") or "Not scored yet". Under the rubric heading: "Scored n of m · points / total" and the key list.
+
+| Action | What is saved through `POST /SubmitScore` |
+| --- | --- |
+| **Accept** (`A`) | The AI suggestion's points, `decision: accepted`, its `ai_suggestion_id`. Disabled with a message when the criterion has no supported suggestion (none exist until tasks 13.1–13.3). |
+| **Override** (`O` focuses the score box; `Enter` saves) | The typed points (0 to the criterion maximum, at most 2 decimals), `decision: overridden`, and the suggestion it started from, if any. The level buttons fill the score box. |
+| **Annotate** (`C` focuses the comment; `Ctrl+Enter` / `⌘+Enter` saves) | Keeps the saved score (else the suggestion's), adds the required comment, `decision: annotated`. |
+
+- `J` / `K` select the next / previous criterion. Shortcuts are ignored while typing in a field, with Ctrl/⌘/Alt held, or on key repeat; `Esc` leaves a field.
+- A comment typed before Accept or Override is saved with it.
+- `time_spent_ms` is the time the criterion was selected since its last save, for the audit log (task 12.5).
+- The reply is checked against the request; then the line shows "Overridden: 2 / 5 saved." Errors: 409 (grades approved, or another grader holds the submission), 403, 422, unknown result.
+- An approved submission shows "Scores are read-only" and disables the controls.
+- After a reload the saved scores come from `my_scores` in `GET /SubmissionWorkspace` ([contract](../api/submission-workspace-contract.md)). Until that backend is deployed, saving works but a reload shows "Not scored yet".
+- The controls appear only when the API client can write (`createSubmissionWorkspaceApi` with `post200`), which both the instructor and TA routes provide.
+
+Try it: in `/previews/submission-video/#overview`, open Synthetic Student 03. Criterion 1 has a demo AI suggestion (press `A`); criterion 2 has none (`J`, then `O`, type a score, `Enter`; `C`, type, `Ctrl+Enter`). Reload: the scores stay (demo scores are kept in `localStorage` under `viva:demo-scores:v1:`). Student 05 is approved and read-only.
+
+Tests: `npm test -- gradingScores GradingScoreControls submissionWorkspaceApi submissionReviewApi`; backend `pytest tests/test_submission_workspace.py`.
+
+Code: `frontend/src/lib/gradingScores.ts`, `frontend/src/components/GradingScoreControls.tsx` (+ `.css`), `GradingRubricPanel.tsx` (`summary`, `renderScore` props), `submissionWorkspaceApi.ts` (`submitScore`, `myScores`, `aiSuggestions`); backend `services/`, `repositories/`, `schemas/submission_workspace.py`.
+
 ## Design reference
 
 The [team's Figma Grading Workspace, node 10:275](https://www.figma.com/design/VhO818H7Uo0Enp1FOXlbXi?node-id=10-275) was inspected with its screenshot and design context. This implementation follows the rubric-left/media-right hierarchy, pale-blue selected criterion, white cards, blue controls and timestamped transcript. It retains the application's existing shell, top-right account menu and submission context. The illustration's AI scores, scoring buttons and interval controls belong to other tasks. The reference does not specify responsive, permission-error or transcription-processing layouts; those follow existing app conventions.
