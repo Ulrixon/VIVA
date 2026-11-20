@@ -1,5 +1,6 @@
 import type { AuthenticatedApiClient, AuthenticatedUploadClient } from './authenticatedApiClient'
 import type { CourseOption } from './examBuilder'
+import { createGradeApprovalApi } from './gradeApproval'
 import type { InstructorExamSetupApi } from './instructorExamSetupApi'
 import { isSubmissionId } from './submissionPlaybackApi'
 import { createSubmissionPlaybackApi } from './submissionPlaybackApi'
@@ -113,7 +114,7 @@ export function unavailableSubmissionReviewApi(pending: boolean): SubmissionRevi
   }
 }
 
-/** Real backend: the instructor's exams, the class list, IndividualSubmission for work, and the transcript. */
+/** Real backend: the instructor's exams, the class list, IndividualSubmission for work, the transcript and grade approval. */
 export function createSubmissionReviewApi({ client, setup, courses }: SubmissionReviewServices): SubmissionReviewApi {
   const playback = createSubmissionPlaybackApi(client)
   const work = createSubmissionWorkApi(client)
@@ -130,6 +131,9 @@ export function createSubmissionReviewApi({ client, setup, courses }: Submission
     },
     loadPlayback: playback.load,
     loadWork: work.loadWork,
-    ...(client.post200 ? { transcript: createSubmissionTranscriptApi(client as Pick<AuthenticatedUploadClient, 'get' | 'post200'>) } : {}),
+    ...(client.post200 ? {
+      transcript: createSubmissionTranscriptApi(client as Pick<AuthenticatedUploadClient, 'get' | 'post200'>),
+      approval: createGradeApprovalApi(client as Pick<AuthenticatedUploadClient, 'get' | 'post200'>),
+    } : {}),
   }
 }

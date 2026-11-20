@@ -69,4 +69,4 @@ A 409 exports nothing; there is no partial file.
 ## Not covered
 
 - No screen calls this yet; the instructor page needs a download button. The CORS setup does not expose `Content-Disposition` to the browser, so the frontend should name the file itself.
-- Nothing writes `grade_approvals` or sets status `approved` yet; that is the approval task. Until then, tests use seeded data.
+- Approval (task 12.4, `POST /ApproveGrades`, schema section 28, `docs/api/grade-approval-contract.md`) writes `grade_approvals` and sets status `approved`. Until section 28 is on the hosted database, tests use seeded data.

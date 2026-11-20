@@ -45,6 +45,7 @@
 --  25. Server-only report attachment (POST /CompleteUpload, reports)
 --  26. Server-only student exam read (instructions and question prompts)
 --  27. Server-only atomic video + report submission
+--  28. Server-only grade approval (read the state, approve once)
 --
 -- Change history
 --   2026-10-03  Initial schema: users, courses, exams, rubrics, rosters,
@@ -162,6 +163,14 @@
 --               answers or the rubric, to students who may take it, for
 --               GET /StudentExam (section 26). No new columns, indexes or
 --               browser RLS grants.
+--   2026-11-20  Grade approval (task 12.4): viva_grade_approval_read and
+--               viva_grade_approve, for GET /GradeApproval and POST
+--               /ApproveGrades (section 28). An instructor approves an
+--               exam once, only when every active submission has a
+--               complete main-grader score; approval writes
+--               grade_approvals, sets those submissions to 'approved' and
+--               writes a grades.approved audit row. No new columns,
+--               indexes or browser RLS grants; can be applied on its own.
 -- =====================================================================
 
 
@@ -3798,5 +3807,205 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.viva_report_attach(uuid, bigint, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.viva_report_attach(uuid, bigint, text) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 28. SERVER-ONLY GRADE APPROVAL
+-- GET /GradeApproval and POST /ApproveGrades (task 12.4, contract:
+-- docs/api/grade-approval-contract.md).
+--
+-- Only an instructor of the exam's course may read the approval state or
+-- approve; TAs cannot. The state lists every active submission by an
+-- actively rostered student with its main grader's total (the same rule
+-- as the export in section 20), and the exam's grade_approvals row if any.
+--
+-- Approval is all or nothing, once per exam:
+--   * every listed submission needs a main grader with a score on every
+--     rubric criterion, else PT409 'Grades for this exam are incomplete'
+--     (this includes submissions still uploading or transcribing, and an
+--     exam with no rubric);
+--   * at least one submission must be listed, else PT409 'There are no
+--     submissions to approve';
+--   * an approved exam stays approved: PT409 'Grades for this exam are
+--     already approved'.
+-- Approving writes the grade_approvals row, sets every listed submission
+-- to status 'approved' and writes one grades.approved audit row with each
+-- submission's total, in one transaction. Rostered students without a
+-- submission get no grade; after approval they can no longer submit
+-- (sections 19, 25 and 27 refuse with grades_locked), and no score can
+-- change (section 21).
+--
+-- The exam row and then its active submissions are locked first. A score
+-- save locks its submission before it checks grade_approvals, so a save
+-- either finishes before the approval reads the scores or is refused.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION public.viva_grade_approval_state(p_exam_id bigint)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+    WITH criteria AS (
+        SELECT count(*) AS n, coalesce(sum(rc.max_points), 0) AS points
+        FROM public.rubric_criteria AS rc
+        WHERE rc.exam_id = p_exam_id
+    ), listed AS (
+        SELECT s.id, s.student_id, s.status, u.email, u.full_name,
+               (SELECT sg.grader_id FROM public.submission_graders AS sg
+                WHERE sg.submission_id = s.id AND NOT sg.is_second_grader) AS main_grader
+        FROM public.submissions AS s
+        JOIN public.exam_assignments AS a
+          ON a.exam_id = s.exam_id AND a.student_id = s.student_id AND a.status = 'active'
+        JOIN public.users AS u ON u.id = s.student_id
+        WHERE s.exam_id = p_exam_id AND s.is_active
+    ), totals AS (
+        SELECT l.*,
+               count(cs.id) AS scored,
+               sum(cs.points) AS score
+        FROM listed AS l
+        LEFT JOIN public.criterion_scores AS cs
+          ON cs.submission_id = l.id
+         AND cs.grader_id = l.main_grader
+         AND cs.criterion_id IN (SELECT rc.id FROM public.rubric_criteria AS rc WHERE rc.exam_id = p_exam_id)
+        GROUP BY l.id, l.student_id, l.status, l.email, l.full_name, l.main_grader
+    )
+    SELECT jsonb_build_object(
+        'exam_id', e.id::text,
+        'title', e.title,
+        'criteria_count', c.n,
+        'points_possible', trim_scale(c.points)::text,
+        'rostered', (SELECT count(*) FROM public.exam_assignments AS a
+                     WHERE a.exam_id = p_exam_id AND a.status = 'active'),
+        'approval', (SELECT jsonb_build_object(
+                         'approved_at', to_char(ga.approved_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+                         'approved_by', CASE WHEN ap.id IS NULL THEN NULL
+                                             ELSE jsonb_build_object('full_name', ap.full_name, 'email', ap.email) END)
+                     FROM public.grade_approvals AS ga
+                     LEFT JOIN public.users AS ap ON ap.id = ga.approved_by
+                     WHERE ga.exam_id = p_exam_id),
+        'submissions', coalesce((
+            SELECT jsonb_agg(jsonb_build_object(
+                       'submission_id', t.id::text,
+                       'student_id', t.student_id,
+                       'full_name', t.full_name,
+                       'email', t.email,
+                       'status', t.status,
+                       'scored', t.scored,
+                       'score', CASE WHEN t.main_grader IS NULL THEN NULL ELSE trim_scale(coalesce(t.score, 0))::text END,
+                       'complete', c.n > 0 AND t.main_grader IS NOT NULL AND t.scored = c.n
+                   ) ORDER BY lower(coalesce(t.full_name, t.email)), t.email COLLATE "C")
+            FROM totals AS t), '[]'::jsonb)
+    )
+    FROM public.exams AS e
+    CROSS JOIN criteria AS c
+    WHERE e.id = p_exam_id;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_grade_approval_state(bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_grade_approval_state(bigint) TO service_role;
+
+-- Shared checks: an active caller who teaches the exam's course.
+-- p_lock locks the exam row, so two approvals of one exam run one at a time.
+CREATE OR REPLACE FUNCTION public.viva_grade_approval_access(p_actor_id uuid, p_exam_id bigint, p_lock boolean)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_course_id bigint;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_exam_id IS NULL OR p_exam_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive exam ID is required';
+    END IF;
+    IF p_lock THEN
+        SELECT e.course_id INTO v_course_id FROM public.exams AS e WHERE e.id = p_exam_id FOR UPDATE;
+    ELSE
+        SELECT e.course_id INTO v_course_id FROM public.exams AS e WHERE e.id = p_exam_id;
+    END IF;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Exam not found';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.enrollments AS en
+        WHERE en.course_id = v_course_id
+          AND en.user_id = p_actor_id
+          AND en.course_role = 'instructor'
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Grade approval is not permitted';
+    END IF;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_grade_approval_access(uuid, bigint, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_grade_approval_access(uuid, bigint, boolean) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.viva_grade_approval_read(p_actor_id uuid, p_exam_id bigint)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+BEGIN
+    PERFORM public.viva_grade_approval_access(p_actor_id, p_exam_id, false);
+    RETURN public.viva_grade_approval_state(p_exam_id);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_grade_approval_read(uuid, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_grade_approval_read(uuid, bigint) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.viva_grade_approve(p_actor_id uuid, p_exam_id bigint)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_state jsonb;
+    v_ids bigint[];
+BEGIN
+    PERFORM public.viva_grade_approval_access(p_actor_id, p_exam_id, true);
+    IF EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = p_exam_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Grades for this exam are already approved';
+    END IF;
+    PERFORM 1 FROM public.submissions AS s
+    WHERE s.exam_id = p_exam_id AND s.is_active
+    ORDER BY s.id
+    FOR UPDATE;
+
+    v_state := public.viva_grade_approval_state(p_exam_id);
+    IF jsonb_array_length(v_state -> 'submissions') = 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'There are no submissions to approve';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM jsonb_array_elements(v_state -> 'submissions') AS item
+        WHERE NOT (item ->> 'complete')::boolean
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Grades for this exam are incomplete';
+    END IF;
+
+    SELECT array_agg((item ->> 'submission_id')::bigint) INTO v_ids
+    FROM jsonb_array_elements(v_state -> 'submissions') AS item;
+    INSERT INTO public.grade_approvals (exam_id, approved_by) VALUES (p_exam_id, p_actor_id);
+    UPDATE public.submissions AS s SET status = 'approved' WHERE s.id = ANY (v_ids);
+    INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, new_value)
+    VALUES (p_actor_id, 'grades.approved', 'exam', p_exam_id::text, jsonb_build_object(
+        'submission_count', cardinality(v_ids),
+        'scores', (SELECT jsonb_object_agg(item ->> 'submission_id', item ->> 'score')
+                   FROM jsonb_array_elements(v_state -> 'submissions') AS item)));
+
+    RETURN public.viva_grade_approval_state(p_exam_id);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_grade_approve(uuid, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_grade_approve(uuid, bigint) TO service_role;
 
 NOTIFY pgrst, 'reload schema';

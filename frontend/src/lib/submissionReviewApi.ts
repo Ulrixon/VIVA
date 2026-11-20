@@ -1,5 +1,7 @@
 import fixtureA from '../assets/submission-review/demo-response-a.mp4'
 import fixtureB from '../assets/submission-review/demo-response-b.mp4'
+import { ApiClientError } from './authenticatedApiClient'
+import { canApprove, parseGradeApproval } from './gradeApproval'
 import { isSubmissionId, PlaybackApiError } from './submissionPlaybackApi'
 import type { ReviewExam, ReviewStudent, SubmissionReviewApi, SubmissionReviewRoster } from './submissionReview'
 import { parseSubmissionTranscript, TranscriptApiError } from './submissionTranscriptApi'
@@ -12,7 +14,14 @@ const EXAMS: readonly ReviewExam[] = Object.freeze([
   { examId: '501', title: 'Algorithms oral exam', courseName: 'Demo CS Course' },
   { examId: '502', title: 'Practice oral exam', courseName: 'Demo CS Course' },
   { examId: '503', title: 'Empty roster exam', courseName: 'Demo Seminar' },
+  { examId: '504', title: 'Graded oral exam', courseName: 'Demo CS Course' },
 ])
+// Exam 504: every submission is fully scored, so the demo can approve its final grades (task 12.4).
+const GRADED_EXAM = '504'
+// Demo main-grader results on the 15-point demo rubric: [criteria scored, total]. Exam 501 shows unfinished grading.
+const DEMO_RESULTS: Readonly<Record<string, readonly [number, string]>> = Object.freeze({
+  23: [1, '7'], 24: [2, '13'], 25: [2, '15'], 31: [2, '14'], 32: [2, '11.5'], 33: [2, '9'], 34: [2, '15'],
+})
 const STUDENTS: readonly ReviewStudent[] = Object.freeze(Array.from({ length: 8 }, (_, index) => ({
   studentId: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
   fullName: `Synthetic Student ${String(index + 1).padStart(2, '0')}`,
@@ -88,6 +97,8 @@ export function createMockSubmissionReviewApi(actorId: string, { delayMs = 160, 
   if (!Number.isFinite(delayMs) || delayMs < 0 || delayMs > 20_000) throw new Error('Use a valid mock response delay.')
   const remaining = { exams: 0, roster: 0, work: 0, ...failures }
   const swapped = new Map<string, boolean>()
+  // Exams approved in this tab, with when; a reload of the page starts over.
+  const approvals = new Map<string, string>()
   const blobs = new Map<string, Blob>()
   const urls = new Set<string>()
   let generation = 0
@@ -116,20 +127,48 @@ export function createMockSubmissionReviewApi(actorId: string, { delayMs = 160, 
   function roster(examId: string): SubmissionReviewRoster {
     if (!EXAMS.some((exam) => exam.examId === examId)) throw new PlaybackApiError(404, 'not-found', 'This demo exam was not found.')
     return {
-      examId, students: examId === '503' ? [] : STUDENTS.map((student) => ({ ...student })),
+      examId, students: examId === '503' ? [] : (examId === GRADED_EXAM ? STUDENTS.slice(0, 5) : STUDENTS).map((student) => ({ ...student })),
       submissions: examId === '501' ? STATES.map((status, index) => ({
         submissionId: String(index + 21), studentId: STUDENTS[index].studentId, status,
         errorMessage: status === 'error' ? 'Transcription failed' : null, uploadedAt: UPLOADED_AT,
         durationMs: index % 2 ? 18_000 : 24_000, hasReport: [0, 1, 3, 4].includes(index),
+      })) : examId === GRADED_EXAM ? STUDENTS.slice(0, 4).map((student, index) => ({
+        submissionId: String(index + 31), studentId: student.studentId, status: approvals.has(examId) ? 'approved' : 'graded',
+        errorMessage: null, uploadedAt: UPLOADED_AT, durationMs: index % 2 ? 18_000 : 24_000, hasReport: true,
       })) : [],
     }
+  }
+  /** A demo submission and its exam; only exams 501 and 504 have work to open. */
+  function find(submissionId: string) {
+    for (const examId of ['501', GRADED_EXAM]) {
+      const row = roster(examId).submissions.find((submission) => submission.submissionId === submissionId)
+      if (row) return { row, examId, index: STUDENTS.findIndex((student) => student.studentId === row.studentId) }
+    }
+    return null
+  }
+  /** The demo approval state, in the reply shape and checked by the real parser. */
+  function approvalState(examId: string) {
+    const list = roster(examId)
+    const students = new Map(list.students.map((student) => [student.studentId, student]))
+    const approvedAt = approvals.get(examId) ?? null
+    return parseGradeApproval({
+      exam_id: examId, title: EXAMS.find((exam) => exam.examId === examId)!.title,
+      criteria_count: examId === '503' ? 0 : DEMO_RUBRIC.length, points_possible: examId === '503' ? '0' : '15', rostered: list.students.length,
+      approval: approvedAt && { approved_at: approvedAt, approved_by: { full_name: 'Demo Instructor', email: 'instructor@example.test' } },
+      submissions: list.submissions.map((submission) => {
+        const [scored, score] = DEMO_RESULTS[submission.submissionId] ?? [0, null]
+        const student = students.get(submission.studentId)!
+        return { submission_id: submission.submissionId, student_id: submission.studentId, full_name: student.fullName, email: student.email,
+          status: submission.status, scored, score, complete: score !== null && scored === DEMO_RUBRIC.length }
+      }),
+    }, examId)
   }
   async function loadWork(submissionId: string, signal?: AbortSignal): Promise<SubmissionWorkDetail> {
     const owner = generation
     await delay(signal, owner, 'work')
-    const row = roster('501').submissions.find((submission) => submission.submissionId === submissionId)
-    if (!row) throw new PlaybackApiError(404, 'not-found', 'This demo submission was not found. Students who have not submitted have no work to open.')
-    const index = Number(submissionId) - 21
+    const found = find(submissionId)
+    if (!found) throw new PlaybackApiError(404, 'not-found', 'This demo submission was not found. Students who have not submitted have no work to open.')
+    const { row, examId, index } = found
     const asset = index % 2 ? fixtureB : fixtureA
     let blob = blobs.get(asset)
     if (!blob) {
@@ -144,7 +183,7 @@ export function createMockSubmissionReviewApi(actorId: string, { delayMs = 160, 
     check(signal, owner)
     const expiresAt = new Date(now() + 900_000).toISOString()
     return {
-      playback: { submissionId, examId: '501', studentName: STUDENTS[index].fullName!, status: row.status,
+      playback: { submissionId, examId, studentName: STUDENTS[index].fullName!, status: row.status,
         durationMs: row.durationMs, video: { url: link(blob), expiresAt, mimeType: 'video/mp4' } },
       uploadedAt: row.uploadedAt,
       report: row.hasReport ? { url: link(createSyntheticSubmissionReport(submissionId)), expiresAt,
@@ -169,9 +208,11 @@ export function createMockSubmissionReviewApi(actorId: string, { delayMs = 160, 
       async load(submissionId, signal) {
         const owner = generation
         await delay(signal, owner, 'work')
-        const row = roster('501').submissions.find((submission) => submission.submissionId === submissionId)
-        if (!row) throw new PlaybackApiError(404, 'not-found', 'This demo submission was not found.')
-        return parseSubmissionWorkspace({ submission_id: submissionId, exam_id: '501', exam_title: EXAMS[0].title, status: row.status,
+        const found = find(submissionId)
+        if (!found) throw new PlaybackApiError(404, 'not-found', 'This demo submission was not found.')
+        const { row, examId } = found
+        return parseSubmissionWorkspace({ submission_id: submissionId, exam_id: examId,
+          exam_title: EXAMS.find((exam) => exam.examId === examId)!.title, status: row.status,
           rubric: { total_points: '15.00', criteria: DEMO_RUBRIC.map((criterion, index) => ({
             criterion_id: String(9001 + index), position: index + 1, name: criterion.name, description: criterion.description,
             max_points: criterion.max_points, levels: criterion.levels.map(([label, points, description], level) => ({
@@ -182,7 +223,7 @@ export function createMockSubmissionReviewApi(actorId: string, { delayMs = 160, 
       async load(submissionId, signal) {
         const owner = generation
         await delay(signal, owner, 'work')
-        const row = roster('501').submissions.find((submission) => submission.submissionId === submissionId)
+        const row = find(submissionId)?.row
         if (!row) throw new TranscriptApiError(404, 'not-found', 'This demo submission was not found.')
         if (!['ready_for_grading', 'graded', 'approved'].includes(row.status)) {
           throw new TranscriptApiError(409, 'not-ready', 'The transcript is not ready yet. It appears here once transcription finishes.')
@@ -192,7 +233,7 @@ export function createMockSubmissionReviewApi(actorId: string, { delayMs = 160, 
       async swap(submissionId, speakersSwapped, signal) {
         const owner = generation
         await delay(signal, owner, 'work')
-        const row = roster('501').submissions.find((submission) => submission.submissionId === submissionId)
+        const row = find(submissionId)?.row
         if (!row) throw new TranscriptApiError(404, 'not-found', 'This demo submission was not found.')
         if (row.status === 'approved') throw new TranscriptApiError(409, 'locked', 'Speaker labels can no longer be changed: this exam’s grades are approved. Reload to check.')
         swapped.set(submissionId, speakersSwapped)
@@ -200,10 +241,26 @@ export function createMockSubmissionReviewApi(actorId: string, { delayMs = 160, 
         return { submissionId, speakersSwapped, speakers }
       },
     },
+    approval: {
+      async read(examId, signal) {
+        const owner = generation
+        await delay(signal, owner, 'roster')
+        return approvalState(examId)
+      },
+      /** Approves in this tab only; nothing is saved anywhere. */
+      async approve(examId) {
+        const owner = generation
+        await delay(undefined, owner, 'roster')
+        const state = approvalState(examId)
+        if (state.approval || !canApprove(state)) throw new ApiClientError(409, 'Not approved: the grades changed, or they were already approved.')
+        approvals.set(examId, new Date(now()).toISOString().replace(/\.\d{3}Z$/, 'Z'))
+        return approvalState(examId)
+      },
+    },
     dispose() {
       generation++
       for (const url of urls) URL.revokeObjectURL(url)
-      urls.clear(); blobs.clear(); swapped.clear()
+      urls.clear(); blobs.clear(); swapped.clear(); approvals.clear()
     },
   }
 }

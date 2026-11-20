@@ -1,3 +1,4 @@
+import type { GradeApprovalApi } from './gradeApproval'
 import type { SubmissionTranscriptApi } from './submissionTranscriptApi'
 import type { SubmissionPlaybackLoader } from './submissionPlaybackApi'
 import { isSubmissionId } from './submissionPlaybackApi'
@@ -33,6 +34,8 @@ export interface SubmissionReviewApi {
   loadWork(submissionId: string, signal?: AbortSignal): Promise<SubmissionWorkDetail>
   /** GET /Transcript and POST /SwapSpeakers; the review page hides the transcript without it. */
   transcript?: SubmissionTranscriptApi
+  /** GET /GradeApproval and POST /ApproveGrades (task 12.4); the page hides final grades without it. */
+  approval?: GradeApprovalApi
   dispose?(): void
 }
 export interface SubmissionReviewRow extends ReviewStudent { readonly submission: ReviewSubmission | null }
