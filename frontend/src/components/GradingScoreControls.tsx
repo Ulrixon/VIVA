@@ -5,7 +5,10 @@ import GradingRubricPanel from './GradingRubricPanel'
 import { useGradingWorkspace } from '../hooks/useGradingWorkspace'
 import type { SavedCriterion } from '../lib/examBuilder'
 import type { AiSuggestion, SavedScore, ScoreAction, ScoreRequest } from '../lib/gradingScores'
-import { buildScoreRequest, decisionLabel, displayPoints, MAX_COMMENT_LENGTH, SCORE_SHORTCUTS, scoreErrorMessage } from '../lib/gradingScores'
+import { buildScoreRequest, decisionLabel, displayPoints, MAX_COMMENT_LENGTH, SCORE_SHORTCUTS, scoreErrorMessage, scoreFailure } from '../lib/gradingScores'
+import type { SaveOutcome } from '../lib/gradingScores'
+import { useSpeechRecognition } from '../hooks/useSpeechRecognition'
+import VoiceGradingCommand from './VoiceGradingCommand'
 
 interface Draft { readonly points: string; readonly comment: string }
 interface Message { readonly text: string; readonly error: boolean }
@@ -65,28 +68,34 @@ export default function GradingScoreControls({ submitScore, now = Date.now }: {
   })
   const elementId = (part: string, criterionId: string) => `${id}-${part}-${criterionId}`
 
-  const save = (action: ScoreAction, criterion: SavedCriterion) => {
+  // One microphone for the workspace; the selected criterion's command box uses it (voice grading).
+  const speech = useSpeechRecognition({ lang: 'en-US' })
+
+  /** Saves one action. A voice command passes its own points or comment instead of the typed draft. */
+  const save = (action: ScoreAction, criterion: SavedCriterion, from: Partial<Draft> = {}): Promise<SaveOutcome> => {
     const criterionId = criterion.criterion_id
-    if (busy || locked) return
+    if (busy || locked) return Promise.resolve('skipped')
     const clock = timing.current, at = now()
     const spent = (clock.totals.get(criterionId) ?? 0) + (clock.id === criterionId ? at - clock.since : 0)
-    const draft = drafts.get(criterionId) ?? { points: '', comment: '' }
+    const draft = { ...(drafts.get(criterionId) ?? { points: '', comment: '' }), ...from }
     const built = buildScoreRequest(action, { submissionId, criterion, suggestion: suggestions.get(criterionId) ?? null,
       saved: saved.get(criterionId) ?? null, pointsText: draft.points, comment: draft.comment, timeSpentMs: spent })
-    if (!built.ok) { setMessage(criterionId, { text: built.error, error: true }); return }
+    if (!built.ok) { setMessage(criterionId, { text: built.error, error: true }); return Promise.resolve('invalid') }
     const abort = new AbortController()
     pending.current = abort
     setBusy(criterionId); setMessage(criterionId, null)
-    Promise.resolve().then(() => submitScore(built.body, abort.signal)).then((score) => {
-      if (abort.signal.aborted) return
+    return Promise.resolve().then(() => submitScore(built.body, abort.signal)).then((score): SaveOutcome => {
+      if (abort.signal.aborted) return 'skipped'
       setSaved((previous) => new Map(previous).set(criterionId, score))
       setDraft(criterionId, draftFrom(score))
       clock.totals.set(criterionId, 0)
       if (clock.id === criterionId) clock.since = now()
       setMessage(criterionId, { text: `${decisionLabel(score.decision)}: ${displayPoints(score.points)} / ${displayPoints(criterion.max_points)} saved.`, error: false })
-    }).catch((error: unknown) => {
-      if (abort.signal.aborted) return
+      return 'saved'
+    }).catch((error: unknown): SaveOutcome => {
+      if (abort.signal.aborted) return 'skipped'
       setMessage(criterionId, { text: scoreErrorMessage(error), error: true })
+      return scoreFailure(error)
     }).finally(() => {
       if (pending.current === abort) { pending.current = null; setBusy(null) }
     })
@@ -109,7 +118,7 @@ export default function GradingScoreControls({ submitScore, now = Date.now }: {
   const accept = useRef<() => void>(() => {})
   useEffect(() => {
     const criterion = rubric.find((item) => item.criterion_id === selectedCriterionId)
-    accept.current = () => { if (criterion) save('accept', criterion) }
+    accept.current = () => { if (criterion) void save('accept', criterion) }
   })
   useEffect(() => {
     const keyDown = (event: KeyboardEvent) => {
@@ -161,7 +170,7 @@ export default function GradingScoreControls({ submitScore, now = Date.now }: {
           ? <>AI suggests <strong>{displayPoints(suggestion.suggestedPoints)} / {max}</strong>{suggestion.rationale && <span>. {suggestion.rationale}</span>}</>
           : 'No AI suggestion for this criterion yet.'}</p>
         <button type="button" className="grading-score__primary" aria-keyshortcuts="A" disabled={disabled || !suggestion}
-          onClick={() => save('accept', criterion)}>Accept <kbd>A</kbd></button>
+          onClick={() => { void save('accept', criterion) }}>Accept <kbd>A</kbd></button>
       </div>
       <div className="grading-score__row">
         <label className="grading-score__points" htmlFor={elementId('points', criterionId)}>Score
@@ -169,10 +178,10 @@ export default function GradingScoreControls({ submitScore, now = Date.now }: {
             aria-describedby={elementId('max', criterionId)} value={draft.points} disabled={locked} placeholder="0"
             onChange={(event) => setDraft(criterionId, { points: event.target.value })}
             onKeyDown={(event) => {
-              if (event.key === 'Enter') { event.preventDefault(); save('override', criterion) } else leaveField(event)
+              if (event.key === 'Enter') { event.preventDefault(); void save('override', criterion) } else leaveField(event)
             }} />
           <span id={elementId('max', criterionId)}>/ {max}</span></label>
-        <button type="button" disabled={disabled} onClick={() => save('override', criterion)}>Override <kbd>O</kbd></button>
+        <button type="button" disabled={disabled} onClick={() => { void save('override', criterion) }}>Override <kbd>O</kbd></button>
       </div>
       <div className="grading-score__levels" role="group" aria-label="Fill the score from a level">
         {criterion.levels.map((level) => <button key={level.level_id} type="button" disabled={locked}
@@ -184,14 +193,21 @@ export default function GradingScoreControls({ submitScore, now = Date.now }: {
           aria-keyshortcuts="C" placeholder="Optional with Accept or Override; required to annotate"
           onChange={(event) => setDraft(criterionId, { comment: event.target.value })}
           onKeyDown={(event) => {
-            if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); save('annotate', criterion) } else leaveField(event)
+            if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void save('annotate', criterion) } else leaveField(event)
           }} /></label>
       <div className="grading-score__row grading-score__row--end">
         <p className="grading-score__hint">Enter saves an override. Ctrl+Enter or ⌘+Enter annotates. Esc leaves the field.</p>
-        <button type="button" disabled={disabled} onClick={() => save('annotate', criterion)}>Annotate <kbd>C</kbd></button>
+        <button type="button" disabled={disabled} onClick={() => { void save('annotate', criterion) }}>Annotate <kbd>C</kbd></button>
       </div>
       <p className={message?.error ? 'grading-score__error' : 'grading-score__status'} role={message?.error ? 'alert' : 'status'}>
         {saving ? 'Saving…' : message?.text ?? ''}</p>
+      <VoiceGradingCommand key={`voice:${criterionId}`} criterion={criterion} suggestion={suggestion ?? null} saved={score ?? null}
+        contextKey={`${submissionId}:${criterionId}:${score?.updatedAt ?? 'unscored'}`} speech={speech} disabled={disabled}
+        onSave={(action, from) => save(action, criterion, from)}
+        onDraftComment={(comment) => {
+          setDraft(criterionId, { comment })
+          setMessage(criterionId, { text: 'Comment added to the draft. Save it with Accept or Override.', error: false })
+        }} />
     </div>
   }
 

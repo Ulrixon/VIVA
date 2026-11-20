@@ -145,6 +145,14 @@ export function parseScoreResponse(value: unknown, request: ScoreRequest): Saved
   return score
 }
 
+/** What a save did: saved, refused before sending, refused by the server, or unknown (it may have been saved). */
+export type SaveOutcome = 'saved' | 'invalid' | 'rejected' | 'unknown' | 'skipped'
+
+/** 4xx answers are definite refusals; anything else may have reached the database. */
+export function scoreFailure(error: unknown): SaveOutcome {
+  return error instanceof ApiClientError && error.status >= 400 && error.status < 500 ? 'rejected' : 'unknown'
+}
+
 export function scoreErrorMessage(error: unknown): string {
   const status = error instanceof ApiClientError ? error.status : null
   if (status === 401) return 'Your session has expired. Sign in again, then save the score.'

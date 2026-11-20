@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ApiClientError } from './authenticatedApiClient'
 import type { SavedCriterion } from './examBuilder'
 import type { AiSuggestion, SavedScore } from './gradingScores'
-import { buildScoreRequest, displayPoints, normalizePoints, parseScoreResponse, parseWorkspaceScores, scoreErrorMessage } from './gradingScores'
+import { buildScoreRequest, displayPoints, normalizePoints, parseScoreResponse, parseWorkspaceScores, scoreErrorMessage, scoreFailure } from './gradingScores'
 
 const criterion: SavedCriterion = { criterion_id: '7', position: 1, name: 'Explains stacks', description: null, max_points: '10.00',
   levels: [{ level_id: '71', label: 'Complete', points: '10.00', description: null }] }
@@ -64,6 +64,10 @@ describe('saved scores and suggestions in the workspace reply', () => {
     expect(parseScoreResponse({ ...row, submission_id: '42', score_id: '900' }, request)).toMatchObject({ points: '6.50' })
     expect(() => parseScoreResponse({ ...row, submission_id: '42', points: '6.00' }, request)).toThrow(/unknown/)
     expect(() => parseScoreResponse({ ...row, submission_id: '43' }, request)).toThrow(ApiClientError)
+  })
+  it('tells definite refusals from unknown results', () => {
+    expect(scoreFailure(new ApiClientError(409, ''))).toBe('rejected'); expect(scoreFailure(new ApiClientError(422, ''))).toBe('rejected')
+    expect(scoreFailure(new ApiClientError(503, ''))).toBe('unknown'); expect(scoreFailure(new TypeError('network'))).toBe('unknown')
   })
   it('explains save errors', () => {
     expect(scoreErrorMessage(new ApiClientError(409, ''))).toContain('approved, or another grader')
