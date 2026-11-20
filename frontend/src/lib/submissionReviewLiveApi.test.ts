@@ -121,6 +121,11 @@ describe('createSubmissionReviewApi', () => {
     expect(post200).toHaveBeenCalledWith('/SwapSpeakers', { submission_id: '21', speakers_swapped: true }, undefined)
   })
 
+  it('offers the grade export only with a client that can download CSV', () => {
+    expect(createSubmissionReviewApi({ client: pagedClient(0).client, setup, courses }).gradeExport).toBeUndefined()
+    expect(createSubmissionReviewApi({ client: { get: vi.fn(), getCsv: vi.fn() }, setup, courses }).gradeExport).toBeDefined()
+  })
+
   it('offers grade approval only with a client that can post', () => {
     expect(createSubmissionReviewApi({ client: pagedClient(0).client, setup, courses }).approval).toBeUndefined()
     expect(createSubmissionReviewApi({ client: { get: vi.fn(), post200: vi.fn() }, setup, courses }).approval).toBeDefined()

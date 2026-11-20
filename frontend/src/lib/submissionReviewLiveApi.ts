@@ -1,6 +1,7 @@
-import type { AuthenticatedApiClient, AuthenticatedUploadClient } from './authenticatedApiClient'
+import type { AuthenticatedApiClient, AuthenticatedFileClient, AuthenticatedUploadClient } from './authenticatedApiClient'
 import type { CourseOption } from './examBuilder'
 import { createGradeApprovalApi } from './gradeApproval'
+import { createGradeExportApi } from './gradeExport'
 import type { InstructorExamSetupApi } from './instructorExamSetupApi'
 import { isSubmissionId } from './submissionPlaybackApi'
 import { createSubmissionPlaybackApi } from './submissionPlaybackApi'
@@ -15,7 +16,7 @@ const MAX_PAGES = 10
 
 export interface SubmissionReviewServices {
   /** post200 enables the transcript panel's speaker swap (POST /SwapSpeakers). */
-  readonly client: Pick<AuthenticatedApiClient, 'get'> & Partial<Pick<AuthenticatedUploadClient, 'post200'>>
+  readonly client: Pick<AuthenticatedApiClient, 'get'> & Partial<Pick<AuthenticatedUploadClient, 'post200'>> & Partial<AuthenticatedFileClient>
   readonly setup: Pick<InstructorExamSetupApi, 'listExams'>
   readonly courses: readonly CourseOption[]
 }
@@ -135,5 +136,6 @@ export function createSubmissionReviewApi({ client, setup, courses }: Submission
       transcript: createSubmissionTranscriptApi(client as Pick<AuthenticatedUploadClient, 'get' | 'post200'>),
       approval: createGradeApprovalApi(client as Pick<AuthenticatedUploadClient, 'get' | 'post200'>),
     } : {}),
+    ...(client.getCsv ? { gradeExport: createGradeExportApi(client as AuthenticatedFileClient) } : {}),
   }
 }

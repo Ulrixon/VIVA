@@ -1,4 +1,5 @@
 import type { GradeApprovalApi } from './gradeApproval'
+import type { GradeExportApi } from './gradeExport'
 import type { SubmissionTranscriptApi } from './submissionTranscriptApi'
 import type { SubmissionPlaybackLoader } from './submissionPlaybackApi'
 import { isSubmissionId } from './submissionPlaybackApi'
@@ -36,6 +37,8 @@ export interface SubmissionReviewApi {
   transcript?: SubmissionTranscriptApi
   /** GET /GradeApproval and POST /ApproveGrades (task 12.4); the page hides final grades without it. */
   approval?: GradeApprovalApi
+  /** GET /ExportGrades as CSV files (task 15.3). */
+  gradeExport?: GradeExportApi
   dispose?(): void
 }
 export interface SubmissionReviewRow extends ReviewStudent { readonly submission: ReviewSubmission | null }
