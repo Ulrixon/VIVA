@@ -1,0 +1,12 @@
+.criterion-evidence-preview { max-width: 1400px; margin: 0 auto; }
+.criterion-evidence-preview h1 { margin: 2px 0 10px; color: #101a35; font-size: clamp(1.35rem, 3vw, 1.8rem); font-weight: 650; }
+.criterion-evidence-preview__eyebrow { margin: 0; color: #0369a1; font-size: 12px; font-weight: 650; }
+.criterion-evidence-preview__notice { margin: 0 0 10px; border: 1px solid #f5d18a; border-radius: 8px; background: #fffbeb; padding: 9px 12px; color: #713f12; font-size: 12px; line-height: 1.5; }
+.criterion-evidence-preview__instructions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 12px; font-size: 12px; color: #475569; }
+.criterion-evidence-preview__instructions p { margin: 0; flex: 1 1 400px; }
+.criterion-evidence-preview__instructions button, .criterion-evidence-preview__fixture-actions button { min-height: 34px; border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; padding: 6px 10px; color: #075985; font: inherit; cursor: pointer; }
+.criterion-evidence-preview__instructions button:hover, .criterion-evidence-preview__fixture-actions button:hover { background: #eff6ff; }
+.criterion-evidence-preview__instructions button:focus-visible, .criterion-evidence-preview__fixture-actions button:focus-visible { outline: 3px solid #0284c7; outline-offset: 3px; }
+.criterion-evidence-preview__fixture-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px; border-top: 1px solid #dbe3ee; padding-top: 10px; font-size: 12px; }
+.criterion-evidence-preview__fixture-actions p { margin: 0; color: #64748b; }
+@media(max-width: 767px) { .criterion-evidence-preview__instructions { align-items: stretch; } .criterion-evidence-preview__instructions p { flex-basis: 100%; } }

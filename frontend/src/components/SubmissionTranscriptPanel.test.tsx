@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import SubmissionTranscriptPanel from './SubmissionTranscriptPanel'
+import type { EvidenceScrollRequest } from './SubmissionTranscriptPanel'
+import { evidenceScrollSegmentId } from '../lib/transcriptEvidenceScroll'
 import { parseSubmissionTranscript } from '../lib/submissionTranscriptApi'
 import type { SubmissionTranscript } from '../lib/submissionTranscriptApi'
 
@@ -151,5 +153,58 @@ describe('transcript panel', () => {
     const html = renderToStaticMarkup(<SubmissionTranscriptPanel submissionId="21" api={api()} onSeek={vi.fn()}
       initial={{ status: 'ready', transcript: { ...transcript, segments: [{ ...transcript.segments[0], text: '<script>synthetic</script>' }] } }} />)
     expect(html).toContain('&lt;script&gt;synthetic&lt;/script&gt;'); expect(html).not.toContain('<script>')
+  })
+
+  it('accepts a deliberate evidence request without seeking or scrolling during render', () => {
+    const seek = vi.fn()
+    const html = renderToStaticMarkup(<SubmissionTranscriptPanel submissionId="21" api={api()} onSeek={seek} currentTime={1}
+      citedSegmentIds={['902', '902']} evidenceScrollRequest={{ submissionId: '21', segmentId: '902', activation: 1 }}
+      initial={{ status: 'ready', transcript }} />)
+    expect(html.match(/data-cited="true"/g)).toHaveLength(1)
+    expect(html).toMatch(/data-segment-id="901" data-active="true"/)
+    expect(html).toMatch(/data-segment-id="902" data-cited="true"/)
+    expect(html).toContain('data-following="paused"')
+    expect(html).toContain('Resume following')
+    expect(html).not.toContain('autofocus')
+    expect(seek).not.toHaveBeenCalled()
+  })
+
+  it('replaces evidence highlights while retaining the independent current-playback row', () => {
+    const render = (ids: readonly string[]) => renderToStaticMarkup(<SubmissionTranscriptPanel submissionId="21" api={api()}
+      currentTime={1} citedSegmentIds={ids} initial={{ status: 'ready', transcript }} />)
+    const first = render(['901', '902']), second = render(['902']), empty = render([])
+    expect(first.match(/data-cited="true"/g)).toHaveLength(2)
+    expect(second.match(/data-cited="true"/g)).toHaveLength(1)
+    expect(second).toMatch(/data-segment-id="901" data-active="true" aria-current="time"/)
+    expect(second).toMatch(/data-segment-id="902" data-cited="true"/)
+    expect(empty).not.toContain('data-cited="true"')
+    expect(empty).toMatch(/data-segment-id="901" data-active="true" aria-current="time"/)
+  })
+})
+
+describe('explicit evidence scroll boundary', () => {
+  const request: EvidenceScrollRequest = { submissionId: '21', segmentId: '902', activation: 1 }
+  const cited = new Set(['902']), valid = new Set(['901', '902'])
+
+  it('accepts a known cited segment for this submission', () => {
+    expect(evidenceScrollSegmentId(request, '21', cited, valid)).toBe('902')
+  })
+
+  it('rejects a request retained from another submission, even if the segment ID also exists', () => {
+    expect(evidenceScrollSegmentId(request, '22', cited, valid)).toBeNull()
+  })
+
+  it('does not navigate to uncited or removed segments', () => {
+    expect(evidenceScrollSegmentId(request, '21', new Set(), valid)).toBeNull()
+    expect(evidenceScrollSegmentId(request, '21', cited, new Set(['901']))).toBeNull()
+  })
+
+  it.each([0, -1, 0.5, NaN, Infinity, -Infinity, Number.MAX_SAFE_INTEGER + 1])('ignores malformed activation %s', (activation) => {
+    expect(evidenceScrollSegmentId({ ...request, activation }, '21', cited, valid)).toBeNull()
+  })
+
+  it.each([null, undefined, {}, { segmentId: '902', activation: 1 }, { ...request, segmentId: 902 },
+    { ...request, activation: '1' }, { ...request, segmentId: 'missing' }])('ignores absent or malformed request %s', (value) => {
+    expect(evidenceScrollSegmentId(value as EvidenceScrollRequest, '21', cited, valid)).toBeNull()
   })
 })
