@@ -14,6 +14,7 @@ import type { CriterionEvidenceApi, SubmissionCriterionEvidence } from '../lib/c
 import type { EvidenceScrollRequest } from './SubmissionTranscriptPanel'
 import SubmissionTranscriptPanel from './SubmissionTranscriptPanel'
 import GradingRubricPanel from './GradingRubricPanel'
+import GraderIntervalsPanel from './GraderIntervalsPanel'
 import SubmissionWorkDetails from './SubmissionWorkDetails'
 import './GradingWorkspace.css'
 
@@ -31,8 +32,10 @@ const NO_SEGMENTS: readonly TranscriptSegment[] = Object.freeze([])
 const NO_CITATIONS: readonly string[] = Object.freeze([])
 interface EvidenceView { owner: object; attempt: number; snapshot: SubmissionCriterionEvidence | null; error: boolean }
 
-export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi, evidenceApi, onWorkLoaded, children }: {
+export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi, evidenceApi, onWorkLoaded, actorId, children }: {
   submissionId: string
+  /** The signed-in grader; enables their own interval marks (task 11.8), kept per grader and submission. */
+  actorId?: string
   workspaceApi: SubmissionWorkspaceApi
   reviewApi: SubmissionWorkApi & { transcript?: SubmissionTranscriptApi }
   /** Normalized citation/checker boundary. No production read endpoint exists yet. */
@@ -82,7 +85,11 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
       // Measure the document offset so ordinary page scrolling does not resize
       // a panel. Metadata/font changes and viewport resize can change the room.
       const top = panels.getBoundingClientRect().top + window.scrollY
-      const height = Math.max(420, Math.floor(window.innerHeight - top - 16))
+      // When the first screen leaves too little room (a short window, or a page header
+      // above the workspace), use most of one screen instead and let the page scroll,
+      // so the video, transcript and interval tabs (11.8) stay usable.
+      const fit = Math.floor(window.innerHeight - top - 16)
+      const height = fit >= 560 ? fit : Math.max(420, Math.min(Math.floor(window.innerHeight - 24), 760))
       if (height !== lastHeight) { panels.style.setProperty('--workspace-height', `${height}px`); lastHeight = height }
     }
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
@@ -253,7 +260,7 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
       {evidenceApi && <button type="button" className="grading-workspace__reload" disabled={!evidence || !ready}
         onClick={refreshCriterionEvidence}>Refresh cited evidence</button>}
     </div>} />
-  const transcript = <div className="grading-workspace__transcript-panel">
+  const transcriptPanel = <div className="grading-workspace__transcript-panel">
     {!data ? <section className="grading-workspace__loading"><h2>Transcript</h2><p role="status">Checking submission access…</p></section>
       : reviewApi.transcript ? <SubmissionTranscriptPanel key={`transcript:${submissionId}`} submissionId={submissionId}
         api={reviewApi.transcript} onSeek={seekTo} onAccessFailure={onAccessFailure} submissionStatus={data.status}
@@ -262,6 +269,10 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
         onTranscriptChange={onTranscriptChange} onActiveSegmentChange={onActiveSegmentChange} />
         : <section className="grading-workspace__loading"><h2>Transcript</h2><p role="status">The transcript service is not configured for this submission.</p></section>}
   </div>
+
+  // Task 11.8: the grader's marking bar, and their intervals as a tab beside the transcript.
+  const transcript = actorId && data ? <GraderIntervalsPanel key={`intervals:${actorId}:${submissionId}`} actorId={actorId} transcript={transcriptPanel} />
+    : transcriptPanel
 
   return <div ref={host} className="grading-workspace" aria-label="Grading workspace">
     {current?.error && <div className="grading-workspace__error" role="alert"><p>{current.error}</p>

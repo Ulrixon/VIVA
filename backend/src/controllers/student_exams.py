@@ -8,9 +8,10 @@ from fastapi import APIRouter, Depends, Query, Response
 
 from controllers.submissions import bigint
 from core.auth import CurrentUser, require_account_role
-from schemas.student_exams import StudentExamContent, StudentExamList
+from schemas.student_exams import StudentExamContent, StudentExamDetail, StudentExamList
 from schemas.submissions import ID_PATTERN
-from services.student_exams import StudentExamsService, student_exams_service
+from services.student_exams import (StudentExamDetailsService, StudentExamsService,
+                                    student_exam_details_service, student_exams_service)
 
 router = APIRouter()
 Student = Annotated[CurrentUser, Depends(require_account_role("student"))]
@@ -33,3 +34,14 @@ async def read_student_exam(
 ):
     response.headers["Cache-Control"] = "no-store"
     return await service.read_exam(user, bigint(exam_id, "Exam ID"))
+
+
+@router.get("/StudentExamSubmission", response_model=StudentExamDetail)
+async def read_student_exam_submission(
+    exam_id: Annotated[str, Query(pattern=ID_PATTERN)],
+    user: Student,
+    service: Annotated[StudentExamDetailsService, Depends(student_exam_details_service)],
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    return await service.load(user, int(bigint(exam_id, "Exam ID")))

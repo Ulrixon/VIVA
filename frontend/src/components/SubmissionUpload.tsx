@@ -5,6 +5,7 @@ import { createSubmissionUploadController, validateSubmissionFile } from '../lib
 import type { SubmissionUploadApi, SubmissionUploadContext, SubmissionUploadInput, SubmissionUploadReceipt, SubmissionVideo } from '../lib/submissionUpload'
 import { createMockSubmissionUploadApi } from '../lib/submissionApi'
 import { recordingSize } from '../lib/examRecorderPresentation'
+import SelectedSubmissionFilePreview from './SelectedSubmissionFilePreview'
 import './SubmissionUpload.css'
 
 export interface SubmissionUploadSelection {
@@ -39,6 +40,10 @@ function sameInput(left: SubmissionUploadInput | null, right: SubmissionUploadIn
 
 /** Actor/exam changes remount local selection; no upload begins during render or loading a draft. */
 export default function SubmissionUpload(props: SubmissionUploadProps) {
+  if (!props.api && props.context.examId !== 'practice') return <section className="submission-upload" aria-label="Submission upload service">
+    <h2>Upload and submit answers</h2>
+    <p className="submission-upload__error" role="alert">The exam upload service is not configured. Your files have not been submitted. Return to My Exams or contact your instructor.</p>
+  </section>
   return <SubmissionUploadSession key={JSON.stringify([props.context.studentId, props.context.examId, props.context.questionIds])} {...props} />
 }
 
@@ -304,7 +309,13 @@ export function SubmissionUploadView(props: SubmissionUploadViewProps) {
     </section>
     <section className="submission-upload__step" aria-labelledby={id + '-submit-step'}>
     <h3 id={id + '-submit-step'}>4. Review and submit</h3>
-    <p>After every file is verified, tick the box below to confirm that these are the answers you want to submit.</p>
+    <p>Preview the final selected video and PDF below. After every file is verified, tick the box to confirm that these are the answers you want to submit.</p>
+    {props.assets.length > 0 ? <div className="submission-upload__previews" aria-label="Final selected files">
+      {props.assets.map((asset) => <SelectedSubmissionFilePreview key={asset.id} file={asset.file} kind={asset.kind}
+        label={asset.kind === 'report' ? 'Final PDF report preview' : props.mode === 'per-question'
+          ? 'Final question ' + (asset.questionNumber ?? videos.findIndex((video) => video.id === asset.id) + 1) + ' video preview'
+          : 'Final video preview'} />)}
+    </div> : <p className="submission-upload__preview-help">Choose your video and PDF report to preview the final files here.</p>}
     <label className="submission-upload__review"><input type="checkbox" checked={props.reviewed} disabled={!props.canReview} onChange={(event) => props.onReview(event.currentTarget.checked)} /> I reviewed the uploaded videos and report.</label>
     <p id={id + '-next-step'} className="submission-upload__next-step" role="status"><strong>Next step: </strong>{nextSubmissionStep(props, videos.length, !!report)}</p>
     <button type="button" className="submission-upload__submit" disabled={!props.canFinalize} aria-describedby={id + '-next-step'} onClick={props.onSubmit}>Submit answers</button>

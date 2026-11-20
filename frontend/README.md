@@ -16,6 +16,8 @@ Repository status (2026-10-19): task-14.1 branch `feat/task-14-1-push-to-talk` i
 
 The PDF control remains reusable and unmounted; settings/student-list are now mounted. The roster adapter follows the reviewed response (nullable names, revision, partial200/rejected indices), and settings use the existing saved-exam API. Review previews do not prove hosted persistence. See the [speech guide](../docs/frontend/speech-capture.md), [student exams handoff](../docs/api/student-exams.md), [student-list handoff](../docs/api/student-list-upload.md), [settings handoff](../docs/api/exam-settings-contract.md) and [PDF handoff](../docs/api/exam-document-upload.md).
 
+Student video/PDF review and real cloud submission are described in the [student walkthrough](../docs/frontend/student-cloud-submission.md). Normal exams use authenticated saved content and atomic backend confirmation; only Practice recording uses mock uploads.
+
 ## Prerequisites
 
 - Node.js 22.22+ (required by the locked React Router dependency; CI uses Node 24)

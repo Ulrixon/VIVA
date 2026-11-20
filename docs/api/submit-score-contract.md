@@ -114,7 +114,9 @@ If the same request is sent again, it stores the same values, adds another audit
 
 - Open decision: must `accepted` reference a `supported` suggestion with `points` equal to `suggested_points`? Options: enforce (422) / allow free use. Interim: allow any points, and record the decision as sent.
 - Open decision: must `annotated` include a comment? Options: require (422) / optional. Interim: optional.
-- Open decision: are marked intervals (`grader_intervals`, design: "Saves scores, comments, and marked intervals") saved here or by a separate endpoint? Interim: not part of this request.
+- Open decision: are marked intervals (`grader_intervals`, design: "Saves scores, comments, and marked intervals") saved here or by a separate endpoint? Decided 2026-11-11 (Wei-Ju, task 11.8): saved here, by task 12.2, not by a separate endpoint. Until then the grading workspace keeps each grader's marks in the browser (see `docs/frontend/grading-workspace.md`).
+  - Proposed request field for 12.2 (Rahil to confirm): `intervals`, a list of `{ "start_ms": int, "end_ms": int, "criterion_id": string | null, "note": string | null }`, the `grader_intervals` columns. `start_ms >= 0`, `end_ms > start_ms`, both within INTEGER; `criterion_id` null means the whole submission and otherwise must belong to this exam's rubric. The frontend sends the grader's whole set for the submission (at most 100, time order, `note` at most 500 characters, blank notes as null), so the server can replace that grader's rows for the submission in the same transaction. `toIntervalPayload` in `frontend/src/lib/graderIntervals.ts` builds it; `loadIntervalDraft` and `clearIntervalDraft` read the draft and clear it after a successful save.
+  - Still open: reading saved intervals back (for example in `GET /SubmissionWorkspace`), so marks appear on another device after the score is saved.
 
 ## Dependencies
 

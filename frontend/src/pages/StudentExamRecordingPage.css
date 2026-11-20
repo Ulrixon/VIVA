@@ -38,3 +38,5 @@
 .student-recording__receipt p { overflow-wrap: anywhere; }
 @media (max-width: 650px) { .student-recording__mode { grid-template-columns: minmax(0, 1fr); padding: 12px; } .student-recording h1 { font-size: 23px; } }
 @media (max-width: 1000px) { .student-recording__columns { grid-template-columns: minmax(0, 1fr); } }
+
+.student-recording__submitted-pdf { width: 100%; height: min(65vh, 700px); min-height: 300px; border: 1px solid #d9e3ef; border-radius: 8px; }

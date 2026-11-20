@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import GradingWorkspace from '../components/GradingWorkspace'
-import SubmissionWorkDetails from '../components/SubmissionWorkDetails'
 import SubmissionOpenForm from '../components/SubmissionOpenForm'
 import { isSubmissionId } from '../lib/submissionPlaybackApi'
 import { createMockSubmissionReviewApi } from '../lib/submissionReviewApi'
@@ -129,9 +128,8 @@ export default function InstructorSubmissionsPage({ actorId, submissionId, disab
     {!suppliedApi && <p className="instructor-submissions__demo" role="note"><strong>Demo backend.</strong> Exams, students and submission records below are synthetic. Video and PDF viewing work in this browser; no real student work, grades or hosted records are loaded or changed.</p>}
     {submissionId !== undefined ? <>
       {!isSubmissionId(submissionId) ? <p role="alert">This submission ID is invalid. Return to the list and choose a student’s work.</p>
-        : workspaceApi ? <GradingWorkspace key={`work:${actorId}:${submissionId}`} submissionId={submissionId} workspaceApi={workspaceApi}
+        : workspaceApi || !suppliedApi ? <GradingWorkspace key={`work:${actorId}:${submissionId}`} actorId={actorId} submissionId={submissionId} workspaceApi={workspaceApi ?? defaultApi.workspace}
           reviewApi={workApi ?? api} onWorkLoaded={onWorkLoaded} />
-          : !suppliedApi ? <SubmissionWorkDetails key={`preview-work:${actorId}:${submissionId}`} submissionId={submissionId} reviewApi={api} onWorkLoaded={onWorkLoaded} />
           : <p role="alert">The grading workspace service is not configured. Return to the list or ask the project maintainer to check the API connection.</p>}
     </> : <>
       <section className="instructor-submissions__exam" aria-label="Select an exam">

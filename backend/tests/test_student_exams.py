@@ -245,7 +245,7 @@ def test_invalid_exam_ids_never_reach_the_database(client, monkeypatch, query):
 
 def test_schema_messages_match_the_repository():
     schema = (Path(__file__).parents[2] / "database" / "viva_schema.sql").read_text()
-    section = schema[schema.index("-- 26. SERVER-ONLY STUDENT EXAM READ"):]
+    section = schema[schema.index("-- 26. SERVER-ONLY STUDENT EXAM READ"):schema.index("-- 27. SERVER-ONLY ATOMIC")]
     assert set(re.findall(r"ERRCODE = '(PT40[34]|PT422)', MESSAGE = '([^']*)'", section)) == {
         ("PT404", "Exam not found"), ("PT422", "A positive exam ID is required"),
     }

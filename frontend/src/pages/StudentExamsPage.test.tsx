@@ -89,15 +89,16 @@ describe('student My Exams state rendering', () => {
     expect(html).toContain('Sign in with a student account')
     expect(list).not.toHaveBeenCalled()
   })
-  it('offers the local recording entry only when the route supplies it and no active submission exists', () => {
+  it('offers real recording and upload instructions only when the route supplies it and no active submission exists', () => {
     const onRecordExam = vi.fn()
     const html = renderToStaticMarkup(createElement(StudentExamsContent, {
       state: { status: 'ready', exams: [exam] }, onRetry: null, onRecordExam,
     }))
     expect(html).toContain('aria-label="Record response for Synthetic oral exam"')
     expect(html).toContain('Record response</button>')
-    expect(html).toContain('mock exam content')
-    expect(html).toContain('Upload and final submission are not available yet.')
+    expect(html).toContain('preview your PDF report')
+    expect(html).toContain('upload and confirm submission')
+    expect(html).not.toContain('mock exam content')
     expect(onRecordExam).not.toHaveBeenCalled()
     expect(render({ status: 'ready', exams: [exam] })).not.toContain('Record response</button>')
   })
@@ -107,6 +108,7 @@ describe('student My Exams state rendering', () => {
       onRetry: null, onRecordExam: vi.fn(),
     }))
     expect(html).not.toContain('Record response</button>')
+    expect(html).toContain('Review submission</button>')
   })
   it('does not remove the local recorder entry based on a client-side deadline calculation', () => {
     const html = renderToStaticMarkup(createElement(StudentExamsContent, {

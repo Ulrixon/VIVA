@@ -1,5 +1,9 @@
 # PR #67 — AI task continuity
 
+## 2026-11-21 — Grader interval tabs and criterion evidence
+
+Integrated main `c11dd5c` into PR #67. The grading workspace passes its existing transcript panel, including citation highlights and navigation, into the grader’s interval tabs. The interval panel’s test context includes the evidence refresh action. The integrated frontend passed all 2,325 tests and the production build.
+
 ## 2026-11-17 — Prerequisite merged; latest-main synchronization
 
 Active context: the user's current open PRs are #66 and #67. PR #65 is merged with its history preserved; it no longer needs a merge-order warning. Integrated current main `032c148` normally, including hosted-test history, request-body authorization, recorder cleanup and transcriber diagnostics. This branch had no merge conflicts and its evidence-navigation implementation is unchanged by this synchronization.

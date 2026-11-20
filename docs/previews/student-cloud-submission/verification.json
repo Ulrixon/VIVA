@@ -1,0 +1,75 @@
+{
+  "syntheticOnly": true,
+  "hostedAcceptanceVerified": false,
+  "origin": "http://127.0.0.1:4290",
+  "groups": 15,
+  "steps": [
+    {
+      "message": "Actual student exam route consumes saved StudentExam content, exposes supported cloud mode and does not upload on load"
+    },
+    {
+      "message": "Final preview uses the exact selected native-playable video and PDF bytes with controls and open/download fallbacks"
+    },
+    {
+      "message": "Replacing PDF revokes its prior URL without replacing the selected video or resetting native media"
+    },
+    {
+      "message": "Selected PDF opens/downloads with its actual filename and returning leaves both final files selected"
+    },
+    {
+      "message": "Real adapter performs two credential-free native XHR PUTs and nonmutating verification; review gates Submit and file URLs persist"
+    },
+    {
+      "message": "Only backend SubmitExam confirmation shows Submitted, replaces local previews with saved video/PDF and releases old blob URLs"
+    },
+    {
+      "message": "Refresh retrieves backend-saved submission and signed viewing links even without remaining question rows, without submitting or uploading again"
+    },
+    {
+      "message": "My Exams reads the saved uploaded state and Review submission opens final work without another upload"
+    },
+    {
+      "message": "Interrupted report upload preserves previews and verified video; retry transfers only the failed report and then submits"
+    },
+    {
+      "message": "Final confirmation failure never claims Submitted; retry reuses verified files without another R2 transfer"
+    },
+    {
+      "message": "Saved draft restores the exact selected video/PDF without uploading; remove and navigation revoke only owned preview URLs"
+    },
+    {
+      "message": "A completed camera recording reaches the exact final preview, survives tab-hidden cleanup, and submits through the cloud adapter"
+    },
+    {
+      "message": "375px and320px layouts keep final media/PDF previews and submission controls usable without horizontal overflow"
+    },
+    {
+      "message": "Denied student-safe exam reads expose no recorder, preview, mock content or cloud upload"
+    },
+    {
+      "message": "Practice remains explicitly simulated and retains separate-question recording independently of real cloud exams"
+    }
+  ],
+  "pageErrors": [],
+  "unexpectedRequests": [],
+  "captureViewports": [
+    {
+      "width": 1366,
+      "height": 1000
+    },
+    {
+      "width": 1366,
+      "height": 2300
+    },
+    {
+      "width": 375,
+      "height": 1000
+    }
+  ],
+  "verificationLimits": [
+    "Auth, student exam, upload grant, verification, finalization and viewing API responses were intercepted synthetic fixtures; this does not verify hosted Supabase/R2 data.",
+    "Native XHR PUT file bytes, credential isolation and attached progress handlers were verified. Playwright-intercepted transfers do not emit real network byte-progress events; those event semantics are covered by adapter unit tests.",
+    "MediaRecorder and media/PDF viewing are native; camera and microphone devices are synthetic fixtures.",
+    "The tall submitted screenshot uses a 1366x2300 browser viewport so both saved video and inline PDF are painted. No CSS or image content was fabricated."
+  ]
+}

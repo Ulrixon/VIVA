@@ -21,6 +21,14 @@ const render = (change: Partial<SubmissionUploadViewProps> = {}) => renderToStat
 const verified = () => props().assets.map((asset) => ({ ...asset, phase: 'verified', loadedBytes: asset.file.size }))
 
 describe('explicit upload and finalization UI', () => {
+  it('fails closed instead of creating a demo submission for a real exam without a configured API', () => {
+    const html = renderToStaticMarkup(createElement(SubmissionUpload, { context: { ...context, examId: '41' },
+      mode: 'whole-exam', recordings: [], initialSelection: { report, externalVideo: video, videoSource: 'file' } }))
+    expect(html).toContain('role="alert"'); expect(html).toContain('upload service is not configured')
+    expect(html).not.toContain('Practice demo'); expect(html).not.toContain('Submit answers</button>')
+    expect(html).not.toContain('type="file"'); expect(html).not.toContain('Demo submission confirmed')
+  })
+
   it('requires separate upload and reviewed submit actions without invoking either during render', () => {
     const value = props(), html = renderToStaticMarkup(createElement(SubmissionUploadView, value))
     expect(html).toContain('Upload files')
@@ -131,6 +139,53 @@ describe('explicit upload and finalization UI', () => {
 })
 
 describe('beginner submission guidance', () => {
+  it('previews the final selected assets before review without previewing an unused alternative video', () => {
+    const alternative = new File(['synthetic alternate'], 'unused-alternative.mp4', { type: 'video/mp4' })
+    const html = render({ selection: { report, externalVideo: alternative, videoSource: 'recording' } })
+    const previews = html.slice(html.indexOf('aria-label="Final selected files"'), html.indexOf('class="submission-upload__review"'))
+    expect(previews).toContain('Final video preview'); expect(previews).toContain('answer.webm')
+    expect(previews).toContain('Final PDF report preview'); expect(previews).toContain('report.pdf')
+    expect(previews).not.toContain('unused-alternative.mp4')
+    expect(html.indexOf('Final video preview')).toBeLessThan(html.indexOf('I reviewed the uploaded videos and report.'))
+  })
+
+  it('previews the current external video when it replaces a recording selection', () => {
+    const external = new File(['synthetic selected'], 'selected-final.mp4', { type: 'video/mp4' })
+    const html = render({ selection: { report, externalVideo: external, videoSource: 'file' }, assets: [
+      { ...props().assets[0], file: external }, props().assets[1],
+    ] })
+    const previews = html.slice(html.indexOf('aria-label="Final selected files"'), html.indexOf('class="submission-upload__review"'))
+    expect(previews).toContain('selected-final.mp4'); expect(previews).not.toContain('answer.webm')
+    expect(previews.match(/data-preview-kind="video"/g)).toHaveLength(1)
+  })
+
+  it('keeps the exact preview files available through upload, verification and confirmed receipt views', () => {
+    for (const change of [{ busy: true }, { assets: verified(), canReview: true },
+      { assets: verified(), receipt: { demo: false, submissionId: '91', studentId: context.studentId, examId: '41',
+        mode: 'whole-exam', submittedAt: '2026-11-11T12:00:00Z', status: 'submitted', uploads: [] } as SubmissionUploadReceipt }]) {
+      const html = render(change)
+      expect(html).toContain('Final video preview'); expect(html).toContain('Final PDF report preview')
+      expect(html.match(/data-preview-kind="video"/g)).toHaveLength(1)
+      expect(html.match(/data-preview-kind="report"/g)).toHaveLength(1)
+    }
+  })
+
+  it('identifies every per-question practice preview and never invents a missing video', () => {
+    const html = render({ mode: 'per-question', expectedVideos: 3, assets: [
+      { ...props().assets[0], id: 'question-2', questionNumber: 2 }, props().assets[1],
+    ] })
+    expect(html).toContain('Final question 2 video preview')
+    expect(html).not.toContain('Final question 1 video preview')
+    expect(html).not.toContain('Final question 3 video preview')
+    expect(html).toContain('Final PDF report preview')
+  })
+
+  it('explains how to reach previews when no final files are selected', () => {
+    const html = render({ assets: [], selection: { report: null, externalVideo: null, videoSource: 'recording' }, canUpload: false })
+    expect(html).toContain('Choose your video and PDF report to preview the final files here.')
+    expect(html).not.toContain('data-preview-kind=')
+  })
+
   it('explains the four steps in order and distinguishes choosing/saving from submitting', () => {
     const html = render()
     const labels = ['1. Choose your video', '2. Add your written report', '3. Upload your files', '4. Review and submit']

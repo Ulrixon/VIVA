@@ -5,6 +5,8 @@ import type { ReviewExam, ReviewStudent, SubmissionReviewApi, SubmissionReviewRo
 import { parseSubmissionTranscript, TranscriptApiError } from './submissionTranscriptApi'
 import type { SubmissionTranscript } from './submissionTranscriptApi'
 import type { SubmissionWorkDetail } from './submissionWorkApi'
+import { parseSubmissionWorkspace } from './submissionWorkspaceApi'
+import type { SubmissionWorkspaceApi } from './submissionWorkspaceApi'
 
 const EXAMS: readonly ReviewExam[] = Object.freeze([
   { examId: '501', title: 'Algorithms oral exam', courseName: 'Demo CS Course' },
@@ -24,6 +26,14 @@ const DEMO_SEGMENTS = Object.freeze([
   ['SPEAKER_00', 4_000, 12_500, 'A stack is last in, first out, so the newest item leaves first. A queue is first in, first out.'],
   ['SPEAKER_01', 12_500, 15_000, 'Where would you use a stack?'],
   ['SPEAKER_00', 15_000, 22_000, 'For function calls, or for undo, because the most recent action is reversed first.'],
+] as const)
+
+// Synthetic rubric for the demo grading workspace, in the /SubmissionWorkspace reply shape.
+const DEMO_RUBRIC = Object.freeze([
+  { name: 'Explains the data structure', description: 'States how the structure orders items and why.', max_points: '10.00', levels: [
+    ['Complete', '10.00', 'Correct order and a clear reason.'], ['Partial', '5.00', 'Correct order, no reason.'], ['Missing', '0.00', 'Order is wrong or absent.']] },
+  { name: 'Gives a fitting example', description: 'Names a real use and links it to the structure.', max_points: '5.00', levels: [
+    ['Strong', '5.00', 'Use is correct and explained.'], ['Weak', '2.00', 'Use named without a link.'], ['None', '0.00', 'No example.']] },
 ] as const)
 
 /** A demo transcript, built and then checked by the same parser as the real reply. */
@@ -71,7 +81,7 @@ export function createSyntheticSubmissionReport(submissionId: string): Blob {
 /** User-requested mock backend for the instructor review flow; no cloud data reads. */
 export function createMockSubmissionReviewApi(actorId: string, { delayMs = 160, fetcher = fetch,
   now = Date.now, isOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false,
-  failures = {} }: MockSubmissionReviewOptions = {}): SubmissionReviewApi & { dispose(): void } {
+  failures = {} }: MockSubmissionReviewOptions = {}): SubmissionReviewApi & { workspace: SubmissionWorkspaceApi; dispose(): void } {
   if (typeof actorId !== 'string' || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.exec(actorId)?.[0] !== actorId) {
     throw new PlaybackApiError(401, 'unauthorized', 'Sign in before opening submission review.')
   }
@@ -154,6 +164,20 @@ export function createMockSubmissionReviewApi(actorId: string, { delayMs = 160, 
     },
     loadWork,
     async loadPlayback(submissionId, signal) { return (await loadWork(submissionId, signal)).playback },
+    workspace: {
+      /** Demo rubric context, checked by the same parser as the real reply (tasks 11.5, 11.8). */
+      async load(submissionId, signal) {
+        const owner = generation
+        await delay(signal, owner, 'work')
+        const row = roster('501').submissions.find((submission) => submission.submissionId === submissionId)
+        if (!row) throw new PlaybackApiError(404, 'not-found', 'This demo submission was not found.')
+        return parseSubmissionWorkspace({ submission_id: submissionId, exam_id: '501', exam_title: EXAMS[0].title, status: row.status,
+          rubric: { total_points: '15.00', criteria: DEMO_RUBRIC.map((criterion, index) => ({
+            criterion_id: String(9001 + index), position: index + 1, name: criterion.name, description: criterion.description,
+            max_points: criterion.max_points, levels: criterion.levels.map(([label, points, description], level) => ({
+              level_id: String(9101 + index * 10 + level), label, points, description })) })) } }, submissionId)
+      },
+    },
     transcript: {
       async load(submissionId, signal) {
         const owner = generation

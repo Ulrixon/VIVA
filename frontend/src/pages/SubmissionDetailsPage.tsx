@@ -46,7 +46,7 @@ export default function SubmissionDetailsPage({ actorId, submissionId, basePath,
       onOpen={(value) => navigate(`${basePath}/${value}`)} />}
     {id !== undefined && !isSubmissionId(id) && <p role="alert">This submission ID is invalid. Enter a positive numeric ID to open a submission.</p>}
     {id && isSubmissionId(id) && (services
-      ? <GradingWorkspace key={`workspace:${actorId}:${id}`} submissionId={id} workspaceApi={services.workspace} reviewApi={services.work} />
+      ? <GradingWorkspace key={`workspace:${actorId}:${id}`} actorId={actorId} submissionId={id} workspaceApi={services.workspace} reviewApi={services.work} />
       : <p role="alert">The submission service is not configured. Ask the project maintainer to configure the API connection.</p>)}
     {!id && <p className="submission-details__help">Enter the submission ID supplied by your class submissions list or instructor. Class-list navigation is a separate feature; this page does not invent a submission or grant access.</p>}
   </section>
