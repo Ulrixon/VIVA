@@ -15,7 +15,7 @@ The backend first runs the existing submission read authorization: active accoun
 - An owning student’s permission to watch their video or read their transcript does **not** grant rubric/workspace access. Students and admins without the required course role receive 403.
 - Work by a removed student is unavailable, as with the submission read API. Earlier inactive attempts follow that API’s existing read policy; this endpoint performs no grading action on them.
 
-Only after these checks does the server read rubric rows using its backend credential. The response contains no database credential, object key, sample answer, saved score, AI suggestion, transcript, or signed storage link.
+Only after these checks does the server read rubric rows, the caller's own saved scores and the supported AI suggestions using its backend credential. The response contains no database credential, object key, sample answer, other grader's score, transcript, or signed storage link.
 
 ## Response
 
@@ -41,15 +41,28 @@ Only after these checks does the server read rubric rows using its backend crede
         {"level_id": "42", "label": "Partial", "points": "2.50", "description": null}
       ]
     }]
-  }
+  },
+  "my_scores": [
+    {"criterion_id": "31", "points": "2.50", "decision": "overridden", "comment": "Missed the base case.",
+     "ai_suggestion_id": null, "updated_at": "2026-11-13T15:00:00Z"}
+  ],
+  "ai_suggestions": [
+    {"suggestion_id": "71", "criterion_id": "31", "suggested_points": "4.00", "rationale": "Explains LIFO with an example."}
+  ]
 }
 ```
 
 IDs remain decimal strings and points use two decimal places. Rubric fields match the existing saved-exam `CriterionOut`/`LevelOut` contract. An exam without criteria returns `{"total_points":"0.00","criteria":[]}`; a missing rubric is not replaced with sample criteria. Rubrics above the existing 20-criterion/10-level limits, duplicate criterion/level IDs, invalid positions, or points beyond a criterion’s maximum are rejected rather than shown as complete.
 
+Added 2026-11-13 (task 12.3, Wei-Ju), so the score controls show saved work after a reload. No schema change:
+
+- `my_scores`: the caller's own `criterion_scores` rows for this submission (`grader_id` = the token's user), at most one per criterion. Another grader's scores are never returned, so double grading stays blind (task 20.2). Saving still goes through `POST /SubmitScore` ([contract](submit-score-contract.md)).
+- `ai_suggestions`: for each criterion, the newest `ai_suggestions` row with `status = 'supported'` (unsupported and failed ones carry no score). A suggestion for a criterion no longer in the rubric, or above its maximum, is left out. Empty until tasks 13.1–13.3 write suggestions. The grading workspace offers **Accept** only when a suggestion exists.
+- A malformed saved score (unknown criterion, points over the maximum, unknown decision, duplicate criterion) returns 503. A frontend talking to a backend without these fields treats them as empty.
+
 `status` is the submission’s existing processing state: `uploaded`, `transcribing`, `ready_for_grading`, `error`, `graded`, or `approved`. `error_message` is its staff-facing processing message. Rubric access does not depend on transcription finishing: a processing or failed transcript does not hide the saved rubric.
 
-The transcript panel uses the main API’s mapped `student`, `examiner`, and `unknown` roles, its not-ready/error states, and its existing speaker-swap controls. This endpoint never reads transcript tables or calls `POST /SwapSpeakers`. The read remains a composition of existing authorized database reads, not a new transactional snapshot RPC. Future APIs for saved scores, AI suggestions, and grading ownership are separate work.
+The transcript panel uses the main API’s mapped `student`, `examiner`, and `unknown` roles, its not-ready/error states, and its existing speaker-swap controls. This endpoint never reads transcript tables or calls `POST /SwapSpeakers`. The read remains a composition of existing authorized database reads, not a new transactional snapshot RPC. Grading ownership (main grader) is not returned; `POST /SubmitScore` reports it.
 
 ## Errors
 
@@ -61,4 +74,4 @@ The transcript panel uses the main API’s mapped `student`, `examiner`, and `un
 | 422 | Invalid or out-of-range submission ID. |
 | 503 | Database/configuration failure or malformed rubric/context response. |
 
-Database failures return fixed messages without raw database text. An error never substitutes sample criteria. No new schema application, storage configuration, transcription job, speaker change, score save, or grade approval is performed by this read. The separate transcript API still requires its existing section 24 schema/runtime prerequisites.
+Database failures return fixed messages without raw database text. An error never substitutes sample criteria. No new schema application, storage configuration, transcription job, speaker change, score save, or grade approval is performed by this read. This read writes no audit row. The separate transcript API still requires its existing section 24 schema/runtime prerequisites.

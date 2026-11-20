@@ -15,6 +15,7 @@ import type { EvidenceScrollRequest } from './SubmissionTranscriptPanel'
 import SubmissionTranscriptPanel from './SubmissionTranscriptPanel'
 import GradingRubricPanel from './GradingRubricPanel'
 import GraderIntervalsPanel from './GraderIntervalsPanel'
+import GradingScoreControls from './GradingScoreControls'
 import SubmissionWorkDetails from './SubmissionWorkDetails'
 import './GradingWorkspace.css'
 
@@ -245,21 +246,25 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
     refreshCriterionEvidence,
   } : null, [submissionId, data, selectedCriterionId, selectCriterion, getCurrentTime, seekTo,
     transcriptSegments, activeTranscriptSegmentId, citedTranscriptSegmentIds, setCitedTranscriptSegmentIds, seekToTranscriptSegment, refreshCriterionEvidence])
-  const rubric = <GradingRubricPanel rubric={data?.rubric ?? []} selectedCriterionId={selectedCriterionId}
-    onSelect={selectCriterion} loading={!data && (!current || current.loading)} evidence={<div className="grading-workspace__citation-status">
-      {evidenceApi?.kind === 'development-fixture' && <p className="grading-workspace__citation-demo">Development citation fixtures. Production citation API is not connected.</p>}
-      <p role="status" aria-live="polite">{!evidenceApi ? 'Cited evidence is currently unavailable.'
-        : !evidence ? 'Loading cited evidence…' : evidence.error ? 'Cited evidence could not be loaded. Try refreshing evidence.'
-          : !evidenceCriterionId ? 'Activate a rubric criterion to show its cited evidence.'
-            : !transcriptView?.transcript || transcriptView.scope !== scope ? 'The transcript is not ready for evidence navigation.'
-            : criterionEvidence.status === 'cited' ? `${citedTranscriptSegmentIds.length} cited ${citedTranscriptSegmentIds.length === 1 ? 'segment' : 'segments'}. Activate the criterion to jump to the first.`
-              : criterionEvidence.status === 'none' || criterionEvidence.status === 'unsupported' ? 'No cited evidence for this criterion.'
-                : criterionEvidence.status === 'pending' ? 'Cited evidence is awaiting validation.'
-                  : 'Validated cited evidence is unavailable for this criterion.'}</p>
-      {criterionEvidence.ignoredCount > 0 && <p>Unavailable or unvalidated references were not used.</p>}
-      {evidenceApi && <button type="button" className="grading-workspace__reload" disabled={!evidence || !ready}
-        onClick={refreshCriterionEvidence}>Refresh cited evidence</button>}
-    </div>} />
+  const evidenceStatus = <div className="grading-workspace__citation-status">
+    {evidenceApi?.kind === 'development-fixture' && <p className="grading-workspace__citation-demo">Development citation fixtures. Production citation API is not connected.</p>}
+    <p role="status" aria-live="polite">{!evidenceApi ? 'Cited evidence is currently unavailable.'
+      : !evidence ? 'Loading cited evidence…' : evidence.error ? 'Cited evidence could not be loaded. Try refreshing evidence.'
+        : !evidenceCriterionId ? 'Activate a rubric criterion to show its cited evidence.'
+          : !transcriptView?.transcript || transcriptView.scope !== scope ? 'The transcript is not ready for evidence navigation.'
+          : criterionEvidence.status === 'cited' ? `${citedTranscriptSegmentIds.length} cited ${citedTranscriptSegmentIds.length === 1 ? 'segment' : 'segments'}. Activate the criterion to jump to the first.`
+            : criterionEvidence.status === 'none' || criterionEvidence.status === 'unsupported' ? 'No cited evidence for this criterion.'
+              : criterionEvidence.status === 'pending' ? 'Cited evidence is awaiting validation.'
+                : 'Validated cited evidence is unavailable for this criterion.'}</p>
+    {criterionEvidence.ignoredCount > 0 && <p>Unavailable or unvalidated references were not used.</p>}
+    {evidenceApi && <button type="button" className="grading-workspace__reload" disabled={!evidence || !ready}
+      onClick={refreshCriterionEvidence}>Refresh cited evidence</button>}
+  </div>
+  const submitScore = workspaceApi.submitScore
+  // Task 12.3: Accept / Override / Annotate per criterion once the workspace has loaded and the client can save.
+  const rubric = data && submitScore ? <GradingScoreControls key={`scores:${actorId ?? ''}:${submissionId}`} submitScore={submitScore} evidence={evidenceStatus} />
+    : <GradingRubricPanel rubric={data?.rubric ?? []} selectedCriterionId={selectedCriterionId}
+      onSelect={selectCriterion} loading={!data && (!current || current.loading)} evidence={evidenceStatus} />
   const transcriptPanel = <div className="grading-workspace__transcript-panel">
     {!data ? <section className="grading-workspace__loading"><h2>Transcript</h2><p role="status">Checking submission access…</p></section>
       : reviewApi.transcript ? <SubmissionTranscriptPanel key={`transcript:${submissionId}`} submissionId={submissionId}

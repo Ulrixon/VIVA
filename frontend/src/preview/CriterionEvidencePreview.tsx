@@ -35,7 +35,7 @@ export default function CriterionEvidencePreview() {
   const workspaceApi = useMemo<SubmissionWorkspaceApi>(() => ({ async load(id, signal) {
     signal?.throwIfAborted()
     return { submissionId: id, examId: '7', examTitle: 'Synthetic evidence review', status: 'ready_for_grading',
-      rubric: evidencePreviewRubric, totalPoints: '20.00' }
+      rubric: evidencePreviewRubric, totalPoints: '20.00', myScores: [], aiSuggestions: [] }
   } }), [])
   const transcript = useMemo<SubmissionTranscriptApi>(() => ({ async load(id, signal) {
     signal?.throwIfAborted(); return evidencePreviewTranscript(id)

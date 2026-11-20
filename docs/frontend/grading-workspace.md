@@ -55,6 +55,54 @@ Tests: `npm test -- graderIntervals GraderIntervalsPanel submissionReviewApi` (r
 
 Code: `frontend/src/lib/graderIntervals.ts`, `frontend/src/components/GraderIntervalsPanel.tsx` (+ `.css`), wired in `GradingWorkspace.tsx` through the new `actorId` prop.
 
+## Scoring: Accept, Override, Annotate — task 12.3
+
+The selected rubric criterion shows the score controls under its levels. The other criteria show the grader's saved score ("Your score: 8 / 10 · Overridden") or "Not scored yet". Under the rubric heading: "Scored n of m · points / total" and the key list.
+
+| Action | What is saved through `POST /SubmitScore` |
+| --- | --- |
+| **Accept** (`A`) | The AI suggestion's points, `decision: accepted`, its `ai_suggestion_id`. Disabled with a message when the criterion has no supported suggestion (none exist until tasks 13.1–13.3). |
+| **Override** (`O` focuses the score box; `Enter` saves) | The typed points (0 to the criterion maximum, at most 2 decimals), `decision: overridden`, and the suggestion it started from, if any. The level buttons fill the score box. |
+| **Annotate** (`C` focuses the comment; `Ctrl+Enter` / `⌘+Enter` saves) | Keeps the saved score (else the suggestion's), adds the required comment, `decision: annotated`. |
+
+- `J` / `K` select the next / previous criterion. Shortcuts are ignored while typing in a field, with Ctrl/⌘/Alt held, or on key repeat; `Esc` leaves a field.
+- A comment typed before Accept or Override is saved with it.
+- `time_spent_ms` is the time the criterion was selected since its last save, for the audit log (task 12.5).
+- The reply is checked against the request; then the line shows "Overridden: 2 / 5 saved." Errors: 409 (grades approved, or another grader holds the submission), 403, 422, unknown result.
+- An approved submission shows "Scores are read-only" and disables the controls.
+- After a reload the saved scores come from `my_scores` in `GET /SubmissionWorkspace` ([contract](../api/submission-workspace-contract.md)). Until that backend is deployed, saving works but a reload shows "Not scored yet".
+- The controls appear only when the API client can write (`createSubmissionWorkspaceApi` with `post200`), which both the instructor and TA routes provide.
+
+Try it: in `/previews/submission-video/#overview`, open Synthetic Student 03. Criterion 1 has a demo AI suggestion (press `A`); criterion 2 has none (`J`, then `O`, type a score, `Enter`; `C`, type, `Ctrl+Enter`). Reload: the scores stay (demo scores are kept in `localStorage` under `viva:demo-scores:v1:`). Student 05 is approved and read-only.
+
+Tests: `npm test -- gradingScores GradingScoreControls submissionWorkspaceApi submissionReviewApi`; backend `pytest tests/test_submission_workspace.py`.
+
+Code: `frontend/src/lib/gradingScores.ts`, `frontend/src/components/GradingScoreControls.tsx` (+ `.css`), `GradingRubricPanel.tsx` (`summary`, `renderScore` props), `submissionWorkspaceApi.ts` (`submitScore`, `myScores`, `aiSuggestions`); backend `services/`, `repositories/`, `schemas/submission_workspace.py`.
+
+## Voice grading — tasks 14.1–14.4 in the workspace
+
+The selected criterion's score card ends with a **Voice command** box. Hold **Hold to talk** (or focus it and hold Space/Enter) and speak, or type into the box:
+
+| Say or type | Shown for review | On Confirm |
+| --- | --- | --- |
+| "accept" | Accept the AI suggestion: 8 / 10 | the 12.3 **Accept** save (only when a suggestion exists) |
+| "set score to 4", "give her 4", "set score to three and a half" | Override the score: 4 / 10 | the 12.3 **Override** save with those points |
+| "add comment …" | Annotate … keeping the score? | **Annotate** with that comment; with no score yet, the comment goes into the comment draft instead |
+
+- Nothing is saved until the grader presses **Confirm** (task 14.3). Score changes use the 14.3 review panel (`VoiceCommandPreview`): "Change 1. … from 6 points to 8 points?". **Cancel** or Escape discards the command.
+- The recognized words stay in the box, so a misheard command can be corrected by typing before confirming.
+- Commands are read by the 14.2 parser (`parseGradingCommand`), using the criterion's maximum and its AI suggestion. Out-of-range scores, "accept" with no suggestion and unknown sentences show the parser's message and no review.
+- A server refusal (403/409/422) lets the grader try again. An unknown result (503 or network) keeps the 14.3 panel blocked, because the score may have been saved; reload to check.
+- Speech uses the browser's Web Speech API (Chrome or Edge, English). Other browsers show only the typed command box. The page states that the browser may send the audio to its speech provider.
+- No AI interpreter is called: VIVA's backend has no interpreter route, so only the parser's standard commands work.
+- Letter shortcuts (A, O, C, J, K) are ignored while typing in the command box.
+
+Try it: in `/previews/submission-video/#overview` (Chrome), open Synthetic Student 03, hold **Hold to talk**, say "accept", then Confirm. Press J, hold and say "set score to three", then Confirm.
+
+Tests: `npm test -- VoiceGradingCommand GradingScoreControls gradingScores`.
+
+Code: `frontend/src/components/VoiceGradingCommand.tsx` (+ `.css`), used by `GradingScoreControls.tsx`; `PushToTalkButton` got a `compact` mode (button only, help kept for screen readers).
+
 ## Design reference
 
 The [team's Figma Grading Workspace, node 10:275](https://www.figma.com/design/VhO818H7Uo0Enp1FOXlbXi?node-id=10-275) was inspected with its screenshot and design context. This implementation follows the rubric-left/media-right hierarchy, pale-blue selected criterion, white cards, blue controls and timestamped transcript. It retains the application's existing shell, top-right account menu and submission context. The illustration's AI scores, scoring buttons and interval controls belong to other tasks. The reference does not specify responsive, permission-error or transcription-processing layouts; those follow existing app conventions.

@@ -9,6 +9,11 @@ interface GradingRubricPanelProps {
   loading?: boolean
   error?: string | null
   onRetry?: () => void
+  /** Task 12.3: score totals and shortcut help under the heading. */
+  summary?: ReactNode
+  /** Task 12.3: score controls (selected criterion) or the saved score (others), after the levels. */
+  renderScore?: (criterion: SavedCriterion, selected: boolean) => ReactNode
+  /** Task 11.7: cited-evidence status for the selected criterion. */
   evidence?: ReactNode
 }
 
@@ -16,7 +21,7 @@ function points(value: string): string { return value.replace(/\.00$/, '').repla
 
 /** Saved rubric definitions stay visible while selection is shared by the workspace. */
 export default function GradingRubricPanel({ rubric, selectedCriterionId, onSelect, loading = false,
-  error = null, onRetry, evidence }: GradingRubricPanelProps) {
+  error = null, onRetry, summary, renderScore, evidence }: GradingRubricPanelProps) {
   const id = useId()
   return <section className="grading-workspace__rubric-panel" aria-labelledby={`${id}-rubric-heading`}>
     <header className="grading-workspace__panel-heading"><div><h2 id={`${id}-rubric-heading`}>Rubric</h2>
@@ -24,6 +29,7 @@ export default function GradingRubricPanel({ rubric, selectedCriterionId, onSele
       {onRetry && <button type="button" className="grading-workspace__reload" disabled={loading} onClick={onRetry}>Refresh rubric</button>}
     </header>
     {evidence}
+    {summary}
     <div className="grading-workspace__rubric-scroll" role="region" aria-label="Rubric definitions" tabIndex={0} aria-busy={loading || undefined}>
       {loading && <p className="grading-workspace__panel-status" role="status">Loading rubric definitions…</p>}
       {error && <p className="grading-workspace__panel-error" role="alert">{error}</p>}
@@ -48,6 +54,7 @@ export default function GradingRubricPanel({ rubric, selectedCriterionId, onSele
               <dd className="grading-workspace__level-definition">{level.description ?? 'No level description provided.'}</dd>
             </div>)}
           </dl>
+          {renderScore?.(criterion, selected)}
         </article>
       })}
     </div>

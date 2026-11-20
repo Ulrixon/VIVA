@@ -57,5 +57,20 @@ class SubmissionWorkspaceRepository:
             "exam_id": f"eq.{exam_id}", "order": "position.asc", "rubric_levels.order": "points.desc,id.asc", "limit": "21",
         })
 
+    async def read_my_scores(self, submission_id: str, actor_id: str) -> Any:
+        # Task 12.3: only the caller's own rows, so double grading stays blind (task 20.2).
+        return await self._request("criterion_scores", {
+            "select": "criterion_id,points,decision,comment,ai_suggestion_id,updated_at",
+            "submission_id": f"eq.{submission_id}", "grader_id": f"eq.{actor_id}", "order": "criterion_id.asc", "limit": "21",
+        })
+
+    async def read_suggestions(self, submission_id: str) -> Any:
+        # Task 12.3: supported suggestions only (unsupported/failed show no score), newest first.
+        return await self._request("ai_suggestions", {
+            "select": "id,criterion_id,suggested_points,rationale",
+            "submission_id": f"eq.{submission_id}", "status": "eq.supported", "order": "created_at.desc,id.desc", "limit": "200",
+        })
+
+
 def submission_workspace_repository(request: Request) -> SubmissionWorkspaceRepository:
     return SubmissionWorkspaceRepository(request)
