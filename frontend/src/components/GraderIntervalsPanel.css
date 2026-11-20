@@ -1,0 +1,37 @@
+/* Task 11.8: Mark start / Mark end on the tab row under the video; the grader's intervals as a tab beside the transcript. */
+.grader-intervals__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.grader-evidence-tabs button { border: 1px solid #cbd5e1; padding: 5px 10px; border-radius: 6px; color: #0369a1; background: #fff; font-weight: 600; font-size: 12px; cursor: pointer; }
+.grading-workspace .grader-evidence-tabs button { min-height: 32px; }
+.grading-workspace .grader-intervals__actions button:first-child { color: #fff; background: #0369a1; border-color: #0369a1; }
+.grader-intervals__status, .grader-intervals__error { flex: 1 1 160px; min-width: 0; align-self: center; margin: 0; padding: 3px 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #60728c; font-size: 12px; line-height: 1.4; }
+.grader-intervals__error { color: #991b1b; white-space: normal; }
+.grader-intervals__empty, .grader-intervals__help { margin: 0; color: #60728c; font-size: 12px; line-height: 1.5; }
+
+.grader-evidence-tabs { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; }
+.grader-evidence-tabs__header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 6px; flex-shrink: 0; }
+.grader-evidence-tabs__list { display: flex; gap: 4px; }
+.grading-workspace .grader-evidence-tabs__list button { min-height: 32px; border: 1px solid #d9e3ef; border-bottom: 0; border-radius: 8px 8px 0 0; padding: 5px 12px; background: #f1f5f9; color: #475569; font-size: 12px; font-weight: 600; cursor: pointer; }
+.grading-workspace .grader-evidence-tabs__list button[aria-selected="true"] { background: #fff; color: #0369a1; }
+.grader-evidence-tabs__panel { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.grader-evidence-tabs__panel[hidden] { display: none; }
+.grader-evidence-tabs__panel > .grading-workspace__transcript-panel { flex: 1; border-top-left-radius: 0; }
+
+.grader-intervals { min-width: 0; overflow-y: auto; overscroll-behavior-y: contain; border: 1px solid #d9e3ef; border-radius: 0 10px 10px 10px; background: #fff; padding: 10px 12px; gap: 8px; }
+.grading-workspace .grader-intervals h2 { font-size: 16px; }
+.grader-intervals__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.grader-intervals__item { display: grid; grid-template-columns: auto minmax(110px, 200px) minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 4px 6px; border: 1px solid #e2e8f0; border-radius: 7px; }
+.grader-intervals__item--selected { background: #e9f3ff; border-color: #93c5fd; }
+.grader-intervals__time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.grader-intervals select, .grader-intervals input { min-width: 0; min-height: 32px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 4px 6px; font: inherit; font-size: 12px; background: #fff; color: #0f172a; }
+.grader-intervals .grader-intervals__remove { color: #991b1b; }
+@media (max-width: 900px) {
+  .grader-evidence-tabs { height: auto; }
+  .grader-intervals { overflow-y: visible; }
+}
+@media (max-width: 600px) {
+  .grader-intervals__item { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .grader-intervals__time { grid-column: 1; grid-row: 1; }
+  .grader-intervals .grader-intervals__remove { grid-column: 3; grid-row: 1; }
+  .grader-intervals__item select { grid-column: 1 / -1; grid-row: 2; }
+  .grader-intervals__item input { grid-column: 1 / -1; grid-row: 3; }
+}

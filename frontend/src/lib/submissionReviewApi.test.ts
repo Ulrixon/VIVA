@@ -119,3 +119,17 @@ describe('mock transcript', () => {
     await expect(api.transcript!.swap('25', true)).rejects.toMatchObject({ kind: 'locked' })
   })
 })
+
+describe('mock grading workspace (tasks 11.5, 11.8 demo)', () => {
+  it('returns a parsed synthetic rubric for a demo submission', async () => {
+    const { api } = create()
+    const workspace = await api.workspace.load('23')
+    expect(workspace).toMatchObject({ submissionId: '23', examId: '501', status: 'ready_for_grading', totalPoints: '15.00' })
+    expect(workspace.rubric.map((criterion) => criterion.criterion_id)).toEqual(['9001', '9002'])
+    expect(workspace.rubric.every((criterion) => criterion.levels.length === 3)).toBe(true)
+  })
+  it('refuses a submission that is not in the demo roster', async () => {
+    const { api } = create()
+    await expect(api.workspace.load('99')).rejects.toMatchObject({ status: 404 })
+  })
+})
