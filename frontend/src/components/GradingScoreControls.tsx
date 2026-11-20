@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import './GradingScoreControls.css'
 import GradingRubricPanel from './GradingRubricPanel'
 import { useGradingWorkspace } from '../hooks/useGradingWorkspace'
@@ -30,8 +30,10 @@ function draftFrom(score: SavedScore | undefined): Draft {
  * The rubric keeps every definition visible; the selected criterion shows the controls,
  * the others show the grader's saved score. Saves go to POST /SubmitScore (task 12.1/12.2).
  */
-export default function GradingScoreControls({ submitScore, now = Date.now }: {
+export default function GradingScoreControls({ submitScore, evidence, now = Date.now }: {
   submitScore: (request: ScoreRequest, signal?: AbortSignal) => Promise<SavedScore>
+  /** Task 11.7: cited-evidence status, shown in the rubric panel. */
+  evidence?: ReactNode
   /** Test seam for time spent. */
   now?: () => number
 }) {
@@ -212,5 +214,5 @@ export default function GradingScoreControls({ submitScore, now = Date.now }: {
   }
 
   return <GradingRubricPanel rubric={rubric} selectedCriterionId={selectedCriterionId} onSelect={selectCriterion}
-    summary={summary} renderScore={renderScore} />
+    summary={summary} renderScore={renderScore} evidence={evidence} />
 }

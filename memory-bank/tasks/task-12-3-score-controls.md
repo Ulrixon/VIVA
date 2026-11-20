@@ -49,3 +49,10 @@ Pending: user commits/pushes/opens PR (base: 11.8 branch or main after #64 merge
 - Decision (user): Accept is enabled only when a supported AI suggestion exists; no suggestions exist until 13.1–13.3. Reason: the schema defines `accepted` as "kept the AI suggestion".
 - Shortcuts chosen: A accept, O override (score box, Enter saves), C comment (Ctrl/⌘+Enter annotates), J/K next/previous; ignored while typing.
 - Open: comment length (frontend caps at 4000; backend has no limit). 409 does not tell "approved" from "another grader" because the API client drops the error `code`.
+
+## 2026-11-20 — Merge main into PR #74 (conflicts with PR #67, task 11.7)
+
+- Fact: after #67 (11.7 cited-evidence navigation) merged, #74 conflicted in `GradingRubricPanel.tsx`, `GradingWorkspace.tsx` and `GraderIntervalsPanel.test.tsx`. Both sides added a slot under the rubric heading (12.3 `summary`/`renderScore`, 11.7 `evidence`).
+- Resolution: the rubric panel takes all three props and shows evidence status, then the score summary. The workspace builds the evidence status once and passes it to the plain rubric panel or to `GradingScoreControls` (new optional `evidence` prop, passed through). Reason: keep 11.7's status visible in scoring mode.
+- Non-conflict type fixes: `GradingScoreControls.test.tsx` context adds `refreshCriterionEvidence`; `CriterionEvidencePreview.tsx` demo workspace adds `myScores: []`, `aiSuggestions: []`. New test checks the evidence slot in scoring mode.
+- Verification (local): frontend 2,362 tests, tsc, oxlint, production + all-preview builds, 12 guards pass; backend 1,370 pass. No browser check of the merged page.

@@ -94,6 +94,7 @@ VIVA/
 
 - [Capstone Project Proposal](docs/Capstone%20Project%20Proposal.pdf)
 - [VIVA Design Document](docs/VIVA_Design_doc.pdf)
+- [Criterion evidence navigation](docs/frontend/criterion-evidence-navigation.md) — task 11.7 accepted-citation highlighting and navigation; production suggestion/checker integration remains pending, with no sample fallback on normal routes
 - [Terraform infrastructure](infra/terraform/README.md) — Cloudflare and Supabase resources, prerequisites, security notes, and pre-CI task tracker
 - [Upload API contract](docs/api/upload-contract.md) — revised `/UploadUrl` and `/CompleteUpload` contract (Sprint 1 task 9.2, PR #10); student upload endpoints remain unimplemented
 - [Exam Builder contract](docs/api/exam-builder-contract.md) — task 6.5 form at `/instructor` and the proposed `POST /UploadAssignment` request/response for Anil's task 6.4; includes a mock preview at `/previews/exam-builder/`

@@ -1,3 +1,4 @@
+import type React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import GradingScoreControls from './GradingScoreControls'
@@ -9,19 +10,25 @@ const criterion = (id: string, position: number, name: string, max: string): Sav
   description: null, max_points: max, levels: [{ level_id: `${id}1`, label: 'Full', points: max, description: null }, { level_id: `${id}2`, label: 'None', points: '0.00', description: null }] })
 const rubric = [criterion('7', 1, 'Explains stacks', '10.00'), criterion('8', 2, 'Uses examples', '5.00')]
 
-function render(changes: Partial<SubmissionWorkspaceDetail> = {}, selected = '7') {
+function render(changes: Partial<SubmissionWorkspaceDetail> = {}, selected = '7', evidence?: React.ReactNode) {
   const data: SubmissionWorkspaceDetail = { submissionId: '21', examId: '3', examTitle: 'Exam', status: 'ready_for_grading', rubric, totalPoints: '15.00',
     myScores: [], aiSuggestions: [], ...changes }
   const submitScore = vi.fn()
   const html = renderToStaticMarkup(<GradingWorkspaceContext.Provider value={{ submissionId: '21', data, selectedCriterionId: selected,
     selectedCriterion: rubric.find((item) => item.criterion_id === selected) ?? null, selectCriterion: vi.fn(), getCurrentTime: () => 0, seekTo: vi.fn(),
-    transcriptSegments: [], activeTranscriptSegmentId: null, citedTranscriptSegmentIds: [], setCitedTranscriptSegmentIds: vi.fn(), seekToTranscriptSegment: () => false }}>
-    <GradingScoreControls submitScore={submitScore} />
+    transcriptSegments: [], activeTranscriptSegmentId: null, citedTranscriptSegmentIds: [], setCitedTranscriptSegmentIds: vi.fn(), seekToTranscriptSegment: () => false,
+    refreshCriterionEvidence: vi.fn() }}>
+    <GradingScoreControls submitScore={submitScore} evidence={evidence} />
   </GradingWorkspaceContext.Provider>)
   return { html, submitScore }
 }
 
 describe('score controls (task 12.3)', () => {
+  it('keeps the task 11.7 cited-evidence status in the rubric panel', () => {
+    const { html } = render({}, '7', <p role="status">2 cited segments.</p>)
+    expect(html).toContain('<p role="status">2 cited segments.</p>')
+    expect(html.indexOf('2 cited segments.')).toBeLessThan(html.indexOf('Scored 0 of 2'))
+  })
   it('shows Accept, Override and Annotate with shortcuts on the selected criterion only', () => {
     const { html, submitScore } = render()
     expect(html.match(/role="group" aria-label="Score criterion/g)).toHaveLength(1)

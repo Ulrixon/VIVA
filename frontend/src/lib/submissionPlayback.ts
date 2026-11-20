@@ -69,6 +69,10 @@ export function createSubmissionPlaybackController({ submissionId, loadPlayback,
   let replacingSource = false
   let playbackTime: number | null = null
   let queuedPosition: number | null = null
+  // Evidence can be revoked while metadata or a renewed viewing link loads.
+  // Keep its target separate from the original restoration point so revocation
+  // cannot overwrite a legitimate playback position, speed or playing state.
+  let guardedPosition: { position: number; isStillValid: () => boolean } | null = null
   let ended = false
   const subscribers = new Set<() => void>()
   const timeSubscribers = new Set<PlaybackTimeListener>()
@@ -93,11 +97,23 @@ export function createSubmissionPlaybackController({ submissionId, loadPlayback,
     try { player.pause() } catch { /* The player may have been removed by its owner. */ }
     replacingSource = false
   }
+  function guardAllows(check: () => boolean): boolean {
+    try { return check() === true } catch { return false }
+  }
+  function pendingGuardedPosition() {
+    const pending = guardedPosition
+    if (pending && !guardAllows(pending.isStillValid)) {
+      guardedPosition = null
+      return null
+    }
+    return pending
+  }
   function snapshot(): RestorePoint {
     return restore ?? { position: finiteTime(player.getCurrentTime()), rate: rate(player.getRate()), playing: intendedPlaying }
   }
   function removeSource() {
     clearMediaTimer(); clearExpiryTimer(); pause(); link = null; restore = null; intendedPlaying = false
+    guardedPosition = null
     ended = false; publishTime(null)
     replacingSource = true
     try { player.reset() } catch { /* Cleanup never discloses media errors. */ }
@@ -198,16 +214,33 @@ export function createSubmissionPlaybackController({ submissionId, loadPlayback,
   }
   function metadataReady() {
     if (!active || !currentSource()) return
-    if (!restore) { reportCurrentTime(); return }
+    if (!restore) {
+      // A native seek can fail before metadata is available even after the
+      // source was installed. Retry only a still-authorized evidence target.
+      const pending = state.status === 'ready' ? pendingGuardedPosition() : null
+      if (pending) {
+        const duration = player.getDuration()
+        const target = Number.isFinite(duration) && duration > 0 ? Math.min(pending.position, duration) : pending.position
+        try {
+          if (guardAllows(pending.isStillValid)) { player.setCurrentTime(target); ended = false }
+          if (guardedPosition === pending) guardedPosition = null
+        } catch { /* A later metadata event can retry without altering playback. */ }
+      }
+      reportCurrentTime(); return
+    }
     if (request || (state.status !== 'loading' && state.status !== 'refreshing')) return
     clearMediaTimer()
     const saved = restore
     restore = null
     const duration = player.getDuration()
-    const target = Number.isFinite(duration) && duration > 0 ? Math.min(saved.position, Math.max(0, duration - 0.05)) : saved.position
+    let target = saved.position
     try {
       player.setRate(saved.rate)
+      const pending = pendingGuardedPosition()
+      const position = pending?.position ?? saved.position
+      target = Number.isFinite(duration) && duration > 0 ? Math.min(position, Math.max(0, duration - 0.05)) : position
       player.setCurrentTime(target)
+      if (guardedPosition === pending) guardedPosition = null
     } catch {
       restore = saved
       pause()
@@ -305,8 +338,25 @@ export function createSubmissionPlaybackController({ submissionId, loadPlayback,
     start() { if (active && !started) { started = true; void load(false) } },
     refreshViewingLink() { void load(!!link || !!restore) },
     getCurrentTime() { return active ? finiteTime(restore?.position ?? player.getCurrentTime()) : 0 },
-    seekTo(seconds: number) {
+    seekTo(seconds: number, isStillValid?: () => boolean) {
       if (!active || !Number.isFinite(seconds) || seconds < 0 || state.status === 'error' || state.status === 'missing') return
+      if (isStillValid !== undefined) {
+        if (!guardAllows(isStillValid)) return
+        const pending = { position: seconds, isStillValid }
+        if (restore || request || !link) { guardedPosition = pending; return }
+        if (expired()) { guardedPosition = pending; recoverAutomatically(); return }
+        const duration = currentSource() ? player.getDuration() : Number.NaN
+        const position = Number.isFinite(duration) && duration > 0 ? Math.min(seconds, duration) : seconds
+        try {
+          // Recheck at the actual operation as well as when it was requested.
+          if (!guardAllows(isStillValid)) return
+          guardedPosition = null
+          player.setCurrentTime(position); ended = false; reportCurrentTime()
+        } catch { guardedPosition = pending }
+        return
+      }
+      // A new manual/generic seek always wins over older deferred evidence.
+      guardedPosition = null
       // A pending replacement can have a different duration. Clamp against its
       // own metadata, rather than a previous source's duration or placeholder.
       const duration = link && !restore && currentSource() ? player.getDuration() : Number.NaN

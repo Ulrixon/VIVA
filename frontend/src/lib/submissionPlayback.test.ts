@@ -74,6 +74,128 @@ describe('submission playback and signed-link renewal', () => {
     expect(media.play).not.toHaveBeenCalled()
   })
 
+  it('defers an accepted evidence seek until metadata without forcing playback', async () => {
+    const { media, controller } = setup(), current = vi.fn(() => true)
+    controller.seekTo(14.5, current); controller.start(); await flush()
+    expect(media.setCurrentTime).not.toHaveBeenCalled()
+    media.emit('loadedmetadata')
+    expect(media.time).toBe(14.5); expect(media.paused).toBe(true)
+    expect(current).toHaveBeenCalledTimes(2)
+    expect(media.play).not.toHaveBeenCalled()
+  })
+
+  it.each(['no-citations', 'rejected-after-refresh'])('revokes deferred evidence for %s without moving the video', async () => {
+    const pending = deferred<SubmissionPlayback>()
+    const { media, controller } = setup(() => pending.promise)
+    let accepted = true
+    controller.start(); controller.seekTo(24, () => accepted)
+    accepted = false
+    pending.resolve(playback()); await flush(); media.emit('loadedmetadata')
+    expect(media.time).toBe(0); expect(media.setCurrentTime).toHaveBeenCalledWith(0)
+    expect(media.setCurrentTime).not.toHaveBeenCalledWith(24)
+    expect(media.paused).toBe(true); expect(media.play).not.toHaveBeenCalled()
+  })
+
+  it('keeps the original pending manual position if newer evidence loses validation', async () => {
+    const { media, controller } = setup()
+    let accepted = true
+    controller.seekTo(9); controller.seekTo(24, () => accepted)
+    controller.start(); await flush(); accepted = false; media.emit('loadedmetadata')
+    expect(media.time).toBe(9)
+  })
+
+  it.each([true, false])('preserves signed-link restore position, speed and paused state when evidence is revoked; paused=%s', async (paused) => {
+    let grant = 0
+    const { media, controller, ready } = setup(async () => playback({ video: {
+      url: `https://storage.invalid/${++grant}.mp4`, expiresAt: new Date(Date.now() + 900000).toISOString(),
+    } }))
+    await ready(); media.time = 18; media.rate = 1.5
+    if (!paused) await media.play()
+    controller.refreshViewingLink()
+    let accepted = true
+    controller.seekTo(37, () => accepted)
+    accepted = false
+    await flush(); media.emit('loadedmetadata'); await flush()
+    expect(media.time).toBe(18); expect(media.rate).toBe(1.5); expect(media.paused).toBe(paused)
+  })
+
+  it('applies an accepted evidence seek during renewal while retaining speed and playing state', async () => {
+    const { media, controller, ready } = setup()
+    await ready(); media.time = 18; media.rate = 2; await media.play()
+    controller.refreshViewingLink(); controller.seekTo(37, () => true)
+    await flush(); media.emit('loadedmetadata'); await flush()
+    expect(media.time).toBe(37); expect(media.rate).toBe(2); expect(media.paused).toBe(false)
+  })
+
+  it.each([true, false])('a later generic seek supersedes deferred evidence regardless of its eventual verdict: %s', async (accepted) => {
+    const { media, controller } = setup()
+    let currentVerdict = true
+    controller.seekTo(24, () => currentVerdict); controller.start(); controller.seekTo(11)
+    currentVerdict = accepted
+    await flush(); media.emit('loadedmetadata')
+    expect(media.time).toBe(11)
+    media.emit('loadedmetadata'); expect(media.time).toBe(11)
+  })
+
+  it('a manual seek during signed-link renewal is not cancelled by a previously queued evidence guard', async () => {
+    const { media, controller, ready } = setup()
+    await ready(); media.time = 15; media.rate = 1.5
+    controller.refreshViewingLink()
+    let accepted = true
+    controller.seekTo(28, () => accepted); controller.seekTo(6); accepted = false
+    await flush(); media.emit('loadedmetadata')
+    expect(media.time).toBe(6); expect(media.rate).toBe(1.5)
+  })
+
+  it('the newest accepted evidence target replaces an older pending evidence target', async () => {
+    const { media, controller } = setup()
+    controller.start(); controller.seekTo(24, () => true); controller.seekTo(8, () => true)
+    await flush(); media.emit('loadedmetadata')
+    expect(media.time).toBe(8)
+  })
+
+  it('fails closed for throwing guards at request time and at deferred application', async () => {
+    const { media, controller } = setup()
+    const throws = () => { throw new Error('Synthetic expired evidence lease') }
+    expect(() => controller.seekTo(20, throws)).not.toThrow()
+    let revoked = false
+    controller.seekTo(30, () => { if (revoked) throw new Error('Synthetic stale evidence'); return true })
+    controller.start(); await flush(); revoked = true
+    expect(() => media.emit('loadedmetadata')).not.toThrow()
+    expect(media.time).toBe(0)
+  })
+
+  it('checks an immediate guard again at the actual seek and leaves speed/paused state unchanged', async () => {
+    const { media, controller, ready } = setup()
+    await ready(); media.time = 13; media.rate = 2
+    const stale = vi.fn().mockReturnValueOnce(true).mockReturnValue(false)
+    controller.seekTo(24, stale)
+    expect(media.time).toBe(13); expect(media.rate).toBe(2); expect(media.paused).toBe(true)
+    controller.seekTo(7, () => true)
+    expect(media.time).toBe(7); expect(media.rate).toBe(2); expect(media.paused).toBe(true)
+  })
+
+  it('does not rewind an already-applied evidence seek when later metadata finds its old guard revoked', async () => {
+    const { media, controller, ready } = setup()
+    await ready()
+    let accepted = true
+    controller.seekTo(24, () => accepted); accepted = false
+    media.time = 25; media.emit('loadedmetadata')
+    expect(media.time).toBe(25)
+  })
+
+  it('a revoked pending seek after a metadata application failure still restores the original baseline', async () => {
+    const { media, controller, ready } = setup()
+    await ready(); media.time = 12; media.rate = 1.5
+    controller.refreshViewingLink()
+    let accepted = true
+    controller.seekTo(29, () => accepted)
+    await flush(); media.setCurrentTime.mockImplementationOnce(() => { throw new Error('Synthetic metadata race') })
+    media.emit('loadedmetadata'); expect(controller.getSnapshot().status).toBe('error')
+    accepted = false; controller.refreshViewingLink(); await flush(); media.emit('loadedmetadata')
+    expect(media.time).toBe(12); expect(media.rate).toBe(1.5)
+  })
+
   it('preserves the reported clock across signed-link replacement and publishes restored seeks', async () => {
     let grant = 0
     const { media, controller, ready } = setup(async () => playback({ video: {

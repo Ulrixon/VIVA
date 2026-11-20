@@ -93,12 +93,27 @@ GitHub repository secrets are readable only by workflows, not by people, so they
 
 ## Workers AI
 
-`llm/workers_ai.py` calls Cloudflare Workers AI through the Worker's `AI` binding (`wrangler.jsonc`); there is no API key. Nothing calls it yet: AI grading will be its first caller, and the team chose Workers AI over ARC on 2026-10-27 (see [the provider comparison](../docs/integrations/llm-provider-comparison.md)).
+`llm/workers_ai.py` calls Cloudflare Workers AI through the Worker's `AI` binding (`wrangler.jsonc`); there is no API key. Nothing calls it. The team picked Workers AI on 2026-10-27 (see [the provider comparison](../docs/integrations/llm-provider-comparison.md)), but that choice was reopened on 2026-11-03 after the professor advised VT-hosted models instead of third-party AI APIs (`memory-bank/decisions-and-open-questions.md`). AI grading now uses VT ARC: see [ARC grading prompt](#arc-grading-prompt-task-131) below.
 
 - `WorkersAIClient(env.AI).chat_json(messages, schema)` sends the messages with JSON Mode (`response_format` of type `json_schema`) and returns the reply as a dict. Routes get the client from the `workers_ai` dependency, which returns `503` when the binding is missing.
 - The default model is `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, which is on Cloudflare's JSON Mode list. The client sends `max_tokens` 1024, because Workers AI's own default of 256 is too short for grading.
 - `WorkersAIUnavailable`: no binding, or the call failed (for example, the daily free Neurons are used up). `WorkersAIOutputError`: the service reported that the model could not satisfy the schema, or the reply was not a JSON object. JSON Mode is not guaranteed and the client does not check the schema itself, so callers handle this error and check the keys they read. Neither error repeats the prompt, the reply or the binding's error text.
 - `uv run pywrangler dev` needs a Cloudflare login and calls the real Workers AI service on the account you are logged into, using that account's Neurons (10,000 free per day). Send only synthetic, team-written content; real transcripts need approval first.
+
+## ARC grading prompt (task 13.1)
+
+`llm/grading.py` builds the VT ARC `/chat/completions` request for AI grading and checks ARC's reply. It does no I/O. Design: [docs/superpowers/specs/2026-11-18-arc-grading-prompt-design.md](../docs/superpowers/specs/2026-11-18-arc-grading-prompt-design.md).
+
+- `build_request(questions, criteria, segments)` puts every question, rubric criterion and transcript line in the prompt, inside `<<<...>>>` blocks that the model is told are data, not instructions. Each line is flattened to one line and marker text inside data is neutralised. It raises `PromptTooLarge` above `MAX_PROMPT_CHARS`.
+- `check_reply(response, criteria)` returns one `Suggestion` per criterion. Any problem (cut-off reply, bad JSON, missing or extra fields, a score that is not a level, bad citation IDs, empty or long rationale) marks every criterion `failed` with a reason code and no points. It never copies ARC's text into the reason. Whether cited IDs are real student lines of the submission is the citation checker's job (task 13.3).
+
+To see it work, connect to the VT VPN, put `ARC_API_KEY` in `.dev.vars`, and run the synthetic mock exam (`scripts/fixtures/arc_grade_demo.json`):
+
+```bash
+(set -a; . ./.dev.vars; set +a; uv run python scripts/arc_grade_demo.py)
+```
+
+It prints the checked suggestions, never the key, prompt or raw reply. Off the VPN, ARC answers 403. A run on 2026-11-18 took about 50 seconds.
 
 ## Deployment
 
