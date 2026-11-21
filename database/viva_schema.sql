@@ -3446,6 +3446,9 @@ NOTIFY pgrst, 'reload schema';
 -- same criterion of the same submission (grader_a < grader_b), on active
 -- submissions of actively assigned students. graders lists only graders in
 -- a pair. Read-only: no audit row.
+--
+-- Placed before section 26, out of number order: tests read sections 26
+-- to 27 as one slice, and section 27's migration must end this file.
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.viva_grader_agreement(
     p_actor_id uuid,

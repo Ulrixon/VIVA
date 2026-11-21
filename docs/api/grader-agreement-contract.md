@@ -20,21 +20,35 @@ Two graders' `criterion_scores` rows on the same submission and criterion of thi
 
 `Cache-Control: no-store`. Numbers are decimal strings, rounded to 4 places.
 
+Example: two graders scored submission 21 on both criteria (Content 8 and 6, Delivery 4.5 and 4.5) and submission 22 on Content only (10 and 10). These are the values `test_statistics_per_grader_pair` checks.
+
 ```json
 {
-  "exam_id": "41",
+  "exam_id": "9007199254740993",
   "weighting": "quadratic",
-  "criteria": [{"id": "7", "name": "Content", "max_points": "10"}],
-  "graders": [{"id": "<uuid>", "full_name": "Tara Synthetic", "email": "tara@vt.edu"}],
+  "criteria": [
+    {"id": "7", "name": "Content", "max_points": "10"},
+    {"id": "8", "name": "Delivery", "max_points": "5"}
+  ],
+  "graders": [
+    {"id": "00000000-0000-4000-8000-000000000003", "full_name": "Tara Synthetic", "email": "tara@vt.edu"},
+    {"id": "00000000-0000-4000-8000-000000000009", "full_name": null, "email": "sam@vt.edu"}
+  ],
   "pairs": [{
-    "graders": ["<uuid a>", "<uuid b>"],
+    "graders": ["00000000-0000-4000-8000-000000000003", "00000000-0000-4000-8000-000000000009"],
     "overall": {"items": 3, "submissions": 2, "mean_gap": "0.6667", "max_gap": "2",
                 "exact_agreement": "0.6667", "weighted_kappa": "0.6667", "mean_total_gap": "2"},
-    "criteria": [{"criterion_id": "7", "items": 2, "submissions": 2, "mean_gap": "1", "max_gap": "2",
-                  "exact_agreement": "0.5", "weighted_kappa": "0.6667"}]
+    "criteria": [
+      {"criterion_id": "7", "items": 2, "submissions": 2, "mean_gap": "1", "max_gap": "2",
+       "exact_agreement": "0.5", "weighted_kappa": "0.6667"},
+      {"criterion_id": "8", "items": 1, "submissions": 1, "mean_gap": "0", "max_gap": "0",
+       "exact_agreement": "1", "weighted_kappa": null}
+    ]
   }]
 }
 ```
+
+Only submission 21 has both criteria, so `mean_total_gap` is its total gap (12.5 against 10.5). Delivery has one item, so its kappa is `null` and it is left out of the overall kappa.
 
 - `items`: score pairs compared; `submissions`: distinct submissions among them.
 - `mean_gap`, `max_gap`: absolute point difference.
