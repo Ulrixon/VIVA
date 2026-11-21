@@ -62,6 +62,11 @@ describe('grader-only rubric workspace read contract', () => {
     expect(post200).toHaveBeenCalledWith('/SubmitScore', request, undefined)
     expect(createSubmissionWorkspaceApi({ get: vi.fn() }).submitScore).toBeUndefined()
   })
+  it('has no preliminary grading methods until slice B adds the routes (task 13.2)', () => {
+    const api = createSubmissionWorkspaceApi({ get: vi.fn(), post200: vi.fn() })
+    expect(api.startGrading).toBeUndefined()
+    expect(api.gradingStatus).toBeUndefined()
+  })
   it('reads saved scores from the workspace reply', () => {
     const value = { ...response(), my_scores: [{ criterion_id: '11', points: '4.00', decision: 'accepted', comment: null, ai_suggestion_id: '5', updated_at: 'x' }],
       ai_suggestions: [{ suggestion_id: '5', criterion_id: '11', suggested_points: '4.00', rationale: null }] }
