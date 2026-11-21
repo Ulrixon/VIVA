@@ -29,6 +29,7 @@ const actor = {
   studentB: uid(12),
   studentOld: uid(13),
   studentRemoved: uid(14),
+  studentPartial: uid(15),
   missing: uid(99),
 }
 const course = { own: '9007199254740993', foreign: '9007199254740994' }
@@ -101,7 +102,7 @@ before(async () => {
   const schema = await readFile(new URL('../viva_schema.sql', import.meta.url), 'utf8')
   await db.exec(schema)
   // Section 30 is applied on its own to an existing database, so rerunning it must stay safe.
-  // It is the last section, so this reruns only section 30.
+  // This reruns section 30 and section 31 after it, which uses section 30's viva_grader_finished.
   const section = schema.indexOf('-- 30. SERVER-ONLY GRADER AGREEMENT')
   assert.ok(section > 0)
   const section30 = schema.slice(section)
@@ -145,7 +146,7 @@ before(async () => {
   ids.delivery = await addCriterion(exam.main, 2, 5)
   ids.content = await addCriterion(exam.main, 1, 10)
   const otherExamCriterion = await addCriterion(exam.single, 1, 4)
-  for (const student of [actor.studentA, actor.studentB, actor.studentOld]) await assign(exam.main, student)
+  for (const student of [actor.studentA, actor.studentB, actor.studentOld, actor.studentPartial]) await assign(exam.main, student)
   await assign(exam.main, actor.studentRemoved, 'removed')
 
   // A: the TA and the second grader score both criteria; a score on another exam's criterion is ignored.
@@ -156,16 +157,27 @@ before(async () => {
   await score(ids.a, ids.delivery, actor.second, 4.5)
   await score(ids.a, otherExamCriterion, actor.ta, 1)
   await score(ids.a, otherExamCriterion, actor.second, 2)
-  // B: three graders on content (an instructor took over).
+  // B: three graders (an instructor took over), each scoring both criteria.
   ids.b = await addSubmission(exam.main, actor.studentB)
   await score(ids.b, ids.content, actor.ta, 7)
   await score(ids.b, ids.content, actor.second, 9)
   await score(ids.b, ids.content, actor.instructor, 8)
+  await score(ids.b, ids.delivery, actor.ta, 2)
+  await score(ids.b, ids.delivery, actor.second, 4)
+  await score(ids.b, ids.delivery, actor.instructor, 3)
+  // Partial (task 20.4): the second grader has not finished, so the submission is left out,
+  // although both scored content.
+  ids.partial = await addSubmission(exam.main, actor.studentPartial)
+  await score(ids.partial, ids.content, actor.ta, 5)
+  await score(ids.partial, ids.delivery, actor.ta, 5)
+  await score(ids.partial, ids.content, actor.second, 1)
   // Left out: an older attempt and a removed student.
   for (const [student, options] of [[actor.studentOld, { isActive: false }], [actor.studentRemoved, {}]]) {
     const id = await addSubmission(exam.main, student, options)
-    await score(id, ids.content, actor.ta, 1)
-    await score(id, ids.content, actor.second, 10)
+    for (const grader of [actor.ta, actor.second]) {
+      await score(id, ids.content, grader, grader === actor.ta ? 1 : 10)
+      await score(id, ids.delivery, grader, 1)
+    }
   }
   await addSubmission(exam.main, actor.studentOld)
   // Single: only one grader.
@@ -208,8 +220,21 @@ describe('grader agreement: paired scores', () => {
         pair(ids.b, ids.content, actor.instructor, actor.ta, '8', '7'),
         pair(ids.b, ids.content, actor.instructor, actor.second, '8', '9'),
         pair(ids.b, ids.content, actor.ta, actor.second, '7', '9'),
+        pair(ids.b, ids.delivery, actor.instructor, actor.ta, '3', '2'),
+        pair(ids.b, ids.delivery, actor.instructor, actor.second, '3', '4'),
+        pair(ids.b, ids.delivery, actor.ta, actor.second, '2', '4'),
       ],
     })
+  })
+
+  it('leaves out a submission until both graders have finished (task 20.4)', async () => {
+    const left = result => result.pairs.filter(p => p.submission_id === ids.partial)
+    assert.deepEqual(left(await agreement()), [])
+    await score(ids.partial, ids.delivery, actor.second, 2)
+    assert.deepEqual(left(await agreement()).map(p => [p.criterion_id, p.points_a, p.points_b]),
+      [[ids.content, '5', '1'], [ids.delivery, '5', '2']])
+    await db.query('DELETE FROM public.criterion_scores WHERE submission_id = $1::bigint AND grader_id = $2::uuid AND criterion_id = $3::bigint',
+      [ids.partial, actor.second, ids.delivery])
   })
 
   it('returns no pairs when each submission has one grader', async () => {

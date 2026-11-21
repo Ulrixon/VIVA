@@ -16,6 +16,8 @@ Open decision: who may read grader agreement? Options: course instructors only, 
 
 Two graders' `criterion_scores` rows on the same submission and criterion of this exam, on active submissions of students whose assignment is active. A submission scored by three graders (after an instructor takes over) counts under each of its three pairs. Second graders and main graders count alike.
 
+Both graders of a pair must have finished, that is scored every criterion of the exam (`viva_grader_finished`, task 20.4). A submission where only one of them has finished is left out of that pair's statistics until the other finishes.
+
 ## Response 200
 
 `Cache-Control: no-store`. Numbers are decimal strings, rounded to 4 places.
@@ -48,7 +50,7 @@ Example: two graders scored submission 21 on both criteria (Content 8 and 6, Del
 }
 ```
 
-Only submission 21 has both criteria, so `mean_total_gap` is its total gap (12.5 against 10.5). Delivery has one item, so its kappa is `null` and it is left out of the overall kappa.
+Only submission 21 has both criteria, so `mean_total_gap` is its total gap (12.5 against 10.5). Since task 20.4 the database would leave submission 22 out, because neither grader scored Delivery; the example keeps it to show a criterion with one item, which `test_statistics_per_grader_pair` checks on mocked pairs. Delivery has one item, so its kappa is `null` and it is left out of the overall kappa.
 
 - `items`: score pairs compared; `submissions`: distinct submissions among them.
 - `mean_gap`, `max_gap`: absolute point difference.

@@ -48,6 +48,7 @@
 --  28. Server-only grade approval (read the state, approve once)
 --  29. Server-only preliminary grading jobs (AI suggestions, audit rows)
 --  30. Server-only grader agreement (score pairs for GET /GraderAgreement)
+--  31. Server-only double grading read (blind until both graders finish)
 --
 -- Change history
 --   2026-10-03  Initial schema: users, courses, exams, rubrics, rosters,
@@ -191,6 +192,16 @@
 --               fail functions that save AI suggestions with checked
 --               citations and write ai_grading.* audit rows (section 29).
 --               Can be applied on its own after sections 1-27.
+--   2026-11-21  Finished graders only (task 20.4): viva_grader_finished
+--               (a grader scored every criterion) in section 30;
+--               viva_grader_agreement pairs only graders who have both
+--               finished. Same signature. Apply section 30 before 31.
+--   2026-11-21  Double grading reads (task 20.2):
+--               viva_double_grading_read for GET /DoubleGrading, which
+--               returns each grader's scores and intervals and hides the
+--               other graders' from a grader until every grader has
+--               finished (section 31). Read-only. No new columns, indexes
+--               or browser RLS grants; can be applied on its own.
 -- =====================================================================
 
 
@@ -4637,9 +4648,40 @@ NOTIFY pgrst, 'reload schema';
 --
 -- Returns the exam's criteria, and one pair per two graders who scored the
 -- same criterion of the same submission (grader_a < grader_b), on active
--- submissions of actively assigned students. graders lists only graders in
--- a pair. Read-only: no audit row.
+-- submissions of actively assigned students. Both graders must have
+-- finished, that is scored every criterion (viva_grader_finished, task
+-- 20.4); a submission where only one has finished is left out. graders
+-- lists only graders in a pair. Read-only: no audit row.
 -- ---------------------------------------------------------------------
+
+-- True when p_grader_id has a score on every criterion of the
+-- submission's exam (false for an exam with no rubric). Task 20.4: a
+-- submission counts in the agreement only when both graders of a pair
+-- have finished. Section 31 uses it too.
+CREATE OR REPLACE FUNCTION public.viva_grader_finished(p_submission_id bigint, p_grader_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+    SELECT EXISTS (
+               SELECT 1 FROM public.submissions AS s
+               JOIN public.rubric_criteria AS rc ON rc.exam_id = s.exam_id
+               WHERE s.id = p_submission_id)
+       AND NOT EXISTS (
+               SELECT 1 FROM public.submissions AS s
+               JOIN public.rubric_criteria AS rc ON rc.exam_id = s.exam_id
+               WHERE s.id = p_submission_id
+                 AND NOT EXISTS (
+                     SELECT 1 FROM public.criterion_scores AS cs
+                     WHERE cs.submission_id = s.id
+                       AND cs.criterion_id = rc.id
+                       AND cs.grader_id = p_grader_id));
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_grader_finished(bigint, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_grader_finished(bigint, uuid) TO service_role;
+
 CREATE OR REPLACE FUNCTION public.viva_grader_agreement(
     p_actor_id uuid,
     p_exam_id bigint
@@ -4708,6 +4750,8 @@ BEGIN
         JOIN public.rubric_criteria AS rc
           ON rc.id = x.criterion_id AND rc.exam_id = p_exam_id
         WHERE x.submission_id IN (SELECT cs.id FROM current_submissions AS cs)
+          AND public.viva_grader_finished(x.submission_id, x.grader_id)
+          AND public.viva_grader_finished(y.submission_id, y.grader_id)
     )
     SELECT coalesce(jsonb_agg(jsonb_build_object(
                'submission_id', p.submission_id::text,
@@ -4739,5 +4783,153 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.viva_grader_agreement(uuid, bigint) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.viva_grader_agreement(uuid, bigint) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+
+-- =====================================================================
+-- 31. SERVER-ONLY DOUBLE GRADING READ
+-- GET /DoubleGrading (task 20.2, contract: docs/api/double-grading-contract.md).
+--
+-- Every grader of a submission (submission_graders: the main grader and
+-- any second graders, task 20.1) has their own criterion_scores rows, so
+-- neither overwrites the other (section 6). This read returns them side
+-- by side.
+--
+-- A grader has finished when they have scored every rubric criterion of
+-- the exam (viva_grader_finished, section 30). A submission is complete
+-- when it has a main and a second grader and every grader has finished.
+--
+-- Who may read, with the same submission checks as the score save
+-- (section 21): an active submission by an actively rostered student,
+-- read by
+--   * an instructor of the exam's course, who sees every grader's scores;
+--   * a TA of that course who is one of the submission's graders. An
+--     exam_graders row alone is not enough (task 20.4).
+-- Blind grading: a caller who is one of the submission's graders sees
+-- only their own scores and intervals until the submission is complete;
+-- the other graders are listed with hidden = true and scores and
+-- intervals null. This includes an instructor who is a grader.
+-- Graders whose claim was taken over are no longer in submission_graders
+-- and are not listed.
+--
+-- PT401 inactive or missing account, PT422 bad submission ID, PT404 no
+-- submission, PT403 everything else. Read-only: no audit row.
+-- =====================================================================
+
+CREATE OR REPLACE FUNCTION public.viva_double_grading_read(p_actor_id uuid, p_submission_id bigint)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_submission public.submissions%ROWTYPE;
+    v_course_id bigint;
+    v_role text;
+    v_is_grader boolean;
+    v_double boolean;
+    v_complete boolean;
+    v_criteria jsonb;
+    v_graders jsonb;
+BEGIN
+    SELECT u.is_active INTO v_active FROM public.users AS u WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_submission_id IS NULL OR p_submission_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive submission ID is required';
+    END IF;
+    SELECT * INTO v_submission FROM public.submissions AS s WHERE s.id = p_submission_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Submission not found';
+    END IF;
+    SELECT e.course_id INTO v_course_id FROM public.exams AS e WHERE e.id = v_submission.exam_id;
+    SELECT en.course_role INTO v_role
+    FROM public.enrollments AS en
+    WHERE en.course_id = v_course_id AND en.user_id = p_actor_id;
+    v_is_grader := EXISTS (
+        SELECT 1 FROM public.submission_graders AS sg
+        WHERE sg.submission_id = p_submission_id AND sg.grader_id = p_actor_id);
+    -- coalesce: with no enrollment v_role is NULL, and NOT NULL would let
+    -- the caller through.
+    IF NOT coalesce(v_role = 'instructor' OR (v_role = 'ta' AND v_is_grader), false)
+       OR NOT v_submission.is_active
+       OR NOT EXISTS (
+           SELECT 1 FROM public.exam_assignments AS a
+           WHERE a.exam_id = v_submission.exam_id
+             AND a.student_id = v_submission.student_id
+             AND a.status = 'active') THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Double grading is not permitted';
+    END IF;
+
+    SELECT coalesce(count(*) >= 2 AND bool_or(sg.is_second_grader) AND bool_or(NOT sg.is_second_grader), false),
+           coalesce(bool_and(public.viva_grader_finished(p_submission_id, sg.grader_id)), false)
+    INTO v_double, v_complete
+    FROM public.submission_graders AS sg
+    WHERE sg.submission_id = p_submission_id;
+    v_complete := v_double AND v_complete;
+
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+               'id', rc.id::text,
+               'name', rc.name,
+               'max_points', trim_scale(rc.max_points)::text
+           ) ORDER BY rc.position, rc.id), '[]'::jsonb)
+    INTO v_criteria
+    FROM public.rubric_criteria AS rc
+    WHERE rc.exam_id = v_submission.exam_id;
+
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+               'grader_id', sg.grader_id,
+               'full_name', u.full_name,
+               'email', u.email,
+               'role', CASE WHEN sg.is_second_grader THEN 'second' ELSE 'main' END,
+               'is_caller', sg.grader_id = p_actor_id,
+               'finished', public.viva_grader_finished(p_submission_id, sg.grader_id),
+               'hidden', h.hidden,
+               'scores', CASE WHEN h.hidden THEN NULL ELSE coalesce((
+                   SELECT jsonb_agg(jsonb_build_object(
+                              'criterion_id', cs.criterion_id::text,
+                              'points', trim_scale(cs.points)::text,
+                              'decision', cs.decision,
+                              'comment', cs.comment,
+                              'ai_suggestion_id', cs.ai_suggestion_id::text,
+                              'updated_at', to_char(cs.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+                          ) ORDER BY rc.position, rc.id)
+                   FROM public.criterion_scores AS cs
+                   JOIN public.rubric_criteria AS rc
+                     ON rc.id = cs.criterion_id AND rc.exam_id = v_submission.exam_id
+                   WHERE cs.submission_id = p_submission_id AND cs.grader_id = sg.grader_id), '[]'::jsonb) END,
+               'intervals', CASE WHEN h.hidden THEN NULL ELSE coalesce((
+                   SELECT jsonb_agg(jsonb_build_object(
+                              'start_ms', gi.start_ms,
+                              'end_ms', gi.end_ms,
+                              'criterion_id', gi.criterion_id::text,
+                              'note', gi.note
+                          ) ORDER BY gi.start_ms, gi.end_ms, gi.id)
+                   FROM public.grader_intervals AS gi
+                   WHERE gi.submission_id = p_submission_id AND gi.grader_id = sg.grader_id), '[]'::jsonb) END
+           ) ORDER BY sg.is_second_grader, sg.assigned_at, sg.grader_id), '[]'::jsonb)
+    INTO v_graders
+    FROM public.submission_graders AS sg
+    JOIN public.users AS u ON u.id = sg.grader_id
+    CROSS JOIN LATERAL (
+        SELECT v_is_grader AND sg.grader_id <> p_actor_id AND NOT v_complete AS hidden
+    ) AS h
+    WHERE sg.submission_id = p_submission_id;
+
+    RETURN jsonb_build_object(
+        'submission_id', p_submission_id::text,
+        'exam_id', v_submission.exam_id::text,
+        'double_graded', v_double,
+        'complete', v_complete,
+        'criteria', v_criteria,
+        'graders', v_graders
+    );
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_double_grading_read(uuid, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_double_grading_read(uuid, bigint) TO service_role;
 
 NOTIFY pgrst, 'reload schema';
