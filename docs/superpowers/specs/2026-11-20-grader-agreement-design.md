@@ -16,7 +16,7 @@ scored the same submissions.
 
 ## Non-goals
 
-- No UI. The approval panel is task 12.4 (PR #75); a page that shows these
+- No UI. The approval panel is task 12.4; a page that shows these
   numbers belongs to whoever owns that view.
 - No CSV, no per-student listing, no changes to scores.
 
@@ -39,7 +39,7 @@ scored the same submissions.
 
 ## Design
 
-**SQL, schema section 29 `viva_grader_agreement(p_actor_id uuid, p_exam_id bigint) RETURNS jsonb`.**
+**SQL, schema section 30 `viva_grader_agreement(p_actor_id uuid, p_exam_id bigint) RETURNS jsonb`.**
 Checks in the same order and with the same codes as `viva_grade_export`:
 PT401 inactive or missing account, PT422 bad exam ID, PT404 no exam,
 PT403 caller has no `instructor` enrollment in the exam's course. No
@@ -97,7 +97,7 @@ strings like the export (`trim_scale`).
 - Quadratic weights rather than linear: the usual choice for ordinal
   rubric scores; the response names the weighting so it can change.
 - No audit row for reading: the route changes nothing.
-- Section number 29 (PR #75 takes 28) and file names follow the export.
+- Section number 30 (sections 28 and 29 went to grade approval and grading jobs, 2026-11-21) and file names follow the export.
 
 ## Dependency
 

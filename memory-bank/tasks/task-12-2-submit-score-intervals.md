@@ -10,3 +10,8 @@
 - Open decision: reading saved intervals back (for example in `GET /SubmissionWorkspace`) — interim: marks stay per browser; a browser that never held the draft can't clear or see them.
 - Dependency: apply section 21 to hosted before or right after merge — Anil Kommineni / Rahil Desai. Until then, hosted saves that include intervals fail.
 - Not verified: browser walkthrough, a real PostgREST call, hosted.
+
+## 2026-11-21 — Interval changes are audited (task 12.5, Anil Kommineni, uncommitted on `main`)
+- Supersedes "interval changes add no audit row" above. Decision (Anil Kommineni, schema owner and 12.5 owner): the score's audit row records the caller's intervals before and after (`old_value.intervals`, `new_value.intervals`, items `{start_ms, end_ms, criterion_id, note}` in time order) whenever `intervals` is sent. Reason: 12.5 requires every grading action in the audit log.
+- `viva_score_submit` (section 21) now replaces the intervals before writing the audit row; same signature, so backend and frontend are unchanged. Without `intervals` the row has no `intervals` key; `old_value` is null only for a first score that sent no intervals.
+- Tests: database 222 (2 new), backend 1383. Not applied to local or hosted Supabase. `docs/api/submit-score-contract.md` step 8 updated. Rahil to be told.

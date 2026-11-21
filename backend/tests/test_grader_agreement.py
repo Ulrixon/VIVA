@@ -137,6 +137,6 @@ def test_unreachable_database_is_503(client, monkeypatch):
 
 def test_passed_on_messages_match_the_schema():
     schema = (Path(__file__).parents[2] / "database" / "viva_schema.sql").read_text()
-    section = schema[schema.index("-- 29. SERVER-ONLY GRADER AGREEMENT"):schema.index("-- 26. SERVER-ONLY STUDENT EXAM READ")]
+    section = schema[schema.index("-- 30. SERVER-ONLY GRADER AGREEMENT"):]
     for code in ("PT403", "PT404", "PT422"):
         assert set(re.findall(rf"ERRCODE = '{code}', MESSAGE = '([^']*)'", section)) == {module.CODES[code][2]}

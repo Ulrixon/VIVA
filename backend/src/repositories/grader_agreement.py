@@ -1,4 +1,4 @@
-"""Server-only PostgREST RPC for grader agreement (schema section 29, task 20.3)."""
+"""Server-only PostgREST RPC for grader agreement (schema section 30, task 20.3)."""
 
 from typing import Any
 

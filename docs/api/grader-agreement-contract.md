@@ -8,7 +8,7 @@ How consistently graders scored an exam, for each pair of graders who scored the
 
 ## Access
 
-Instructor accounts only, and the SQL function (`viva_grader_agreement`, schema section 29) also requires an `instructor` enrollment in the exam's course. Grades need not be approved.
+Instructor accounts only, and the SQL function (`viva_grader_agreement`, schema section 30) also requires an `instructor` enrollment in the exam's course. Grades need not be approved.
 
 Open decision: who may read grader agreement? Options: course instructors only, also TAs, or as `docs/Roles and Permissions.pdf` defines analytics. Interim: instructors enrolled in the course, like `GET /ExportGrades`.
 

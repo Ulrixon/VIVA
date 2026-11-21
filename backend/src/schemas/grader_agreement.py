@@ -1,4 +1,4 @@
-"""The database reply behind GET /GraderAgreement (task 20.3, schema section 29).
+"""The database reply behind GET /GraderAgreement (task 20.3, schema section 30).
 
 Contract: docs/api/grader-agreement-contract.md. Extra fields are refused.
 """

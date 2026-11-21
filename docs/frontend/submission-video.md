@@ -17,6 +17,19 @@ The demo service has no real student-data reads, storage writes, grades or submi
 
 **Refresh exams** and **Refresh submissions** reload the mock responses. Going offline and refreshing gives a clear error and **Retry**; failed roster/submission reads never infer that everyone is unsubmitted. Invalid IDs, unavailable videos, missing reports and download errors have explicit recovery paths.
 
+## Final grades — task 12.4
+
+Instructors approve an exam's final grades in the **Final grades** panel, above the student list on `/instructor/submissions`. The panel uses `GET /GradeApproval` and `POST /ApproveGrades` ([contract](../api/grade-approval-contract.md)).
+
+- **Not approved:** shows how many submissions are fully scored, lists each unfinished one with its status and a **Review work** button, and shows the totals so far. **Approve final grades…** stays disabled until every submission is fully scored by its main grader.
+- **Approve:** asks first, and says that scores lock, students can no longer submit, and rostered students without a submission get no grade. Cancel changes nothing.
+- **Approved:** shows who approved and when, and the final total for each student. The student list reloads, so every graded submission shows **Approved**.
+- If approval fails or the result is unknown, the panel reloads the state from the server and says so; it never assumes success.
+
+TAs cannot approve; the panel appears only when the page has an approval service (normal sign-in or the demo backend).
+
+In the demo backend (`/previews/submission-video/#overview`), **Algorithms oral exam** shows unfinished grading, and **Graded oral exam** has four fully scored submissions that can be approved. Demo approvals last until the page reloads.
+
 ## Preview without login
 
 Open the [hosted class overview](https://pr-45.viva-dev.pages.dev/previews/submission-video/#overview), or the [player recovery demo](https://pr-45.viva-dev.pages.dev/previews/submission-video/), after the latest Pages run succeeds. The overview reuses the actual instructor page inside an isolated router; no account or backend is needed.

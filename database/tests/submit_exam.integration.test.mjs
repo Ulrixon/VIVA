@@ -242,7 +242,8 @@ describe('atomic video and required PDF submission', () => {
     const first=await submit()
     const migration=await readFile(new URL('../migrations/2026-11-11-submit-exam.sql',import.meta.url),'utf8')
     const canonical=await readFile(new URL('../viva_schema.sql',import.meta.url),'utf8')
-    assert(canonical.endsWith(migration))
+    // Section 27 is in the schema verbatim; later sections (28, grade approval) follow it.
+    assert(canonical.includes(migration))
     const legacyStart=canonical.lastIndexOf('CREATE OR REPLACE FUNCTION public.viva_upload_complete(')
     const legacyEnd=canonical.indexOf('GRANT EXECUTE ON FUNCTION public.viva_upload_complete(uuid, bigint, text) TO service_role;',legacyStart)+'GRANT EXECUTE ON FUNCTION public.viva_upload_complete(uuid, bigint, text) TO service_role;'.length
     assert(migration.includes(canonical.slice(legacyStart,legacyEnd)),'Additive migration must deploy the canonical legacy replay fix')

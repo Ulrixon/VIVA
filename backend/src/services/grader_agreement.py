@@ -1,6 +1,6 @@
 """Grader agreement: check the database reply and compute the statistics.
 
-The SQL function (schema section 29) decides who may read it and which
+The SQL function (schema section 30) decides who may read it and which
 scores count; services.grader_agreement_stats computes the numbers.
 """
 

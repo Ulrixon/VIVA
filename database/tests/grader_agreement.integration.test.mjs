@@ -1,5 +1,5 @@
 /**
- * Grader agreement (section 29, task 20.3) in real PostgreSQL/WASM.
+ * Grader agreement (section 30, task 20.3) in real PostgreSQL/WASM.
  * From database/, run npm ci followed by npm test with Node >=22.22.3.
  * All identities and records below are synthetic; no hosted service is called.
  */
@@ -100,14 +100,13 @@ before(async () => {
   `)
   const schema = await readFile(new URL('../viva_schema.sql', import.meta.url), 'utf8')
   await db.exec(schema)
-  // Section 29 is applied on its own to an existing database, so rerunning it must stay safe.
-  // Only section 29, which sits before section 26 (see its header).
-  const section = schema.indexOf('-- 29. SERVER-ONLY GRADER AGREEMENT')
-  const next = schema.indexOf('-- 26. SERVER-ONLY STUDENT EXAM READ')
-  assert.ok(section > 0 && next > section)
-  const section29 = schema.slice(section, next)
-  assert.ok(section29.includes('viva_grader_agreement') && !section29.includes('viva_student_exam_read'))
-  await db.exec(section29)
+  // Section 30 is applied on its own to an existing database, so rerunning it must stay safe.
+  // It is the last section, so this reruns only section 30.
+  const section = schema.indexOf('-- 30. SERVER-ONLY GRADER AGREEMENT')
+  assert.ok(section > 0)
+  const section30 = schema.slice(section)
+  assert.ok(section30.includes('viva_grader_agreement') && !section30.includes('viva_grading_fail'))
+  await db.exec(section30)
   await db.exec(`
     GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
     GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
