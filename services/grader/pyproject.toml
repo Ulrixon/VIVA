@@ -1,0 +1,17 @@
+[project]
+name = "viva-grader"
+version = "0.1.0"
+description = "Polling worker that sends VIVA preliminary-grading requests to the VT ARC LLM"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "httpx==0.28.1",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
