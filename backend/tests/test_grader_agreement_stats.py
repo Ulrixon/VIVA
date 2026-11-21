@@ -80,3 +80,15 @@ def test_three_graders_make_three_pairs():
 
 def test_no_pairs():
     assert agreement([], {"c1": D(2)}) == []
+
+
+def test_overall_kappa_needs_a_criterion_with_two_items():
+    one_submission = scored("c1", ("8", "6")) + scored("c2", ("4", "5")) + scored("c3", ("1", "3"))
+    result = only_pair(one_submission, {"c1": D(10), "c2": D(5), "c3": D(5)})
+    assert [c["weighted_kappa"] for c in result["criteria"]] == [None, None, None]
+    assert result["overall"]["weighted_kappa"] is None
+
+
+def test_single_item_criteria_are_left_out_of_the_pooled_kappa():
+    pairs = scored("c1", ("0", "2"), ("2", "0")) + scored("c2", ("1", "2"))
+    assert only_pair(pairs, {"c1": D(2), "c2": D(2)})["overall"]["weighted_kappa"] == "-1"

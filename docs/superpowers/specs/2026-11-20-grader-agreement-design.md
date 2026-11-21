@@ -70,8 +70,7 @@ criterion:
   with fractional points and different maximums. Observed disagreement is
   the mean weight over the pairs; expected is the mean weight over every
   combination of the first grader's and the second grader's scores on that
-  criterion. kappa = 1 - observed / expected. Pooled over criteria: sum the
-  per-criterion observed and expected totals before dividing. `null` when
+  criterion. kappa = 1 - observed / expected. Pooled over criteria with at least 2 items: sum their observed and expected totals before dividing (a single item has no spread and would pull kappa toward 0). `null` when
   there are fewer than 2 items or expected disagreement is 0.
 
 Decimals stay `Decimal` until the response, which sends numbers as

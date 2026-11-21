@@ -3,7 +3,7 @@
 Design: docs/superpowers/specs/2026-11-20-grader-agreement-design.md.
 Weighted kappa uses quadratic weights scaled by each criterion's maximum,
 ((a - b) / max_points)^2, so fractional points and different maximums work.
-Pooled kappa sums every criterion's observed and expected disagreement.
+Pooled kappa sums the observed and expected disagreement of criteria with at least 2 items.
 """
 
 from collections import defaultdict
@@ -56,8 +56,10 @@ def _pair(items: list[ScorePair], max_points: dict[str, Decimal]) -> dict:
             continue
         rows = by_criterion[criterion_id]
         disagreement = _disagreement(rows, max_points[criterion_id])
-        observed += disagreement[0]
-        expected += disagreement[1]
+        # One item has no spread to compare against: it would pull kappa toward 0.
+        if len(rows) >= 2:
+            observed += disagreement[0]
+            expected += disagreement[1]
         criteria.append({"criterion_id": criterion_id, **_stats(rows, disagreement)})
 
     totals = defaultdict(lambda: [0, Decimal(0), Decimal(0)])

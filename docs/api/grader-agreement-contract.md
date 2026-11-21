@@ -40,7 +40,7 @@ Two graders' `criterion_scores` rows on the same submission and criterion of thi
 - `mean_gap`, `max_gap`: absolute point difference.
 - `exact_agreement`: share of items with equal points.
 - `mean_total_gap`: mean absolute difference of the two graders' totals, over submissions where both scored every criterion of the exam; `null` when there are none.
-- `weighted_kappa`: Cohen's kappa with weight `((a - b) / max_points)^2`. Observed disagreement is the sum of weights over the items; expected is the item count times the mean weight over every combination of the two graders' scores on that criterion. `overall` sums both over criteria before computing `1 - observed / expected`. `null` with fewer than 2 items or no expected disagreement. It can be negative.
+- `weighted_kappa`: Cohen's kappa with weight `((a - b) / max_points)^2`. Observed disagreement is the sum of weights over the items; expected is the item count times the mean weight over every combination of the two graders' scores on that criterion. `overall` sums both over criteria with at least 2 items before computing `1 - observed / expected`. `null` with fewer than 2 items or no expected disagreement. It can be negative.
 - `pairs` is empty when no submission has two graders.
 
 ## Errors
