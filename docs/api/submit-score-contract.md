@@ -1,6 +1,6 @@
 # Score API Contract: `POST /SubmitScore`
 
-Task 12.1. Proposed by Rahil Desai. Addition by Anil Kommineni (2026-11-06, marked "Main grader" below): one main grader per submission, so the grade export (`docs/api/grade-export-contract.md`) has one score per criterion. The database function `viva_score_submit` (schema section 21) implements steps 3–7 and the addition; the `POST /SubmitScore` route (`backend/src/controllers/scores.py`, 2026-11-07) validates the body and calls it. Section 21 was not on the hosted project as of 2026-11-06; until it is applied there, the hosted route returns 503.
+Task 12.1. Proposed by Rahil Desai. Marked intervals added by task 12.2 (2026-11-20). Addition by Anil Kommineni (2026-11-06, marked "Main grader" below): one main grader per submission, so the grade export (`docs/api/grade-export-contract.md`) has one score per criterion. The database function `viva_score_submit` (schema section 21) implements steps 3–7 and the addition; the `POST /SubmitScore` route (`backend/src/controllers/scores.py`, 2026-11-07) validates the body and calls it. Section 21 was not on the hosted project as of 2026-11-06; until it is applied there, the hosted route returns 503.
 
 ## Sources
 
@@ -38,6 +38,7 @@ These match the implemented exam APIs (`docs/api/exams-contract.md`): JSON is sn
 | `ai_suggestion_id` | no | must be a suggestion for this submission and criterion |
 | `time_spent_ms` | no | integer ≥ 0; stored in the audit row |
 | `take_over` | no | Main grader: `true` lets an instructor become the main grader of a submission another grader holds. Default `false`. |
+| `intervals` | no | Task 12.2: the caller's whole set of marked intervals for the submission, at most 100 items of `{ "start_ms": int, "end_ms": int, "criterion_id": string \| null, "note": string \| null }`. `0 ≤ start_ms < end_ms ≤ 2147483647`; `criterion_id` null means the whole submission and otherwise must be in this exam's rubric; `note` at most 500 characters, trimmed, blank → `null`. Omitted or `null` keeps the saved intervals; a list, even empty, replaces them. |
 
 The grader is the caller (`grader_id` comes from the token). Any `grader_id` sent in the body is ignored.
 
@@ -61,7 +62,7 @@ Checks run in this order:
    - Another grader is: 409 `graded_by_another_grader`, unless `take_over` is `true` (an instructor, see step 4). Then the claim moves to the caller and an audit row `grading.taken_over` records the earlier grader. The earlier grader's scores stay but stop counting, so the new main grader must score every criterion before the export accepts the submission.
    - A TA assigned with a `submission_graders` row (not second) is already the main grader before they score.
    The submission row is locked first, so two graders cannot both become main grader.
-8. In one transaction: upsert `criterion_scores` on `(submission_id, criterion_id, grader_id)`, set `updated_at = now()`, and insert an `audit_logs` row with `action = score.<decision>`, `target_type = criterion_score`, the submission and criterion IDs, `old_value`/`new_value` (points, decision, comment) and `time_spent_ms`.
+8. In one transaction: upsert `criterion_scores` on `(submission_id, criterion_id, grader_id)`, set `updated_at = now()`, and insert an `audit_logs` row with `action = score.<decision>`, `target_type = criterion_score`, the submission and criterion IDs, `old_value`/`new_value` (points, decision, comment) and `time_spent_ms`. When `intervals` is a list, delete the caller's `grader_intervals` rows for the submission and insert the new set. A second grader's intervals stay separate. Interval changes add no audit row.
 
 Each grader has their own row, so a second grader never overwrites the first (`criterion_scores` comment). Only the main grader's rows count toward the exported score.
 
@@ -83,7 +84,7 @@ Each grader has their own row, so a second grader never overwrites the first (`c
 }
 ```
 
-If the same request is sent again, it stores the same values, adds another audit row and returns `200`.
+If the same request is sent again, it stores the same values (the same set of intervals, not a second copy), adds another audit row and returns `200`.
 
 ## Errors
 
@@ -94,7 +95,7 @@ If the same request is sent again, it stores the same values, adds another audit
 | 404 | — | submission does not exist |
 | 409 | `grades_locked` | the exam's grades are approved |
 | 409 | `graded_by_another_grader` | Main grader: another grader holds the submission (step 7) |
-| 422 | — | malformed body (step 2); criterion not in this exam, points over the maximum, suggestion for another submission or criterion (step 6) |
+| 422 | — | malformed body (step 2); criterion not in this exam, points over the maximum, suggestion for another submission or criterion (step 6); an interval criterion not in this exam (`Intervals are invalid for this submission`) |
 | 503 | — | database unavailable |
 
 ## Negative authorization tests
@@ -115,7 +116,7 @@ If the same request is sent again, it stores the same values, adds another audit
 - Open decision: must `accepted` reference a `supported` suggestion with `points` equal to `suggested_points`? Options: enforce (422) / allow free use. Interim: allow any points, and record the decision as sent.
 - Open decision: must `annotated` include a comment? Options: require (422) / optional. Interim: optional.
 - Open decision: are marked intervals (`grader_intervals`, design: "Saves scores, comments, and marked intervals") saved here or by a separate endpoint? Decided 2026-11-11 (Wei-Ju, task 11.8): saved here, by task 12.2, not by a separate endpoint. Until then the grading workspace keeps each grader's marks in the browser (see `docs/frontend/grading-workspace.md`).
-  - Proposed request field for 12.2 (Rahil to confirm): `intervals`, a list of `{ "start_ms": int, "end_ms": int, "criterion_id": string | null, "note": string | null }`, the `grader_intervals` columns. `start_ms >= 0`, `end_ms > start_ms`, both within INTEGER; `criterion_id` null means the whole submission and otherwise must belong to this exam's rubric. The frontend sends the grader's whole set for the submission (at most 100, time order, `note` at most 500 characters, blank notes as null), so the server can replace that grader's rows for the submission in the same transaction. `toIntervalPayload` in `frontend/src/lib/graderIntervals.ts` builds it; `loadIntervalDraft` and `clearIntervalDraft` read the draft and clear it after a successful save.
+  - Request field: `intervals` (table above), saved by `viva_score_submit` in the same transaction as the score (task 12.2, 2026-11-20). `toIntervalPayload` in `frontend/src/lib/graderIntervals.ts` builds it; `loadIntervalDraft` and `clearIntervalDraft` read the draft and clear it after a successful save. The grading workspace does not send it yet.
   - Still open: reading saved intervals back (for example in `GET /SubmissionWorkspace`), so marks appear on another device after the score is saved.
 
 ## Dependencies
