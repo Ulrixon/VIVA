@@ -61,8 +61,24 @@ def test_submit_returns_the_score(client, monkeypatch):
     assert json.loads(calls[0].content) == {
         "p_actor_id": USER, "p_submission_id": "42", "p_criterion_id": "7", "p_points": "8.50",
         "p_decision": "overridden", "p_comment": "Explained push/pop but not why LIFO matters.",
-        "p_ai_suggestion_id": "301", "p_time_spent_ms": 41000, "p_take_over": False,
+        "p_ai_suggestion_id": "301", "p_time_spent_ms": 41000, "p_take_over": False, "p_intervals": None,
     }
+
+
+MARK = {"start_ms": 0, "end_ms": 1500, "criterion_id": "7", "note": "Explains LIFO"}
+
+
+@pytest.mark.parametrize("intervals, sent", [
+    ([MARK, MARK | {"criterion_id": None, "note": "   "}],
+     [MARK, MARK | {"criterion_id": None, "note": None}]),
+    ([{"start_ms": 5, "end_ms": 6}], [{"start_ms": 5, "end_ms": 6, "criterion_id": None, "note": None}]),
+    ([], []),
+    (None, None),
+])
+def test_intervals_are_sent(client, monkeypatch, intervals, sent):
+    calls = install_database(monkeypatch, replying(200, SCORE))
+    assert client.post("/SubmitScore", json=BODY | {"intervals": intervals}).status_code == 200
+    assert json.loads(calls[0].content)["p_intervals"] == sent
 
 
 def test_optional_fields_default_and_points_accept_numbers(client, monkeypatch):
@@ -90,6 +106,10 @@ def test_negative_zero_is_sent_and_checked_as_zero(client, monkeypatch, points):
     {"points": "-1"}, {"points": "8.505"}, {"points": "1000.00"}, {"points": True}, {"points": "NaN"},
     {"decision": "rejected"}, {"time_spent_ms": -1}, {"time_spent_ms": 1.5}, {"time_spent_ms": 2147483648},
     {"take_over": "yes"}, {"comment": "bad\u0000text"}, {"unknown": 1},
+    {"intervals": [MARK | {"end_ms": 0}]}, {"intervals": [MARK | {"start_ms": -1}]},
+    {"intervals": [MARK | {"start_ms": "0"}]}, {"intervals": [MARK | {"end_ms": 2147483648}]},
+    {"intervals": [MARK | {"criterion_id": "0"}]}, {"intervals": [MARK | {"note": "x" * 501}]},
+    {"intervals": [MARK | {"extra": 1}]}, {"intervals": [MARK] * 101}, {"intervals": MARK},
 ])
 def test_bad_bodies_never_reach_the_database(client, monkeypatch, change):
     calls = install_database(monkeypatch, replying(200, SCORE))

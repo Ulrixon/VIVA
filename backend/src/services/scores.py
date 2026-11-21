@@ -26,6 +26,7 @@ class ScoresService:
             "p_ai_suggestion_id": body.ai_suggestion_id,
             "p_time_spent_ms": body.time_spent_ms,
             "p_take_over": body.take_over,
+            "p_intervals": None if body.intervals is None else [i.model_dump() for i in body.intervals],
         })
         unexpected = HTTPException(503, "Unexpected score service response")
         try:
