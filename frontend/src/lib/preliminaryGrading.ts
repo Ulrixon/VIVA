@@ -9,10 +9,25 @@ const REASONS: Record<string, string> = {
   arc_unreachable: 'ARC could not be reached.',
   arc_bad_json: "ARC's reply could not be read.",
   bad_job: 'The grading request was rejected before ARC was called.',
+  // Set by the API (task 13.2 slice B, schema section 29).
+  gave_up: 'Grading stopped after 3 tries.',
+  not_gradable: 'The submission changed or its grades were approved.',
+  prompt_too_large: 'This exam is too long for preliminary grading.',
+  invalid_suggestions: "ARC's suggestions did not match the transcript.",
+  // check_reply (task 13.1): ARC answered, but its reply was not usable.
+  truncated: "ARC's reply was cut off.",
+  invalid_json: "ARC's reply could not be read.",
+  invalid_shape: "ARC's reply could not be read.",
+  criteria_mismatch: "ARC's reply did not cover the rubric.",
+  illegal_score: 'ARC gave a score outside the rubric.',
+  bad_citations: "ARC's evidence could not be read.",
+  bad_rationale: "ARC's explanation could not be read.",
 }
 export function reasonText(reason: string | null): string {
   if (!reason) return ''
-  return REASONS[reason] ?? (reason.startsWith('arc_http_') ? 'ARC returned an error.' : '')
+  // hasOwn: a code such as `constructor` must not read Object.prototype.
+  if (Object.hasOwn(REASONS, reason)) return REASONS[reason]
+  return reason.startsWith('arc_http_') ? 'ARC returned an error.' : ''
 }
 function errorText(error: unknown): string {
   const status = error instanceof ApiClientError ? error.status : null

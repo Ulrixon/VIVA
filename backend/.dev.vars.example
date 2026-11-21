@@ -17,3 +17,6 @@ UPLOAD_TOKEN_SECRET=replace-me
 # Shared with the WhisperX worker (services/transcriber); the worker sends it as
 # a Bearer token to /internal/transcription/*. Must match the worker's value.
 TRANSCRIPTION_WORKER_SECRET=replace-me
+# Shared with the ARC grading worker (services/grader) for /internal/grading/*.
+# Use a different value from TRANSCRIPTION_WORKER_SECRET.
+GRADING_WORKER_SECRET=replace-me

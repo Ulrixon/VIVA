@@ -84,6 +84,7 @@ Pick the lightest option that covers what you are testing.
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | upload URLs, view links, transcription download links |
 | `UPLOAD_TOKEN_SECRET` | `POST /UploadUrl` and `POST /CompleteUpload` |
 | `TRANSCRIPTION_WORKER_SECRET` | the `/internal/transcription/*` worker routes |
+| `GRADING_WORKER_SECRET` | the `/internal/grading/*` worker routes (task 13.2; a different value from the transcription secret) |
 
 Local `pywrangler dev` still talks to the hosted Supabase project, so test with synthetic data.
 

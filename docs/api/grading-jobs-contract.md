@@ -9,11 +9,30 @@ Not covered here: the API routes, `build_request`/`check_reply` (task 13.1), the
 1. A grader clicks Start preliminary grading. The API calls `viva_grading_start(actor, submission_id)`.
 2. The worker calls `POST /internal/grading/next`. The API calls `viva_grading_claim(lease_seconds)`, builds the ARC body with `build_request` from the returned `questions`, `criteria` and `segments`, and replies `{job_id, request}`. A JSON `null` result means `204`.
 3. The worker posts `/internal/grading/result`:
-   - With `response`: the API runs `check_reply`. If every criterion failed with one reason code, it calls `viva_grading_fail(job_id, reason)`. Otherwise it runs the 13.3 citation checker and calls `viva_grading_complete(job_id, model, prompt_version, suggestions)`.
+   - With `response`: the API reads `viva_grading_payload(job_id)` again, so the rubric and the speakers are current. A `done` job is a replay and returns `200` without saving; any state other than `running` returns `409`. Then it runs `check_reply` and the 13.3 citation checker. If every criterion failed, it calls `viva_grading_fail(job_id, reason)`; otherwise `viva_grading_complete(job_id, model, prompt_version, suggestions)`.
    - With `error`: the API calls `viva_grading_fail(job_id, error)`.
 4. The banner polls `viva_grading_status(actor, submission_id)`.
 
 All functions are `SECURITY INVOKER` with an empty `search_path`, and only `service_role` may execute them. `grading_jobs` has RLS on and no browser grants.
+
+## Routes (task 13.2 slice B, 2026-11-21)
+
+Built by Anil Kommineni in `backend/src/controllers/grading_jobs.py` (plus `services/`, `repositories/` and `schemas/grading_jobs.py`; tests `backend/tests/test_grading_jobs.py`).
+
+| Route | Who | Calls | Reply |
+| --- | --- | --- | --- |
+| `POST /StartPreliminaryGrading` `{submission_id}` | any signed-in account; the SQL decides | `viva_grading_start` | `200 {job, started}` |
+| `GET /PreliminaryGrading?submission_id=` | same | `viva_grading_status` | `200 {job}`, `job` null before any start |
+| `POST /internal/grading/next` | grading worker, `Bearer GRADING_WORKER_SECRET` | `viva_grading_claim`, then `build_request` | `200 {job_id, request}` or `204` |
+| `POST /internal/grading/result` `{job_id, response}` or `{job_id, error}` | grading worker | see Flow step 3 | `200 {saved, state}` |
+
+- **Errors:** start and status map the SQL errors in the tables below. The 409s carry codes `grades_locked`, `transcript_not_ready` and `rubric_missing`; 404 carries `submission_not_found`.
+- **Worker errors:** `/result` returns 404 `job_not_found`, 409 `job_not_running` or 422 `invalid_suggestions`, and the worker does not retry any of these. 503 `grading_unavailable` means the database could not be reached.
+- **Lease:** the claim lease is 600 s.
+- **Prompt too large:** a prompt over 13.1's limit fails its job with `prompt_too_large`, and `/next` moves on to the next job.
+- **Body limit:** `/result` accepts bodies up to 1 MiB.
+- **Secrets:** `GRADING_WORKER_SECRET` must differ from `TRANSCRIPTION_WORKER_SECRET`. A missing secret returns 503 `worker_auth_unavailable`.
+- **Frontend:** `createSubmissionWorkspaceApi` now has `startGrading` and `gradingStatus` whenever the client can post, so the Start button shows on the real instructor and TA pages.
 
 ## Job states
 
@@ -58,6 +77,10 @@ This matches slice C's `GradingJob` (`jobId`, `state`, `reason`) in `frontend/sr
 - `job` is `null` before the first start.
 - Reads are not audited.
 - Decision (Anil Kommineni, 2026-11-21): only graders may read job status, not the owning student. This settles slice C's interim "`/IndividualSubmission` rule". Reason: AI suggestions are grader-only until a grader decides.
+
+### `viva_grading_payload(p_job_id bigint) → job payload or null`
+
+The shape shown under claim, plus `state`. It reads nothing about the caller, so only the worker routes use it.
 
 ### `viva_grading_claim(p_lease_seconds integer DEFAULT 600) → job payload or null`
 
@@ -112,6 +135,34 @@ This matches slice C's `GradingJob` (`jobId`, `state`, `reason`) in `frontend/sr
 - A done or failed job is a replay: `saved: false`, nothing changes.
 - PT404 for an unknown job, PT409 for a queued job.
 
+## Citation checker (task 13.3)
+
+`backend/src/llm/citations.py`, by Anil Kommineni, 2026-11-21. Pure functions; tests in `backend/tests/test_citations.py` (task 13.4).
+
+In `/internal/grading/result`, after `check_reply`:
+
+```python
+checked = check_citations(check_reply(response, criteria), segments)  # segments: this submission's, read now
+reason = failure_reason(checked)
+if reason:
+    viva_grading_fail(job_id, reason)
+else:
+    viva_grading_complete(job_id, MODEL, PROMPT_VERSION, to_payload(checked))
+```
+
+Read `segments` again at `/result` time, not from the claim. A grader may swap speakers while ARC runs.
+
+| Result | When | `reason` |
+| --- | --- | --- |
+| `failed` | `check_reply` failed the criterion | `check_reply`'s code |
+| `unsupported` | a cited ID is not a segment of this submission (fake, or another submission's) | `unknown_segment` |
+| `unsupported` | a cited segment is examiner or unknown speech | `not_student_segment` |
+| `unsupported` | the same ID is cited twice | `duplicate_segment` |
+| `unsupported` | no citations and a score above 0 (decided by Anil Kommineni, 2026-11-21: a score needs evidence) | `no_evidence` |
+| `supported` | every citation is a student segment of this submission, or no citations with score 0 | — |
+
+An unsupported suggestion keeps its rationale but no points and no citations. `viva_grading_complete` has no column for the reason, so the reason is not stored.
+
 ## Audit rows (task 12.5)
 
 | `action` | Actor | `new_value` |
@@ -126,7 +177,6 @@ This matches slice C's `GradingJob` (`jobId`, `state`, `reason`) in `frontend/sr
 
 ## Open
 
-- **Supported with no citations:** 13.1 allows an empty `segment_ids` ("no student evidence"). This function accepts it for any points. Whether 13.3 makes a non-zero score with no citations `unsupported` is 13.3's rule; Anil's proposal is yes.
 - **Swaps after a save:** a speaker swap after suggestions are saved can turn a cited student segment into an examiner one. Revalidating on read (`docs/api/criterion-evidence-boundary.md` item 3) is not done here.
 - **Running again after `done`:** interim (Rahil Desai) is no, the done job is returned.
-- **Hosted:** section 29 is applied nowhere yet, not even local Supabase. Apply it on its own in the SQL Editor after sections 1–27, with Anil Kommineni's approval.
+- **Hosted:** section 29 is applied nowhere yet, not even local Supabase. Apply it on its own in the SQL Editor after sections 1–28, with Anil Kommineni's approval. Then set `GRADING_WORKER_SECRET` on `viva-dev-api` and in the worker's Kubernetes Secret (needs Rahil Desai's go-ahead), and deploy the grader worker.

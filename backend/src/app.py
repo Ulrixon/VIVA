@@ -8,6 +8,8 @@ from controllers.exams import router as exams_router
 from controllers.grade_approval import router as grade_approval_router
 from controllers.grade_export import router as grade_export_router
 from controllers.grader_agreement import router as grader_agreement_router
+from controllers.grading_jobs import router as grading_jobs_router
+from controllers.grading_jobs import worker_router as grading_worker_router
 from controllers.health import router as health_router
 from controllers.scores import router as scores_router
 from controllers.speakers import router as speakers_router
@@ -43,6 +45,8 @@ app.include_router(grade_approval_router)
 app.include_router(grader_agreement_router)
 app.include_router(speakers_router)
 app.include_router(scores_router)
+app.include_router(grading_jobs_router)
+app.include_router(grading_worker_router)
 
 
 @app.exception_handler(CodedHTTPException)

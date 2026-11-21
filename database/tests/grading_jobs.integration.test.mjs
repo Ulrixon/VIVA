@@ -40,7 +40,7 @@ const FUNCTIONS = [
   'public.viva_grading_start(uuid, bigint)', 'public.viva_grading_status(uuid, bigint)',
   'public.viva_grading_claim(integer)', 'public.viva_grading_complete(bigint, text, text, jsonb)',
   'public.viva_grading_fail(bigint, text)', 'public.viva_grading_access(uuid, public.submissions)',
-  'public.viva_grading_job_json(public.grading_jobs)',
+  'public.viva_grading_job_json(public.grading_jobs)', 'public.viva_grading_payload(bigint)',
 ]
 
 async function call(sql, params) {
@@ -267,6 +267,7 @@ describe('grading jobs: claim', () => {
     assert.equal(claimed.job_id, job.job_id)
     assert.equal(claimed.submission_id, submission.a)
     assert.equal(claimed.attempt, 1)
+    assert.equal(claimed.state, 'running')
     assert.deepEqual(claimed.questions, [
       { number: 1, prompt: 'What is a stack?', sample_answer: 'Synthetic answer' },
       { number: 2, prompt: 'Give a use.', sample_answer: 'Synthetic answer' },
@@ -281,6 +282,16 @@ describe('grading jobs: claim', () => {
     assert.equal((await status()).job.state, 'running')
     assert.equal(await claim(), null)
     assert.deepEqual((await audit('ai_grading.claimed')).map(r => [r.actor_user_id, r.new_value]), [[null, { attempt: 1 }]])
+  })
+
+  it('the payload shows current speakers when read again, and null for an unknown job', async () => {
+    const { job } = await start()
+    await claim()
+    await db.query("UPDATE public.transcript_segments SET speaker = 'examiner' WHERE id = $1::bigint", [segment.student1])
+    const again = await call('SELECT public.viva_grading_payload($1::bigint) AS result', [job.job_id])
+    assert.equal(again.segments.find(s => s.segment_id === segment.student1).speaker, 'examiner')
+    assert.equal(again.state, 'running')
+    assert.equal(await call('SELECT public.viva_grading_payload(987654) AS result'), null)
   })
 
   it('claims a job again after the lease, and gives up after 3 claims', async () => {

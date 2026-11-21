@@ -21,6 +21,7 @@ import repositories.exam_settings
 import repositories.grade_approval
 import repositories.grade_export
 import repositories.grader_agreement
+import repositories.grading_jobs
 import repositories.scores
 import repositories.speakers
 import repositories.exams
@@ -35,9 +36,11 @@ from test_exams import BODY as EXAM_BODY
 
 ANY = "any account role"
 PUBLIC = {("GET", "/health")}
-# Shared-secret routes for the CS Launch worker; user tokens are rejected (test_transcription_routes.py).
+# Shared-secret routes for the CS Launch workers; user tokens are rejected (test_transcription_routes.py,
+# test_grading_jobs.py).
 WORKER = {("POST", "/internal/transcription/next"), ("POST", "/internal/transcription/result"),
-          ("POST", "/internal/transcription/failure")}
+          ("POST", "/internal/transcription/failure"),
+          ("POST", "/internal/grading/next"), ("POST", "/internal/grading/result")}
 # (method, path) -> account roles the backend allows, or ANY when access is
 # decided only by course role inside the database function.
 ROUTES = {
@@ -70,6 +73,8 @@ ROUTES = {
     ("POST", "/SwapSpeakers"): ANY,
     ("GET", "/Transcript"): ANY,
     ("POST", "/SubmitScore"): ANY,
+    ("POST", "/StartPreliminaryGrading"): ANY,
+    ("GET", "/PreliminaryGrading"): ANY,
 }
 # What each route needs to get past request validation to the database.
 REQUESTS = {
@@ -110,6 +115,8 @@ REQUESTS = {
     ("POST", "/SubmitScore"): ("/SubmitScore", {"json": {
         "submission_id": "21", "criterion_id": "7", "points": "1.00", "decision": "accepted",
     }}),
+    ("POST", "/StartPreliminaryGrading"): ("/StartPreliminaryGrading", {"json": {"submission_id": "21"}}),
+    ("GET", "/PreliminaryGrading"): ("/PreliminaryGrading?submission_id=21", {}),
 }
 # /CompleteUpload checks its signed upload token before any database call; this harness sets no
 # UPLOAD_TOKEN_SECRET, so it stops at 503 storage_unavailable first.
@@ -117,7 +124,8 @@ NO_DATABASE_YET = {("POST", "/CompleteUpload"), ("POST", "/VerifyUpload"), ("POS
 REPOSITORIES = (
     repositories.exam_documents, repositories.exam_settings, repositories.exams, repositories.student_exams,
     repositories.uploads,
-    repositories.submissions, repositories.submission_workspace, repositories.grade_export, repositories.grade_approval, repositories.grader_agreement, repositories.speakers, repositories.scores,
+    repositories.submissions, repositories.submission_workspace, repositories.grade_export, repositories.grade_approval,
+    repositories.grader_agreement, repositories.grading_jobs, repositories.speakers, repositories.scores,
 )
 USER_ID = "11111111-1111-4111-8111-111111111111"
 FUTURE = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
