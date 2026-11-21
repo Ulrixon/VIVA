@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   browserDraftStore, clearIntervalDraft, draftStorageKey, emptyDraft, formatIntervalTime, intervalReducer, loadIntervalDraft,
-  markEndError, MAX_INTERVALS, MAX_MS, MAX_NOTE_LENGTH, parseDraft, serializeDraft, toIntervalPayload, toMs, withIntervals,
+  markEndError, MAX_INTERVALS, MAX_MS, MAX_NOTE_LENGTH, parseDraft, saveDraft, serializeDraft, toIntervalPayload, toMs, withIntervals,
 } from './graderIntervals'
 import type { GraderInterval, IntervalDraft } from './graderIntervals'
 
@@ -145,8 +145,29 @@ describe('intervals sent with a score (task 12.2)', () => {
     ] })
     expect(storage.getItem(draftStorageKey('grader-1', '21'))).not.toBeNull()
   })
-  it('leaves intervals out when there are none, so saved intervals are not cleared', () => {
+  it('leaves intervals out when this browser has no draft, so saved intervals are not cleared', () => {
     expect(withIntervals(request, 'grader-1', ['7'], memoryStorage())).toEqual(request)
     expect(withIntervals(request, 'grader-1', ['7'], throwing)).toEqual(request)
+  })
+  it('sends an empty list when the grader removed every interval in this browser', () => {
+    const storage = memoryStorage()
+    storage.setItem(draftStorageKey('grader-1', '21'), serializeDraft(emptyDraft))
+    expect(withIntervals(request, 'grader-1', ['7'], storage)).toEqual({ ...request, intervals: [] })
+  })
+  it('keeps an emptied draft stored, so the next score save clears the saved intervals', () => {
+    const storage = memoryStorage()
+    const store = browserDraftStore('grader-1', '21', storage)
+    const marked = mark(emptyDraft, 1000, 2000, 'a')
+    expect(saveDraft(store, marked)).toBe(true)
+    expect(saveDraft(store, intervalReducer(marked, { type: 'remove', id: 'a' }))).toBe(true)
+    expect(withIntervals(request, 'grader-1', ['7'], storage)).toEqual({ ...request, intervals: [] })
+    expect(saveDraft(browserDraftStore('grader-1', '21', throwing), marked)).toBe(false)
+  })
+  it('leaves intervals out when the stored draft cannot be read', () => {
+    for (const text of ['not json', '{"version":99,"intervals":[]}', '{"version":1}']) {
+      const storage = memoryStorage()
+      storage.setItem(draftStorageKey('grader-1', '21'), text)
+      expect(withIntervals(request, 'grader-1', ['7'], storage)).toEqual(request)
+    }
   })
 })

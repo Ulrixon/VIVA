@@ -5,7 +5,7 @@ import { useGradingWorkspace } from '../hooks/useGradingWorkspace'
 import type { DraftStore, IntervalAction, IntervalDraft, IntervalError } from '../lib/graderIntervals'
 import {
   browserDraftStore, formatIntervalTime, intervalReducer, markEndError, MAX_INTERVALS, MAX_NOTE_LENGTH,
-  parseDraft, serializeDraft, toMs,
+  parseDraft, saveDraft, toMs,
 } from '../lib/graderIntervals'
 
 const ERRORS: Record<Exclude<IntervalError, null>, string> = {
@@ -54,8 +54,7 @@ export default function GraderIntervalsPanel({ actorId, transcript, store, initi
     const next = intervalReducer(draft, action)
     if (next === draft) return next
     setDraft(next)
-    const empty = next.intervals.length === 0 && next.pendingStartMs === null
-    setSaveFailed(!draftStore.save(empty ? null : serializeDraft(next)))
+    setSaveFailed(!saveDraft(draftStore, next))
     return next
   }
   const markStart = () => {

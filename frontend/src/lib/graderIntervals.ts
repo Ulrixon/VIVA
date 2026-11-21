@@ -152,6 +152,11 @@ export function browserDraftStore(actorId: string, submissionId: string, storage
   }
 }
 
+/** Stores the draft, empty or not: an emptied draft tells withIntervals to clear the saved intervals. */
+export function saveDraft(store: DraftStore, draft: IntervalDraft): boolean {
+  return store.save(serializeDraft(draft))
+}
+
 /** The intervals for POST /SubmitScore (task 12.2), in time order. */
 export function toIntervalPayload(draft: IntervalDraft): IntervalPayload[] {
   return sorted(draft.intervals).map((interval) => ({ start_ms: interval.startMs, end_ms: interval.endMs,
@@ -163,12 +168,21 @@ export function loadIntervalDraft(actorId: string, submissionId: string, criteri
   return parseDraft(browserDraftStore(actorId, submissionId, storage).load(), criterionIds)
 }
 
+/** A stored draft with an empty interval list: the grader removed every interval in this browser. */
+function isClearedDraft(text: string | null): boolean {
+  try {
+    const value = text ? JSON.parse(text) as { version?: unknown; intervals?: unknown } : null
+    return value?.version === STORAGE_VERSION && Array.isArray(value.intervals) && value.intervals.length === 0
+  } catch { return false }
+}
+
 /** Task 12.2: the /SubmitScore body with the grader's saved intervals for that submission. The draft stays,
- * because saved intervals are not read back yet. shortcut: an empty draft is left out rather than sent as [],
- * so a browser without the marks never clears them; send [] once saved intervals are read back. */
+ * because saved intervals are not read back yet. A browser with no draft (or an unreadable one) sends no
+ * intervals, so it never clears marks saved from another browser; a draft emptied here sends [] to clear them. */
 export function withIntervals(request: ScoreRequest, actorId: string, criterionIds: readonly string[], storage?: Storage): ScoreRequest {
-  const intervals = toIntervalPayload(loadIntervalDraft(actorId, request.submission_id, criterionIds, storage))
-  return intervals.length ? { ...request, intervals } : request
+  const text = browserDraftStore(actorId, request.submission_id, storage).load()
+  const intervals = toIntervalPayload(parseDraft(text, criterionIds))
+  return intervals.length || isClearedDraft(text) ? { ...request, intervals } : request
 }
 
 export function clearIntervalDraft(actorId: string, submissionId: string, storage?: Storage): boolean {
