@@ -26,6 +26,7 @@ PT422_MESSAGES = {
     "Criterion is not in this exam",
     "Points exceed the criterion maximum",
     "Suggestion is not for this submission and criterion",
+    "Intervals are invalid for this submission",
 }
 
 

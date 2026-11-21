@@ -65,6 +65,28 @@ def test_submit_returns_the_score(client, monkeypatch):
     }
 
 
+MARK = {"start_ms": 0, "end_ms": 1500, "criterion_id": "7", "note": "Explains LIFO"}
+
+
+@pytest.mark.parametrize("intervals, sent", [
+    ([MARK, MARK | {"criterion_id": None, "note": "   "}],
+     [MARK, MARK | {"criterion_id": None, "note": None}]),
+    ([{"start_ms": 5, "end_ms": 6}], [{"start_ms": 5, "end_ms": 6, "criterion_id": None, "note": None}]),
+    ([], []),
+])
+def test_intervals_are_sent(client, monkeypatch, intervals, sent):
+    calls = install_database(monkeypatch, replying(200, SCORE))
+    assert client.post("/SubmitScore", json=BODY | {"intervals": intervals}).status_code == 200
+    assert json.loads(calls[0].content)["p_intervals"] == sent
+
+
+def test_no_intervals_sends_no_argument(client, monkeypatch):
+    # Keeps the call valid against a database whose viva_score_submit predates p_intervals.
+    calls = install_database(monkeypatch, replying(200, SCORE))
+    assert client.post("/SubmitScore", json=BODY | {"intervals": None}).status_code == 200
+    assert "p_intervals" not in json.loads(calls[0].content)
+
+
 def test_optional_fields_default_and_points_accept_numbers(client, monkeypatch):
     reply = SCORE | {"points": "8.00", "decision": "accepted", "comment": None, "ai_suggestion_id": None}
     calls = install_database(monkeypatch, replying(200, reply))
@@ -90,6 +112,10 @@ def test_negative_zero_is_sent_and_checked_as_zero(client, monkeypatch, points):
     {"points": "-1"}, {"points": "8.505"}, {"points": "1000.00"}, {"points": True}, {"points": "NaN"},
     {"decision": "rejected"}, {"time_spent_ms": -1}, {"time_spent_ms": 1.5}, {"time_spent_ms": 2147483648},
     {"take_over": "yes"}, {"comment": "bad\u0000text"}, {"unknown": 1},
+    {"intervals": [MARK | {"end_ms": 0}]}, {"intervals": [MARK | {"start_ms": -1}]},
+    {"intervals": [MARK | {"start_ms": "0"}]}, {"intervals": [MARK | {"end_ms": 2147483648}]},
+    {"intervals": [MARK | {"criterion_id": "0"}]}, {"intervals": [MARK | {"note": "x" * 501}]},
+    {"intervals": [MARK | {"extra": 1}]}, {"intervals": [MARK] * 101}, {"intervals": MARK},
 ])
 def test_bad_bodies_never_reach_the_database(client, monkeypatch, change):
     calls = install_database(monkeypatch, replying(200, SCORE))
