@@ -6,7 +6,7 @@ import { parseSubmissionTranscript, TranscriptApiError } from './submissionTrans
 import type { SubmissionTranscript } from './submissionTranscriptApi'
 import type { SubmissionWorkDetail } from './submissionWorkApi'
 import { parseSubmissionWorkspace } from './submissionWorkspaceApi'
-import type { SubmissionWorkspaceApi } from './submissionWorkspaceApi'
+import type { GradingJob, SubmissionWorkspaceApi } from './submissionWorkspaceApi'
 import { ApiClientError } from './authenticatedApiClient'
 import { parseScoreResponse } from './gradingScores'
 import type { ScoreRequest } from './gradingScores'
@@ -108,6 +108,8 @@ export function createMockSubmissionReviewApi(actorId: string, { delayMs = 160, 
   if (!Number.isFinite(delayMs) || delayMs < 0 || delayMs > 20_000) throw new Error('Use a valid mock response delay.')
   const remaining = { exams: 0, roster: 0, work: 0, ...failures }
   const swapped = new Map<string, boolean>()
+  const gradingJobs = new Map<string, GradingJob>()
+  let nextJobId = 7001
   const blobs = new Map<string, Blob>()
   const urls = new Set<string>()
   let generation = 0
@@ -217,6 +219,28 @@ export function createMockSubmissionReviewApi(actorId: string, { delayMs = 160, 
         scores[request.submission_id] = [...(scores[request.submission_id] ?? []).filter((score) => score.criterion_id !== request.criterion_id), stored]
         saveDemoScores(actorId, scores)
         return parseScoreResponse({ ...stored, submission_id: request.submission_id }, request)
+      },
+      /** Demo grading job (task 13.2 slice C): each status read moves it one step; Synthetic Student 04 fails with arc_timeout. */
+      async startGrading(submissionId: string, signal?: AbortSignal) {
+        const owner = generation
+        await delay(signal, owner, 'work')
+        if (!roster('501').submissions.some((submission) => submission.submissionId === submissionId)) throw new ApiClientError(404, 'This demo submission was not found.')
+        const existing = gradingJobs.get(submissionId)
+        if (existing && existing.state !== 'failed') return existing
+        const job: GradingJob = { jobId: String(nextJobId++), state: 'queued', reason: null }
+        gradingJobs.set(submissionId, job)
+        return job
+      },
+      async gradingStatus(submissionId: string, signal?: AbortSignal) {
+        const owner = generation
+        await delay(signal, owner, 'work')
+        if (!roster('501').submissions.some((submission) => submission.submissionId === submissionId)) throw new ApiClientError(404, 'This demo submission was not found.')
+        const job = gradingJobs.get(submissionId)
+        if (!job || job.state === 'done' || job.state === 'failed') return job ?? null
+        const next: GradingJob = job.state === 'queued' ? { ...job, state: 'running' }
+          : submissionId === '24' ? { ...job, state: 'failed', reason: 'arc_timeout' } : { ...job, state: 'done' }
+        gradingJobs.set(submissionId, next)
+        return next
       },
     },
     transcript: {

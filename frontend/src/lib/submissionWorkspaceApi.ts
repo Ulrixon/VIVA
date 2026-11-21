@@ -18,10 +18,22 @@ export interface SubmissionWorkspaceDetail {
   readonly myScores: readonly SavedScore[]
   readonly aiSuggestions: readonly AiSuggestion[]
 }
+/** Task 13.2 slice C, interim frontend contract: the job states from the slice A task note; slice B confirms the routes. */
+export type GradingJobState = 'queued' | 'running' | 'done' | 'failed'
+export interface GradingJob {
+  readonly jobId: string
+  readonly state: GradingJobState
+  /** A reason code when failed (slice A codes such as `arc_timeout`, or a reply-check code); otherwise null. */
+  readonly reason: string | null
+}
 export interface SubmissionWorkspaceApi {
   load(submissionId: string, signal?: AbortSignal): Promise<SubmissionWorkspaceDetail>
   /** Task 12.3: POST /SubmitScore. Absent when the client cannot write; the score controls are then hidden. */
   submitScore?(request: ScoreRequest, signal?: AbortSignal): Promise<SavedScore>
+  /** Task 13.2: start ARC preliminary grading; a duplicate start returns the existing job. Absent until slice B; the button is then hidden. */
+  startGrading?(submissionId: string, signal?: AbortSignal): Promise<GradingJob>
+  /** Task 13.2: the submission's latest grading job, or null when none was started. */
+  gradingStatus?(submissionId: string, signal?: AbortSignal): Promise<GradingJob | null>
 }
 
 function record(value: unknown): value is Record<string, unknown> {

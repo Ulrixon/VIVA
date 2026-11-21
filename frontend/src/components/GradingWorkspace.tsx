@@ -16,6 +16,8 @@ import SubmissionTranscriptPanel from './SubmissionTranscriptPanel'
 import GradingRubricPanel from './GradingRubricPanel'
 import GraderIntervalsPanel from './GraderIntervalsPanel'
 import GradingScoreControls from './GradingScoreControls'
+import PreliminaryGrading from './PreliminaryGrading'
+import { gradingApi } from '../lib/preliminaryGrading'
 import SubmissionWorkDetails from './SubmissionWorkDetails'
 import './GradingWorkspace.css'
 
@@ -246,6 +248,8 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
     refreshCriterionEvidence,
   } : null, [submissionId, data, selectedCriterionId, selectCriterion, getCurrentTime, seekTo,
     transcriptSegments, activeTranscriptSegmentId, citedTranscriptSegmentIds, setCitedTranscriptSegmentIds, seekToTranscriptSegment, refreshCriterionEvidence])
+  // Task 13.2 slice C: hidden until the workspace API offers both grading-job methods.
+  const grading = gradingApi(workspaceApi)
   const evidenceStatus = <div className="grading-workspace__citation-status">
     {evidenceApi?.kind === 'development-fixture' && <p className="grading-workspace__citation-demo">Development citation fixtures. Production citation API is not connected.</p>}
     <p role="status" aria-live="polite">{!evidenceApi ? 'Cited evidence is currently unavailable.'
@@ -259,6 +263,7 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
     {criterionEvidence.ignoredCount > 0 && <p>Unavailable or unvalidated references were not used.</p>}
     {evidenceApi && <button type="button" className="grading-workspace__reload" disabled={!evidence || !ready}
       onClick={refreshCriterionEvidence}>Refresh cited evidence</button>}
+    {data && grading && <PreliminaryGrading key={submissionId} submissionId={submissionId} api={grading} onDone={refreshCriterionEvidence} />}
   </div>
   const submitScore = workspaceApi.submitScore
   // Task 12.3: Accept / Override / Annotate per criterion once the workspace has loaded and the client can save.
