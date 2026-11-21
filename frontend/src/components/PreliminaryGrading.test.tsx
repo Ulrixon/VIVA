@@ -2,8 +2,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiClientError } from '../lib/authenticatedApiClient'
 import { createMockSubmissionReviewApi } from '../lib/submissionReviewApi'
-import type { GradingView } from './PreliminaryGrading'
-import { PreliminaryGradingBanner, watchGradingJob } from './PreliminaryGrading'
+import type { GradingView } from '../lib/preliminaryGrading'
+import { gradingApi, watchGradingJob } from '../lib/preliminaryGrading'
+import { PreliminaryGradingBanner } from './PreliminaryGrading'
+import { createSubmissionWorkspaceApi } from '../lib/submissionWorkspaceApi'
 
 const actor = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const POLL = 5000
@@ -163,5 +165,17 @@ describe('preliminary grading banner', () => {
     const html = banner(job('failed', 'citation_unsupported'))
     expect(html).toContain('citation_unsupported')
     expect(html).toContain('Restart preliminary grading')
+  })
+})
+
+describe('mounting in the grading workspace', () => {
+  it('is hidden when the workspace API has no startGrading (the real client before slice B)', () => {
+    expect(gradingApi(createSubmissionWorkspaceApi({ get: vi.fn(), post200: vi.fn() }))).toBeNull()
+    expect(gradingApi({ load: vi.fn(), gradingStatus: vi.fn() })).toBeNull()
+    expect(gradingApi({ load: vi.fn(), startGrading: vi.fn() })).toBeNull()
+  })
+  it('is shown with the demo client, which has both methods', () => {
+    const demo = createMockSubmissionReviewApi(actor, { delayMs: 0 })
+    expect(gradingApi(demo.workspace)).toEqual({ startGrading: demo.workspace.startGrading, gradingStatus: demo.workspace.gradingStatus })
   })
 })
