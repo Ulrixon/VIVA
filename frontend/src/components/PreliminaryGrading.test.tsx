@@ -161,6 +161,14 @@ describe('preliminary grading banner', () => {
     expect(html).not.toContain('<button')
     expect(html).not.toMatch(/points|score of/i)
   })
+  it('explains the reason codes the API sets (task 13.2 slice B)', () => {
+    expect(banner(job('failed', 'not_gradable'))).toContain('The submission changed or its grades were approved.')
+    expect(banner(job('failed', 'truncated'))).toContain("ARC&#x27;s reply was cut off.")
+    expect(banner(job('failed', 'arc_http_502'))).toContain('ARC returned an error.')
+  })
+  it('does not read a reason text from Object.prototype', () => {
+    expect(banner(job('failed', 'constructor'))).not.toContain('function')
+  })
   it('shows an unknown reason code as-is', () => {
     const html = banner(job('failed', 'citation_unsupported'))
     expect(html).toContain('citation_unsupported')
@@ -169,8 +177,12 @@ describe('preliminary grading banner', () => {
 })
 
 describe('mounting in the grading workspace', () => {
-  it('is hidden when the workspace API has no startGrading (the real client before slice B)', () => {
-    expect(gradingApi(createSubmissionWorkspaceApi({ get: vi.fn(), post200: vi.fn() }))).toBeNull()
+  it('is shown with the real client once it can write (task 13.2 slice B)', () => {
+    const real = createSubmissionWorkspaceApi({ get: vi.fn(), post200: vi.fn() })
+    expect(gradingApi(real)).toEqual({ startGrading: real.startGrading, gradingStatus: real.gradingStatus })
+  })
+  it('is hidden when the workspace API lacks either method', () => {
+    expect(gradingApi(createSubmissionWorkspaceApi({ get: vi.fn() }))).toBeNull()
     expect(gradingApi({ load: vi.fn(), gradingStatus: vi.fn() })).toBeNull()
     expect(gradingApi({ load: vi.fn(), startGrading: vi.fn() })).toBeNull()
   })

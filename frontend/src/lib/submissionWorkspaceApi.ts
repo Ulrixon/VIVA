@@ -18,7 +18,7 @@ export interface SubmissionWorkspaceDetail {
   readonly myScores: readonly SavedScore[]
   readonly aiSuggestions: readonly AiSuggestion[]
 }
-/** Task 13.2 slice C, interim frontend contract: the job states from the slice A task note; slice B confirms the routes. */
+/** Task 13.2: the job states of schema section 29 (docs/api/grading-jobs-contract.md). */
 export type GradingJobState = 'queued' | 'running' | 'done' | 'failed'
 export interface GradingJob {
   readonly jobId: string
@@ -52,6 +52,17 @@ export function parseSubmissionWorkspace(value: unknown, submissionId: string): 
     rubric, totalPoints: value.rubric.total_points, ...parseWorkspaceScores(value, rubric, invalid) }
 }
 
+const GRADING_STATES: readonly string[] = ['queued', 'running', 'done', 'failed']
+/** One job from POST /StartPreliminaryGrading or GET /PreliminaryGrading (task 13.2 slice B). */
+export function parseGradingJob(value: unknown, submissionId: string): GradingJob {
+  const fail = () => { throw new ApiClientError(503, 'The preliminary grading response could not be verified.') }
+  if (!record(value) || !isSubmissionId(value.job_id) || value.submission_id !== submissionId ||
+      typeof value.state !== 'string' || !GRADING_STATES.includes(value.state)) return fail()
+  const reason = value.reason
+  if (value.state === 'failed' ? typeof reason !== 'string' || !/^[a-z][a-z0-9_]{0,39}$/.test(reason) : reason !== null) return fail()
+  return { jobId: value.job_id as string, state: value.state as GradingJobState, reason: reason as string | null }
+}
+
 export function workspaceErrorMessage(error: unknown): string {
   const status = error instanceof ApiClientError ? error.status : null
   if (status === 401) return 'Your session has expired. Sign in again to open the grading workspace.'
@@ -74,5 +85,17 @@ export function createSubmissionWorkspaceApi(client: Pick<AuthenticatedApiClient
     if (!isSubmissionId(request.submission_id) || !isSubmissionId(request.criterion_id)) throw new ApiClientError(400, 'Use a valid submission ID.')
     // POST /SubmitScore returns 200 with the stored score (contract), not 201.
     return parseScoreResponse(await post200.call(client, '/SubmitScore', request, signal), request)
+  },
+  async startGrading(submissionId: string, signal?: AbortSignal) {
+    if (!isSubmissionId(submissionId)) throw new ApiClientError(400, 'Use a valid submission ID.')
+    // A duplicate start returns the existing job (started: false); either way the banner shows the job.
+    const reply = await post200.call(client, '/StartPreliminaryGrading', { submission_id: submissionId }, signal)
+    return parseGradingJob(record(reply) ? reply.job : null, submissionId)
+  },
+  async gradingStatus(submissionId: string, signal?: AbortSignal) {
+    if (!isSubmissionId(submissionId)) throw new ApiClientError(400, 'Use a valid submission ID.')
+    const reply = await client.get('/PreliminaryGrading', signal, { submission_id: submissionId })
+    if (!record(reply) || !('job' in reply)) throw new ApiClientError(503, 'The preliminary grading response could not be verified.')
+    return reply.job === null ? null : parseGradingJob(reply.job, submissionId)
   } } : {}) }
 }

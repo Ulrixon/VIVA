@@ -4318,8 +4318,60 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.viva_grading_status(uuid, bigint) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.viva_grading_status(uuid, bigint) TO service_role;
 
--- POST /internal/grading/next: the oldest waiting job with everything
--- build_request needs, or JSON null. First closes jobs that can no longer
+-- The job with everything build_request and the reply checks need, or
+-- JSON null: questions, rubric, and the submission's segments with their
+-- speakers as they are now. viva_grading_claim returns it, and the API
+-- reads it again when the result arrives, so a speaker swap during the ARC
+-- call is seen by the citation checker (task 13.3).
+CREATE OR REPLACE FUNCTION public.viva_grading_payload(p_job_id bigint)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_job public.grading_jobs%ROWTYPE;
+    v_exam_id bigint;
+BEGIN
+    SELECT * INTO v_job FROM public.grading_jobs AS j WHERE j.id = p_job_id;
+    IF NOT FOUND THEN
+        RETURN 'null'::jsonb;
+    END IF;
+    SELECT s.exam_id INTO v_exam_id FROM public.submissions AS s WHERE s.id = v_job.submission_id;
+    RETURN jsonb_build_object(
+        'job_id', v_job.id::text,
+        'submission_id', v_job.submission_id::text,
+        'state', v_job.state,
+        'attempt', v_job.attempts,
+        'questions', coalesce((
+            SELECT jsonb_agg(jsonb_build_object(
+                'number', q.question_number, 'prompt', q.prompt, 'sample_answer', q.sample_answer)
+                ORDER BY q.question_number)
+            FROM public.questions AS q WHERE q.exam_id = v_exam_id), '[]'::jsonb),
+        'criteria', coalesce((
+            SELECT jsonb_agg(jsonb_build_object(
+                'criterion_id', rc.id::text, 'name', rc.name, 'description', rc.description,
+                'max_points', trim_scale(rc.max_points)::text,
+                'levels', coalesce((
+                    SELECT jsonb_agg(jsonb_build_object(
+                        'label', rl.label, 'points', trim_scale(rl.points)::text, 'description', rl.description)
+                        ORDER BY rl.points DESC, rl.id)
+                    FROM public.rubric_levels AS rl WHERE rl.criterion_id = rc.id), '[]'::jsonb))
+                ORDER BY rc.position)
+            FROM public.rubric_criteria AS rc WHERE rc.exam_id = v_exam_id), '[]'::jsonb),
+        'segments', coalesce((
+            SELECT jsonb_agg(jsonb_build_object('segment_id', ts.id::text, 'speaker', ts.speaker, 'text', ts.text)
+                ORDER BY ts.segment_no)
+            FROM public.transcript_segments AS ts WHERE ts.submission_id = v_job.submission_id), '[]'::jsonb)
+    );
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_grading_payload(bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_grading_payload(bigint) TO service_role;
+
+-- POST /internal/grading/next: the oldest waiting job as
+-- viva_grading_payload returns it, or JSON null. First closes jobs that can no longer
 -- run: not_gradable, or gave_up after 3 claims. A running job whose claim
 -- is older than p_lease_seconds is claimed again (the worker died); the
 -- lease must cover the worker's ARC wait plus posting the result.
@@ -4335,7 +4387,6 @@ AS $$
 DECLARE
     v_stale timestamptz := now() - make_interval(secs => greatest(coalesce(p_lease_seconds, 600), 60));
     v_job public.grading_jobs%ROWTYPE;
-    v_exam_id bigint;
 BEGIN
     WITH closed AS (
         UPDATE public.grading_jobs AS j
@@ -4380,32 +4431,7 @@ BEGIN
     VALUES ('ai_grading.claimed', 'grading_job', v_job.id::text, v_job.submission_id,
             jsonb_build_object('attempt', v_job.attempts));
 
-    SELECT s.exam_id INTO v_exam_id FROM public.submissions AS s WHERE s.id = v_job.submission_id;
-    RETURN jsonb_build_object(
-        'job_id', v_job.id::text,
-        'submission_id', v_job.submission_id::text,
-        'attempt', v_job.attempts,
-        'questions', coalesce((
-            SELECT jsonb_agg(jsonb_build_object(
-                'number', q.question_number, 'prompt', q.prompt, 'sample_answer', q.sample_answer)
-                ORDER BY q.question_number)
-            FROM public.questions AS q WHERE q.exam_id = v_exam_id), '[]'::jsonb),
-        'criteria', coalesce((
-            SELECT jsonb_agg(jsonb_build_object(
-                'criterion_id', rc.id::text, 'name', rc.name, 'description', rc.description,
-                'max_points', trim_scale(rc.max_points)::text,
-                'levels', coalesce((
-                    SELECT jsonb_agg(jsonb_build_object(
-                        'label', rl.label, 'points', trim_scale(rl.points)::text, 'description', rl.description)
-                        ORDER BY rl.points DESC, rl.id)
-                    FROM public.rubric_levels AS rl WHERE rl.criterion_id = rc.id), '[]'::jsonb))
-                ORDER BY rc.position)
-            FROM public.rubric_criteria AS rc WHERE rc.exam_id = v_exam_id), '[]'::jsonb),
-        'segments', coalesce((
-            SELECT jsonb_agg(jsonb_build_object('segment_id', ts.id::text, 'speaker', ts.speaker, 'text', ts.text)
-                ORDER BY ts.segment_no)
-            FROM public.transcript_segments AS ts WHERE ts.submission_id = v_job.submission_id), '[]'::jsonb)
-    );
+    RETURN public.viva_grading_payload(v_job.id);
 END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.viva_grading_claim(integer) FROM PUBLIC, anon, authenticated;
