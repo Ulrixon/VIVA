@@ -53,4 +53,23 @@ describe('grader-only rubric workspace read contract', () => {
     abort.abort(); await expect(api.load('21', abort.signal)).rejects.toMatchObject({ name: 'AbortError' })
     expect(get).not.toHaveBeenCalled()
   })
+  it('posts a score to /SubmitScore with 200 and checks the reply (task 12.3)', async () => {
+    const request = { submission_id: '21', criterion_id: '11', points: '3.00', decision: 'overridden' as const, comment: null, ai_suggestion_id: null }
+    const post200 = vi.fn().mockResolvedValue({ score_id: '9', submission_id: '21', criterion_id: '11', grader_id: 'g', is_main_grader: true,
+      points: '3.00', decision: 'overridden', comment: null, ai_suggestion_id: null, created_at: 'x', updated_at: '2026-11-13T15:00:00Z' })
+    const api = createSubmissionWorkspaceApi({ get: vi.fn(), post200 })
+    await expect(api.submitScore!(request)).resolves.toMatchObject({ criterionId: '11', points: '3.00' })
+    expect(post200).toHaveBeenCalledWith('/SubmitScore', request, undefined)
+    expect(createSubmissionWorkspaceApi({ get: vi.fn() }).submitScore).toBeUndefined()
+  })
+  it('has no preliminary grading methods until slice B adds the routes (task 13.2)', () => {
+    const api = createSubmissionWorkspaceApi({ get: vi.fn(), post200: vi.fn() })
+    expect(api.startGrading).toBeUndefined()
+    expect(api.gradingStatus).toBeUndefined()
+  })
+  it('reads saved scores from the workspace reply', () => {
+    const value = { ...response(), my_scores: [{ criterion_id: '11', points: '4.00', decision: 'accepted', comment: null, ai_suggestion_id: '5', updated_at: 'x' }],
+      ai_suggestions: [{ suggestion_id: '5', criterion_id: '11', suggested_points: '4.00', rationale: null }] }
+    expect(parseSubmissionWorkspace(value, '21')).toMatchObject({ myScores: [{ points: '4.00' }], aiSuggestions: [{ suggestionId: '5' }] })
+  })
 })

@@ -2,7 +2,11 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import { applySpeakerMapping, formatTranscriptTime, SPEAKER_LABELS, TranscriptApiError } from '../lib/submissionTranscriptApi'
 import type { SubmissionTranscript, SubmissionTranscriptApi } from '../lib/submissionTranscriptApi'
 import { activeTranscriptSegment, normalizeTranscriptTimeline, transcriptFollowScrollTop } from '../lib/transcriptTimeline'
+import { evidenceScrollSegmentId } from '../lib/transcriptEvidenceScroll'
+import type { EvidenceScrollRequest } from '../lib/transcriptEvidenceScroll'
 import './SubmissionTranscriptPanel.css'
+
+export type { EvidenceScrollRequest } from '../lib/transcriptEvidenceScroll'
 
 export type TranscriptLoadState =
   | { status: 'loading' }
@@ -22,7 +26,7 @@ function message(error: unknown, fallback: string): string {
  * Student labels through POST /SwapSpeakers. Access is decided by the API.
  */
 export default function SubmissionTranscriptPanel({ submissionId, api, onSeek, initial, onAccessFailure, submissionStatus,
-  currentTime = null, citedSegmentIds = [], onActiveSegmentChange, onTranscriptChange }: {
+  currentTime = null, citedSegmentIds = [], evidenceScrollRequest, onActiveSegmentChange, onTranscriptChange }: {
   submissionId: string
   api: SubmissionTranscriptApi
   onSeek?: (seconds: number) => void
@@ -35,6 +39,8 @@ export default function SubmissionTranscriptPanel({ submissionId, api, onSeek, i
   currentTime?: number | null
   /** Evidence selection is independent from the blue current-playback segment. */
   citedSegmentIds?: readonly string[]
+  /** Scroll once for a deliberate criterion activation; citation refreshes do not navigate. */
+  evidenceScrollRequest?: EvidenceScrollRequest | null
   onActiveSegmentChange?: (segmentId: string | null) => void
   onTranscriptChange?: (transcript: SubmissionTranscript | null) => void
 }) {
@@ -53,8 +59,9 @@ export default function SubmissionTranscriptPanel({ submissionId, api, onSeek, i
   useLayoutEffect(() => { observers.current = { onActiveSegmentChange, onTranscriptChange } }, [onActiveSegmentChange, onTranscriptChange])
   const scrollRegion = useRef<HTMLOListElement>(null)
   const segmentElements = useRef(new Map<string, HTMLLIElement>())
-  const [follow, setFollow] = useState({ owner: submissionId, api, paused: false })
-  const followPaused = follow.owner === submissionId && follow.api === api && follow.paused
+  const consumedEvidenceScroll = useRef<{ owner: string; api: SubmissionTranscriptApi; activation: number } | null>(null)
+  const [follow, setFollow] = useState({ owner: submissionId, api, paused: false, resumedEvidenceActivation: 0 })
+  const ownFollow = follow.owner === submissionId && follow.api === api
 
   useEffect(() => {
     const controller = new AbortController()
@@ -117,6 +124,12 @@ export default function SubmissionTranscriptPanel({ submissionId, api, onSeek, i
   const timeline = useMemo(() => normalizeTranscriptTimeline(transcript?.segments), [transcript?.segments])
   const activeSegmentId = activeTranscriptSegment(timeline, currentTime)?.segmentId ?? null
   const cited = useMemo(() => new Set(citedSegmentIds), [citedSegmentIds])
+  const timelineIds = useMemo(() => new Set(timeline.map((segment) => segment.segmentId)), [timeline])
+  const evidenceTargetId = evidenceScrollSegmentId(evidenceScrollRequest, submissionId, cited, timelineIds)
+  // A new explicit jump pauses following immediately, before layout is measured.
+  // Resume acknowledges this activation so refreshed data cannot pause it again.
+  const followPaused = (ownFollow && follow.paused) || (evidenceTargetId !== null && !!evidenceScrollRequest &&
+    evidenceScrollRequest.activation > (ownFollow ? follow.resumedEvidenceActivation : 0))
   useEffect(() => { observers.current.onActiveSegmentChange?.(activeSegmentId) }, [activeSegmentId, submissionId, api])
   useEffect(() => { observers.current.onTranscriptChange?.(transcript) }, [transcript, state.status, submissionId, api, attempt])
 
@@ -131,7 +144,24 @@ export default function SubmissionTranscriptPanel({ submissionId, api, onSeek, i
     // rubric panel, and focusing the active row would steal keyboard input.
     if (target !== null) container.scrollTop = target
   }, [activeSegmentId, followPaused, submissionId, api])
-  const pauseFollowing = () => setFollow({ owner: submissionId, api, paused: true })
+
+  useLayoutEffect(() => {
+    const id = evidenceTargetId
+    if (!id || !evidenceScrollRequest) return
+    const consumed = consumedEvidenceScroll.current
+    if (consumed?.owner === submissionId && consumed.api === api && consumed.activation >= evidenceScrollRequest.activation) return
+    const container = scrollRegion.current, row = segmentElements.current.get(id)
+    if (!container || !row) return
+    // Only an explicit new activation navigates. The derived follow state has
+    // already made room for Resume before these bounds are measured.
+    consumedEvidenceScroll.current = { owner: submissionId, api, activation: evidenceScrollRequest.activation }
+    const viewport = container.getBoundingClientRect(), bounds = row.getBoundingClientRect()
+    const target = transcriptFollowScrollTop({ scrollTop: container.scrollTop, viewportHeight: container.clientHeight,
+      rowTop: Math.max(0, bounds.top - viewport.top - container.clientTop + container.scrollTop), rowHeight: bounds.height })
+    if (target !== null) container.scrollTop = target
+  }, [evidenceScrollRequest, evidenceTargetId, submissionId, api])
+  const pauseFollowing = () => setFollow({ owner: submissionId, api, paused: true,
+    resumedEvidenceActivation: ownFollow ? follow.resumedEvidenceActivation : 0 })
 
   return <section className="submission-transcript" aria-labelledby={headingId} aria-busy={state.status === 'loading' || undefined}>
     <header>
@@ -156,7 +186,9 @@ export default function SubmissionTranscriptPanel({ submissionId, api, onSeek, i
       {timeline.length === 0 ? <p className="submission-transcript__empty" role="status">No transcript segments are available.</p> : <>
         <div className="submission-transcript__follow">
           <p id={`${headingId}-follow-help`} role="status">{followPaused ? 'Following paused. Read or scroll freely.' : 'Following playback. Scroll to read freely.'}</p>
-          {followPaused && <button type="button" onClick={() => setFollow({ owner: submissionId, api, paused: false })}>Resume following</button>}
+          {followPaused && <button type="button" onClick={() => setFollow({ owner: submissionId, api, paused: false,
+            resumedEvidenceActivation: Math.max(ownFollow ? follow.resumedEvidenceActivation : 0,
+              evidenceTargetId !== null && evidenceScrollRequest ? evidenceScrollRequest.activation : 0) })}>Resume following</button>}
         </div>
         <ol ref={scrollRegion} className="submission-transcript__segments" role="region" aria-label="Transcript segments" tabIndex={0}
           aria-describedby={`${headingId}-follow-help`} data-following={followPaused ? 'paused' : 'active'}

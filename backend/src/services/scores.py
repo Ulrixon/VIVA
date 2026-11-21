@@ -17,6 +17,8 @@ class ScoresService:
     async def submit(self, user: CurrentUser, body: ScoreRequest) -> Score:
         # abs: "-0" passes ge=0, but the database saves and returns 0.00.
         points = f"{abs(body.points):.2f}"  # NUMERIC(5,2) as text, no float rounding
+        # Sent only when given, so saves without intervals also work before section 21's p_intervals is applied.
+        intervals = {} if body.intervals is None else {"p_intervals": [i.model_dump() for i in body.intervals]}
         reply = await self.repository.submit(user.id, {
             "p_submission_id": body.submission_id,
             "p_criterion_id": body.criterion_id,
@@ -26,6 +28,7 @@ class ScoresService:
             "p_ai_suggestion_id": body.ai_suggestion_id,
             "p_time_spent_ms": body.time_spent_ms,
             "p_take_over": body.take_over,
+            **intervals,
         })
         unexpected = HTTPException(503, "Unexpected score service response")
         try:

@@ -1,0 +1,5 @@
+/* Task 13.2 slice C: same look as the workspace's panel-heading buttons (GradingWorkspace.css). */
+.grading-workspace__preliminary { margin-top: 6px; }
+.grading-workspace__preliminary code { font-size: 11px; }
+.grading-workspace__preliminary button { border: 1px solid #cbd5e1; padding: 7px 10px; border-radius: 6px; color: #0369a1; background: #fff; font-weight: 600; font-size: 12px; cursor: pointer; }
+.grading-workspace__preliminary button:disabled { cursor: default; }

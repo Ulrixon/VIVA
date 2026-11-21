@@ -1,7 +1,9 @@
 import { ApiClientError } from './authenticatedApiClient'
-import type { AuthenticatedApiClient } from './authenticatedApiClient'
+import type { AuthenticatedApiClient, AuthenticatedUploadClient } from './authenticatedApiClient'
 import type { SavedCriterion } from './examBuilder'
 import { parseSavedRubric } from './examBuilderApi'
+import type { AiSuggestion, SavedScore, ScoreRequest } from './gradingScores'
+import { parseScoreResponse, parseWorkspaceScores } from './gradingScores'
 import { isSubmissionId } from './submissionPlaybackApi'
 import { STUDENT_SUBMISSION_STATES } from './studentExamsTypes'
 
@@ -12,9 +14,26 @@ export interface SubmissionWorkspaceDetail {
   readonly status: string
   readonly rubric: readonly SavedCriterion[]
   readonly totalPoints: string
+  /** Task 12.3: the caller's own saved scores and the offered AI suggestions; empty before the backend has them. */
+  readonly myScores: readonly SavedScore[]
+  readonly aiSuggestions: readonly AiSuggestion[]
+}
+/** Task 13.2 slice C, interim frontend contract: the job states from the slice A task note; slice B confirms the routes. */
+export type GradingJobState = 'queued' | 'running' | 'done' | 'failed'
+export interface GradingJob {
+  readonly jobId: string
+  readonly state: GradingJobState
+  /** A reason code when failed (slice A codes such as `arc_timeout`, or a reply-check code); otherwise null. */
+  readonly reason: string | null
 }
 export interface SubmissionWorkspaceApi {
   load(submissionId: string, signal?: AbortSignal): Promise<SubmissionWorkspaceDetail>
+  /** Task 12.3: POST /SubmitScore. Absent when the client cannot write; the score controls are then hidden. */
+  submitScore?(request: ScoreRequest, signal?: AbortSignal): Promise<SavedScore>
+  /** Task 13.2: start ARC preliminary grading; a duplicate start returns the existing job. Absent until slice B; the button is then hidden. */
+  startGrading?(submissionId: string, signal?: AbortSignal): Promise<GradingJob>
+  /** Task 13.2: the submission's latest grading job, or null when none was started. */
+  gradingStatus?(submissionId: string, signal?: AbortSignal): Promise<GradingJob | null>
 }
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -30,7 +49,7 @@ export function parseSubmissionWorkspace(value: unknown, submissionId: string): 
       !record(value.rubric) || typeof value.rubric.total_points !== 'string' || !/^\d{1,5}\.\d{2}$/.test(value.rubric.total_points)) return invalid()
   const rubric = parseSavedRubric(value.rubric.criteria, invalid)
   return { submissionId, examId: value.exam_id, examTitle: value.exam_title, status: value.status,
-    rubric, totalPoints: value.rubric.total_points }
+    rubric, totalPoints: value.rubric.total_points, ...parseWorkspaceScores(value, rubric, invalid) }
 }
 
 export function workspaceErrorMessage(error: unknown): string {
@@ -42,12 +61,18 @@ export function workspaceErrorMessage(error: unknown): string {
 }
 
 /** No mock fallback. The verified actor token is supplied by the existing API client. */
-export function createSubmissionWorkspaceApi(client: Pick<AuthenticatedApiClient, 'get'>): SubmissionWorkspaceApi {
+export function createSubmissionWorkspaceApi(client: Pick<AuthenticatedApiClient, 'get'> & Partial<Pick<AuthenticatedUploadClient, 'post200'>>): SubmissionWorkspaceApi {
+  const post200 = client.post200
   return { async load(submissionId, signal) {
     if (!isSubmissionId(submissionId)) throw new ApiClientError(400, 'Use a valid submission ID.')
     signal?.throwIfAborted()
     const response = await client.get('/SubmissionWorkspace', signal, { submission_id: submissionId })
     signal?.throwIfAborted()
     return parseSubmissionWorkspace(response, submissionId)
-  } }
+  },
+  ...(post200 ? { async submitScore(request: ScoreRequest, signal?: AbortSignal) {
+    if (!isSubmissionId(request.submission_id) || !isSubmissionId(request.criterion_id)) throw new ApiClientError(400, 'Use a valid submission ID.')
+    // POST /SubmitScore returns 200 with the stored score (contract), not 201.
+    return parseScoreResponse(await post200.call(client, '/SubmitScore', request, signal), request)
+  } } : {}) }
 }

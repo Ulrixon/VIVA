@@ -1,4 +1,4 @@
-"""Grader-only workspace reads; no scores, speaker swaps, or other writes."""
+"""Grader-only workspace reads: rubric, the caller's own saved scores and AI suggestions (task 12.3). No writes."""
 
 import re
 from decimal import Decimal, InvalidOperation
@@ -12,7 +12,7 @@ from repositories.submissions import SubmissionsRepository, submissions_reposito
 from repositories.submission_workspace import SubmissionWorkspaceRepository, submission_workspace_repository
 from schemas.exams import CriterionOut
 from schemas.submissions import SubmissionRecord
-from schemas.submission_workspace import SubmissionWorkspace, WorkspaceRubric
+from schemas.submission_workspace import AiSuggestion, MyScore, SubmissionWorkspace, WorkspaceRubric
 
 
 def unexpected() -> HTTPException:
@@ -70,6 +70,51 @@ def rubric_snapshot(rows) -> WorkspaceRubric:
         raise unexpected() from None
 
 
+DECISIONS = ("accepted", "overridden", "annotated")
+
+
+def my_scores(rows, rubric: WorkspaceRubric) -> list[MyScore]:
+    maximum = {criterion.criterion_id: Decimal(criterion.max_points) for criterion in rubric.criteria}
+    if not isinstance(rows, list) or len(rows) > len(maximum):
+        raise unexpected()
+    scores, seen = [], set()
+    try:
+        for row in rows:
+            criterion_id = identifier(row["criterion_id"])
+            value = points(row["points"])
+            if criterion_id not in maximum or criterion_id in seen or Decimal(value) > maximum[criterion_id] or row["decision"] not in DECISIONS:
+                raise unexpected()
+            seen.add(criterion_id)
+            suggestion = None if row["ai_suggestion_id"] is None else identifier(row["ai_suggestion_id"])
+            scores.append(MyScore(criterion_id=criterion_id, points=value, decision=row["decision"], comment=row["comment"],
+                ai_suggestion_id=suggestion, updated_at=row["updated_at"]))
+        return scores
+    except (KeyError, TypeError, ValidationError):
+        raise unexpected() from None
+
+
+def suggestions(rows, rubric: WorkspaceRubric) -> list[AiSuggestion]:
+    """Keep the newest supported suggestion per criterion (rows arrive newest first)."""
+    maximum = {criterion.criterion_id: Decimal(criterion.max_points) for criterion in rubric.criteria}
+    if not isinstance(rows, list):
+        raise unexpected()
+    newest: dict[str, AiSuggestion] = {}
+    try:
+        for row in rows:
+            criterion_id = identifier(row["criterion_id"])
+            if criterion_id not in maximum or criterion_id in newest:
+                continue  # an older suggestion, or a criterion no longer in the rubric
+            value = points(row["suggested_points"])
+            if Decimal(value) > maximum[criterion_id]:
+                continue  # never offer a score the grader could not save
+            newest[criterion_id] = AiSuggestion(suggestion_id=identifier(row["id"]), criterion_id=criterion_id,
+                suggested_points=value, rationale=row["rationale"])
+        order = [criterion.criterion_id for criterion in rubric.criteria]
+        return sorted(newest.values(), key=lambda item: order.index(item.criterion_id))
+    except (KeyError, TypeError, ValidationError):
+        raise unexpected() from None
+
+
 class SubmissionWorkspaceService:
     def __init__(self, submissions: SubmissionsRepository, repository: SubmissionWorkspaceRepository):
         self.submissions = submissions
@@ -97,9 +142,12 @@ class SubmissionWorkspaceService:
         except (KeyError, TypeError):
             raise unexpected() from None
         await self.repository.require_staff(user.id, submission.exam_id, course_id)
-        rubric_rows = await self.repository.read_rubric(submission.exam_id)
+        rubric = rubric_snapshot(await self.repository.read_rubric(submission.exam_id))
+        scores = my_scores(await self.repository.read_my_scores(submission_id, user.id), rubric)
+        offered = suggestions(await self.repository.read_suggestions(submission_id), rubric)
         return SubmissionWorkspace(submission_id=submission_id, exam_id=submission.exam_id, exam_title=title,
-            status=submission.status, error_message=submission.error_message, rubric=rubric_snapshot(rubric_rows))
+            status=submission.status, error_message=submission.error_message, rubric=rubric,
+            my_scores=scores, ai_suggestions=offered)
 
 
 def submission_workspace_service(

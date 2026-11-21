@@ -8,7 +8,9 @@ import { parseSubmissionTranscript, TranscriptApiError } from './submissionTrans
 import type { SubmissionTranscript } from './submissionTranscriptApi'
 import type { SubmissionWorkDetail } from './submissionWorkApi'
 import { parseSubmissionWorkspace } from './submissionWorkspaceApi'
-import type { SubmissionWorkspaceApi } from './submissionWorkspaceApi'
+import type { GradingJob, SubmissionWorkspaceApi } from './submissionWorkspaceApi'
+import { parseScoreResponse } from './gradingScores'
+import type { ScoreRequest } from './gradingScores'
 
 const EXAMS: readonly ReviewExam[] = Object.freeze([
   { examId: '501', title: 'Algorithms oral exam', courseName: 'Demo CS Course' },
@@ -44,6 +46,23 @@ const DEMO_RUBRIC = Object.freeze([
   { name: 'Gives a fitting example', description: 'Names a real use and links it to the structure.', max_points: '5.00', levels: [
     ['Strong', '5.00', 'Use is correct and explained.'], ['Weak', '2.00', 'Use named without a link.'], ['None', '0.00', 'No example.']] },
 ] as const)
+
+// Task 12.3: a synthetic AI suggestion on the first criterion only, so the demo shows Accept both enabled and disabled.
+const DEMO_SUGGESTION = Object.freeze({ criterion: 0, points: '10.00',
+  rationale: 'Says a stack is last in, first out and a queue first in, first out, and why the newest item leaves first.' })
+const DEMO_SCORES_KEY = 'viva:demo-scores:v1:'
+type DemoScoreRow = { criterion_id: string; points: string; decision: string; comment: string | null; ai_suggestion_id: string | null; updated_at: string }
+
+/** Demo scores stay in this browser so a reload shows them, as the real /SubmissionWorkspace read does. */
+function demoScores(actorId: string): Record<string, DemoScoreRow[]> {
+  try {
+    const value: unknown = JSON.parse(globalThis.localStorage?.getItem(DEMO_SCORES_KEY + actorId) ?? '{}')
+    return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, DemoScoreRow[]> : {}
+  } catch { return {} }
+}
+function saveDemoScores(actorId: string, scores: Record<string, DemoScoreRow[]>) {
+  try { globalThis.localStorage?.setItem(DEMO_SCORES_KEY + actorId, JSON.stringify(scores)) } catch { /* the demo keeps working without storage */ }
+}
 
 /** A demo transcript, built and then checked by the same parser as the real reply. */
 function demoTranscript(submissionId: string, swapped: boolean): SubmissionTranscript {
@@ -99,6 +118,8 @@ export function createMockSubmissionReviewApi(actorId: string, { delayMs = 160, 
   const swapped = new Map<string, boolean>()
   // Exams approved in this tab, with when; a reload of the page starts over.
   const approvals = new Map<string, string>()
+  const gradingJobs = new Map<string, GradingJob>()
+  let nextJobId = 7001
   const blobs = new Map<string, Blob>()
   const urls = new Set<string>()
   let generation = 0
@@ -211,12 +232,55 @@ export function createMockSubmissionReviewApi(actorId: string, { delayMs = 160, 
         const found = find(submissionId)
         if (!found) throw new PlaybackApiError(404, 'not-found', 'This demo submission was not found.')
         const { row, examId } = found
+        const suggested = ['ready_for_grading', 'graded', 'approved'].includes(row.status)
         return parseSubmissionWorkspace({ submission_id: submissionId, exam_id: examId,
           exam_title: EXAMS.find((exam) => exam.examId === examId)!.title, status: row.status,
           rubric: { total_points: '15.00', criteria: DEMO_RUBRIC.map((criterion, index) => ({
             criterion_id: String(9001 + index), position: index + 1, name: criterion.name, description: criterion.description,
             max_points: criterion.max_points, levels: criterion.levels.map(([label, points, description], level) => ({
-              level_id: String(9101 + index * 10 + level), label, points, description })) })) } }, submissionId)
+              level_id: String(9101 + index * 10 + level), label, points, description })) })) },
+          my_scores: demoScores(actorId)[submissionId] ?? [],
+          ai_suggestions: suggested ? [{ suggestion_id: String(Number(submissionId) * 10 + 1), criterion_id: String(9001 + DEMO_SUGGESTION.criterion),
+            suggested_points: DEMO_SUGGESTION.points, rationale: DEMO_SUGGESTION.rationale }] : [] }, submissionId)
+      },
+      /** Demo POST /SubmitScore with the contract's checks (task 12.3). */
+      async submitScore(request: ScoreRequest, signal?: AbortSignal) {
+        const owner = generation
+        await delay(signal, owner, 'work')
+        const row = find(request.submission_id)?.row
+        if (!row) throw new ApiClientError(404, 'This demo submission was not found.')
+        if (row.status === 'approved') throw new ApiClientError(409, 'Grades are approved.')
+        const index = Number(request.criterion_id) - 9001
+        const criterion = DEMO_RUBRIC[index]
+        if (!criterion || Number(request.points) > Number(criterion.max_points)) throw new ApiClientError(422, 'The score does not fit this rubric.')
+        const scores = demoScores(actorId)
+        const stored: DemoScoreRow = { criterion_id: request.criterion_id, points: request.points, decision: request.decision,
+          comment: request.comment, ai_suggestion_id: request.ai_suggestion_id, updated_at: new Date(now()).toISOString() }
+        scores[request.submission_id] = [...(scores[request.submission_id] ?? []).filter((score) => score.criterion_id !== request.criterion_id), stored]
+        saveDemoScores(actorId, scores)
+        return parseScoreResponse({ ...stored, submission_id: request.submission_id }, request)
+      },
+      /** Demo grading job (task 13.2 slice C): each status read moves it one step; Synthetic Student 04 fails with arc_timeout. */
+      async startGrading(submissionId: string, signal?: AbortSignal) {
+        const owner = generation
+        await delay(signal, owner, 'work')
+        if (!find(submissionId)) throw new ApiClientError(404, 'This demo submission was not found.')
+        const existing = gradingJobs.get(submissionId)
+        if (existing && existing.state !== 'failed') return existing
+        const job: GradingJob = { jobId: String(nextJobId++), state: 'queued', reason: null }
+        gradingJobs.set(submissionId, job)
+        return job
+      },
+      async gradingStatus(submissionId: string, signal?: AbortSignal) {
+        const owner = generation
+        await delay(signal, owner, 'work')
+        if (!find(submissionId)) throw new ApiClientError(404, 'This demo submission was not found.')
+        const job = gradingJobs.get(submissionId)
+        if (!job || job.state === 'done' || job.state === 'failed') return job ?? null
+        const next: GradingJob = job.state === 'queued' ? { ...job, state: 'running' }
+          : submissionId === '24' ? { ...job, state: 'failed', reason: 'arc_timeout' } : { ...job, state: 'done' }
+        gradingJobs.set(submissionId, next)
+        return next
       },
     },
     transcript: {

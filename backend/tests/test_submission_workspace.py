@@ -37,7 +37,7 @@ def client():
 
 
 def install_database(monkeypatch, **changes):
-    data = copy.deepcopy({"record": RECORD, "exam": [EXAM], "staff": True, "rubric": RUBRIC})
+    data = copy.deepcopy({"record": RECORD, "exam": [EXAM], "staff": True, "rubric": RUBRIC, "scores": [], "suggestions": []})
     data.update(changes)
     calls = []
     original = httpx.AsyncClient
@@ -57,6 +57,10 @@ def install_database(monkeypatch, **changes):
             return httpx.Response(200, json=data["exam"])
         if path.endswith("/rubric_criteria"):
             return httpx.Response(200, json=data["rubric"])
+        if path.endswith("/criterion_scores"):
+            return httpx.Response(200, json=data["scores"])
+        if path.endswith("/ai_suggestions"):
+            return httpx.Response(200, json=data["suggestions"])
         # Transcript data and speaker changes must go through their own APIs.
         raise AssertionError(f"Unexpected synthetic database route: {path}")
 
@@ -75,7 +79,8 @@ def test_grader_workspace_reads_only_actual_rubric_and_context_without_storage_c
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     body = response.json()
-    assert set(body) == {"submission_id", "exam_id", "exam_title", "status", "error_message", "rubric"}
+    assert set(body) == {"submission_id", "exam_id", "exam_title", "status", "error_message", "rubric", "my_scores", "ai_suggestions"}
+    assert body["my_scores"] == [] and body["ai_suggestions"] == []
     assert (body["submission_id"], body["exam_id"], body["exam_title"]) == ("21", "501", "Synthetic oral exam")
     assert body["rubric"]["total_points"] == "5.00"
     assert body["rubric"]["criteria"][0] == {
@@ -90,7 +95,7 @@ def test_grader_workspace_reads_only_actual_rubric_and_context_without_storage_c
     assert json.loads(calls[2].content) == {"p_actor_id": USER, "p_exam_id": "501", "p_course_id": "9"}
     assert all(request.headers["apikey"] == "sb_secret_synthetic" and "authorization" not in request.headers for request in calls)
     assert [request.url.path.removeprefix("/rest/v1/") for request in calls] == [
-        "rpc/viva_submission_read", "exams", "rpc/viva_submission_staff_access", "rubric_criteria",
+        "rpc/viva_submission_read", "exams", "rpc/viva_submission_staff_access", "rubric_criteria", "criterion_scores", "ai_suggestions",
     ]
 
 
@@ -100,7 +105,7 @@ def test_current_course_permission_decides_instead_of_global_account_role(client
     _, calls = install_database(monkeypatch, staff=False)
     response = client.get("/SubmissionWorkspace?submission_id=21")
     assert response.status_code == 403 and len(calls) == 3
-    assert not any(request.url.path.endswith("rubric_criteria") for request in calls)
+    assert not any(request.url.path.endswith(("rubric_criteria", "criterion_scores", "ai_suggestions")) for request in calls)
 
 
 @pytest.mark.parametrize("status", [401, 403, 404])
@@ -179,3 +184,53 @@ def test_workspace_repository_requires_server_configuration():
     with pytest.raises(Exception) as failure:
         workspace_module.SubmissionWorkspaceRepository(SimpleNamespace(scope={}))
     assert failure.value.status_code == 503
+
+
+# Task 12.3: the caller's own saved scores and the newest supported AI suggestion per criterion.
+SCORE = {"criterion_id": 31, "points": 2.5, "decision": "overridden", "comment": "Missed the base case.",
+    "ai_suggestion_id": None, "updated_at": "2026-11-13T15:00:00Z"}
+RUBRIC_TWO = RUBRIC + [{"id": 32, "position": 2, "name": "Examples", "description": None, "max_points": 3,
+    "rubric_levels": [{"id": 43, "label": "Good", "points": 3, "description": None}]}]
+
+
+def test_returns_only_the_callers_own_scores(client, monkeypatch):
+    _, calls = install_database(monkeypatch, scores=[SCORE])
+    response = client.get("/SubmissionWorkspace?submission_id=21")
+    assert response.status_code == 200
+    assert response.json()["my_scores"] == [{"criterion_id": "31", "points": "2.50", "decision": "overridden",
+        "comment": "Missed the base case.", "ai_suggestion_id": None, "updated_at": "2026-11-13T15:00:00Z"}]
+    scores = next(request for request in calls if request.url.path.endswith("/criterion_scores"))
+    assert scores.url.params["grader_id"] == f"eq.{USER}" and scores.url.params["submission_id"] == "eq.21"
+
+
+def test_offers_the_newest_supported_suggestion_per_criterion_in_rubric_order(client, monkeypatch):
+    rows = [
+        {"id": 72, "criterion_id": 32, "suggested_points": 3, "rationale": "Two examples."},
+        {"id": 71, "criterion_id": 31, "suggested_points": "4.00", "rationale": "Newest."},
+        {"id": 70, "criterion_id": 31, "suggested_points": 1, "rationale": "Older."},
+        {"id": 69, "criterion_id": 99, "suggested_points": 1, "rationale": "Criterion removed from the rubric."},
+    ]
+    _, calls = install_database(monkeypatch, rubric=RUBRIC_TWO, suggestions=rows)
+    response = client.get("/SubmissionWorkspace?submission_id=21")
+    assert response.status_code == 200
+    assert response.json()["ai_suggestions"] == [
+        {"suggestion_id": "71", "criterion_id": "31", "suggested_points": "4.00", "rationale": "Newest."},
+        {"suggestion_id": "72", "criterion_id": "32", "suggested_points": "3.00", "rationale": "Two examples."},
+    ]
+    request = next(request for request in calls if request.url.path.endswith("/ai_suggestions"))
+    assert request.url.params["status"] == "eq.supported" and request.url.params["order"] == "created_at.desc,id.desc"
+
+
+def test_a_suggestion_over_the_maximum_is_not_offered(client, monkeypatch):
+    install_database(monkeypatch, suggestions=[{"id": 71, "criterion_id": 31, "suggested_points": 6, "rationale": None}])
+    assert client.get("/SubmissionWorkspace?submission_id=21").json()["ai_suggestions"] == []
+
+
+@pytest.mark.parametrize("scores", [
+    [SCORE | {"criterion_id": 99}], [SCORE | {"points": 6}], [SCORE | {"decision": "approved"}], [SCORE, SCORE],
+    [SCORE | {"updated_at": None}], [SCORE | {"points": "NaN"}], {"criterion_id": 31},
+])
+def test_malformed_saved_scores_return_503(client, monkeypatch, scores):
+    install_database(monkeypatch, scores=scores)
+    response = client.get("/SubmissionWorkspace?submission_id=21")
+    assert response.status_code == 503 and "my_scores" not in response.json()
