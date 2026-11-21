@@ -47,6 +47,7 @@
 --  27. Server-only atomic video + report submission
 --  28. Server-only grade approval (read the state, approve once)
 --  29. Server-only preliminary grading jobs (AI suggestions, audit rows)
+--  30. Server-only grader agreement (score pairs for GET /GraderAgreement)
 --
 -- Change history
 --   2026-10-03  Initial schema: users, courses, exams, rubrics, rosters,
@@ -177,6 +178,10 @@
 --               grade_approvals, sets those submissions to 'approved' and
 --               writes a grades.approved audit row. No new columns,
 --               indexes or browser RLS grants; can be applied on its own.
+--   2026-11-20  Grader agreement (task 20.3): viva_grader_agreement
+--               returns pairs of criterion scores from two graders on the
+--               same submission, for GET /GraderAgreement (section 30).
+--               Read-only. No new columns, indexes or browser RLS grants.
 --   2026-11-21  Audited interval changes (task 12.5): when p_intervals is
 --               given, the score's audit row holds the caller's intervals
 --               before and after (section 21). Same signature.
@@ -4615,5 +4620,124 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.viva_grading_fail(bigint, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.viva_grading_fail(bigint, text) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 30. SERVER-ONLY GRADER AGREEMENT
+-- =====================================================================
+-- viva_grader_agreement(p_actor_id, p_exam_id) backs GET /GraderAgreement
+-- (task 20.3). An instructor of the exam's course checks how consistently
+-- graders scored before approving grades; the API computes the statistics.
+--
+-- Same checks and codes as viva_grade_export, without the approval
+-- requirement: PT401 inactive or missing account, PT422 bad exam ID, PT404
+-- no exam, PT403 no instructor enrollment in the exam's course.
+--
+-- Returns the exam's criteria, and one pair per two graders who scored the
+-- same criterion of the same submission (grader_a < grader_b), on active
+-- submissions of actively assigned students. graders lists only graders in
+-- a pair. Read-only: no audit row.
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.viva_grader_agreement(
+    p_actor_id uuid,
+    p_exam_id bigint
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_exam public.exams%ROWTYPE;
+    v_criteria jsonb;
+    v_pairs jsonb;
+    v_graders jsonb;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_exam_id IS NULL OR p_exam_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive exam ID is required';
+    END IF;
+
+    SELECT * INTO v_exam FROM public.exams AS e WHERE e.id = p_exam_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Exam not found';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.enrollments AS en
+        WHERE en.course_id = v_exam.course_id
+          AND en.user_id = p_actor_id
+          AND en.course_role = 'instructor'
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Grader agreement is not permitted';
+    END IF;
+
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+               'id', rc.id::text,
+               'name', rc.name,
+               'max_points', trim_scale(rc.max_points)::text
+           ) ORDER BY rc.position, rc.id), '[]'::jsonb)
+    INTO v_criteria
+    FROM public.rubric_criteria AS rc
+    WHERE rc.exam_id = p_exam_id;
+
+    WITH current_submissions AS (
+        SELECT s.id
+        FROM public.submissions AS s
+        JOIN public.exam_assignments AS a
+          ON a.exam_id = s.exam_id AND a.student_id = s.student_id AND a.status = 'active'
+        WHERE s.exam_id = p_exam_id
+          AND s.is_active
+    ), pairs AS (
+        SELECT x.submission_id, x.criterion_id, rc.position,
+               x.grader_id AS grader_a, y.grader_id AS grader_b,
+               x.points AS points_a, y.points AS points_b
+        FROM public.criterion_scores AS x
+        JOIN public.criterion_scores AS y
+          ON y.submission_id = x.submission_id
+         AND y.criterion_id = x.criterion_id
+         AND x.grader_id < y.grader_id
+        JOIN public.rubric_criteria AS rc
+          ON rc.id = x.criterion_id AND rc.exam_id = p_exam_id
+        WHERE x.submission_id IN (SELECT cs.id FROM current_submissions AS cs)
+    )
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+               'submission_id', p.submission_id::text,
+               'criterion_id', p.criterion_id::text,
+               'grader_a', p.grader_a,
+               'grader_b', p.grader_b,
+               'points_a', trim_scale(p.points_a)::text,
+               'points_b', trim_scale(p.points_b)::text
+           ) ORDER BY p.submission_id, p.position, p.criterion_id, p.grader_a, p.grader_b), '[]'::jsonb),
+           coalesce((
+               SELECT jsonb_agg(jsonb_build_object(
+                          'id', u.id,
+                          'full_name', u.full_name,
+                          'email', u.email
+                      ) ORDER BY u.id)
+               FROM public.users AS u
+               WHERE u.id IN (SELECT q.grader_a FROM pairs AS q UNION SELECT q.grader_b FROM pairs AS q)
+           ), '[]'::jsonb)
+    INTO v_pairs, v_graders
+    FROM pairs AS p;
+
+    RETURN jsonb_build_object(
+        'exam_id', p_exam_id::text,
+        'criteria', v_criteria,
+        'graders', v_graders,
+        'pairs', v_pairs
+    );
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_grader_agreement(uuid, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_grader_agreement(uuid, bigint) TO service_role;
 
 NOTIFY pgrst, 'reload schema';
