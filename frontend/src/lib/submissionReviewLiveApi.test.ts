@@ -121,6 +121,11 @@ describe('createSubmissionReviewApi', () => {
     expect(post200).toHaveBeenCalledWith('/SwapSpeakers', { submission_id: '21', speakers_swapped: true }, undefined)
   })
 
+  it('offers grade approval only with a client that can post', () => {
+    expect(createSubmissionReviewApi({ client: pagedClient(0).client, setup, courses }).approval).toBeUndefined()
+    expect(createSubmissionReviewApi({ client: { get: vi.fn(), post200: vi.fn() }, setup, courses }).approval).toBeDefined()
+  })
+
   it('refuses an invalid exam ID without a request', async () => {
     const { client } = pagedClient(1)
     await expect(createSubmissionReviewApi({ client, setup, courses }).list('0')).rejects.toThrow('could not be verified')

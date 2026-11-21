@@ -14,9 +14,23 @@ function create(options: Parameters<typeof createMockSubmissionReviewApi>[1] = {
 afterEach(() => { for (const api of disposables.splice(0)) api.dispose(); vi.restoreAllMocks() })
 
 describe('explicit instructor mock review backend', () => {
+  it('demo approval: exam 501 has unfinished grading; exam 504 approves once and its work shows as approved', async () => {
+    const { api } = create({ now: () => Date.UTC(2026, 10, 20, 15, 4, 5, 678) })
+    const unfinished = await api.approval!.read('501')
+    expect(unfinished.submissions.filter((item) => !item.complete).map((item) => item.submissionId)).toEqual(['21', '22', '23', '26'])
+    await expect(api.approval!.approve('501')).rejects.toMatchObject({ status: 409 })
+    const ready = await api.approval!.read('504')
+    expect([ready.approval, ready.rostered, ready.submissions.map((item) => item.score)]).toEqual([null, 5, ['14', '11.5', '9', '15']])
+    const approved = await api.approval!.approve('504')
+    expect(approved.approval).toEqual({ approvedAt: '2026-11-20T15:04:05Z', approvedBy: { fullName: 'Demo Instructor', email: 'instructor@example.test' } })
+    expect((await api.list('504')).submissions.map((submission) => submission.status)).toEqual(['approved', 'approved', 'approved', 'approved'])
+    expect((await api.loadWork('31')).playback).toMatchObject({ examId: '504', status: 'approved' })
+    await expect(api.approval!.approve('504')).rejects.toMatchObject({ status: 409 })
+    expect((await api.approval!.read('502')).submissions).toEqual([])
+  })
   it('lists every roster member and derives missing work only from complete successful reads', async () => {
     const { api, fetcher } = create()
-    expect((await api.listExams()).map((exam) => exam.examId)).toEqual(['501', '502', '503'])
+    expect((await api.listExams()).map((exam) => exam.examId)).toEqual(['501', '502', '503', '504'])
     expect(submissionReviewCounts(buildSubmissionReviewRows(await api.list('501'), '501'))).toEqual({ total: 8, submitted: 6, notSubmitted: 2, needsAttention: 1 })
     expect(submissionReviewCounts(buildSubmissionReviewRows(await api.list('502'), '502'))).toEqual({ total: 8, submitted: 0, notSubmitted: 8, needsAttention: 0 })
     expect(buildSubmissionReviewRows(await api.list('503'), '503')).toEqual([])
@@ -82,7 +96,7 @@ describe('explicit instructor mock review backend', () => {
     api.dispose()
     expect(revoke).toHaveBeenCalledWith(work.playback.video!.url)
     expect(revoke).toHaveBeenCalledWith(work.report!.url)
-    expect(await api.listExams()).toHaveLength(3)
+    expect(await api.listExams()).toHaveLength(4)
     await api.loadWork('21')
     expect(fetcher).toHaveBeenCalledTimes(2)
   })

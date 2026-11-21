@@ -1,0 +1,38 @@
+/* Task 12.4: approve an exam's final grades on the instructor submissions page. */
+.grade-approval { margin: 20px 0; padding: 18px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; color: #0f172a; font-size: .875rem; line-height: 1.55; min-width: 0; }
+.grade-approval p { margin: 8px 0 0; }
+.grade-approval__head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.grade-approval h3 { margin: 0; font-size: 1.05rem; font-weight: 650; }
+.grade-approval__badge { display: inline-block; border-radius: 20px; padding: 3px 10px; background: #fef3c7; color: #92400e; font-size: .75rem; font-weight: 600; }
+.grade-approval__badge--approved { background: #ecfdf5; color: #047857; }
+.grade-approval__summary { color: #334155; }
+.grade-approval__hint { color: #64748b; }
+.grade-approval__done { color: #047857; font-weight: 600; }
+.grade-approval__error, .grade-approval__failed { color: #991b1b; }
+.grade-approval__todo { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.grade-approval__todo li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 10px; border: 1px solid #fde68a; border-radius: 8px; background: #fffbeb; }
+.grade-approval__todo span { min-width: 0; overflow-wrap: anywhere; }
+.grade-approval button { min-height: 40px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; padding: 8px 13px; color: #0369a1; font-size: .825rem; font-weight: 600; cursor: pointer; }
+.grade-approval button:hover:not(:disabled) { background: #f0f9ff; }
+.grade-approval button:disabled { opacity: .55; cursor: not-allowed; }
+.grade-approval .grade-approval__primary { color: #fff; background: #0369a1; border-color: #0369a1; }
+.grade-approval .grade-approval__primary:hover:not(:disabled) { background: #075985; }
+.grade-approval__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.grade-approval__confirm { margin-top: 14px; padding: 14px; border: 1px solid #fcd34d; border-radius: 8px; background: #fffbeb; }
+.grade-approval__confirm p { margin: 0; }
+.grade-approval__confirm ul { margin: 8px 0 0; padding-left: 20px; color: #334155; }
+.grade-approval__scores { margin-top: 12px; }
+.grade-approval__scores summary { cursor: pointer; color: #0369a1; font-weight: 600; }
+.grade-approval__table-wrap { margin-top: 8px; overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 8px; }
+.grade-approval table { width: 100%; border-collapse: collapse; text-align: left; font-size: .8rem; }
+.grade-approval th, .grade-approval td { padding: 9px 12px; border-bottom: 1px solid #e2e8f0; }
+.grade-approval thead { background: #f8fafc; color: #475569; font-size: .75rem; }
+.grade-approval tbody tr:last-child > * { border-bottom: 0; }
+.grade-approval tbody th { font-weight: 600; }
+.grade-approval tbody th small { display: block; font-weight: 400; color: #64748b; overflow-wrap: anywhere; }
+.grade-approval__partial { color: #92400e; }
+.grade-approval :focus-visible { outline: 2px solid #0369a1; outline-offset: 2px; }
+@media (max-width: 640px) {
+  .grade-approval { padding: 12px; }
+  .grade-approval__actions button { flex: 1 1 100%; }
+}

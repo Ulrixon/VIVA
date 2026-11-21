@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 
 import repositories.exam_documents
 import repositories.exam_settings
+import repositories.grade_approval
 import repositories.grade_export
 import repositories.scores
 import repositories.speakers
@@ -62,6 +63,8 @@ ROUTES = {
     ("GET", "/IndividualSubmission"): ANY,
     ("GET", "/SubmissionWorkspace"): ANY,
     ("GET", "/ExportGrades"): {"instructor"},
+    ("GET", "/GradeApproval"): {"instructor"},
+    ("POST", "/ApproveGrades"): {"instructor"},
     ("POST", "/SwapSpeakers"): ANY,
     ("GET", "/Transcript"): ANY,
     ("POST", "/SubmitScore"): ANY,
@@ -97,6 +100,8 @@ REQUESTS = {
     ("GET", "/IndividualSubmission"): ("/IndividualSubmission?submission_id=21", {}),
     ("GET", "/SubmissionWorkspace"): ("/SubmissionWorkspace?submission_id=21", {}),
     ("GET", "/ExportGrades"): ("/ExportGrades?exam_id=7", {}),
+    ("GET", "/GradeApproval"): ("/GradeApproval?exam_id=7", {}),
+    ("POST", "/ApproveGrades"): ("/ApproveGrades", {"json": {"exam_id": "7"}}),
     ("POST", "/SwapSpeakers"): ("/SwapSpeakers", {"json": {"submission_id": "21", "speakers_swapped": True}}),
     ("GET", "/Transcript"): ("/Transcript?submission_id=21", {}),
     ("POST", "/SubmitScore"): ("/SubmitScore", {"json": {
@@ -109,7 +114,7 @@ NO_DATABASE_YET = {("POST", "/CompleteUpload"), ("POST", "/VerifyUpload"), ("POS
 REPOSITORIES = (
     repositories.exam_documents, repositories.exam_settings, repositories.exams, repositories.student_exams,
     repositories.uploads,
-    repositories.submissions, repositories.submission_workspace, repositories.grade_export, repositories.speakers, repositories.scores,
+    repositories.submissions, repositories.submission_workspace, repositories.grade_export, repositories.grade_approval, repositories.speakers, repositories.scores,
 )
 USER_ID = "11111111-1111-4111-8111-111111111111"
 FUTURE = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
