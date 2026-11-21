@@ -15,6 +15,8 @@ import type { EvidenceScrollRequest } from './SubmissionTranscriptPanel'
 import SubmissionTranscriptPanel from './SubmissionTranscriptPanel'
 import GradingRubricPanel from './GradingRubricPanel'
 import GraderIntervalsPanel from './GraderIntervalsPanel'
+import { withIntervals } from '../lib/graderIntervals'
+import type { ScoreRequest } from '../lib/gradingScores'
 import GradingScoreControls from './GradingScoreControls'
 import SubmissionWorkDetails from './SubmissionWorkDetails'
 import './GradingWorkspace.css'
@@ -260,7 +262,12 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
     {evidenceApi && <button type="button" className="grading-workspace__reload" disabled={!evidence || !ready}
       onClick={refreshCriterionEvidence}>Refresh cited evidence</button>}
   </div>
-  const submitScore = workspaceApi.submitScore
+  // Task 12.2: each score save also sends the grader's marked intervals (task 11.8 keeps them in this browser).
+  const rubricIds = useMemo(() => data?.rubric.map((criterion) => criterion.criterion_id) ?? [], [data])
+  const submitScore = useMemo(() => {
+    const save = workspaceApi.submitScore
+    return save && actorId ? (request: ScoreRequest, signal?: AbortSignal) => save(withIntervals(request, actorId, rubricIds), signal) : save
+  }, [workspaceApi, actorId, rubricIds])
   // Task 12.3: Accept / Override / Annotate per criterion once the workspace has loaded and the client can save.
   const rubric = data && submitScore ? <GradingScoreControls key={`scores:${actorId ?? ''}:${submissionId}`} submitScore={submitScore} evidence={evidenceStatus} />
     : <GradingRubricPanel rubric={data?.rubric ?? []} selectedCriterionId={selectedCriterionId}

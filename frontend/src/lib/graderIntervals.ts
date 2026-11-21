@@ -5,6 +5,7 @@
  * POST /SubmitScore (task 12.2) saves them. The shape matches the
  * `grader_intervals` table: start_ms, end_ms, criterion_id (optional), note.
  */
+import type { ScoreRequest } from './gradingScores'
 
 export interface GraderInterval {
   readonly id: string
@@ -160,6 +161,14 @@ export function toIntervalPayload(draft: IntervalDraft): IntervalPayload[] {
 /** Loads a grader's draft for submission (task 12.2), e.g. to send with /SubmitScore and then clear. */
 export function loadIntervalDraft(actorId: string, submissionId: string, criterionIds: readonly string[], storage?: Storage): IntervalDraft {
   return parseDraft(browserDraftStore(actorId, submissionId, storage).load(), criterionIds)
+}
+
+/** Task 12.2: the /SubmitScore body with the grader's saved intervals for that submission. The draft stays,
+ * because saved intervals are not read back yet. shortcut: an empty draft is left out rather than sent as [],
+ * so a browser without the marks never clears them; send [] once saved intervals are read back. */
+export function withIntervals(request: ScoreRequest, actorId: string, criterionIds: readonly string[], storage?: Storage): ScoreRequest {
+  const intervals = toIntervalPayload(loadIntervalDraft(actorId, request.submission_id, criterionIds, storage))
+  return intervals.length ? { ...request, intervals } : request
 }
 
 export function clearIntervalDraft(actorId: string, submissionId: string, storage?: Storage): boolean {

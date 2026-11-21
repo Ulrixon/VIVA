@@ -122,7 +122,7 @@ export default function GraderIntervalsPanel({ actorId, transcript, store, initi
               </li>
             })}
           </ol>}
-        <p className="grader-intervals__help">Only you see your intervals. They are kept in this browser until you submit the score for this submission.</p>
+        <p className="grader-intervals__help">Only you see your intervals. They are kept in this browser and saved with each score you submit for this submission.</p>
     </section>
   </div>
 }
