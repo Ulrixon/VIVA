@@ -3432,83 +3432,6 @@ NOTIFY pgrst, 'reload schema';
 
 
 -- =====================================================================
--- 26. SERVER-ONLY STUDENT EXAM READ
--- GET /StudentExam: the instructions and question prompts a student sees
--- on the Take Your Oral Exam page. Never sample answers or the rubric:
--- sample answers go to the AI grading assistant only (section 2), and
--- the rubric is for graders.
---
--- Visible to the same students as section 13 lists it for: active
--- account (else PT401), published exam, active roster row, and a
--- 'student' enrollment in the exam's course. Anything else, including a
--- missing exam, is PT404 'Exam not found', so the reply never shows that
--- an exam the caller may not take exists. Past-due exams stay readable,
--- as in section 13; the upload endpoints enforce deadlines.
---
--- due_at uses section 13's format. Only service_role may execute it.
--- =====================================================================
-CREATE OR REPLACE FUNCTION public.viva_student_exam_read(
-    p_actor_id uuid,
-    p_exam_id bigint
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY INVOKER
-SET search_path = ''
-AS $$
-DECLARE
-    v_active boolean;
-    v_exam public.exams%ROWTYPE;
-BEGIN
-    SELECT u.is_active INTO v_active
-    FROM public.users AS u
-    WHERE u.id = p_actor_id;
-    IF NOT FOUND OR v_active IS NOT TRUE THEN
-        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
-    END IF;
-    IF p_exam_id IS NULL OR p_exam_id <= 0 THEN
-        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive exam ID is required';
-    END IF;
-
-    SELECT e.* INTO v_exam
-    FROM public.exams AS e
-    JOIN public.exam_assignments AS a
-      ON a.exam_id = e.id
-     AND a.student_id = p_actor_id
-     AND a.status = 'active'
-    JOIN public.enrollments AS en
-      ON en.course_id = e.course_id
-     AND en.user_id = p_actor_id
-     AND en.course_role = 'student'
-    WHERE e.id = p_exam_id
-      AND e.is_published;
-    IF NOT FOUND THEN
-        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Exam not found';
-    END IF;
-
-    RETURN jsonb_build_object(
-        'exam_id', v_exam.id::text,
-        'course_id', v_exam.course_id::text,
-        'title', v_exam.title,
-        'instructions', v_exam.instructions,
-        'due_at', to_char(v_exam.due_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
-        'questions', (
-            SELECT COALESCE(jsonb_agg(jsonb_build_object(
-                       'question_id', q.id::text, 'question_number', q.question_number, 'prompt', q.prompt)
-                   ORDER BY q.question_number), '[]'::jsonb)
-            FROM public.questions AS q
-            WHERE q.exam_id = v_exam.id
-        )
-    );
-END;
-$$;
-REVOKE EXECUTE ON FUNCTION public.viva_student_exam_read(uuid, bigint) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.viva_student_exam_read(uuid, bigint) TO service_role;
-
-NOTIFY pgrst, 'reload schema';
-
-
--- =====================================================================
 -- 29. SERVER-ONLY GRADER AGREEMENT
 -- =====================================================================
 -- viva_grader_agreement(p_actor_id, p_exam_id) backs GET /GraderAgreement
@@ -3623,6 +3546,83 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.viva_grader_agreement(uuid, bigint) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.viva_grader_agreement(uuid, bigint) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 26. SERVER-ONLY STUDENT EXAM READ
+-- GET /StudentExam: the instructions and question prompts a student sees
+-- on the Take Your Oral Exam page. Never sample answers or the rubric:
+-- sample answers go to the AI grading assistant only (section 2), and
+-- the rubric is for graders.
+--
+-- Visible to the same students as section 13 lists it for: active
+-- account (else PT401), published exam, active roster row, and a
+-- 'student' enrollment in the exam's course. Anything else, including a
+-- missing exam, is PT404 'Exam not found', so the reply never shows that
+-- an exam the caller may not take exists. Past-due exams stay readable,
+-- as in section 13; the upload endpoints enforce deadlines.
+--
+-- due_at uses section 13's format. Only service_role may execute it.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION public.viva_student_exam_read(
+    p_actor_id uuid,
+    p_exam_id bigint
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_exam public.exams%ROWTYPE;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_exam_id IS NULL OR p_exam_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive exam ID is required';
+    END IF;
+
+    SELECT e.* INTO v_exam
+    FROM public.exams AS e
+    JOIN public.exam_assignments AS a
+      ON a.exam_id = e.id
+     AND a.student_id = p_actor_id
+     AND a.status = 'active'
+    JOIN public.enrollments AS en
+      ON en.course_id = e.course_id
+     AND en.user_id = p_actor_id
+     AND en.course_role = 'student'
+    WHERE e.id = p_exam_id
+      AND e.is_published;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Exam not found';
+    END IF;
+
+    RETURN jsonb_build_object(
+        'exam_id', v_exam.id::text,
+        'course_id', v_exam.course_id::text,
+        'title', v_exam.title,
+        'instructions', v_exam.instructions,
+        'due_at', to_char(v_exam.due_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+        'questions', (
+            SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                       'question_id', q.id::text, 'question_number', q.question_number, 'prompt', q.prompt)
+                   ORDER BY q.question_number), '[]'::jsonb)
+            FROM public.questions AS q
+            WHERE q.exam_id = v_exam.id
+        )
+    );
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_student_exam_read(uuid, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_student_exam_read(uuid, bigint) TO service_role;
 
 NOTIFY pgrst, 'reload schema';
 
