@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import type { GradingApi, GradingView } from '../lib/preliminaryGrading'
 import { active, reasonText, watchGradingJob } from '../lib/preliminaryGrading'
+import './PreliminaryGrading.css'
 
 export function PreliminaryGradingBanner({ view, onStart }: { view: GradingView; onStart: () => void }) {
   const { job, busy, error } = view
   const state = job?.state
   const message = error ?? (state === 'queued' ? 'Preliminary grading is queued.'
     : state === 'running' ? 'ARC is grading this submission. This can take up to 3 minutes.'
-      : state === 'done' ? 'Preliminary grading finished. Cited evidence was refreshed.'
+      : state === 'done' ? 'Preliminary grading finished.'
         : state === 'failed' ? ['Preliminary grading failed.', reasonText(job!.reason), 'Score by hand or restart.'].filter(Boolean).join(' ') : null)
   return <div className="grading-workspace__preliminary">
     {message && <p role="status" aria-live="polite">{message}

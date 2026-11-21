@@ -157,7 +157,7 @@ describe('preliminary grading banner', () => {
   })
   it('hides the button when done and shows no per-criterion scores', () => {
     const html = banner(job('done'))
-    expect(html).toContain('finished')
+    expect(html).toContain('Preliminary grading finished.</p>')
     expect(html).not.toContain('<button')
     expect(html).not.toMatch(/points|score of/i)
   })

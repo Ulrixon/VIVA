@@ -103,6 +103,33 @@ Tests: `npm test -- VoiceGradingCommand GradingScoreControls gradingScores`.
 
 Code: `frontend/src/components/VoiceGradingCommand.tsx` (+ `.css`), used by `GradingScoreControls.tsx`; `PushToTalkButton` got a `compact` mode (button only, help kept for screen readers).
 
+## Preliminary grading button — task 13.2, slice C
+
+Under the cited-evidence status in the rubric panel: **Start preliminary grading** and a status line. Pressing it asks the backend to queue an ARC grading job ([worker design, PR #77](https://github.com/Ulrixon/VIVA/pull/77)). The status is read when the workspace opens and then every 5 seconds, only while the job is queued or running. Polling stops when the job ends, on a read error, when the workspace closes, and when another submission opens.
+
+| Job state | What the grader sees |
+| --- | --- |
+| no job | **Start preliminary grading** |
+| `queued` | "Preliminary grading is queued." Button disabled. |
+| `running` | "ARC is grading this submission. This can take up to 3 minutes." Button disabled. |
+| `done` | "Preliminary grading finished." No button. The workspace refreshes cited evidence once (`refreshCriterionEvidence`, task 11.7). A job that was already done when the workspace opened does not trigger a refresh. |
+| `failed` | A plain sentence for the reason, then the reason code, and **Restart preliminary grading**. Known codes: `arc_timeout`, `arc_unreachable`, `arc_http_<status>`, `arc_bad_json`, `bad_job`. Any other code (for example a reply-check rejection) is shown as-is. |
+
+The banner shows no per-criterion scores; showing suggestions is task 13.5.
+
+**Interim frontend contract.** The routes are not built yet (slice B). The slice A design does not define the public job states, so this follows the 13.2 task note's job table (`queued`, `running`, `done`, `failed`). Slice B confirms or changes it. `SubmissionWorkspaceApi` has two optional methods:
+
+- `startGrading(submissionId)` returns the job `{ jobId, state, reason }`. A duplicate start returns the existing job. After a failure, a start creates a new job.
+- `gradingStatus(submissionId)` returns the latest job, or `null` when none was started.
+
+The real client (`createSubmissionWorkspaceApi`) has neither method, so the button stays hidden on the instructor and TA routes until slice B adds them. 401 and 403 replies show a sign-in or permission message. `docs/Roles and Permissions.pdf` §4.4 lets assigned TAs and the course's instructor start grading; the backend enforces it.
+
+Try it: in `/previews/submission-video/#overview`, open Synthetic Student 03 and press **Start preliminary grading**. The demo job moves one step per status read: queued, running, then done (about 10 seconds). Synthetic Student 04's job fails with `arc_timeout`, and Restart creates a new job. Demo jobs last until the page reloads.
+
+Tests: `npm test -- PreliminaryGrading submissionWorkspaceApi submissionReviewApi`.
+
+Code: `frontend/src/lib/preliminaryGrading.ts` (`watchGradingJob`, `gradingApi`, reason text), `frontend/src/components/PreliminaryGrading.tsx` (+ `.css`), the demo job in `submissionReviewApi.ts`, one mount line in `GradingWorkspace.tsx`.
+
 ## Design reference
 
 The [team's Figma Grading Workspace, node 10:275](https://www.figma.com/design/VhO818H7Uo0Enp1FOXlbXi?node-id=10-275) was inspected with its screenshot and design context. This implementation follows the rubric-left/media-right hierarchy, pale-blue selected criterion, white cards, blue controls and timestamped transcript. It retains the application's existing shell, top-right account menu and submission context. The illustration's AI scores, scoring buttons and interval controls belong to other tasks. The reference does not specify responsive, permission-error or transcription-processing layouts; those follow existing app conventions.
