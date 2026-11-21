@@ -61,7 +61,7 @@ def test_submit_returns_the_score(client, monkeypatch):
     assert json.loads(calls[0].content) == {
         "p_actor_id": USER, "p_submission_id": "42", "p_criterion_id": "7", "p_points": "8.50",
         "p_decision": "overridden", "p_comment": "Explained push/pop but not why LIFO matters.",
-        "p_ai_suggestion_id": "301", "p_time_spent_ms": 41000, "p_take_over": False, "p_intervals": None,
+        "p_ai_suggestion_id": "301", "p_time_spent_ms": 41000, "p_take_over": False,
     }
 
 
@@ -73,12 +73,18 @@ MARK = {"start_ms": 0, "end_ms": 1500, "criterion_id": "7", "note": "Explains LI
      [MARK, MARK | {"criterion_id": None, "note": None}]),
     ([{"start_ms": 5, "end_ms": 6}], [{"start_ms": 5, "end_ms": 6, "criterion_id": None, "note": None}]),
     ([], []),
-    (None, None),
 ])
 def test_intervals_are_sent(client, monkeypatch, intervals, sent):
     calls = install_database(monkeypatch, replying(200, SCORE))
     assert client.post("/SubmitScore", json=BODY | {"intervals": intervals}).status_code == 200
     assert json.loads(calls[0].content)["p_intervals"] == sent
+
+
+def test_no_intervals_sends_no_argument(client, monkeypatch):
+    # Keeps the call valid against a database whose viva_score_submit predates p_intervals.
+    calls = install_database(monkeypatch, replying(200, SCORE))
+    assert client.post("/SubmitScore", json=BODY | {"intervals": None}).status_code == 200
+    assert "p_intervals" not in json.loads(calls[0].content)
 
 
 def test_optional_fields_default_and_points_accept_numbers(client, monkeypatch):
