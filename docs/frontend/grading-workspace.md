@@ -43,7 +43,7 @@ Each grader marks their own evidence on the video:
 2. Play to where it ends and press **Mark end**. An end at or before the start is refused with a message; **Cancel** drops the start.
 3. The new interval links to the criterion selected in the rubric. Open the **My intervals (n)** tab to see the list: click a time range to seek the video there, change its criterion (or "Whole submission"), add a note, or delete it.
 
-Saving: the marks are kept in this browser's `localStorage`, one draft per grader and submission (`viva:grader-intervals:v1:<grader id>:<submission id>`), and saved on every change, so a reload shows the same start/end times. Other graders and other submissions do not see them. If the browser blocks storage, the panel says the marks will be lost on reload. The server saves them with the score through `POST /SubmitScore` (task 12.2); see the proposed `intervals` field in `docs/api/submit-score-contract.md`. Until 12.2 ships, marks do not move between browsers or devices.
+Saving: the marks are kept in this browser's `localStorage`, one draft per grader and submission (`viva:grader-intervals:v1:<grader id>:<submission id>`), and saved on every change, so a reload shows the same start/end times. Other graders and other submissions do not see them. If the browser blocks storage, the panel says the marks will be lost on reload. Every score save through `POST /SubmitScore` also sends this draft as `intervals` (task 12.2, `docs/api/submit-score-contract.md`); a browser with no draft sends none, so it never clears marks saved from another browser, while a draft the grader emptied here (every interval removed) is kept and sends `[]`, which clears the saved marks. The draft stays in the browser after the save. Saved intervals are not read back yet, so marks still do not appear in another browser or device.
 
 Shape: `start_ms`, `end_ms`, `criterion_id` (or null) and `note`, the `grader_intervals` columns. Limits: 100 intervals per submission, notes of 500 characters, whole milliseconds within INTEGER.
 
@@ -102,6 +102,33 @@ Try it: in `/previews/submission-video/#overview` (Chrome), open Synthetic Stude
 Tests: `npm test -- VoiceGradingCommand GradingScoreControls gradingScores`.
 
 Code: `frontend/src/components/VoiceGradingCommand.tsx` (+ `.css`), used by `GradingScoreControls.tsx`; `PushToTalkButton` got a `compact` mode (button only, help kept for screen readers).
+
+## Preliminary grading button — task 13.2, slice C
+
+Under the cited-evidence status in the rubric panel: **Start preliminary grading** and a status line. Pressing it asks the backend to queue an ARC grading job ([worker design, PR #77](https://github.com/Ulrixon/VIVA/pull/77)). The status is read when the workspace opens and then every 5 seconds, only while the job is queued or running. Polling stops when the job ends, on a read error, when the workspace closes, and when another submission opens.
+
+| Job state | What the grader sees |
+| --- | --- |
+| no job | **Start preliminary grading** |
+| `queued` | "Preliminary grading is queued." Button disabled. |
+| `running` | "ARC is grading this submission. This can take up to 3 minutes." Button disabled. |
+| `done` | "Preliminary grading finished." No button. The workspace refreshes cited evidence once (`refreshCriterionEvidence`, task 11.7). A job that was already done when the workspace opened does not trigger a refresh. |
+| `failed` | A plain sentence for the reason, then the reason code, and **Restart preliminary grading**. Known codes: `arc_timeout`, `arc_unreachable`, `arc_http_<status>`, `arc_bad_json`, `bad_job`. Any other code (for example a reply-check rejection) is shown as-is. |
+
+The banner shows no per-criterion scores; showing suggestions is task 13.5.
+
+**Interim frontend contract.** The routes are not built yet (slice B). The slice A design does not define the public job states, so this follows the 13.2 task note's job table (`queued`, `running`, `done`, `failed`). Slice B confirms or changes it. `SubmissionWorkspaceApi` has two optional methods:
+
+- `startGrading(submissionId)` returns the job `{ jobId, state, reason }`. A duplicate start returns the existing job. After a failure, a start creates a new job.
+- `gradingStatus(submissionId)` returns the latest job, or `null` when none was started.
+
+The real client (`createSubmissionWorkspaceApi`) has neither method, so the button stays hidden on the instructor and TA routes until slice B adds them. 401 and 403 replies show a sign-in or permission message. `docs/Roles and Permissions.pdf` §4.4 lets assigned TAs and the course's instructor start grading; the backend enforces it.
+
+Try it: in `/previews/submission-video/#overview`, open Synthetic Student 03 and press **Start preliminary grading**. The demo job moves one step per status read: queued, running, then done (about 10 seconds). Synthetic Student 04's job fails with `arc_timeout`, and Restart creates a new job. Demo jobs last until the page reloads.
+
+Tests: `npm test -- PreliminaryGrading submissionWorkspaceApi submissionReviewApi`.
+
+Code: `frontend/src/lib/preliminaryGrading.ts` (`watchGradingJob`, `gradingApi`, reason text), `frontend/src/components/PreliminaryGrading.tsx` (+ `.css`), the demo job in `submissionReviewApi.ts`, one mount line in `GradingWorkspace.tsx`.
 
 ## Design reference
 

@@ -1,5 +1,6 @@
 import { ApiClientError } from './authenticatedApiClient'
 import type { SavedCriterion } from './examBuilder'
+import type { IntervalPayload } from './graderIntervals'
 
 /** Task 12.3: score decisions, the POST /SubmitScore body, and the saved scores read back by /SubmissionWorkspace. */
 export type ScoreDecision = 'accepted' | 'overridden' | 'annotated'
@@ -30,6 +31,8 @@ export interface ScoreRequest {
   readonly comment: string | null
   readonly ai_suggestion_id: string | null
   readonly time_spent_ms?: number
+  /** Task 12.2: the grader's whole set of marked intervals; left out keeps the saved ones. */
+  readonly intervals?: readonly IntervalPayload[]
 }
 
 export const MAX_COMMENT_LENGTH = 4000

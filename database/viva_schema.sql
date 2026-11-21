@@ -162,6 +162,11 @@
 --               answers or the rubric, to students who may take it, for
 --               GET /StudentExam (section 26). No new columns, indexes or
 --               browser RLS grants.
+--   2026-11-20  Marked intervals (task 12.2): viva_score_submit takes
+--               p_intervals and replaces the caller's grader_intervals for
+--               the submission in the same transaction (section 21). No
+--               new columns, indexes or browser RLS grants; can be applied
+--               on its own like sections 12-20.
 --   2026-11-20  Grader agreement (task 20.3): viva_grader_agreement
 --               returns pairs of criterion scores from two graders on the
 --               same submission, for GET /GraderAgreement (section 29).
@@ -2705,7 +2710,17 @@ NOTIFY pgrst, 'reload schema';
 --     earlier grader's scores stay but stop counting; the new main grader
 --     scores every criterion before the export accepts the submission.
 -- The submission row is locked first, so two graders cannot both claim.
+--
+-- Marked intervals (task 12.2): p_intervals NULL leaves the caller's saved
+-- intervals as they are; an array (at most 100, possibly empty) replaces
+-- the caller's grader_intervals rows for the submission. Each item is
+-- {start_ms, end_ms, criterion_id, note} with integers 0 <= start_ms <
+-- end_ms <= 2147483647, criterion_id null or in this exam's rubric, and
+-- note null or at most 500 characters; else PT422.
 -- =====================================================================
+-- Task 12.2 added p_intervals; drop the old signature so a rerun of this
+-- section leaves one function.
+DROP FUNCTION IF EXISTS public.viva_score_submit(uuid, bigint, bigint, numeric, text, text, bigint, integer, boolean);
 CREATE OR REPLACE FUNCTION public.viva_score_submit(
     p_actor_id uuid,
     p_submission_id bigint,
@@ -2715,7 +2730,8 @@ CREATE OR REPLACE FUNCTION public.viva_score_submit(
     p_comment text DEFAULT NULL,
     p_ai_suggestion_id bigint DEFAULT NULL,
     p_time_spent_ms integer DEFAULT NULL,
-    p_take_over boolean DEFAULT false
+    p_take_over boolean DEFAULT false,
+    p_intervals jsonb DEFAULT NULL
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -2733,6 +2749,7 @@ DECLARE
     v_comment text := nullif(btrim(p_comment), '');
     v_old public.criterion_scores%ROWTYPE;
     v_score public.criterion_scores%ROWTYPE;
+    v_interval jsonb;
 BEGIN
     SELECT u.is_active INTO v_active
     FROM public.users AS u
@@ -2846,6 +2863,41 @@ BEGIN
         p_time_spent_ms
     );
 
+    IF p_intervals IS NOT NULL THEN
+        -- CASE keeps each cast behind its type check.
+        IF (CASE WHEN jsonb_typeof(p_intervals) = 'array' THEN jsonb_array_length(p_intervals) > 100 ELSE true END) THEN
+            RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Intervals are invalid for this submission';
+        END IF;
+        FOR v_interval IN SELECT e FROM jsonb_array_elements(p_intervals) AS e LOOP
+            IF (CASE WHEN jsonb_typeof(v_interval) = 'object'
+                     AND jsonb_typeof(v_interval -> 'start_ms') = 'number'
+                     AND jsonb_typeof(v_interval -> 'end_ms') = 'number'
+                     AND jsonb_typeof(coalesce(v_interval -> 'criterion_id', 'null')) IN ('null', 'string')
+                     AND jsonb_typeof(coalesce(v_interval -> 'note', 'null')) IN ('null', 'string')
+                THEN NOT (
+                    (v_interval ->> 'start_ms')::numeric = trunc((v_interval ->> 'start_ms')::numeric)
+                    AND (v_interval ->> 'end_ms')::numeric = trunc((v_interval ->> 'end_ms')::numeric)
+                    AND (v_interval ->> 'start_ms')::numeric >= 0
+                    AND (v_interval ->> 'end_ms')::numeric > (v_interval ->> 'start_ms')::numeric
+                    AND (v_interval ->> 'end_ms')::numeric <= 2147483647
+                    AND coalesce(length(v_interval ->> 'note'), 0) <= 500
+                    -- Compared as text, so an out-of-range ID cannot fail a cast.
+                    AND (v_interval ->> 'criterion_id' IS NULL OR EXISTS (
+                        SELECT 1 FROM public.rubric_criteria AS rc
+                        WHERE rc.id::text = v_interval ->> 'criterion_id' AND rc.exam_id = v_submission.exam_id)))
+                ELSE true END)
+            THEN
+                RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Intervals are invalid for this submission';
+            END IF;
+        END LOOP;
+        DELETE FROM public.grader_intervals AS gi
+        WHERE gi.submission_id = p_submission_id AND gi.grader_id = p_actor_id;
+        INSERT INTO public.grader_intervals (submission_id, grader_id, criterion_id, start_ms, end_ms, note)
+        SELECT p_submission_id, p_actor_id, (e ->> 'criterion_id')::bigint, (e ->> 'start_ms')::integer,
+               (e ->> 'end_ms')::integer, nullif(btrim(e ->> 'note'), '')
+        FROM jsonb_array_elements(p_intervals) AS e;
+    END IF;
+
     RETURN jsonb_build_object(
         'score_id', v_score.id::text,
         'submission_id', p_submission_id::text,
@@ -2861,8 +2913,8 @@ BEGIN
     );
 END;
 $$;
-REVOKE EXECUTE ON FUNCTION public.viva_score_submit(uuid, bigint, bigint, numeric, text, text, bigint, integer, boolean) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.viva_score_submit(uuid, bigint, bigint, numeric, text, text, bigint, integer, boolean) TO service_role;
+REVOKE EXECUTE ON FUNCTION public.viva_score_submit(uuid, bigint, bigint, numeric, text, text, bigint, integer, boolean, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_score_submit(uuid, bigint, bigint, numeric, text, text, bigint, integer, boolean, jsonb) TO service_role;
 
 NOTIFY pgrst, 'reload schema';
 
