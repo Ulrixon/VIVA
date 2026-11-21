@@ -347,6 +347,35 @@ describe('score save: marked intervals (task 12.2)', () => {
     }
   })
 
+  it('records the intervals before and after in the audit row (task 12.5)', async () => {
+    await submit({ intervals: [mark({ criterion_id: criterion.content, note: ' First ' })] })
+    await submit({ points: 9, decision: 'annotated', intervals: [mark({ start_ms: 3000, end_ms: 4000 }), mark({ start_ms: 0, end_ms: 500 })] })
+    const [first] = await audit('score.overridden')
+    assert.deepEqual(first.old_value, { intervals: [] })
+    assert.deepEqual(first.new_value.intervals, [{ start_ms: 1000, end_ms: 2500, criterion_id: criterion.content, note: 'First' }])
+    const [second] = await audit('score.annotated')
+    assert.deepEqual(second.old_value, {
+      points: '8.5', decision: 'overridden', comment: null,
+      intervals: [{ start_ms: 1000, end_ms: 2500, criterion_id: criterion.content, note: 'First' }],
+    })
+    assert.deepEqual(second.new_value.intervals, [
+      { start_ms: 0, end_ms: 500, criterion_id: null, note: null },
+      { start_ms: 3000, end_ms: 4000, criterion_id: null, note: null },
+    ])
+  })
+
+  it('records a cleared set, and no intervals key when intervals is omitted', async () => {
+    await submit({ intervals: [mark()] })
+    await submit({ decision: 'annotated', intervals: [] })
+    await submit({ decision: 'accepted' })
+    const [cleared] = await audit('score.annotated')
+    assert.equal(cleared.old_value.intervals.length, 1)
+    assert.deepEqual(cleared.new_value.intervals, [])
+    const [kept] = await audit('score.accepted')
+    assert.equal('intervals' in kept.old_value, false)
+    assert.equal('intervals' in kept.new_value, false)
+  })
+
   it('writes no intervals when it refuses', async () => {
     await expectSqlState('PT403', () => submit({ caller: actor.studentA, intervals: [mark()] }))
     await expectSqlState('PT409', () => submit({ submissionId: submission.approved, criterionId: criterion.approvedExam, points: 5, intervals: [mark()] }))

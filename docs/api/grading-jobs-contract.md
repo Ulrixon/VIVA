@@ -1,0 +1,132 @@
+# Preliminary grading jobs: database functions
+
+Schema section 29 in `database/viva_schema.sql`, by Anil Kommineni (schema owner), 2026-11-21. These are the job table and server-only functions that task 13.2 slice B (Rahil Desai) calls from the API. They also write the `ai_grading.*` audit rows for task 12.5. The worker side is `docs/superpowers/specs/2026-11-18-arc-grading-worker-design.md`.
+
+Not covered here: the API routes, `build_request`/`check_reply` (task 13.1), the citation checker (task 13.3), and showing suggestions (task 13.5).
+
+## Flow
+
+1. A grader clicks Start preliminary grading. The API calls `viva_grading_start(actor, submission_id)`.
+2. The worker calls `POST /internal/grading/next`. The API calls `viva_grading_claim(lease_seconds)`, builds the ARC body with `build_request` from the returned `questions`, `criteria` and `segments`, and replies `{job_id, request}`. A JSON `null` result means `204`.
+3. The worker posts `/internal/grading/result`:
+   - With `response`: the API runs `check_reply`. If every criterion failed with one reason code, it calls `viva_grading_fail(job_id, reason)`. Otherwise it runs the 13.3 citation checker and calls `viva_grading_complete(job_id, model, prompt_version, suggestions)`.
+   - With `error`: the API calls `viva_grading_fail(job_id, error)`.
+4. The banner polls `viva_grading_status(actor, submission_id)`.
+
+All functions are `SECURITY INVOKER` with an empty `search_path`, and only `service_role` may execute them. `grading_jobs` has RLS on and no browser grants.
+
+## Job states
+
+One `grading_jobs` row per submission.
+
+| `state` | Meaning |
+| --- | --- |
+| `queued` | Waiting for the worker |
+| `running` | Claimed; `attempts` counts this claim |
+| `done` | Suggestions saved (any mix of supported, unsupported and failed) |
+| `failed` | `reason` is a lowercase code: the worker's (`arc_timeout`, `arc_unreachable`, `arc_http_<status>`, `arc_bad_json`, `bad_job`), `check_reply`'s (`invalid_json`, `truncated`, `invalid_shape`, `criteria_mismatch`, `illegal_score`, `bad_citations`, `bad_rationale`), `gave_up` (3 claims without a result) or `not_gradable` (the submission was replaced, the student removed, or the exam approved) |
+
+The job JSON returned by start, status, complete and fail:
+
+```json
+{ "job_id": "12", "submission_id": "4001", "state": "failed", "reason": "arc_timeout",
+  "requested_at": "2026-11-21T15:00:00Z", "finished_at": "2026-11-21T15:03:00Z" }
+```
+
+This matches slice C's `GradingJob` (`jobId`, `state`, `reason`) in `frontend/src/lib/submissionWorkspaceApi.ts`.
+
+## Functions
+
+### `viva_grading_start(p_actor_id uuid, p_submission_id bigint) → {job, started}`
+
+- Who may start: an instructor of the course, or a TA of the course assigned to the submission (`submission_graders`) or its exam (`exam_graders`). This is the same rule as score saves, and matches the roles matrix §4.4 `POST /StartPreliminaryGrading` (TA: Assigned; Instructor: Own course).
+- Only an active submission by an actively rostered student can be started.
+- An existing queued, running or done job is returned unchanged, with `started: false` and no audit row.
+- A failed job is queued again with `attempts` reset to 0, and audited with `old_value {state: failed}`.
+
+| Code | HTTP | Message |
+| --- | --- | --- |
+| PT401 | 401 | Account is inactive or missing |
+| PT422 | 422 | A positive submission ID is required |
+| PT404 | 404 | Submission not found |
+| PT403 | 403 | Preliminary grading is not permitted |
+| PT409 | 409 | Grades for this exam are approved / Transcript is not ready / Exam has no rubric |
+
+### `viva_grading_status(p_actor_id uuid, p_submission_id bigint) → {job}`
+
+- The same checks and errors as start, except it has no 409s.
+- `job` is `null` before the first start.
+- Reads are not audited.
+- Decision (Anil Kommineni, 2026-11-21): only graders may read job status, not the owning student. This settles slice C's interim "`/IndividualSubmission` rule". Reason: AI suggestions are grader-only until a grader decides.
+
+### `viva_grading_claim(p_lease_seconds integer DEFAULT 600) → job payload or null`
+
+- First closes jobs that can no longer run: `not_gradable`, or `gave_up` for a running job past its lease after 3 claims.
+- Then claims the oldest queued job, or a running job whose claim is older than the lease. `SKIP LOCKED` keeps two workers from getting the same job.
+- The 600 s default covers the worker's 180 s ARC wait plus posting the result, about 385 s worst case.
+
+```json
+{ "job_id": "12", "submission_id": "4001", "attempt": 1,
+  "questions": [{ "number": 1, "prompt": "…", "sample_answer": "…" }],
+  "criteria": [{ "criterion_id": "101", "name": "…", "description": "…", "max_points": "10",
+                 "levels": [{ "label": "Strong", "points": "4", "description": null }] }],
+  "segments": [{ "segment_id": "913", "speaker": "student", "text": "…" }] }
+```
+
+- Questions are in number order, criteria in rubric order, levels by points (highest first), and segments in transcript order.
+- Points are decimal text. Map them onto 13.1's `Question`, `Criterion`, `Level` and `Segment`.
+
+### `viva_grading_complete(p_job_id bigint, p_model_name text, p_prompt_version text, p_suggestions jsonb) → {saved, job}`
+
+`p_suggestions` holds exactly one item per rubric criterion of the exam:
+
+```json
+{ "criterion_id": "101", "status": "supported", "points": "8", "rationale": "…", "segment_ids": ["913", "914"] }
+```
+
+**Checks, all or nothing (PT422 "Suggestions are invalid for this submission"):**
+- **`status`:**
+  - `supported` needs `points` between 0 and the criterion's maximum, with at most 2 decimals.
+  - `unsupported` and `failed` need `points` null.
+- **`segment_ids`:** at most 20, unique digit strings.
+- **Supported citations:** every cited segment must be a **student** segment of this submission at save time. The submission row is locked first, as `viva_speakers_swap` locks it, so a swap can't land in between.
+  - This repeats 13.3's rule as a final guard. 13.3 should still turn a bad citation into `unsupported` rather than let this function reject the whole reply.
+- **Unsupported and failed suggestions** keep no citations, because the IDs they cite may not exist.
+- **Lengths:** `rationale` at most 1000 characters, `model_name` at most 120, `prompt_version` at most 40.
+
+**Results:**
+- `saved: true`:
+  - one `ai_suggestions` row per item, plus `ai_suggestion_citations` rows
+  - the job becomes `done`
+  - an `ai_grading.completed` audit row with counts, suggestion IDs, attempt, model and prompt version
+  - earlier suggestion rows are kept, and readers take the newest
+- `saved: false` with `state: done`: a replay; nothing changes.
+- `saved: false` with `state: failed, reason: not_gradable`: the submission was replaced or the exam approved while ARC ran; nothing is saved.
+- PT404 "Grading job not found" for an unknown job.
+- PT409 "Grading job is not running" for a queued or failed job. The worker treats any 4xx as final.
+
+### `viva_grading_fail(p_job_id bigint, p_reason text) → {saved, job}`
+
+- `p_reason` must match `^[a-z][a-z0-9_]{0,39}$` (PT422 "A reason code is required").
+- A running job becomes `failed`, and an `ai_grading.failed` audit row records the reason and attempt.
+- A done or failed job is a replay: `saved: false`, nothing changes.
+- PT404 for an unknown job, PT409 for a queued job.
+
+## Audit rows (task 12.5)
+
+| `action` | Actor | `new_value` |
+| --- | --- | --- |
+| `ai_grading.started` | the grader | `{state: queued}`; a restart also has `old_value {state: failed}` |
+| `ai_grading.claimed` | none (worker) | `{attempt}` |
+| `ai_grading.completed` | none | `{supported, unsupported, failed, citations, suggestion_ids, attempt, model_name, prompt_version}` |
+| `ai_grading.failed` | none | `{reason, attempt}` (`{reason}` when closed by a claim) |
+| `ai_grading.gave_up` | none | — |
+
+`target_type` is `grading_job`, `target_id` is the job ID, and `submission_id` is set. The `ai_grading.` prefix keeps these apart from section 21's `grading.claimed`, where a grader claims a submission.
+
+## Open
+
+- **Supported with no citations:** 13.1 allows an empty `segment_ids` ("no student evidence"). This function accepts it for any points. Whether 13.3 makes a non-zero score with no citations `unsupported` is 13.3's rule; Anil's proposal is yes.
+- **Swaps after a save:** a speaker swap after suggestions are saved can turn a cited student segment into an examiner one. Revalidating on read (`docs/api/criterion-evidence-boundary.md` item 3) is not done here.
+- **Running again after `done`:** interim (Rahil Desai) is no, the done job is returned.
+- **Hosted:** section 29 is applied nowhere yet, not even local Supabase. Apply it on its own in the SQL Editor after sections 1–27, with Anil Kommineni's approval.

@@ -45,6 +45,7 @@
 --  25. Server-only report attachment (POST /CompleteUpload, reports)
 --  26. Server-only student exam read (instructions and question prompts)
 --  27. Server-only atomic video + report submission
+--  29. Server-only preliminary grading jobs (AI suggestions, audit rows)
 --
 -- Change history
 --   2026-10-03  Initial schema: users, courses, exams, rubrics, rosters,
@@ -167,6 +168,15 @@
 --               the submission in the same transaction (section 21). No
 --               new columns, indexes or browser RLS grants; can be applied
 --               on its own like sections 12-20.
+--   2026-11-21  Audited interval changes (task 12.5): when p_intervals is
+--               given, the score's audit row holds the caller's intervals
+--               before and after (section 21). Same signature.
+--   2026-11-21  Preliminary grading jobs (task 13.2 slice B, audit rows for
+--               task 12.5): new table grading_jobs (RLS on, no browser
+--               grants) and server-only start, status, claim, complete and
+--               fail functions that save AI suggestions with checked
+--               citations and write ai_grading.* audit rows (section 29).
+--               Can be applied on its own after sections 1-27.
 -- =====================================================================
 
 
@@ -2712,7 +2722,9 @@ NOTIFY pgrst, 'reload schema';
 -- the caller's grader_intervals rows for the submission. Each item is
 -- {start_ms, end_ms, criterion_id, note} with integers 0 <= start_ms <
 -- end_ms <= 2147483647, criterion_id null or in this exam's rubric, and
--- note null or at most 500 characters; else PT422.
+-- note null or at most 500 characters; else PT422. The score's audit row
+-- then also holds the caller's intervals before and after, as
+-- old_value.intervals and new_value.intervals (task 12.5, 2026-11-21).
 -- =====================================================================
 -- Task 12.2 added p_intervals; drop the old signature so a rerun of this
 -- section leaves one function.
@@ -2746,6 +2758,8 @@ DECLARE
     v_old public.criterion_scores%ROWTYPE;
     v_score public.criterion_scores%ROWTYPE;
     v_interval jsonb;
+    v_old_intervals jsonb;
+    v_new_intervals jsonb;
 BEGIN
     SELECT u.is_active INTO v_active
     FROM public.users AS u
@@ -2849,15 +2863,6 @@ BEGIN
             ai_suggestion_id = EXCLUDED.ai_suggestion_id,
             updated_at = now()
     RETURNING * INTO v_score;
-    INSERT INTO public.audit_logs
-        (actor_user_id, action, target_type, target_id, submission_id, criterion_id, old_value, new_value, time_spent_ms)
-    VALUES (
-        p_actor_id, 'score.' || p_decision, 'criterion_score', v_score.id::text, p_submission_id, p_criterion_id,
-        CASE WHEN v_old.id IS NULL THEN NULL ELSE jsonb_build_object(
-            'points', trim_scale(v_old.points)::text, 'decision', v_old.decision, 'comment', v_old.comment) END,
-        jsonb_build_object('points', trim_scale(v_score.points)::text, 'decision', v_score.decision, 'comment', v_score.comment),
-        p_time_spent_ms
-    );
 
     IF p_intervals IS NOT NULL THEN
         -- CASE keeps each cast behind its type check.
@@ -2886,13 +2891,38 @@ BEGIN
                 RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Intervals are invalid for this submission';
             END IF;
         END LOOP;
+        SELECT coalesce(jsonb_agg(jsonb_build_object('start_ms', gi.start_ms, 'end_ms', gi.end_ms,
+                   'criterion_id', gi.criterion_id::text, 'note', gi.note) ORDER BY gi.start_ms, gi.end_ms, gi.id), '[]'::jsonb)
+        INTO v_old_intervals
+        FROM public.grader_intervals AS gi
+        WHERE gi.submission_id = p_submission_id AND gi.grader_id = p_actor_id;
         DELETE FROM public.grader_intervals AS gi
         WHERE gi.submission_id = p_submission_id AND gi.grader_id = p_actor_id;
         INSERT INTO public.grader_intervals (submission_id, grader_id, criterion_id, start_ms, end_ms, note)
         SELECT p_submission_id, p_actor_id, (e ->> 'criterion_id')::bigint, (e ->> 'start_ms')::integer,
                (e ->> 'end_ms')::integer, nullif(btrim(e ->> 'note'), '')
         FROM jsonb_array_elements(p_intervals) AS e;
+        SELECT coalesce(jsonb_agg(jsonb_build_object('start_ms', gi.start_ms, 'end_ms', gi.end_ms,
+                   'criterion_id', gi.criterion_id::text, 'note', gi.note) ORDER BY gi.start_ms, gi.end_ms, gi.id), '[]'::jsonb)
+        INTO v_new_intervals
+        FROM public.grader_intervals AS gi
+        WHERE gi.submission_id = p_submission_id AND gi.grader_id = p_actor_id;
     END IF;
+
+    INSERT INTO public.audit_logs
+        (actor_user_id, action, target_type, target_id, submission_id, criterion_id, old_value, new_value, time_spent_ms)
+    VALUES (
+        p_actor_id, 'score.' || p_decision, 'criterion_score', v_score.id::text, p_submission_id, p_criterion_id,
+        -- Intervals are in the row only when the request replaced them (task 12.5).
+        nullif(
+            CASE WHEN v_old.id IS NULL THEN '{}'::jsonb ELSE jsonb_build_object(
+                'points', trim_scale(v_old.points)::text, 'decision', v_old.decision, 'comment', v_old.comment) END
+            || CASE WHEN p_intervals IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('intervals', v_old_intervals) END,
+            '{}'::jsonb),
+        jsonb_build_object('points', trim_scale(v_score.points)::text, 'decision', v_score.decision, 'comment', v_score.comment)
+            || CASE WHEN p_intervals IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('intervals', v_new_intervals) END,
+        p_time_spent_ms
+    );
 
     RETURN jsonb_build_object(
         'score_id', v_score.id::text,
@@ -3850,5 +3880,506 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.viva_report_attach(uuid, bigint, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.viva_report_attach(uuid, bigint, text) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 29. SERVER-ONLY PRELIMINARY GRADING JOBS
+-- Task 13.2 slice B (Rahil Desai) with task 12.5's audit rows; contract:
+-- docs/api/grading-jobs-contract.md. Numbered 29 because section 28 is
+-- grade approval (task 12.4, branch feat/task-12-4-grade-approval).
+--
+-- A grader asks for AI suggestions (viva_grading_start). The CS Launch
+-- grading worker claims the job through the API (viva_grading_claim),
+-- the API builds the ARC request from the returned exam data, and the
+-- reply comes back through the API: checked suggestions are saved by
+-- viva_grading_complete, a worker error or a rejected reply by
+-- viva_grading_fail.
+--
+-- grading_jobs: one row per submission. state
+--   queued   waiting for the worker
+--   running  claimed; attempts counts this claim
+--   done     suggestions saved (any mix of supported/unsupported/failed)
+--   failed   reason holds a lowercase code: the worker's (arc_timeout,
+--            arc_unreachable, arc_http_<status>, arc_bad_json, bad_job),
+--            check_reply's (invalid_json, truncated, ...), gave_up
+--            (3 claims without a result), or not_gradable (the
+--            submission was replaced or its exam approved).
+-- Starting again returns a queued, running or done job unchanged; only a
+-- failed job is queued again (attempts start over). Earlier suggestion
+-- rows are kept; readers take the newest.
+--
+-- Who may start or read a job: an instructor of the course, or a TA of
+-- the course assigned to the submission (submission_graders) or its exam
+-- (exam_graders), as for score saves (section 21). Only an active
+-- submission by an actively rostered student, with a saved transcript and
+-- a rubric, in an exam whose grades are not approved.
+--
+-- Citations: a supported suggestion's segments must belong to this
+-- submission and be student segments when the result is saved. The
+-- submission row is locked first, as viva_speakers_swap does, so a swap
+-- cannot land between that check and the save. Unsupported and failed
+-- suggestions have no points and keep no citations (the IDs they cited
+-- may not exist).
+--
+-- Audit rows (task 12.5): ai_grading.started (the grader; old_value holds
+-- the failed state when a failed job is restarted), ai_grading.claimed,
+-- ai_grading.completed (counts, model, prompt version, suggestion IDs),
+-- ai_grading.failed (reason) and ai_grading.gave_up. Worker steps have no
+-- actor.
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS public.grading_jobs (
+    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    submission_id BIGINT NOT NULL UNIQUE REFERENCES public.submissions(id) ON DELETE CASCADE,
+    requested_by  UUID REFERENCES public.users(id) ON DELETE SET NULL,
+    state         VARCHAR(20) NOT NULL DEFAULT 'queued'
+                  CHECK (state IN ('queued', 'running', 'done', 'failed')),
+    reason        VARCHAR(40),
+    attempts      INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    claimed_at    TIMESTAMPTZ,
+    requested_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    finished_at   TIMESTAMPTZ,
+    CHECK ((state = 'failed') = (reason IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS idx_grading_jobs_waiting
+    ON public.grading_jobs (requested_at, id) WHERE state IN ('queued', 'running');
+ALTER TABLE public.grading_jobs ENABLE ROW LEVEL SECURITY;
+COMMENT ON TABLE public.grading_jobs IS 'Preliminary AI grading requests, one per submission (section 29)';
+
+-- The caller may run AI grading on this submission (see above). Shared by
+-- start and status; PT403 otherwise.
+CREATE OR REPLACE FUNCTION public.viva_grading_access(
+    p_actor_id uuid,
+    p_submission public.submissions
+)
+RETURNS void
+LANGUAGE plpgsql
+STABLE
+SET search_path = ''
+AS $$
+DECLARE
+    v_role text;
+BEGIN
+    SELECT en.course_role INTO v_role
+    FROM public.enrollments AS en
+    JOIN public.exams AS e ON e.course_id = en.course_id
+    WHERE e.id = p_submission.exam_id AND en.user_id = p_actor_id;
+    -- coalesce: with no enrollment v_role is NULL, and NOT NULL would let
+    -- the caller through.
+    IF NOT coalesce(
+        v_role = 'instructor'
+        OR (v_role = 'ta' AND (
+            EXISTS (SELECT 1 FROM public.submission_graders AS sg
+                    WHERE sg.submission_id = p_submission.id AND sg.grader_id = p_actor_id)
+            OR EXISTS (SELECT 1 FROM public.exam_graders AS g
+                       WHERE g.exam_id = p_submission.exam_id AND g.grader_id = p_actor_id))),
+        false
+    ) OR NOT p_submission.is_active OR NOT EXISTS (
+        SELECT 1 FROM public.exam_assignments AS a
+        WHERE a.exam_id = p_submission.exam_id
+          AND a.student_id = p_submission.student_id
+          AND a.status = 'active'
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Preliminary grading is not permitted';
+    END IF;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_grading_access(uuid, public.submissions) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_grading_access(uuid, public.submissions) TO service_role;
+
+-- The job as the API returns it, or JSON null.
+CREATE OR REPLACE FUNCTION public.viva_grading_job_json(p_job public.grading_jobs)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SET search_path = ''
+AS $$
+    SELECT CASE WHEN p_job.id IS NULL THEN 'null'::jsonb ELSE jsonb_build_object(
+        'job_id', p_job.id::text,
+        'submission_id', p_job.submission_id::text,
+        'state', p_job.state,
+        'reason', p_job.reason,
+        'requested_at', to_char(p_job.requested_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+        'finished_at', to_char(p_job.finished_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+    ) END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_grading_job_json(public.grading_jobs) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_grading_job_json(public.grading_jobs) TO service_role;
+
+-- POST /StartPreliminaryGrading: returns {job, started}. started is false
+-- when an existing queued, running or done job is returned unchanged.
+CREATE OR REPLACE FUNCTION public.viva_grading_start(
+    p_actor_id uuid,
+    p_submission_id bigint
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_submission public.submissions%ROWTYPE;
+    v_job public.grading_jobs%ROWTYPE;
+BEGIN
+    SELECT u.is_active INTO v_active FROM public.users AS u WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_submission_id IS NULL OR p_submission_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive submission ID is required';
+    END IF;
+    -- Locked first, like score saves and speaker swaps.
+    SELECT * INTO v_submission FROM public.submissions AS s WHERE s.id = p_submission_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Submission not found';
+    END IF;
+    PERFORM public.viva_grading_access(p_actor_id, v_submission);
+    IF EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = v_submission.exam_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Grades for this exam are approved';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.transcripts AS t
+                   WHERE t.submission_id = p_submission_id AND t.completed_at IS NOT NULL) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Transcript is not ready';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.rubric_criteria AS rc WHERE rc.exam_id = v_submission.exam_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Exam has no rubric';
+    END IF;
+
+    SELECT * INTO v_job FROM public.grading_jobs AS j WHERE j.submission_id = p_submission_id FOR UPDATE;
+    IF FOUND AND v_job.state <> 'failed' THEN
+        RETURN jsonb_build_object('job', public.viva_grading_job_json(v_job), 'started', false);
+    END IF;
+    IF FOUND THEN
+        UPDATE public.grading_jobs AS j
+        SET state = 'queued', reason = NULL, attempts = 0, claimed_at = NULL,
+            requested_by = p_actor_id, requested_at = now(), finished_at = NULL
+        WHERE j.id = v_job.id
+        RETURNING * INTO v_job;
+        INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, submission_id, old_value, new_value)
+        VALUES (p_actor_id, 'ai_grading.started', 'grading_job', v_job.id::text, p_submission_id,
+                jsonb_build_object('state', 'failed'), jsonb_build_object('state', 'queued'));
+    ELSE
+        INSERT INTO public.grading_jobs (submission_id, requested_by)
+        VALUES (p_submission_id, p_actor_id)
+        RETURNING * INTO v_job;
+        INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, submission_id, new_value)
+        VALUES (p_actor_id, 'ai_grading.started', 'grading_job', v_job.id::text, p_submission_id,
+                jsonb_build_object('state', 'queued'));
+    END IF;
+    RETURN jsonb_build_object('job', public.viva_grading_job_json(v_job), 'started', true);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_grading_start(uuid, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_grading_start(uuid, bigint) TO service_role;
+
+-- GET /PreliminaryGrading: {job} for the submission, job null if none.
+-- Reads are not audited.
+CREATE OR REPLACE FUNCTION public.viva_grading_status(
+    p_actor_id uuid,
+    p_submission_id bigint
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_submission public.submissions%ROWTYPE;
+    v_job public.grading_jobs%ROWTYPE;
+BEGIN
+    SELECT u.is_active INTO v_active FROM public.users AS u WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_submission_id IS NULL OR p_submission_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive submission ID is required';
+    END IF;
+    SELECT * INTO v_submission FROM public.submissions AS s WHERE s.id = p_submission_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Submission not found';
+    END IF;
+    PERFORM public.viva_grading_access(p_actor_id, v_submission);
+    SELECT * INTO v_job FROM public.grading_jobs AS j WHERE j.submission_id = p_submission_id;
+    RETURN jsonb_build_object('job', public.viva_grading_job_json(v_job));
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_grading_status(uuid, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_grading_status(uuid, bigint) TO service_role;
+
+-- POST /internal/grading/next: the oldest waiting job with everything
+-- build_request needs, or JSON null. First closes jobs that can no longer
+-- run: not_gradable, or gave_up after 3 claims. A running job whose claim
+-- is older than p_lease_seconds is claimed again (the worker died); the
+-- lease must cover the worker's ARC wait plus posting the result.
+-- SKIP LOCKED keeps two claims from returning the same job.
+CREATE OR REPLACE FUNCTION public.viva_grading_claim(
+    p_lease_seconds integer DEFAULT 600
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_stale timestamptz := now() - make_interval(secs => greatest(coalesce(p_lease_seconds, 600), 60));
+    v_job public.grading_jobs%ROWTYPE;
+    v_exam_id bigint;
+BEGIN
+    WITH closed AS (
+        UPDATE public.grading_jobs AS j
+        SET state = 'failed', reason = 'not_gradable', finished_at = now()
+        FROM public.submissions AS s
+        WHERE s.id = j.submission_id
+          AND j.state IN ('queued', 'running')
+          AND (NOT s.is_active
+               OR EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = s.exam_id)
+               OR NOT EXISTS (SELECT 1 FROM public.exam_assignments AS a
+                              WHERE a.exam_id = s.exam_id AND a.student_id = s.student_id AND a.status = 'active'))
+        RETURNING j.id, j.submission_id
+    )
+    INSERT INTO public.audit_logs (action, target_type, target_id, submission_id, new_value)
+    SELECT 'ai_grading.failed', 'grading_job', c.id::text, c.submission_id, jsonb_build_object('reason', 'not_gradable')
+    FROM closed AS c;
+
+    WITH gave_up AS (
+        UPDATE public.grading_jobs AS j
+        SET state = 'failed', reason = 'gave_up', finished_at = now()
+        WHERE j.state = 'running' AND j.claimed_at < v_stale AND j.attempts >= 3
+        RETURNING j.id, j.submission_id
+    )
+    INSERT INTO public.audit_logs (action, target_type, target_id, submission_id)
+    SELECT 'ai_grading.gave_up', 'grading_job', g.id::text, g.submission_id FROM gave_up AS g;
+
+    SELECT * INTO v_job
+    FROM public.grading_jobs AS j
+    WHERE j.state = 'queued' OR (j.state = 'running' AND j.claimed_at < v_stale)
+    ORDER BY j.requested_at, j.id
+    LIMIT 1
+    FOR UPDATE SKIP LOCKED;
+    IF v_job.id IS NULL THEN
+        RETURN 'null'::jsonb;
+    END IF;
+
+    UPDATE public.grading_jobs AS j
+    SET state = 'running', attempts = j.attempts + 1, claimed_at = now()
+    WHERE j.id = v_job.id
+    RETURNING * INTO v_job;
+    INSERT INTO public.audit_logs (action, target_type, target_id, submission_id, new_value)
+    VALUES ('ai_grading.claimed', 'grading_job', v_job.id::text, v_job.submission_id,
+            jsonb_build_object('attempt', v_job.attempts));
+
+    SELECT s.exam_id INTO v_exam_id FROM public.submissions AS s WHERE s.id = v_job.submission_id;
+    RETURN jsonb_build_object(
+        'job_id', v_job.id::text,
+        'submission_id', v_job.submission_id::text,
+        'attempt', v_job.attempts,
+        'questions', coalesce((
+            SELECT jsonb_agg(jsonb_build_object(
+                'number', q.question_number, 'prompt', q.prompt, 'sample_answer', q.sample_answer)
+                ORDER BY q.question_number)
+            FROM public.questions AS q WHERE q.exam_id = v_exam_id), '[]'::jsonb),
+        'criteria', coalesce((
+            SELECT jsonb_agg(jsonb_build_object(
+                'criterion_id', rc.id::text, 'name', rc.name, 'description', rc.description,
+                'max_points', trim_scale(rc.max_points)::text,
+                'levels', coalesce((
+                    SELECT jsonb_agg(jsonb_build_object(
+                        'label', rl.label, 'points', trim_scale(rl.points)::text, 'description', rl.description)
+                        ORDER BY rl.points DESC, rl.id)
+                    FROM public.rubric_levels AS rl WHERE rl.criterion_id = rc.id), '[]'::jsonb))
+                ORDER BY rc.position)
+            FROM public.rubric_criteria AS rc WHERE rc.exam_id = v_exam_id), '[]'::jsonb),
+        'segments', coalesce((
+            SELECT jsonb_agg(jsonb_build_object('segment_id', ts.id::text, 'speaker', ts.speaker, 'text', ts.text)
+                ORDER BY ts.segment_no)
+            FROM public.transcript_segments AS ts WHERE ts.submission_id = v_job.submission_id), '[]'::jsonb)
+    );
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_grading_claim(integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_grading_claim(integer) TO service_role;
+
+-- POST /internal/grading/result with a checked reply: saves one suggestion
+-- per rubric criterion and marks the job done. p_suggestions items:
+-- {criterion_id: text, status: supported|unsupported|failed,
+--  points: text|number|null, rationale: text|null, segment_ids: [text]}.
+-- Returns {saved, job}: saved is false for a replay of a done job, and
+-- for a job closed as not_gradable here. Errors: PT404 unknown job, PT409
+-- a queued or failed job, PT422 a malformed list or a supported citation
+-- that is not a student segment of this submission.
+CREATE OR REPLACE FUNCTION public.viva_grading_complete(
+    p_job_id bigint,
+    p_model_name text,
+    p_prompt_version text,
+    p_suggestions jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_submission_id bigint;
+    v_submission public.submissions%ROWTYPE;
+    v_job public.grading_jobs%ROWTYPE;
+    v_ids jsonb;
+BEGIN
+    SELECT j.submission_id INTO v_submission_id FROM public.grading_jobs AS j WHERE j.id = p_job_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Grading job not found';
+    END IF;
+    -- Submission before job, the order viva_grading_start uses.
+    SELECT * INTO v_submission FROM public.submissions AS s WHERE s.id = v_submission_id FOR UPDATE;
+    SELECT * INTO v_job FROM public.grading_jobs AS j WHERE j.id = p_job_id FOR UPDATE;
+    IF v_job.state = 'done' THEN
+        RETURN jsonb_build_object('saved', false, 'job', public.viva_grading_job_json(v_job));
+    END IF;
+    IF v_job.state <> 'running' THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Grading job is not running';
+    END IF;
+
+    IF NOT v_submission.is_active
+       OR EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = v_submission.exam_id) THEN
+        UPDATE public.grading_jobs AS j SET state = 'failed', reason = 'not_gradable', finished_at = now()
+        WHERE j.id = p_job_id RETURNING * INTO v_job;
+        INSERT INTO public.audit_logs (action, target_type, target_id, submission_id, new_value)
+        VALUES ('ai_grading.failed', 'grading_job', p_job_id::text, v_submission_id,
+                jsonb_build_object('reason', 'not_gradable', 'attempt', v_job.attempts));
+        RETURN jsonb_build_object('saved', false, 'job', public.viva_grading_job_json(v_job));
+    END IF;
+
+    IF p_model_name IS NULL OR btrim(p_model_name) = '' OR length(p_model_name) > 120
+       OR p_prompt_version IS NULL OR btrim(p_prompt_version) = '' OR length(p_prompt_version) > 40
+       OR jsonb_typeof(p_suggestions) IS DISTINCT FROM 'array'
+       -- Exactly one item per criterion of the exam.
+       OR jsonb_array_length(p_suggestions) <> (SELECT count(*) FROM public.rubric_criteria AS rc
+                                                WHERE rc.exam_id = v_submission.exam_id)
+       OR EXISTS (
+           SELECT 1 FROM jsonb_array_elements(p_suggestions) AS e
+           -- CASE keeps each cast behind its type check.
+           WHERE CASE WHEN jsonb_typeof(e) = 'object'
+                       AND jsonb_typeof(e -> 'criterion_id') = 'string'
+                       AND jsonb_typeof(e -> 'status') = 'string'
+                       AND jsonb_typeof(coalesce(e -> 'rationale', 'null')) IN ('null', 'string')
+                       AND jsonb_typeof(coalesce(e -> 'points', 'null')) IN ('null', 'string', 'number')
+                       AND jsonb_typeof(coalesce(e -> 'segment_ids', '[]')) = 'array'
+                  THEN NOT (
+                      e ->> 'status' IN ('supported', 'unsupported', 'failed')
+                      AND coalesce(length(e ->> 'rationale'), 0) <= 1000
+                      AND jsonb_array_length(coalesce(e -> 'segment_ids', '[]')) <= 20
+                      AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(e -> 'segment_ids', '[]')) AS x
+                                      WHERE jsonb_typeof(x) <> 'string' OR (x #>> '{}') !~ '^[1-9][0-9]{0,17}$')
+                      -- Compared as text, so an out-of-range ID cannot fail a cast.
+                      AND EXISTS (SELECT 1 FROM public.rubric_criteria AS rc
+                                  WHERE rc.id::text = e ->> 'criterion_id' AND rc.exam_id = v_submission.exam_id)
+                      AND CASE WHEN e ->> 'status' = 'supported'
+                               -- Nested CASE: AND has no fixed order, so the cast waits for the pattern.
+                               THEN CASE WHEN e ->> 'points' ~ '^[0-9]{1,3}(\.[0-9]{1,2})?$'
+                                         THEN (e ->> 'points')::numeric <= (SELECT rc.max_points FROM public.rubric_criteria AS rc
+                                                                            WHERE rc.id::text = e ->> 'criterion_id')
+                                         ELSE false END
+                                    AND NOT EXISTS (
+                                        SELECT 1 FROM jsonb_array_elements_text(coalesce(e -> 'segment_ids', '[]')) AS x(id)
+                                        WHERE NOT EXISTS (SELECT 1 FROM public.transcript_segments AS ts
+                                                          WHERE ts.id::text = x.id
+                                                            AND ts.submission_id = v_submission_id
+                                                            AND ts.speaker = 'student'))
+                               ELSE e -> 'points' IS NULL OR e -> 'points' = 'null'::jsonb END)
+                  ELSE true END)
+       OR (SELECT count(DISTINCT e ->> 'criterion_id') FROM jsonb_array_elements(p_suggestions) AS e)
+          <> jsonb_array_length(p_suggestions)
+       OR EXISTS (SELECT 1 FROM jsonb_array_elements(p_suggestions) AS e
+                  WHERE jsonb_typeof(e -> 'segment_ids') = 'array'
+                    AND (SELECT count(DISTINCT x) FROM jsonb_array_elements(e -> 'segment_ids') AS x)
+                        <> jsonb_array_length(e -> 'segment_ids'))
+    THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Suggestions are invalid for this submission';
+    END IF;
+
+    WITH items AS (
+        SELECT (e ->> 'criterion_id')::bigint AS criterion_id, e ->> 'status' AS status,
+               CASE WHEN e ->> 'status' = 'supported' THEN (e ->> 'points')::numeric END AS points,
+               nullif(btrim(e ->> 'rationale'), '') AS rationale,
+               CASE WHEN e ->> 'status' = 'supported' THEN coalesce(e -> 'segment_ids', '[]') ELSE '[]' END AS segment_ids,
+               n
+        FROM jsonb_array_elements(p_suggestions) WITH ORDINALITY AS t(e, n)
+    ), saved AS (
+        INSERT INTO public.ai_suggestions (submission_id, criterion_id, suggested_points, rationale, status, model_name, prompt_version)
+        SELECT v_submission_id, i.criterion_id, i.points, i.rationale, i.status, btrim(p_model_name), btrim(p_prompt_version)
+        FROM items AS i
+        ORDER BY i.n
+        RETURNING id, criterion_id, status
+    ), cited AS (
+        INSERT INTO public.ai_suggestion_citations (suggestion_id, submission_id, segment_id)
+        SELECT sv.id, v_submission_id, x.id::bigint
+        FROM saved AS sv
+        JOIN items AS i ON i.criterion_id = sv.criterion_id
+        CROSS JOIN LATERAL jsonb_array_elements_text(i.segment_ids) AS x(id)
+        RETURNING 1
+    )
+    SELECT jsonb_build_object(
+        'supported', count(*) FILTER (WHERE sv.status = 'supported'),
+        'unsupported', count(*) FILTER (WHERE sv.status = 'unsupported'),
+        'failed', count(*) FILTER (WHERE sv.status = 'failed'),
+        'citations', (SELECT count(*) FROM cited),
+        'suggestion_ids', jsonb_agg(sv.id::text ORDER BY sv.id))
+    INTO v_ids
+    FROM saved AS sv;
+
+    UPDATE public.grading_jobs AS j SET state = 'done', reason = NULL, finished_at = now()
+    WHERE j.id = p_job_id RETURNING * INTO v_job;
+    INSERT INTO public.audit_logs (action, target_type, target_id, submission_id, new_value)
+    VALUES ('ai_grading.completed', 'grading_job', p_job_id::text, v_submission_id,
+            v_ids || jsonb_build_object('attempt', v_job.attempts, 'model_name', btrim(p_model_name),
+                                        'prompt_version', btrim(p_prompt_version)));
+    RETURN jsonb_build_object('saved', true, 'job', public.viva_grading_job_json(v_job));
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_grading_complete(bigint, text, text, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_grading_complete(bigint, text, text, jsonb) TO service_role;
+
+-- POST /internal/grading/result with an error, or a reply check_reply
+-- rejected: marks a running job failed with p_reason (a lowercase code).
+-- Returns {saved, job}; saved is false when the job already finished.
+-- PT404 unknown job, PT409 a queued job, PT422 a bad reason.
+CREATE OR REPLACE FUNCTION public.viva_grading_fail(
+    p_job_id bigint,
+    p_reason text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_job public.grading_jobs%ROWTYPE;
+BEGIN
+    IF p_reason IS NULL OR p_reason !~ '^[a-z][a-z0-9_]{0,39}$' THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A reason code is required';
+    END IF;
+    SELECT * INTO v_job FROM public.grading_jobs AS j WHERE j.id = p_job_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Grading job not found';
+    END IF;
+    IF v_job.state IN ('done', 'failed') THEN
+        RETURN jsonb_build_object('saved', false, 'job', public.viva_grading_job_json(v_job));
+    END IF;
+    IF v_job.state <> 'running' THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Grading job is not running';
+    END IF;
+    UPDATE public.grading_jobs AS j SET state = 'failed', reason = p_reason, finished_at = now()
+    WHERE j.id = p_job_id RETURNING * INTO v_job;
+    INSERT INTO public.audit_logs (action, target_type, target_id, submission_id, new_value)
+    VALUES ('ai_grading.failed', 'grading_job', p_job_id::text, v_job.submission_id,
+            jsonb_build_object('reason', p_reason, 'attempt', v_job.attempts));
+    RETURN jsonb_build_object('saved', true, 'job', public.viva_grading_job_json(v_job));
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_grading_fail(bigint, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_grading_fail(bigint, text) TO service_role;
 
 NOTIFY pgrst, 'reload schema';
