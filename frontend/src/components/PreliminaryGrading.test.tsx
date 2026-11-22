@@ -138,6 +138,16 @@ describe('preliminary grading watcher (task 13.2 slice C)', () => {
     expect(views.at(-1)?.error).toMatch(/permission/i)
     watcher.dispose()
   })
+  it('explains a refused start (transcript or rubric not ready, or grades approved) instead of blaming the connection', async () => {
+    const startGrading = vi.fn().mockRejectedValue(new ApiClientError(409, 'Transcript is not ready'))
+    const views: GradingView[] = []
+    const watcher = watchGradingJob('23', { startGrading, gradingStatus: vi.fn().mockResolvedValue(null) }, (view) => views.push(view), vi.fn(), POLL)
+    await flush()
+    watcher.start()
+    await flush()
+    expect(views.at(-1)?.error).toBe("Preliminary grading can't start yet: the transcript or rubric isn't ready, or grades are approved.")
+    watcher.dispose()
+  })
 })
 
 describe('preliminary grading banner', () => {

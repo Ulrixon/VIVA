@@ -37,7 +37,7 @@ def client():
 
 
 def install_database(monkeypatch, **changes):
-    data = copy.deepcopy({"record": RECORD, "exam": [EXAM], "staff": True, "rubric": RUBRIC, "scores": [], "suggestions": [], "citations": []})
+    data = copy.deepcopy({"record": RECORD, "exam": [EXAM], "staff": True, "rubric": RUBRIC, "scores": [], "suggestions": [], "citations": [], "students": None})
     data.update(changes)
     calls = []
     original = httpx.AsyncClient
@@ -63,6 +63,10 @@ def install_database(monkeypatch, **changes):
             return httpx.Response(200, json=data["suggestions"])
         if path.endswith("/ai_suggestion_citations"):
             return httpx.Response(200, json=data["citations"])
+        if path.endswith("/transcript_segments"):
+            # Default: every cited segment is still a student line.
+            ids = request.url.params["id"].removeprefix("in.(").removesuffix(")").split(",")
+            return httpx.Response(200, json=[{"id": int(i)} for i in ids] if data["students"] is None else data["students"])
         # Transcript data and speaker changes must go through their own APIs.
         raise AssertionError(f"Unexpected synthetic database route: {path}")
 
@@ -233,6 +237,17 @@ def test_malformed_citations_are_rejected(client, monkeypatch, citations):
     install_database(monkeypatch, suggestions=[{"id": 71, "criterion_id": 31, "suggested_points": 1, "rationale": None}],
         citations=citations)
     assert client.get("/SubmissionWorkspace?submission_id=21").status_code == 503
+
+
+def test_a_suggestion_citing_a_line_no_longer_spoken_by_the_student_is_not_offered(client, monkeypatch):
+    # A grader swapped speakers after grading: segment 502 is now the examiner's.
+    rows = [{"id": 72, "criterion_id": 32, "suggested_points": 3, "rationale": "Two examples."},
+            {"id": 71, "criterion_id": 31, "suggested_points": 0, "rationale": "No evidence."}]
+    citations = [{"suggestion_id": 72, "segment_id": 501}, {"suggestion_id": 72, "segment_id": 502}]
+    _, calls = install_database(monkeypatch, rubric=RUBRIC_TWO, suggestions=rows, citations=citations, students=[{"id": 501}])
+    assert [s["suggestion_id"] for s in client.get("/SubmissionWorkspace?submission_id=21").json()["ai_suggestions"]] == ["71"]
+    request = next(request for request in calls if request.url.path.endswith("/transcript_segments"))
+    assert dict(request.url.params) == {"select": "id", "submission_id": "eq.21", "speaker": "eq.student", "id": "in.(501,502)"}
 
 
 def test_a_suggestion_over_the_maximum_is_not_offered(client, monkeypatch):
