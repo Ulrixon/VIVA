@@ -125,3 +125,14 @@ describe('grader base path', () => {
     expect(html).toContain('href="/instructor/submissions"')
   })
 })
+
+describe('cited evidence on the real grading page', () => {
+  it('reads citations from the workspace API instead of showing them as unavailable', () => {
+    const workspaceApi = { load: vi.fn(() => new Promise<never>(() => {})) }
+    const html = renderToStaticMarkup(<MemoryRouter>
+      <InstructorSubmissionsPage actorId="11111111-1111-4111-8111-111111111111" submissionId="21"
+        api={unavailableSubmissionReviewApi(false)} workspaceApi={workspaceApi} />
+    </MemoryRouter>)
+    expect(html).not.toContain('Cited evidence is currently unavailable.')
+  })
+})

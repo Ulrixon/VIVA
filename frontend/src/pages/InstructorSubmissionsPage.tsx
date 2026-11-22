@@ -11,6 +11,7 @@ import { buildSubmissionReviewRows, filterSubmissionReviewRows, parseSubmissionR
 import { STUDENT_SUBMISSION_STATES } from '../lib/studentExamsTypes'
 import type { SubmissionWorkApi, SubmissionWorkDetail } from '../lib/submissionWorkApi'
 import type { SubmissionWorkspaceApi } from '../lib/submissionWorkspaceApi'
+import { createWorkspaceEvidenceApi } from '../lib/submissionWorkspaceApi'
 import type { SubmissionTranscriptApi } from '../lib/submissionTranscriptApi'
 import './InstructorSubmissionsPage.css'
 
@@ -42,6 +43,7 @@ interface InstructorSubmissionsPageProps {
 export default function InstructorSubmissionsPage({ actorId, submissionId, basePath = '/instructor/submissions', disabled = false, api: suppliedApi, workspaceApi, workApi }: InstructorSubmissionsPageProps) {
   const defaultApi = useMemo(() => createMockSubmissionReviewApi(actorId), [actorId])
   const api = suppliedApi ?? defaultApi
+  const evidenceApi = useMemo(() => workspaceApi ? createWorkspaceEvidenceApi(workspaceApi) : undefined, [workspaceApi])
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const selectedExam = params.get('exam') ?? ''
@@ -132,7 +134,7 @@ export default function InstructorSubmissionsPage({ actorId, submissionId, baseP
     {submissionId !== undefined ? <>
       {!isSubmissionId(submissionId) ? <p role="alert">This submission ID is invalid. Return to the list and choose a student’s work.</p>
         : workspaceApi || !suppliedApi ? <GradingWorkspace key={`work:${actorId}:${submissionId}`} actorId={actorId} submissionId={submissionId} workspaceApi={workspaceApi ?? defaultApi.workspace}
-          reviewApi={workApi ?? api} onWorkLoaded={onWorkLoaded} />
+          evidenceApi={evidenceApi} reviewApi={workApi ?? api} onWorkLoaded={onWorkLoaded} />
           : <p role="alert">The grading workspace service is not configured. Return to the list or ask the project maintainer to check the API connection.</p>}
     </> : <>
       <section className="instructor-submissions__exam" aria-label="Select an exam">

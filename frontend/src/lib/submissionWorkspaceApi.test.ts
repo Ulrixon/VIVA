@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApiClientError } from './authenticatedApiClient'
-import { createSubmissionWorkspaceApi, parseSubmissionWorkspace, workspaceErrorMessage } from './submissionWorkspaceApi'
+import { createSubmissionWorkspaceApi, createWorkspaceEvidenceApi, parseSubmissionWorkspace, workspaceErrorMessage } from './submissionWorkspaceApi'
 
 function response() {
   return { submission_id: '21', exam_id: '501', exam_title: 'Oral assessment', status: 'ready_for_grading', error_message: null,
@@ -95,5 +95,18 @@ describe('grader-only rubric workspace read contract', () => {
     const value = { ...response(), my_scores: [{ criterion_id: '11', points: '4.00', decision: 'accepted', comment: null, ai_suggestion_id: '5', updated_at: 'x' }],
       ai_suggestions: [{ suggestion_id: '5', criterion_id: '11', suggested_points: '4.00', rationale: null }] }
     expect(parseSubmissionWorkspace(value, '21')).toMatchObject({ myScores: [{ points: '4.00' }], aiSuggestions: [{ suggestionId: '5' }] })
+  })
+})
+
+describe('cited evidence from the workspace read', () => {
+  it('turns each offered suggestion into checker-accepted citations', async () => {
+    const detail = { aiSuggestions: [{ suggestionId: '5', criterionId: '11', suggestedPoints: '4.00', rationale: null, segmentIds: ['501', '502'] }] }
+    const load = vi.fn().mockResolvedValue(detail)
+    const signal = new AbortController().signal
+    const evidence = createWorkspaceEvidenceApi({ load } as never)
+    expect(evidence.kind).toBe('backend')
+    await expect(evidence.load('21', signal)).resolves.toEqual({ submissionId: '21', criteria: [{ criterionId: '11', suggestionStatus: 'supported',
+      citations: [{ segmentId: '501', validation: 'accepted' }, { segmentId: '502', validation: 'accepted' }] }] })
+    expect(load).toHaveBeenCalledWith('21', signal)
   })
 })
