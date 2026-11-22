@@ -16,6 +16,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+import repositories.administration
 import repositories.double_grading
 import repositories.exam_documents
 import repositories.exam_settings
@@ -78,6 +79,14 @@ ROUTES = {
     ("POST", "/SubmitScore"): ANY,
     ("POST", "/StartPreliminaryGrading"): ANY,
     ("GET", "/PreliminaryGrading"): ANY,
+    ("GET", "/Users"): {"admin"},
+    ("PUT", "/UpdateUserRole"): {"admin"},
+    ("PUT", "/DeactivateUser"): {"admin"},
+    ("PUT", "/ReactivateUser"): {"admin"},
+    ("POST", "/Courses"): {"instructor"},
+    ("GET", "/Courses"): {"admin"},
+    ("GET", "/CourseStaff"): {"instructor", "admin"},
+    ("PUT", "/UpdateCourseStaff"): {"instructor", "admin"},
 }
 # What each route needs to get past request validation to the database.
 REQUESTS = {
@@ -122,6 +131,16 @@ REQUESTS = {
     }}),
     ("POST", "/StartPreliminaryGrading"): ("/StartPreliminaryGrading", {"json": {"submission_id": "21"}}),
     ("GET", "/PreliminaryGrading"): ("/PreliminaryGrading?submission_id=21", {}),
+    ("GET", "/Users"): ("/Users", {}),
+    ("PUT", "/UpdateUserRole"): ("/UpdateUserRole", {"json": {"user_id": "22222222-2222-4222-8222-222222222222", "role": "instructor"}}),
+    ("PUT", "/DeactivateUser"): ("/DeactivateUser", {"json": {"user_id": "22222222-2222-4222-8222-222222222222"}}),
+    ("PUT", "/ReactivateUser"): ("/ReactivateUser", {"json": {"user_id": "22222222-2222-4222-8222-222222222222"}}),
+    ("POST", "/Courses"): ("/Courses", {"json": {"code": "SYN 1", "title": "Synthetic", "term": "Fall 2026"}}),
+    ("GET", "/Courses"): ("/Courses", {}),
+    ("GET", "/CourseStaff"): ("/CourseStaff?course_id=12", {}),
+    ("PUT", "/UpdateCourseStaff"): ("/UpdateCourseStaff", {"json": {
+        "course_id": "12", "email": "synthetic.ta@vt.edu", "course_role": "ta", "action": "add",
+    }}),
 }
 # /CompleteUpload checks its signed upload token before any database call; this harness sets no
 # UPLOAD_TOKEN_SECRET, so it stops at 503 storage_unavailable first.
@@ -131,6 +150,7 @@ REPOSITORIES = (
     repositories.uploads,
     repositories.submissions, repositories.submission_workspace, repositories.grade_export, repositories.grade_approval, repositories.double_grading,
     repositories.grader_agreement, repositories.grading_jobs, repositories.speakers, repositories.scores,
+    repositories.administration,
 )
 USER_ID = "11111111-1111-4111-8111-111111111111"
 FUTURE = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()

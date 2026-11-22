@@ -7,6 +7,7 @@ import RequireRole from './components/RequireRole'
 import AdminHome from './pages/AdminHome'
 import InstructorHome from './pages/InstructorHome'
 import InstructorNavigation from './components/InstructorNavigation'
+import AdminNavigation from './components/AdminNavigation'
 import LoginPage from './pages/LoginPage'
 import SignupPage from './pages/SignupPage'
 import StudentHome from './pages/StudentHome'
@@ -82,7 +83,7 @@ export default function App() {
   return (
     <AppShell
       navigation={role === 'instructor' ? <InstructorNavigation disabled={instructorBusy} grading={roles?.ta ?? false} />
-        : role === 'student' ? <StudentNavigation grading={roles?.ta ?? false} /> : undefined}
+        : role === 'student' ? <StudentNavigation grading={roles?.ta ?? false} /> : <AdminNavigation />}
       account={<AccountMenu key={session.user.id} email={session.user.email} role={role} onSignOut={async () => {
         const { error } = await supabase.auth.signOut()
         if (error) throw new Error('Sign out failed')
@@ -103,7 +104,7 @@ export default function App() {
           <Route path="/instructor/*" element={<InstructorHome key={session.user.id} instructorId={session.user.id} onBusyChange={setInstructorBusy} />} />
         </Route>
         <Route element={<RequireRole allow="admin" role={role} />}>
-          <Route path="/admin" element={<AdminHome />} />
+          <Route path="/admin/*" element={<AdminHome key={session.user.id} adminId={session.user.id} />} />
         </Route>
         {/* A student account waits for its course roles, so a TA-only account starts on Grading. */}
         <Route path="*" element={role === 'student' && !roles ? null : <Navigate to={home} replace />} />

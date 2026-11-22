@@ -11,14 +11,15 @@ describe('instructor sidebar destinations', () => {
     expect(html).toContain('href="/instructor"')
     expect(html).toContain('href="/instructor/students"')
     expect(html).toContain('href="/instructor/submissions"')
+    expect(html).toContain('href="/instructor/courses"')
     expect(html).toMatch(/aria-current="page"[^>]*href="\/instructor\/students"/)
     expect(html.match(/aria-current="page"/g)).toHaveLength(1)
   })
   it('removes pending-operation navigation from keyboard activation', () => {
     const html = renderToStaticMarkup(createElement(MemoryRouter, null,
       createElement(InstructorNavigation, { disabled: true })))
-    expect(html.match(/aria-disabled="true"/g)).toHaveLength(3)
-    expect(html.match(/tabindex="-1"/g)).toHaveLength(3)
+    expect(html.match(/aria-disabled="true"/g)).toHaveLength(4)
+    expect(html.match(/tabindex="-1"/g)).toHaveLength(4)
   })
   it('keeps a vertical layout, compact visible labels and full accessible link names at every width', () => {
     const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(InstructorNavigation)))
@@ -28,7 +29,8 @@ describe('instructor sidebar destinations', () => {
     expect(html).toContain('aria-label="Student List Upload" title="Student List Upload"')
     expect(html).toContain('<span class="md:hidden" aria-hidden="true">Students</span>')
     expect(html).toContain('<span class="hidden md:inline" aria-hidden="true">Student List Upload</span>')
-    expect(html.match(/<svg aria-hidden="true" focusable="false"/g)).toHaveLength(3)
+    expect(html.match(/<svg aria-hidden="true" focusable="false"/g)).toHaveLength(4)
+    expect(html).toContain('aria-label="Courses" title="Courses"')
     expect(html).not.toContain('<img')
     expect(html).toContain('min-h-14')
     expect(html).toContain('focus-visible:outline-sky-700')

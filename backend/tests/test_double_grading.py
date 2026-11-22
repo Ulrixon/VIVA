@@ -204,6 +204,6 @@ def test_unconfigured_service_is_unavailable(client):
 
 def test_passed_on_messages_match_the_schema():
     schema = (Path(__file__).parents[2] / "database" / "viva_schema.sql").read_text()
-    section = schema[schema.index("-- 31. SERVER-ONLY DOUBLE GRADING READ"):]
+    section = schema[schema.index("-- 31. SERVER-ONLY DOUBLE GRADING READ"):schema.index("-- 32. SERVER-ONLY ADMINISTRATION")]
     for code in ("PT403", "PT404", "PT422"):
         assert set(re.findall(rf"ERRCODE = '{code}', MESSAGE = '([^']*)'", section)) == {module.CODES[code][2]}

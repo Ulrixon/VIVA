@@ -20,6 +20,7 @@ export default function InstructorNavigation({ disabled = false, grading = false
       { to: '/instructor', label: 'Exams', shortLabel: 'Exams', end: true },
       { to: '/instructor/students', label: 'Student List Upload', shortLabel: 'Students', end: false },
       { to: '/instructor/submissions', label: 'Submissions', shortLabel: 'Review', end: false },
+      { to: '/instructor/courses', label: 'Courses', shortLabel: 'Courses', end: false },
       ...(grading ? [{ to: '/grader/submissions', label: 'Grading (TA)', shortLabel: 'Grade', end: false }] : []),
     ].map((item) => <li key={item.to}>
       <NavLink to={item.to} end={item.end} aria-label={item.label} title={item.label}

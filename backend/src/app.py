@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from controllers.administration import router as administration_router
 from controllers.double_grading import router as double_grading_router
 from controllers.exam_documents import router as exam_documents_router
 from controllers.exam_settings import router as exam_settings_router
@@ -45,6 +46,7 @@ app.include_router(grade_export_router)
 app.include_router(grade_approval_router)
 app.include_router(double_grading_router)
 app.include_router(grader_agreement_router)
+app.include_router(administration_router)
 app.include_router(speakers_router)
 app.include_router(scores_router)
 app.include_router(grading_jobs_router)
