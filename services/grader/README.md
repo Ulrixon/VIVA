@@ -31,4 +31,29 @@ Logs carry the job ID, reason code, HTTP status and elapsed time only: never the
 cd services/grader && uv run pytest -q
 ```
 
-CI does not run these tests (the same is true for `services/transcriber`). The image workflow and Kubernetes Deployment are a later step; deploying needs Rahil's OK.
+CI does not run these tests (the same is true for `services/transcriber`).
+
+## Deploy (CS Launch, namespace `viva-rdesai`)
+
+`.github/workflows/grader-image.yml` builds `ghcr.io/ulrixon/viva-grader` on pushes to `main` that touch `services/grader/**`. The Deployment is in `deploy/k8s/grader-worker`.
+
+One-time secrets. The same `GRADING_WORKER_SECRET` goes to the API Worker and the pod, and these commands never print a value:
+
+```bash
+S=$(openssl rand -hex 32)
+printf %s "$S" | npx wrangler secret put GRADING_WORKER_SECRET --name viva-dev-api
+printf "ARC API key: "; read -rs ARC; echo
+kubectl -n viva-rdesai create secret generic grader-worker \
+  --from-literal=GRADING_WORKER_SECRET="$S" --from-literal=ARC_API_KEY="$ARC"
+unset S ARC
+```
+
+Roll out and check:
+
+```bash
+kubectl -n viva-rdesai apply -k deploy/k8s/grader-worker
+kubectl -n viva-rdesai rollout status deploy/grader-worker
+kubectl -n viva-rdesai logs deploy/grader-worker --tail=50
+```
+
+A new image under the `latest` tag needs `kubectl -n viva-rdesai rollout restart deploy/grader-worker`.

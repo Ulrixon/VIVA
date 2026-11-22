@@ -13,18 +13,20 @@ function NavigationIcon({ students, submissions }: { students: boolean; submissi
   </svg>
 }
 
-export default function InstructorNavigation({ disabled = false }: { disabled?: boolean }) {
+/** grading: the instructor is also a TA in another course. */
+export default function InstructorNavigation({ disabled = false, grading = false }: { disabled?: boolean; grading?: boolean }) {
   return <ul className="flex flex-col gap-1">
     {[
       { to: '/instructor', label: 'Exams', shortLabel: 'Exams', end: true },
       { to: '/instructor/students', label: 'Student List Upload', shortLabel: 'Students', end: false },
       { to: '/instructor/submissions', label: 'Submissions', shortLabel: 'Review', end: false },
+      ...(grading ? [{ to: '/grader/submissions', label: 'Grading (TA)', shortLabel: 'Grade', end: false }] : []),
     ].map((item) => <li key={item.to}>
       <NavLink to={item.to} end={item.end} aria-label={item.label} title={item.label}
         aria-disabled={disabled || undefined} tabIndex={disabled ? -1 : undefined}
         onClick={(event) => { if (disabled) event.preventDefault() }}
         className={({ isActive }) => `flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-md px-1 py-2 text-center text-[11px] font-medium leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 md:min-h-11 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-left md:text-sm ${isActive ? 'bg-sky-100 text-sky-800' : 'text-slate-600 hover:bg-slate-100'} ${disabled ? 'cursor-wait opacity-60' : ''}`}>
-        <NavigationIcon students={item.to === '/instructor/students'} submissions={item.to === '/instructor/submissions'} />
+        <NavigationIcon students={item.to === '/instructor/students'} submissions={item.to === '/instructor/submissions' || item.to === '/grader/submissions'} />
         <span className="md:hidden" aria-hidden="true">{item.shortLabel}</span>
         <span className="hidden md:inline" aria-hidden="true">{item.label}</span>
       </NavLink>

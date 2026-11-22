@@ -16,6 +16,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+import repositories.double_grading
 import repositories.exam_documents
 import repositories.exam_settings
 import repositories.grade_approval
@@ -69,6 +70,7 @@ ROUTES = {
     ("GET", "/ExportGrades"): {"instructor"},
     ("GET", "/GradeApproval"): {"instructor"},
     ("POST", "/ApproveGrades"): {"instructor"},
+    ("GET", "/DoubleGrading"): ANY,
     ("GET", "/GraderAgreement"): {"instructor"},
     ("POST", "/SwapSpeakers"): ANY,
     ("POST", "/Transcript/Speakers"): ANY,
@@ -110,6 +112,7 @@ REQUESTS = {
     ("GET", "/ExportGrades"): ("/ExportGrades?exam_id=7", {}),
     ("GET", "/GradeApproval"): ("/GradeApproval?exam_id=7", {}),
     ("POST", "/ApproveGrades"): ("/ApproveGrades", {"json": {"exam_id": "7"}}),
+    ("GET", "/DoubleGrading"): ("/DoubleGrading?submission_id=21", {}),
     ("GET", "/GraderAgreement"): ("/GraderAgreement?exam_id=7", {}),
     ("POST", "/SwapSpeakers"): ("/SwapSpeakers", {"json": {"submission_id": "21", "speakers_swapped": True}}),
     ("POST", "/Transcript/Speakers"): ("/Transcript/Speakers", {"json": {"submission_id": "21", "scope": "all_student", "expected_revision": 0}}),
@@ -126,7 +129,7 @@ NO_DATABASE_YET = {("POST", "/CompleteUpload"), ("POST", "/VerifyUpload"), ("POS
 REPOSITORIES = (
     repositories.exam_documents, repositories.exam_settings, repositories.exams, repositories.student_exams,
     repositories.uploads,
-    repositories.submissions, repositories.submission_workspace, repositories.grade_export, repositories.grade_approval,
+    repositories.submissions, repositories.submission_workspace, repositories.grade_export, repositories.grade_approval, repositories.double_grading,
     repositories.grader_agreement, repositories.grading_jobs, repositories.speakers, repositories.scores,
 )
 USER_ID = "11111111-1111-4111-8111-111111111111"

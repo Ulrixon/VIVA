@@ -18,6 +18,8 @@ export interface SubmissionReviewServices {
   readonly client: Pick<AuthenticatedApiClient, 'get'> & Partial<Pick<AuthenticatedUploadClient, 'post200'>>
   readonly setup: Pick<InstructorExamSetupApi, 'listExams'>
   readonly courses: readonly CourseOption[]
+  /** False for TAs: grade approval is instructor-only. Defaults to true. */
+  readonly approval?: boolean
 }
 
 interface ClassCounts { rostered: number; submitted: number; needs_attention: number; invited: number }
@@ -115,7 +117,7 @@ export function unavailableSubmissionReviewApi(pending: boolean): SubmissionRevi
 }
 
 /** Real backend: the instructor's exams, the class list, IndividualSubmission for work, the transcript and grade approval. */
-export function createSubmissionReviewApi({ client, setup, courses }: SubmissionReviewServices): SubmissionReviewApi {
+export function createSubmissionReviewApi({ client, setup, courses, approval = true }: SubmissionReviewServices): SubmissionReviewApi {
   const playback = createSubmissionPlaybackApi(client)
   const work = createSubmissionWorkApi(client)
   return {
@@ -133,7 +135,7 @@ export function createSubmissionReviewApi({ client, setup, courses }: Submission
     loadWork: work.loadWork,
     ...(client.post200 ? {
       transcript: createSubmissionTranscriptApi(client as Pick<AuthenticatedUploadClient, 'get' | 'post200'>),
-      approval: createGradeApprovalApi(client as Pick<AuthenticatedUploadClient, 'get' | 'post200'>),
+      ...(approval ? { approval: createGradeApprovalApi(client as Pick<AuthenticatedUploadClient, 'get' | 'post200'>) } : {}),
     } : {}),
   }
 }

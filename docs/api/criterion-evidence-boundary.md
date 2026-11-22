@@ -12,6 +12,8 @@ This is a normalized frontend interface for Task 11.7, **not an implemented HTTP
 
 `GET /SubmissionWorkspace` currently returns rubric/context only. `GET /Transcript` returns backend segment IDs and `start_ms`/`end_ms`, with mapped Student/Examiner roles. Neither response contains criterion citations. There is no suggestion/citation read controller or checker response to consume on the checked main branch.
 
+Update 2026-11-22: `GET /SubmissionWorkspace` now returns `segment_ids` on each supported suggestion ([contract](submission-workspace-contract.md)). `createWorkspaceEvidenceApi` (`frontend/src/lib/submissionWorkspaceApi.ts`) maps them to this interface with `kind: 'backend'`, and the real grading page passes it in. Unsupported and failed suggestions are not in that reply yet, so their criteria show no evidence rather than a reason (task 13.5).
+
 ## Injection point
 
 `GradingWorkspace` accepts an optional `CriterionEvidenceApi` from `frontend/src/lib/criterionEvidence.ts`:

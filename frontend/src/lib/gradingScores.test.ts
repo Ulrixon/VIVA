@@ -6,7 +6,7 @@ import { buildScoreRequest, displayPoints, normalizePoints, parseScoreResponse, 
 
 const criterion: SavedCriterion = { criterion_id: '7', position: 1, name: 'Explains stacks', description: null, max_points: '10.00',
   levels: [{ level_id: '71', label: 'Complete', points: '10.00', description: null }] }
-const suggestion: AiSuggestion = { suggestionId: '301', criterionId: '7', suggestedPoints: '8.00', rationale: 'Says LIFO.' }
+const suggestion: AiSuggestion = { suggestionId: '301', criterionId: '7', suggestedPoints: '8.00', rationale: 'Says LIFO.', segmentIds: [] }
 const saved: SavedScore = { criterionId: '7', points: '6.50', decision: 'overridden', comment: null, aiSuggestionId: '301', updatedAt: '2026-11-13T15:00:00Z' }
 const input = { submissionId: '42', criterion, suggestion: null, saved: null, pointsText: '', comment: '' }
 const invalid = (): never => { throw new ApiClientError(503, 'bad') }
@@ -50,12 +50,17 @@ describe('saved scores and suggestions in the workspace reply', () => {
   it('reads the caller’s scores and suggestions', () => {
     expect(parseWorkspaceScores({ my_scores: [row], ai_suggestions: [offered] }, [criterion], invalid)).toEqual({
       myScores: [{ criterionId: '7', points: '6.50', decision: 'overridden', comment: null, aiSuggestionId: null, updatedAt: '2026-11-13T15:00:00Z' }],
-      aiSuggestions: [{ suggestionId: '301', criterionId: '7', suggestedPoints: '8.00', rationale: null }] })
+      aiSuggestions: [{ suggestionId: '301', criterionId: '7', suggestedPoints: '8.00', rationale: null, segmentIds: [] }] })
+  })
+  it('reads the cited segment IDs of a suggestion', () => {
+    expect(parseWorkspaceScores({ ai_suggestions: [{ ...offered, segment_ids: ['501', '502'] }] }, [criterion], invalid).aiSuggestions[0].segmentIds)
+      .toEqual(['501', '502'])
   })
   it.each([
     { my_scores: [{ ...row, criterion_id: '8' }] }, { my_scores: [{ ...row, points: '10.50' }] }, { my_scores: [row, row] },
     { my_scores: [{ ...row, decision: 'approved' }] }, { my_scores: 'x' }, { ai_suggestions: [{ ...offered, suggested_points: '11.00' }] },
-    { ai_suggestions: [{ ...offered, suggestion_id: '0' }] },
+    { ai_suggestions: [{ ...offered, suggestion_id: '0' }] }, { ai_suggestions: [{ ...offered, segment_ids: ['x'] }] },
+    { ai_suggestions: [{ ...offered, segment_ids: '501' }] },
   ])('rejects malformed values %#', (value) => {
     expect(() => parseWorkspaceScores(value, [criterion], invalid)).toThrow(ApiClientError)
   })

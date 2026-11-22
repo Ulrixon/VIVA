@@ -1,5 +1,6 @@
 import { ApiClientError } from './authenticatedApiClient'
 import type { AuthenticatedApiClient, AuthenticatedUploadClient } from './authenticatedApiClient'
+import type { CriterionEvidenceApi } from './criterionEvidence'
 import type { SavedCriterion } from './examBuilder'
 import { parseSavedRubric } from './examBuilderApi'
 import type { AiSuggestion, SavedScore, ScoreRequest } from './gradingScores'
@@ -98,4 +99,18 @@ export function createSubmissionWorkspaceApi(client: Pick<AuthenticatedApiClient
     if (!record(reply) || !('job' in reply)) throw new ApiClientError(503, 'The preliminary grading response could not be verified.')
     return reply.job === null ? null : parseGradingJob(reply.job, submissionId)
   } } : {}) }
+}
+
+/**
+ * Cited evidence for the real grading page, from the same /SubmissionWorkspace read: the backend stores citations only
+ * after the 13.3 checker accepted them, so each one is "accepted".
+ * shortcut: unsupported and failed suggestions are not in that reply, so their criteria show no evidence instead of a
+ * reason; upgrade when task 13.5 adds them.
+ */
+export function createWorkspaceEvidenceApi(workspace: Pick<SubmissionWorkspaceApi, 'load'>): CriterionEvidenceApi {
+  return { kind: 'backend', async load(submissionId, signal) {
+    const { aiSuggestions } = await workspace.load(submissionId, signal)
+    return { submissionId, criteria: aiSuggestions.map((item) => ({ criterionId: item.criterionId, suggestionStatus: 'supported' as const,
+      citations: item.segmentIds.map((segmentId) => ({ segmentId, validation: 'accepted' as const })) })) }
+  } }
 }

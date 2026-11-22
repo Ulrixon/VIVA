@@ -37,7 +37,7 @@ def client():
 
 
 def install_database(monkeypatch, **changes):
-    data = copy.deepcopy({"record": RECORD, "exam": [EXAM], "staff": True, "rubric": RUBRIC, "scores": [], "suggestions": []})
+    data = copy.deepcopy({"record": RECORD, "exam": [EXAM], "staff": True, "rubric": RUBRIC, "scores": [], "suggestions": [], "citations": []})
     data.update(changes)
     calls = []
     original = httpx.AsyncClient
@@ -61,6 +61,8 @@ def install_database(monkeypatch, **changes):
             return httpx.Response(200, json=data["scores"])
         if path.endswith("/ai_suggestions"):
             return httpx.Response(200, json=data["suggestions"])
+        if path.endswith("/ai_suggestion_citations"):
+            return httpx.Response(200, json=data["citations"])
         # Transcript data and speaker changes must go through their own APIs.
         raise AssertionError(f"Unexpected synthetic database route: {path}")
 
@@ -96,6 +98,7 @@ def test_grader_workspace_reads_only_actual_rubric_and_context_without_storage_c
     assert all(request.headers["apikey"] == "sb_secret_synthetic" and "authorization" not in request.headers for request in calls)
     assert [request.url.path.removeprefix("/rest/v1/") for request in calls] == [
         "rpc/viva_submission_read", "exams", "rpc/viva_submission_staff_access", "rubric_criteria", "criterion_scores", "ai_suggestions",
+        "ai_suggestion_citations",
     ]
 
 
@@ -105,7 +108,7 @@ def test_current_course_permission_decides_instead_of_global_account_role(client
     _, calls = install_database(monkeypatch, staff=False)
     response = client.get("/SubmissionWorkspace?submission_id=21")
     assert response.status_code == 403 and len(calls) == 3
-    assert not any(request.url.path.endswith(("rubric_criteria", "criterion_scores", "ai_suggestions")) for request in calls)
+    assert not any(request.url.path.endswith(("rubric_criteria", "criterion_scores", "ai_suggestions", "ai_suggestion_citations")) for request in calls)
 
 
 @pytest.mark.parametrize("status", [401, 403, 404])
@@ -210,15 +213,26 @@ def test_offers_the_newest_supported_suggestion_per_criterion_in_rubric_order(cl
         {"id": 70, "criterion_id": 31, "suggested_points": 1, "rationale": "Older."},
         {"id": 69, "criterion_id": 99, "suggested_points": 1, "rationale": "Criterion removed from the rubric."},
     ]
-    _, calls = install_database(monkeypatch, rubric=RUBRIC_TWO, suggestions=rows)
+    citations = [{"suggestion_id": 72, "segment_id": 502}, {"suggestion_id": 72, "segment_id": 501}, {"suggestion_id": 70, "segment_id": 9}]
+    _, calls = install_database(monkeypatch, rubric=RUBRIC_TWO, suggestions=rows, citations=citations)
     response = client.get("/SubmissionWorkspace?submission_id=21")
     assert response.status_code == 200
     assert response.json()["ai_suggestions"] == [
-        {"suggestion_id": "71", "criterion_id": "31", "suggested_points": "4.00", "rationale": "Newest."},
-        {"suggestion_id": "72", "criterion_id": "32", "suggested_points": "3.00", "rationale": "Two examples."},
+        {"suggestion_id": "71", "criterion_id": "31", "suggested_points": "4.00", "rationale": "Newest.", "segment_ids": []},
+        {"suggestion_id": "72", "criterion_id": "32", "suggested_points": "3.00", "rationale": "Two examples.",
+         "segment_ids": ["501", "502"]},
     ]
     request = next(request for request in calls if request.url.path.endswith("/ai_suggestions"))
     assert request.url.params["status"] == "eq.supported" and request.url.params["order"] == "created_at.desc,id.desc"
+    request = next(request for request in calls if request.url.path.endswith("/ai_suggestion_citations"))
+    assert request.url.params["submission_id"] == "eq.21"
+
+
+@pytest.mark.parametrize("citations", [None, [{"suggestion_id": 71, "segment_id": "x"}], [{"suggestion_id": 71}]])
+def test_malformed_citations_are_rejected(client, monkeypatch, citations):
+    install_database(monkeypatch, suggestions=[{"id": 71, "criterion_id": 31, "suggested_points": 1, "rationale": None}],
+        citations=citations)
+    assert client.get("/SubmissionWorkspace?submission_id=21").status_code == 503
 
 
 def test_a_suggestion_over_the_maximum_is_not_offered(client, monkeypatch):

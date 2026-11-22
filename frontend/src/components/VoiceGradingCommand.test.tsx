@@ -7,7 +7,7 @@ import type { AiSuggestion, SavedScore } from '../lib/gradingScores'
 
 const criterion: SavedCriterion = { criterion_id: '7', position: 1, name: 'Explains stacks', description: null, max_points: '10.00',
   levels: [{ level_id: '71', label: 'Full', points: '10.00', description: null }] }
-const suggestion: AiSuggestion = { suggestionId: '301', criterionId: '7', suggestedPoints: '8.00', rationale: null }
+const suggestion: AiSuggestion = { suggestionId: '301', criterionId: '7', suggestedPoints: '8.00', rationale: null, segmentIds: [] }
 const saved: SavedScore = { criterionId: '7', points: '6.00', decision: 'overridden', comment: null, aiSuggestionId: null, updatedAt: 'x' }
 
 function speech(transcript = '', supported = true): SpeechRecognitionControls {
