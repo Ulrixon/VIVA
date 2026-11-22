@@ -4,6 +4,8 @@ New task-specific decisions and open questions belong in separate [task notes](t
 
 On 2026-11-21, grader corrections retained the effective speaker on each segment so the transcript UI and grading worker consume the same label. [Speaker data contract decision](tasks/grader-speaker-corrections.md)
 
+On 2026-11-22, the question-video design kept originals linked to their questions and used one combined video for both grading and transcription so timestamps agree across services. [Submission media contract](tasks/assigned-exam-question-videos.md)
+
 ## 2026-11-11 — Reports linked to the active submission (upload contract C2), decided by Anil Kommineni
 
 Decision (schema owner): PDF reports are stored in `viva-dev-reports` (already the bucket `/UploadUrl` signs for `kind: report`) and linked to the student's active submission through `submissions.report_r2_key`, with new column `submissions.report_uploaded_at`. Schema section 25 `viva_report_attach`. Rules: video first (`409 submission_required` at `/UploadUrl` and `/CompleteUpload`); one report per submission, a newer one replaces the key (old object stays in R2, retention R1 still open); a newer video starts without a report (frontend already re-uploads it); refused after grade approval (`409 grades_locked`); status unchanged. Reasons: every `submissions` row needs a `video_r2_key`, and the frontend uploads videos before the report, so no separate report table is needed. Resolves C2.

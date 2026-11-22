@@ -285,7 +285,7 @@ describe('upload, verification and explicit submission', () => {
   it('refuses mock per-question/practice shapes through a real-mode adapter', async () => {
     const { api } = setup(); Object.assign(api, { demo: false, supportsPerQuestion: false })
     const controller = createSubmissionUploadController({ context, api }), original = input()
-    await expect(controller.upload({ ...original, mode: 'per-question' })).rejects.toThrow('agreed backend contract')
+    await expect(controller.upload({ ...original, mode: 'per-question' })).rejects.toThrow('accepts one whole-exam video')
     const practiceContext = { ...context, examId: 'practice' }
     const practice = createSubmissionUploadController({ context: practiceContext, api })
     await expect(practice.upload({ ...original, examId: 'practice' })).rejects.toThrow('Practice recordings')

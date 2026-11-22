@@ -6,7 +6,7 @@ A self-hosted WhisperX transcription and two-speaker diarization worker. It repl
 
 The worker has no ingress. It loads the models once, then loops:
 
-1. `POST $VIVA_API_URL/internal/transcription/next`, with header `Authorization: Bearer $TRANSCRIPTION_WORKER_SECRET`. The reply is either 204 (no work) or `{"submission_id", "audio_url"}`, where `audio_url` is signed for 15 minutes.
+1. `POST $VIVA_API_URL/internal/transcription/next`, with header `Authorization: Bearer $TRANSCRIPTION_WORKER_SECRET`. The reply is 204 for no work, a whole-exam job with a signed `audio_url`, or a per-question job with an ordered list of clip URLs and a combined playback destination.
 2. Download the recording. The worker rejects files over 550 MiB and never follows redirects.
 3. Run WhisperX, then group the words into utterances.
 4. `POST .../result` with `{"submission_id", "model", "utterances": [{"id", "speaker", "start", "end", "text"}]}`, where times are in seconds. The API validates the utterances, turns them into `transcript_segments` and saves them.
@@ -64,3 +64,7 @@ Status (probed 2026-11-06, Discovery cluster): the image from `a659911` runs in 
 The image includes [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) by pyannote, licensed under [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/).
 
 A GPU needs an Endeavour project, which only CS faculty or staff can create.
+
+## Submissions with a video for each question
+
+The claim includes ordered `question_urls`, an `assembly_put_url` and an `assembled_url`. FFmpeg normalizes the clips on Discovery, including mixed video formats and clips without audio, then joins them in exam order. The worker uploads the combined MP4 using a create-only signed PUT and runs WhisperX on that same timeline. A retry reuses the stored MP4. Individual clips stay available to the student and grader while this job runs. Roll out the worker image before enabling per-question submissions in the API.

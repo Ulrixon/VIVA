@@ -62,6 +62,7 @@ ROUTES = {
     ("POST", "/CompleteUpload"): {"student"},
     ("POST", "/VerifyUpload"): {"student"},
     ("POST", "/SubmitExam"): {"student"},
+    ("POST", "/SubmitQuestionExam"): {"student"},
     ("POST", "/UploadAssignment"): {"instructor"},
     ("PUT", "/UpdateAssignment"): {"instructor"},
     ("GET", "/exams/{exam_id}/content"): {"instructor"},
@@ -110,6 +111,7 @@ REQUESTS = {
     ("POST", "/CompleteUpload"): ("/CompleteUpload", {"json": {"uploadId": "u"}}),
     ("POST", "/VerifyUpload"): ("/VerifyUpload", {"json": {"uploadId": "u"}}),
     ("POST", "/SubmitExam"): ("/SubmitExam", {"json": {"videoUploadId": "u", "reportUploadId": "r"}}),
+    ("POST", "/SubmitQuestionExam"): ("/SubmitQuestionExam", {"json": {"questionReceipts": ["q"], "reportUploadId": "r"}}),
     ("POST", "/UploadAssignment"): ("/UploadAssignment", {"json": EXAM_BODY}),
     ("PUT", "/UpdateAssignment"): ("/UpdateAssignment", {"json": {
         "exam_id": "7", "expected_updated_at": "2026-10-20T14:03:11.482913Z", "title": "Renamed",
@@ -144,7 +146,7 @@ REQUESTS = {
 }
 # /CompleteUpload checks its signed upload token before any database call; this harness sets no
 # UPLOAD_TOKEN_SECRET, so it stops at 503 storage_unavailable first.
-NO_DATABASE_YET = {("POST", "/CompleteUpload"), ("POST", "/VerifyUpload"), ("POST", "/SubmitExam")}
+NO_DATABASE_YET = {("POST", "/CompleteUpload"), ("POST", "/VerifyUpload"), ("POST", "/SubmitExam"), ("POST", "/SubmitQuestionExam")}
 REPOSITORIES = (
     repositories.exam_documents, repositories.exam_settings, repositories.exams, repositories.student_exams,
     repositories.uploads,

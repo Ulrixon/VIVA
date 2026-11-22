@@ -150,6 +150,15 @@ describe('browser draft adapter', () => {
     expect(driver.closeCount).toBe(driver.openCount)
   })
 
+  it('restores selected files by question and rejects a selection belonging to another exam question', async () => {
+    const store = createBrowserRecordingDraftStore(context, { factory: new Driver().factory })
+    const file = new File(['clip'], 'q1.mp4', { type: 'video/mp4' })
+    const uploadSelection = { report: null, externalVideo: null, videoSource: 'recording' as const, questionFiles: { 'question-1': file } }
+    await store.save({ ...draft(), uploadSelection })
+    expect((await store.load())?.uploadSelection?.questionFiles?.['question-1'].name).toBe('q1.mp4')
+    await expect(store.save({ ...draft(), uploadSelection: { ...uploadSelection, questionFiles: { foreign: file } } })).rejects.toMatchObject({ code: 'invalid' })
+    expect((await store.load())?.uploadSelection?.questionFiles?.['question-1'].name).toBe('q1.mp4')
+  })
   it('waits for commit instead of reporting Save success after only a put request', async () => {
     const driver = new Driver(); driver.pauseCommit = true
     const store = createBrowserRecordingDraftStore(context, { factory: driver.factory })

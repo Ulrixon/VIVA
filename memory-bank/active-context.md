@@ -4,6 +4,8 @@ Current task context is recorded in separate [task notes](tasks/) to avoid concu
 
 For the transcript model shared by the grader UI, transcription and citation checking, see [grader speaker corrections](tasks/grader-speaker-corrections.md).
 
+For how a student's answer videos reach submission review and the grading transcript, see [assigned exam question videos](tasks/assigned-exam-question-videos.md).
+
 ## Handoff 2026-11-11 — Two student-side frontend items for Cheng-Shun Chuang (not started)
 
 Recorded by Anil Kommineni. Both are frontend work on top of routes that already exist; nothing below is implemented.

@@ -174,7 +174,9 @@ export function createSubmissionPlaybackController({ submissionId, loadPlayback,
       if (!active) return false
       if (!video) {
         removeSource()
-        publish({ status: 'missing', error: 'No video is available for this submission.', message: '', retryable: false })
+        publish(result.hasQuestionVideos
+          ? { status: 'missing', error: null, message: 'Open the individual question videos below. The combined video becomes available after processing.', retryable: true }
+          : { status: 'missing', error: 'No video is available for this submission.', message: '', retryable: false })
         return true
       }
       link = video
