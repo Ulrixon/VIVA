@@ -1,10 +1,24 @@
 export class ApiClientError extends Error {
   readonly status: number
+  /** The API's contract code (e.g. account_not_found), when the error body had one. */
+  readonly code?: string
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code?: string) {
     super(message)
     this.name = 'ApiClientError'
     this.status = status
+    if (code !== undefined) this.code = code
+  }
+}
+
+// Only a plain contract code is kept; the error's detail text is never shown.
+async function errorCode(response: Response): Promise<string | undefined> {
+  try {
+    const body: unknown = await response.json()
+    const code = body !== null && typeof body === 'object' ? (body as { code?: unknown }).code : undefined
+    return typeof code === 'string' && /^[a-z_]{1,64}$/.test(code) ? code : undefined
+  } catch {
+    return undefined
   }
 }
 
@@ -22,6 +36,9 @@ export interface AuthenticatedApiClient {
 /** Upload contract endpoints return 200 for POST, unlike exam creation. */
 export interface AuthenticatedUploadClient extends AuthenticatedApiClient {
   post200(path: string, body: unknown, signal?: AbortSignal): Promise<unknown>
+  /** Like post and put, but a 4xx error keeps the body's contract code (ApiClientError.code). */
+  postCoded(path: string, body: unknown, signal?: AbortSignal): Promise<unknown>
+  putCoded(path: string, body: unknown, signal?: AbortSignal): Promise<unknown>
 }
 
 const UNAVAILABLE = 'The API service is unavailable. Try loading again later.'
@@ -93,7 +110,7 @@ export function createAuthenticatedApiClient(
   const origin = apiOrigin(baseUrl)
 
   async function send(method: 'GET' | 'POST' | 'PUT', path: string, body: unknown, signal?: AbortSignal, query?: ApiQuery,
-    successStatus = method === 'POST' ? 201 : 200): Promise<unknown> {
+    successStatus = method === 'POST' ? 201 : 200, readErrorCode = false): Promise<unknown> {
     const write = method !== 'GET'
     const endpoint = endpointPath(path) + queryString(query)
     // Serialize before any token lookup so an unserializable body sends nothing.
@@ -130,7 +147,10 @@ export function createAuthenticatedApiClient(
     // A partial/accepted response is not a completed JSON snapshot; a create
     // must report 201 Created and an update 200 OK, each with the stored record.
     if (response.status !== successStatus) {
-      throw new ApiClientError(response.status, responseMessage(response.status, write))
+      // Error bodies are read only when the caller opts in, and only for the code.
+      const code = readErrorCode && response.status >= 400 && response.status < 500 ? await errorCode(response) : undefined
+      checkCancellation(signal)
+      throw new ApiClientError(response.status, responseMessage(response.status, write), code)
     }
     let result: unknown
     try {
@@ -148,5 +168,7 @@ export function createAuthenticatedApiClient(
     post: (path, body, signal) => send('POST', path, body, signal),
     post200: (path, body, signal) => send('POST', path, body, signal, undefined, 200),
     put: (path, body, signal) => send('PUT', path, body, signal),
+    postCoded: (path, body, signal) => send('POST', path, body, signal, undefined, 201, true),
+    putCoded: (path, body, signal) => send('PUT', path, body, signal, undefined, 200, true),
   }
 }

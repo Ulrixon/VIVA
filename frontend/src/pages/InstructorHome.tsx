@@ -4,6 +4,7 @@ import ExamBuilderForm from '../components/ExamBuilderForm'
 import InstructorExamSetup from '../components/InstructorExamSetup'
 import type { CoursesState } from '../components/ExamBuilderForm'
 import InstructorExamList from '../components/InstructorExamList'
+import { createAdministrationApi } from '../lib/administration'
 import { ApiClientError, createAuthenticatedApiClient } from '../lib/authenticatedApiClient'
 import { createExamBuilderApi } from '../lib/examBuilderApi'
 import type { SavedExam } from '../lib/examBuilder'
@@ -23,10 +24,12 @@ type View = ListView | { name: 'create' } | { name: 'edit'; exam: SavedExam }
 
 const LIST: ListView = { name: 'list', opening: null, openError: null }
 const InstructorSubmissionsPage = lazy(() => import('./InstructorSubmissionsPage'))
+const InstructorCoursesPage = lazy(() => import('./InstructorCoursesPage'))
 
 export default function InstructorHome({ instructorId, onBusyChange }: { instructorId: string; onBusyChange?: (busy: boolean) => void }) {
   const pathname = useLocation().pathname.replace(/\/$/, '')
   const rosterPage = pathname === '/instructor/students'
+  const coursesPage = pathname === '/instructor/courses'
   const submissionMatch = /^\/instructor\/submissions(?:\/([^/]+))?$/.exec(pathname)
   const submissionPage = submissionMatch !== null
   const [searchParams, setSearchParams] = useSearchParams()
@@ -79,6 +82,7 @@ export default function InstructorHome({ instructorId, onBusyChange }: { instruc
         builder: createExamBuilderApi(client),
         setup: createInstructorExamSetupApi(baseUrl, getAccessToken),
         roster: createStudentListApi(baseUrl, getAccessToken),
+        administration: createAdministrationApi(client),
       }
     } catch { return null }
   }, [instructorId])
@@ -154,7 +158,7 @@ export default function InstructorHome({ instructorId, onBusyChange }: { instruc
     setSearchParams((previous) => { const next = new URLSearchParams(previous); next.delete('setup_course'); next.delete('setup_exam'); return next }, { replace: true })
     setView(LIST)
   }
-  if (pathname !== '/instructor' && !rosterPage && !submissionPage) return <Navigate to="/instructor" replace />
+  if (pathname !== '/instructor' && !rosterPage && !submissionPage && !coursesPage) return <Navigate to="/instructor" replace />
 
   const settings = <InstructorExamSetup key={`settings-${settingsEpoch}`} mode="settings" targetExam={boundExam}
     courses={courses} api={services?.setup ?? null} rosterApi={null}
@@ -166,7 +170,10 @@ export default function InstructorHome({ instructorId, onBusyChange }: { instruc
       <InstructorSubmissionsPage actorId={instructorId} api={reviewApi}
         workspaceApi={services?.workspace ?? null} workApi={services?.work}
         submissionId={submissionMatch[1]} disabled={contentPending || setupPending} /></Suspense>}
-    <div hidden={rosterPage || submissionPage}>
+    {coursesPage && <Suspense fallback={<p role="status">Loading courses…</p>}>
+      <InstructorCoursesPage courses={courses} api={services?.administration ?? null}
+        onRetryCourses={onRetryCourses} onCourseCreated={onRetryCourses} /></Suspense>}
+    <div hidden={rosterPage || submissionPage || coursesPage}>
     {view.name === 'list' ? <fieldset disabled={contentPending || setupPending} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
       <InstructorExamList key={listRevision} courses={courses} onRetryCourses={onRetryCourses} api={api}
       opening={view.opening} openError={view.openError}

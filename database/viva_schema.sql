@@ -49,6 +49,7 @@
 --  29. Server-only preliminary grading jobs (AI suggestions, audit rows)
 --  30. Server-only grader agreement (score pairs for GET /GraderAgreement)
 --  31. Server-only double grading read (blind until both graders finish)
+--  32. Server-only administration (accounts, courses, course staff)
 --
 -- Change history
 --   2026-10-03  Initial schema: users, courses, exams, rubrics, rosters,
@@ -202,6 +203,12 @@
 --               other graders' from a grader until every grader has
 --               finished (section 31). Read-only. No new columns, indexes
 --               or browser RLS grants; can be applied on its own.
+--   2026-11-22  Administration (docs/Roles and Permissions.pdf §4.1, §6):
+--               account list, role change and (de)activation for admins;
+--               course creation by instructors; course staff (TAs by the
+--               course instructor, co-instructors by an admin), each
+--               change with an audit row (section 32). No new columns,
+--               indexes or browser RLS grants; can be applied on its own.
 -- =====================================================================
 
 
@@ -4931,5 +4938,449 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.viva_double_grading_read(uuid, bigint) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.viva_double_grading_read(uuid, bigint) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 32. SERVER-ONLY ADMINISTRATION
+-- Accounts, courses and course staff (docs/Roles and Permissions.pdf
+-- §4.1, §5, §6.3, §6.4, §6.6; contract: docs/api/administration-contract.md).
+--
+-- Accounts, for an active admin (users.role = 'admin'):
+--   viva_admin_users_list       GET /Users
+--   viva_admin_user_check       the checks below, before the backend
+--                               changes Supabase Auth
+--   viva_admin_user_role_set    PUT /UpdateUserRole
+--   viva_admin_user_active_set  PUT /DeactivateUser, PUT /ReactivateUser
+-- The login token's role (app_metadata) and the ban live in Supabase Auth,
+-- which only the backend can change, through the Admin API. The backend
+-- calls viva_admin_user_check, changes Auth, then calls the setter, and
+-- restores Auth if the setter fails, so auth.users and public.users never
+-- disagree. An admin may not change or deactivate their own account, so
+-- at least one active admin always remains. Course enrollments are not
+-- touched: course roles are separate from the account role.
+--
+-- Courses:
+--   viva_course_create        POST /Courses: an instructor account. The
+--                             creator becomes the course instructor.
+--   viva_admin_courses_list   GET /Courses: an admin; every course and
+--                             its instructors.
+--   viva_course_staff_read    GET /CourseStaff: a course instructor or
+--                             an admin.
+--   viva_course_staff_update  PUT /UpdateCourseStaff: a course instructor
+--                             adds or removes TAs; an admin adds or
+--                             removes co-instructors.
+-- Staff rules: the account must exist and be active (PT404 otherwise, so
+-- the instructor can ask them to sign up first); a student of the course
+-- cannot be made staff (they may hold submissions there); a co-instructor
+-- needs the instructor account role, so they can open instructor views;
+-- a course keeps at least one instructor. Removing staff keeps every
+-- score they entered and their submission_graders claims (an instructor
+-- takes those over), and removes their exam_graders rows for exams whose
+-- grades are not approved.
+--
+-- PT401 inactive or missing caller, PT403 not permitted, PT404 missing
+-- record, PT409 conflict (fixed messages), PT422 invalid input. Every
+-- change writes one audit row; an unchanged request writes none.
+-- =====================================================================
+
+CREATE OR REPLACE FUNCTION public.viva_admin_actor(p_actor_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+STABLE
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_user public.users%ROWTYPE;
+BEGIN
+    SELECT * INTO v_user FROM public.users AS u WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_user.is_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF v_user.role <> 'admin' THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Administration is not permitted';
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.viva_admin_user_json(p_user public.users)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SET search_path = ''
+AS $$
+    SELECT jsonb_build_object(
+        'user_id', p_user.id::text,
+        'email', p_user.email,
+        'full_name', NULLIF(btrim(p_user.full_name), ''),
+        'role', p_user.role,
+        'is_active', p_user.is_active,
+        'created_at', to_char(p_user.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'));
+$$;
+
+CREATE OR REPLACE FUNCTION public.viva_admin_users_list(p_actor_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_users jsonb;
+    v_total bigint;
+BEGIN
+    PERFORM public.viva_admin_actor(p_actor_id);
+    SELECT count(*) INTO v_total FROM public.users;
+    SELECT COALESCE(jsonb_agg(public.viva_admin_user_json(u) ORDER BY lower(u.email), u.id), '[]'::jsonb)
+    INTO v_users
+    FROM (SELECT * FROM public.users ORDER BY lower(email), id LIMIT 1000) AS u;
+    RETURN jsonb_build_object('users', v_users, 'truncated', v_total > 1000);
+END;
+$$;
+
+-- Shared checks for a change to another account; returns it, locked.
+CREATE OR REPLACE FUNCTION public.viva_admin_user_target(p_actor_id uuid, p_user_id uuid)
+RETURNS public.users
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_user public.users%ROWTYPE;
+BEGIN
+    PERFORM public.viva_admin_actor(p_actor_id);
+    IF p_user_id IS NULL THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A user ID is required';
+    END IF;
+    SELECT * INTO v_user FROM public.users AS u WHERE u.id = p_user_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'User not found';
+    END IF;
+    IF p_user_id = p_actor_id THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'You cannot change your own account';
+    END IF;
+    RETURN v_user;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.viva_admin_user_check(p_actor_id uuid, p_user_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+BEGIN
+    RETURN public.viva_admin_user_json(public.viva_admin_user_target(p_actor_id, p_user_id));
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.viva_admin_user_role_set(p_actor_id uuid, p_user_id uuid, p_role text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_user public.users%ROWTYPE;
+BEGIN
+    v_user := public.viva_admin_user_target(p_actor_id, p_user_id);
+    IF p_role IS NULL OR p_role NOT IN ('student', 'instructor', 'admin') THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Role must be student, instructor or admin';
+    END IF;
+    IF v_user.role = p_role THEN
+        RETURN public.viva_admin_user_json(v_user);
+    END IF;
+    INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, old_value, new_value)
+    VALUES (p_actor_id, 'user.role_changed', 'user', p_user_id::text,
+            jsonb_build_object('role', v_user.role), jsonb_build_object('role', p_role));
+    UPDATE public.users SET role = p_role WHERE id = p_user_id RETURNING * INTO v_user;
+    RETURN public.viva_admin_user_json(v_user);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.viva_admin_user_active_set(p_actor_id uuid, p_user_id uuid, p_active boolean)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_user public.users%ROWTYPE;
+BEGIN
+    v_user := public.viva_admin_user_target(p_actor_id, p_user_id);
+    IF p_active IS NULL THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Active must be true or false';
+    END IF;
+    IF v_user.is_active = p_active THEN
+        RETURN public.viva_admin_user_json(v_user);
+    END IF;
+    INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, old_value, new_value)
+    VALUES (p_actor_id, CASE WHEN p_active THEN 'user.reactivated' ELSE 'user.deactivated' END, 'user', p_user_id::text,
+            jsonb_build_object('is_active', v_user.is_active), jsonb_build_object('is_active', p_active));
+    UPDATE public.users SET is_active = p_active WHERE id = p_user_id RETURNING * INTO v_user;
+    RETURN public.viva_admin_user_json(v_user);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.viva_course_json(p_course public.courses)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SET search_path = ''
+AS $$
+    SELECT jsonb_build_object(
+        'course_id', p_course.id::text,
+        'code', p_course.code,
+        'title', p_course.title,
+        'term', p_course.term,
+        'section', p_course.section);
+$$;
+
+CREATE OR REPLACE FUNCTION public.viva_course_create(
+    p_actor_id uuid,
+    p_code text,
+    p_title text,
+    p_term text,
+    p_section text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_actor public.users%ROWTYPE;
+    v_code text := btrim(p_code);
+    v_title text := btrim(p_title);
+    v_term text := btrim(p_term);
+    v_section text := COALESCE(NULLIF(btrim(p_section), ''), '001');
+    v_course public.courses%ROWTYPE;
+BEGIN
+    SELECT * INTO v_actor FROM public.users AS u WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_actor.is_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF v_actor.role <> 'instructor' THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Only instructors can create courses';
+    END IF;
+    IF COALESCE(length(v_code), 0) NOT BETWEEN 1 AND 40 OR COALESCE(length(v_title), 0) NOT BETWEEN 1 AND 255
+       OR COALESCE(length(v_term), 0) NOT BETWEEN 1 AND 40 OR length(v_section) > 20 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Course code, title, term and section are invalid';
+    END IF;
+    INSERT INTO public.courses (code, title, term, section, created_by)
+    VALUES (v_code, v_title, v_term, v_section, p_actor_id)
+    ON CONFLICT (code, term, section) DO NOTHING
+    RETURNING * INTO v_course;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'A course with this code, term and section already exists';
+    END IF;
+    INSERT INTO public.enrollments (course_id, user_id, course_role) VALUES (v_course.id, p_actor_id, 'instructor');
+    INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, new_value)
+    VALUES (p_actor_id, 'course.created', 'course', v_course.id::text, public.viva_course_json(v_course));
+    RETURN public.viva_course_json(v_course);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.viva_course_staff_json(p_course_id bigint)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SET search_path = ''
+AS $$
+    SELECT public.viva_course_json(c) || jsonb_build_object('staff', COALESCE((
+        SELECT jsonb_agg(jsonb_build_object(
+                   'user_id', u.id::text,
+                   'email', u.email,
+                   'full_name', NULLIF(btrim(u.full_name), ''),
+                   'course_role', en.course_role,
+                   'is_active', u.is_active)
+               ORDER BY en.course_role = 'ta', lower(u.email), u.id)
+        FROM public.enrollments AS en
+        JOIN public.users AS u ON u.id = en.user_id
+        WHERE en.course_id = c.id AND en.course_role IN ('instructor', 'ta')), '[]'::jsonb))
+    FROM public.courses AS c
+    WHERE c.id = p_course_id;
+$$;
+
+CREATE OR REPLACE FUNCTION public.viva_admin_courses_list(p_actor_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_courses jsonb;
+    v_total bigint;
+BEGIN
+    PERFORM public.viva_admin_actor(p_actor_id);
+    SELECT count(*) INTO v_total FROM public.courses;
+    SELECT COALESCE(jsonb_agg(public.viva_course_json(c) || jsonb_build_object('instructors', COALESCE((
+               SELECT jsonb_agg(jsonb_build_object('user_id', u.id::text, 'email', u.email,
+                                                   'full_name', NULLIF(btrim(u.full_name), ''))
+                                ORDER BY lower(u.email), u.id)
+               FROM public.enrollments AS en
+               JOIN public.users AS u ON u.id = en.user_id
+               WHERE en.course_id = c.id AND en.course_role = 'instructor'), '[]'::jsonb))
+           ORDER BY c.term, c.code, c.section, c.id), '[]'::jsonb)
+    INTO v_courses
+    FROM (SELECT * FROM public.courses ORDER BY term, code, section, id LIMIT 1000) AS c;
+    RETURN jsonb_build_object('courses', v_courses, 'truncated', v_total > 1000);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.viva_course_staff_read(p_actor_id uuid, p_course_id bigint)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_actor public.users%ROWTYPE;
+BEGIN
+    SELECT * INTO v_actor FROM public.users AS u WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_actor.is_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_course_id IS NULL OR p_course_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive course ID is required';
+    END IF;
+    PERFORM 1 FROM public.courses AS c WHERE c.id = p_course_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Course not found';
+    END IF;
+    IF v_actor.role <> 'admin' AND NOT EXISTS (
+        SELECT 1 FROM public.enrollments AS en
+        WHERE en.course_id = p_course_id AND en.user_id = p_actor_id AND en.course_role = 'instructor') THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Course staff access is not permitted';
+    END IF;
+    RETURN public.viva_course_staff_json(p_course_id);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.viva_course_staff_update(
+    p_actor_id uuid,
+    p_course_id bigint,
+    p_email text,
+    p_course_role text,
+    p_action text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_actor public.users%ROWTYPE;
+    v_target public.users%ROWTYPE;
+    v_email text := lower(btrim(p_email));
+    v_current text;
+    v_removed integer;
+BEGIN
+    SELECT * INTO v_actor FROM public.users AS u WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_actor.is_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_course_id IS NULL OR p_course_id <= 0 OR p_course_role IS NULL OR p_course_role NOT IN ('ta', 'instructor')
+       OR p_action IS NULL OR p_action NOT IN ('add', 'remove') OR COALESCE(length(v_email), 0) NOT BETWEEN 3 AND 320 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Course, email, course role and action are invalid';
+    END IF;
+    -- Lock the course so concurrent staff changes (the last instructor) are serialized.
+    PERFORM 1 FROM public.courses AS c WHERE c.id = p_course_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Course not found';
+    END IF;
+    -- TAs: the course instructor. Co-instructors: an admin (roles §4.1).
+    IF NOT ((p_course_role = 'ta' AND EXISTS (
+               SELECT 1 FROM public.enrollments AS en
+               WHERE en.course_id = p_course_id AND en.user_id = p_actor_id AND en.course_role = 'instructor'))
+            OR (p_course_role = 'instructor' AND v_actor.role = 'admin')) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Course staff change is not permitted';
+    END IF;
+
+    SELECT * INTO v_target FROM public.users AS u WHERE lower(u.email) = v_email FOR UPDATE;
+    IF FOUND THEN
+        SELECT en.course_role INTO v_current FROM public.enrollments AS en
+        WHERE en.course_id = p_course_id AND en.user_id = v_target.id FOR UPDATE;
+    END IF;
+
+    IF p_action = 'add' THEN
+        IF v_target.id IS NULL OR v_target.is_active IS NOT TRUE THEN
+            RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'No active account uses this email';
+        END IF;
+        IF v_current = p_course_role THEN
+            RETURN public.viva_course_staff_json(p_course_id);
+        END IF;
+        IF v_current = 'student' THEN
+            RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'This person is a student in this course';
+        END IF;
+        IF v_current = 'instructor' THEN
+            RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'This person is already an instructor of this course';
+        END IF;
+        IF p_course_role = 'instructor' AND v_target.role <> 'instructor' THEN
+            RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'A co-instructor needs the instructor account role';
+        END IF;
+        -- v_current is NULL (new) or 'ta' (a TA becoming co-instructor).
+        INSERT INTO public.enrollments (course_id, user_id, course_role)
+        VALUES (p_course_id, v_target.id, p_course_role)
+        ON CONFLICT (course_id, user_id) DO UPDATE SET course_role = EXCLUDED.course_role;
+        INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, old_value, new_value)
+        VALUES (p_actor_id, 'course.staff_added', 'course', p_course_id::text,
+                CASE WHEN v_current IS NULL THEN NULL ELSE jsonb_build_object('course_role', v_current) END,
+                jsonb_build_object('user_id', v_target.id::text, 'email', v_target.email, 'course_role', p_course_role));
+    ELSE
+        IF v_current IS DISTINCT FROM p_course_role THEN
+            RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'This person is not on the course staff';
+        END IF;
+        IF p_course_role = 'instructor' AND (
+            SELECT count(*) FROM public.enrollments AS en
+            WHERE en.course_id = p_course_id AND en.course_role = 'instructor') <= 1 THEN
+            RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'A course must keep at least one instructor';
+        END IF;
+        DELETE FROM public.enrollments AS en WHERE en.course_id = p_course_id AND en.user_id = v_target.id;
+        -- Scores and submission claims stay; only open grader assignments go.
+        DELETE FROM public.exam_graders AS g
+        USING public.exams AS e
+        WHERE g.exam_id = e.id AND e.course_id = p_course_id AND g.grader_id = v_target.id
+          AND NOT EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = e.id);
+        GET DIAGNOSTICS v_removed = ROW_COUNT;
+        INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, old_value, new_value)
+        VALUES (p_actor_id, 'course.staff_removed', 'course', p_course_id::text,
+                jsonb_build_object('user_id', v_target.id::text, 'email', v_target.email, 'course_role', v_current),
+                jsonb_build_object('exam_graders_removed', v_removed));
+    END IF;
+    RETURN public.viva_course_staff_json(p_course_id);
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.viva_admin_actor(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.viva_admin_user_json(public.users) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.viva_admin_users_list(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.viva_admin_user_target(uuid, uuid) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.viva_admin_user_check(uuid, uuid) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.viva_admin_user_role_set(uuid, uuid, text) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.viva_admin_user_active_set(uuid, uuid, boolean) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.viva_course_json(public.courses) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.viva_course_create(uuid, text, text, text, text) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.viva_course_staff_json(bigint) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.viva_admin_courses_list(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.viva_course_staff_read(uuid, bigint) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.viva_course_staff_update(uuid, bigint, text, text, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_admin_actor(uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.viva_admin_user_json(public.users) TO service_role;
+GRANT EXECUTE ON FUNCTION public.viva_admin_users_list(uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.viva_admin_user_target(uuid, uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.viva_admin_user_check(uuid, uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.viva_admin_user_role_set(uuid, uuid, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.viva_admin_user_active_set(uuid, uuid, boolean) TO service_role;
+GRANT EXECUTE ON FUNCTION public.viva_course_json(public.courses) TO service_role;
+GRANT EXECUTE ON FUNCTION public.viva_course_create(uuid, text, text, text, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.viva_course_staff_json(bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.viva_admin_courses_list(uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.viva_course_staff_read(uuid, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.viva_course_staff_update(uuid, bigint, text, text, text) TO service_role;
 
 NOTIFY pgrst, 'reload schema';
