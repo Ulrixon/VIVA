@@ -48,7 +48,7 @@ def test_run_with_mock_transport():
     )
     result = demo.run(client)
     assert seen == {"url": URL, "auth": "Bearer test-key"}
-    assert result["prompt_version"] == "13.1-v1"
+    assert result["prompt_version"] == "13.1-v2"
     assert result["model"] == "gpt-oss-120b"
     assert [s["status"] for s in result["suggestions"]] == ["ok"] * 4
 

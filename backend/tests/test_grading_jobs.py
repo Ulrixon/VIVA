@@ -181,7 +181,7 @@ def test_next_fails_a_job_whose_prompt_is_too_large_and_moves_on(client, databas
     assert len(database.sent("viva_grading_claim")) == 2
 
 
-def test_result_checks_citations_and_saves(client, database):
+def test_result_checks_citations_and_saves(client, database, caplog):
     database.replies |= {"viva_grading_payload": (200, PAYLOAD),
                          "viva_grading_complete": (200, {"saved": True, "job": {**JOB, "state": "done"}})}
     response = client.post("/internal/grading/result", headers=AUTH, json={"job_id": "12", "response": GOOD})
@@ -192,6 +192,8 @@ def test_result_checks_citations_and_saves(client, database):
         {"criterion_id": "101", "status": "supported", "points": "4.00", "rationale": "Correct.", "segment_ids": ["902"]},
         {"criterion_id": "102", "status": "unsupported", "points": None, "rationale": "Quotes the examiner.", "segment_ids": []},
     ]
+    # Reason codes only, so an unsupported suggestion explains itself without logging student text.
+    assert "grading job 12 unsupported: 102=not_student_segment" in caplog.text and "Quotes the examiner" not in caplog.text
 
 
 def test_result_uses_the_speakers_at_result_time(client, database):

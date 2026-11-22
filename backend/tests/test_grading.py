@@ -5,6 +5,7 @@ import pytest
 
 from llm.grading import (
     MAX_PROMPT_CHARS,
+    SYSTEM,
     Criterion,
     Level,
     PromptTooLarge,
@@ -257,3 +258,8 @@ def test_unstorable_rationale_fails():
 def test_citation_ids_must_be_bigint_ids():
     for ids in (["102", "0102"], ["0"], ["99999999999999999999"]):
         assert_all_failed(check_reply(reply(good(**{"1": item("1", 2, ids=ids)})), CRITERIA), "bad_citations")
+
+
+def test_no_evidence_means_score_zero():
+    # The 13.3 checker rejects a score above 0 with no citations (no_evidence).
+    assert "give score 0 and an empty segment_ids list" in SYSTEM
