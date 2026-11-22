@@ -72,5 +72,12 @@ class SubmissionWorkspaceRepository:
         })
 
 
+    async def read_citations(self, submission_id: str) -> Any:
+        # Stored only for suggestions the 13.3 checker accepted (viva_grading_complete).
+        return await self._request("ai_suggestion_citations", {
+            "select": "suggestion_id,segment_id", "submission_id": f"eq.{submission_id}", "order": "suggestion_id.asc,segment_id.asc",
+        })
+
+
 def submission_workspace_repository(request: Request) -> SubmissionWorkspaceRepository:
     return SubmissionWorkspaceRepository(request)
