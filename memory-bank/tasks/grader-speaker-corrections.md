@@ -15,3 +15,11 @@ Local results on 2026-11-21 were 2,430 frontend tests, 1,609 backend tests and 2
 The local API and SQL suites cover authorization, audit rows, mixed roles for one detected voice, bulk assignment, replay, conflict handling and restoring unknown labels. Chromium exercised both authenticated route trees against a local FastAPI process and the real SQL functions in PGlite, with synthetic accounts, session verification, media and a loopback PostgREST stand-in. Checked keyboard activation, single/bulk writes, cross-grader page reload, stale-write recovery, unchanged player position and speed, narrow layout and read-only approved work.
 
 Hosted rollout requires the updated sections 23 and 24 together, then the matching backend and frontend. No hosted service or student record was changed in this verification. Human instructions are in `docs/frontend/grading-workspace.md` and `docs/api/transcription-jobs-contract.md`.
+
+## Review verification, 2026-11-22
+
+Merged `origin/main` at `2a5b295` into the feature branch. The only merge conflict was in the schema change history. Retained the notes for both speaker annotations and double grading. The current TA list opens the same transcript via **Grading → assigned exam → Review work**.
+
+On the merged code, 2,444 frontend, 1,659 backend and 287 database tests passed. Frontend lint, TypeScript and the production build passed. Chromium repeated the authenticated instructor and assigned-TA correction flow against local FastAPI and PGlite. It verified row isolation, prior-label badges, persistence through a page reload, stale-revision recovery, whole-transcript assignment, approved read-only behavior and player stability. The synthetic screenshot is in `docs/previews/grader-speaker-corrections.png`.
+
+The shared dev API reported backend version `09694d4` during this check. Hosted database rollout, Worker deployment and the hosted `pre-pr-check.sh speaker-corrections` report are pending. The review preview uses in-memory synthetic transcripts.
