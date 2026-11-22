@@ -139,6 +139,8 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
     setEvidenceJump(null)
     setEvidenceAttempt((value) => value + 1)
   }, [scope])
+  // The AI scores live in the workspace data, the citations in the evidence: reload both. Drafts stay (the score controls keep them).
+  const gradingDone = useCallback(() => { retry(); refreshCriterionEvidence() }, [retry, refreshCriterionEvidence])
   useEffect(() => {
     // Access comes from the existing workspace before any private evidence read.
     if (!ready || scope.denied || !evidenceApi || !['backend', 'development-fixture'].includes(evidenceApi.kind)) return
@@ -265,7 +267,7 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
     {criterionEvidence.ignoredCount > 0 && <p>Unavailable or unvalidated references were not used.</p>}
     {evidenceApi && <button type="button" className="grading-workspace__reload" disabled={!evidence || !ready}
       onClick={refreshCriterionEvidence}>Refresh cited evidence</button>}
-    {data && grading && <PreliminaryGrading key={submissionId} submissionId={submissionId} api={grading} onDone={refreshCriterionEvidence} />}
+    {data && grading && <PreliminaryGrading key={submissionId} submissionId={submissionId} api={grading} onDone={gradingDone} />}
   </div>
   // Task 12.2: each score save also sends the grader's marked intervals (task 11.8 keeps them in this browser).
   const rubricIds = useMemo(() => data?.rubric.map((criterion) => criterion.criterion_id) ?? [], [data])

@@ -93,20 +93,41 @@ def my_scores(rows, rubric: WorkspaceRubric) -> list[MyScore]:
         raise unexpected() from None
 
 
-def suggestions(rows, citations, rubric: WorkspaceRubric) -> list[AiSuggestion]:
+def cited_segments(citations) -> dict[str, list[str]]:
+    """ai_suggestion_citations rows as suggestion ID -> segment IDs."""
+    if not isinstance(citations, list):
+        raise unexpected()
+    cited: dict[str, list[str]] = {}
+    try:
+        for citation in citations:
+            cited.setdefault(identifier(citation["suggestion_id"]), []).append(identifier(citation["segment_id"]))
+    except (KeyError, TypeError, ValidationError):
+        raise unexpected() from None
+    return cited
+
+
+def segment_ids(rows) -> set[str]:
+    if not isinstance(rows, list):
+        raise unexpected()
+    try:
+        return {identifier(row["id"]) for row in rows}
+    except (KeyError, TypeError, ValidationError):
+        raise unexpected() from None
+
+
+def suggestions(rows, cited: dict[str, list[str]], student: set[str], rubric: WorkspaceRubric) -> list[AiSuggestion]:
     """Keep the newest supported suggestion per criterion (rows arrive newest first)."""
     maximum = {criterion.criterion_id: Decimal(criterion.max_points) for criterion in rubric.criteria}
-    if not isinstance(rows, list) or not isinstance(citations, list):
+    if not isinstance(rows, list):
         raise unexpected()
     newest: dict[str, AiSuggestion] = {}
     try:
-        cited: dict[str, list[str]] = {}
-        for citation in citations:
-            cited.setdefault(identifier(citation["suggestion_id"]), []).append(identifier(citation["segment_id"]))
         for row in rows:
             criterion_id = identifier(row["criterion_id"])
             if criterion_id not in maximum or criterion_id in newest:
                 continue  # an older suggestion, or a criterion no longer in the rubric
+            if not set(cited.get(identifier(row["id"]), [])) <= student:
+                continue  # a speaker swap since grading made a cited line the examiner's: the checker would reject it now
             value = points(row["suggested_points"])
             if Decimal(value) > maximum[criterion_id]:
                 continue  # never offer a score the grader could not save
@@ -148,8 +169,11 @@ class SubmissionWorkspaceService:
         await self.repository.require_staff(user.id, submission.exam_id, course_id)
         rubric = rubric_snapshot(await self.repository.read_rubric(submission.exam_id))
         scores = my_scores(await self.repository.read_my_scores(submission_id, user.id), rubric)
-        offered = suggestions(await self.repository.read_suggestions(submission_id),
-            await self.repository.read_citations(submission_id), rubric)
+        rows = await self.repository.read_suggestions(submission_id)
+        cited = cited_segments(await self.repository.read_citations(submission_id))
+        wanted = sorted({segment for segments in cited.values() for segment in segments}, key=int)
+        student = segment_ids(await self.repository.read_student_segments(submission_id, wanted)) if wanted else set()
+        offered = suggestions(rows, cited, student, rubric)
         return SubmissionWorkspace(submission_id=submission_id, exam_id=submission.exam_id, exam_title=title,
             status=submission.status, error_message=submission.error_message, rubric=rubric,
             my_scores=scores, ai_suggestions=offered)

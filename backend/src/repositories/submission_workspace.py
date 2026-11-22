@@ -79,5 +79,13 @@ class SubmissionWorkspaceRepository:
         })
 
 
+    async def read_student_segments(self, submission_id: str, segment_ids: list[str]) -> Any:
+        # IDs only, never text: which cited segments are still the student's after any speaker swap.
+        return await self._request("transcript_segments", {
+            "select": "id", "submission_id": f"eq.{submission_id}", "speaker": "eq.student",
+            "id": f"in.({','.join(segment_ids)})",
+        })
+
+
 def submission_workspace_repository(request: Request) -> SubmissionWorkspaceRepository:
     return SubmissionWorkspaceRepository(request)

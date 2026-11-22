@@ -33,6 +33,7 @@ function errorText(error: unknown): string {
   const status = error instanceof ApiClientError ? error.status : null
   if (status === 401) return 'Your session has expired. Sign in again to use preliminary grading.'
   if (status === 403) return 'You do not have permission to run preliminary grading for this submission.'
+  if (status === 409) return "Preliminary grading can't start yet: the transcript or rubric isn't ready, or grades are approved."
   return 'Preliminary grading could not be reached. Check your connection and try again.'
 }
 /** Both methods, or null so the controls stay hidden (the real client until slice B adds the routes). */
