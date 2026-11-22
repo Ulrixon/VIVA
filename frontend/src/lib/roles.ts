@@ -22,3 +22,11 @@ export function parseRole(value: unknown): Role | null {
 export function homePathFor(role: Role): string {
   return HOME_PATHS[role]
 }
+
+/**
+ * Start page once the account's course roles are known. A student account
+ * that is a TA but takes no course starts on Grading, not an empty My Exams.
+ */
+export function startPathFor(role: Role, courseRoles: { ta: boolean; student: boolean } | null): string {
+  return role === 'student' && courseRoles?.ta && !courseRoles.student ? '/grader/submissions' : homePathFor(role)
+}

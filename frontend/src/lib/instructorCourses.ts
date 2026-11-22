@@ -29,21 +29,39 @@ export function parseInstructorCourses(result: { data: unknown; error: unknown }
   return courses.sort((a, b) => a.label.localeCompare(b.label, 'en-US'))
 }
 
-/**
- * Courses where the signed-in user is enrolled as instructor. RLS
- * (enrollments_select_self, courses_select_enrolled) limits rows to the
- * caller's own enrollments; the user_id filter only narrows that further.
- * The server must still check the course role when the exam is created.
- */
-export async function loadInstructorCourses(client: SupabaseClient, userId: string, signal: AbortSignal): Promise<CourseOption[]> {
+async function loadCourses(client: SupabaseClient, userId: string, courseRole: 'instructor' | 'ta' | 'student', signal: AbortSignal): Promise<CourseOption[]> {
   let result: { data: unknown; error: unknown }
   try {
     result = await client.from('enrollments').select(INSTRUCTOR_COURSES_SELECT)
-      .eq('user_id', userId).eq('course_role', 'instructor').abortSignal(signal)
+      .eq('user_id', userId).eq('course_role', courseRole).abortSignal(signal)
   } catch {
     signal.throwIfAborted()
     throw new Error(COURSES_UNAVAILABLE)
   }
   signal.throwIfAborted()
   return parseInstructorCourses(result)
+}
+
+/**
+ * Courses where the signed-in user is enrolled as instructor. RLS
+ * (enrollments_select_self, courses_select_enrolled) limits rows to the
+ * caller's own enrollments; the user_id filter only narrows that further.
+ * The server must still check the course role when the exam is created.
+ */
+export function loadInstructorCourses(client: SupabaseClient, userId: string, signal: AbortSignal): Promise<CourseOption[]> {
+  return loadCourses(client, userId, 'instructor', signal)
+}
+
+/**
+ * Courses where the signed-in user is a TA. TA is a course role, not an
+ * account role, so any account may have some. GET /exams then lists only
+ * the exams the TA is assigned to grade (exam_graders).
+ */
+export function loadTaCourses(client: SupabaseClient, userId: string, signal: AbortSignal): Promise<CourseOption[]> {
+  return loadCourses(client, userId, 'ta', signal)
+}
+
+/** Courses where the signed-in user is a student (used to pick a TA's start page). */
+export function loadStudentCourses(client: SupabaseClient, userId: string, signal: AbortSignal): Promise<CourseOption[]> {
+  return loadCourses(client, userId, 'student', signal)
 }

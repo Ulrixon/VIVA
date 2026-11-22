@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { InstructorSubmissionsList } from './InstructorSubmissionsPage'
+import { MemoryRouter } from 'react-router'
+import InstructorSubmissionsPage, { InstructorSubmissionsList } from './InstructorSubmissionsPage'
+import { unavailableSubmissionReviewApi } from '../lib/submissionReviewLiveApi'
 import type { ReviewListState } from './InstructorSubmissionsPage'
 import type { SubmissionReviewFilter, SubmissionReviewRow } from '../lib/submissionReview'
 
@@ -101,5 +103,25 @@ describe('instructor submission overview states', () => {
     const html = render({ status: 'ready', rows: [{ ...rows[1], fullName: '<script>synthetic()</script>' }] })
     expect(html).toContain('&lt;script&gt;')
     expect(html).not.toContain('<script>')
+  })
+})
+
+describe('grader base path', () => {
+  const page = (basePath?: '/instructor/submissions' | '/grader/submissions') => renderToStaticMarkup(<MemoryRouter>
+    <InstructorSubmissionsPage actorId="11111111-1111-4111-8111-111111111111" submissionId="21" basePath={basePath}
+      api={unavailableSubmissionReviewApi(true)} workspaceApi={null} />
+  </MemoryRouter>)
+
+  it('keeps a TA\'s links under /grader/submissions', () => {
+    const html = page('/grader/submissions')
+    expect(html).toContain('Grader workspace')
+    expect(html).toContain('href="/grader/submissions"')
+    expect(html).not.toContain('/instructor/submissions')
+  })
+
+  it('defaults to the instructor path', () => {
+    const html = page()
+    expect(html).toContain('Instructor workspace')
+    expect(html).toContain('href="/instructor/submissions"')
   })
 })
