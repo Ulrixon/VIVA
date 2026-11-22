@@ -32,7 +32,7 @@ export interface SubmissionReviewApi {
   list(examId: string, signal?: AbortSignal): Promise<SubmissionReviewRoster>
   loadPlayback: SubmissionPlaybackLoader
   loadWork(submissionId: string, signal?: AbortSignal): Promise<SubmissionWorkDetail>
-  /** GET /Transcript and POST /SwapSpeakers; the review page hides the transcript without it. */
+  /** Transcript reads and grader speaker corrections. */
   transcript?: SubmissionTranscriptApi
   /** GET /GradeApproval and POST /ApproveGrades (task 12.4); the page hides final grades without it. */
   approval?: GradeApprovalApi

@@ -2,6 +2,8 @@
 
 Current task context is recorded in separate [task notes](tasks/) to avoid concurrent PRs rewriting this shared summary. Find relevant notes with `rg --files memory-bank/tasks`; the dated snapshots below remain historical evidence.
 
+For the transcript model shared by the grader UI, transcription and citation checking, see [grader speaker corrections](tasks/grader-speaker-corrections.md).
+
 ## Handoff 2026-11-11 — Two student-side frontend items for Cheng-Shun Chuang (not started)
 
 Recorded by Anil Kommineni. Both are frontend work on top of routes that already exist; nothing below is implemented.

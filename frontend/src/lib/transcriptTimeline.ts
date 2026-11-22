@@ -6,6 +6,7 @@ export interface TranscriptTimelineSegment {
   readonly startSeconds: number
   readonly endSeconds: number
   readonly speaker: TranscriptSpeaker
+  readonly originalSpeaker?: TranscriptSpeaker
   readonly text: string
 }
 
@@ -40,7 +41,9 @@ export function normalizeTranscriptTimeline(input: unknown): readonly Transcript
         typeof row.text !== 'string' || !row.text.trim()) continue
     segments.push(Object.freeze({ segmentId: row.segmentId, segmentNo: Number(row.segmentNo),
       startSeconds: Number(row.startMs) / 1000, endSeconds: Number(row.endMs) / 1000,
-      speaker: row.speaker as TranscriptSpeaker, text: row.text }))
+      speaker: row.speaker as TranscriptSpeaker, text: row.text,
+      ...(row.originalSpeaker === 'student' || row.originalSpeaker === 'examiner' || row.originalSpeaker === 'unknown'
+        ? { originalSpeaker: row.originalSpeaker } : {}) }))
   }
   segments.sort((left, right) => left.startSeconds - right.startSeconds || earlier(left, right))
   return Object.freeze(segments)

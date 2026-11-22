@@ -1,6 +1,6 @@
 # Submission workspace read — task 11.5
 
-`GET /SubmissionWorkspace?submission_id=21` supplies the grading workspace’s stored rubric and submission context. Transcript reads and speaker changes use the existing [`GET /Transcript` and `POST /SwapSpeakers`](transcription-jobs-contract.md); video and PDF viewing links continue to come from `GET /IndividualSubmission`. Refreshing any one of these reads does not reload the other panels or reset the player.
+`GET /SubmissionWorkspace?submission_id=21` supplies the grading workspace’s stored rubric and submission context. Graders read segment annotations through `GET /Transcript` and save corrections through `POST /Transcript/Speakers`. Video and PDF links come from `GET /IndividualSubmission`. [Transcript API contract](transcription-jobs-contract.md)
 
 Implemented in the repository on 2026-11-09, then narrowed during integration with main’s transcript API to avoid duplicate transcript reads. This endpoint remains an unreleased PR contract. The change does not deploy the endpoint, apply SQL, or change hosted records. It uses the existing schema and service-only `viva_submission_read` and `viva_submission_staff_access` functions from schema section 18.
 

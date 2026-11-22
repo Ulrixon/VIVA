@@ -132,6 +132,22 @@ describe('mock transcript', () => {
     expect((await api.transcript!.load('23')).speakersSwapped).toBe(true)
     await expect(api.transcript!.swap('25', true)).rejects.toMatchObject({ kind: 'locked' })
   })
+  it('keeps synthetic corrections across reads and rejects a conflicting simultaneous bulk edit', async () => {
+    const service = create().api.transcript!
+    const original = await service.load('23')
+    const [single, bulk] = await Promise.allSettled([
+      service.correct('23', 0, { scope: 'segment', segmentId: original.segments[0].segmentId, speaker: 'student' }),
+      service.correct('23', 0, { scope: 'all_student' }),
+    ])
+    expect(single.status).toBe('fulfilled')
+    expect(bulk).toMatchObject({ status: 'rejected', reason: { kind: 'conflict' } })
+    const reloaded = await service.load('23')
+    expect(reloaded.segments[0]).toMatchObject({ speaker: 'student', originalSpeaker: 'examiner' })
+    expect(reloaded.segments[2]).toEqual(original.segments[2])
+    expect((await service.correct('23', 1, { scope: 'all_student' })).segments.every(s => s.speaker === 'student')).toBe(true)
+    expect((await service.load('24')).segments[0].speaker).toBe('examiner')
+    await expect(service.correct('25', 0, { scope: 'all_student' })).rejects.toMatchObject({ kind: 'locked' })
+  })
 })
 
 describe('mock grading workspace (tasks 11.5, 11.8 demo)', () => {

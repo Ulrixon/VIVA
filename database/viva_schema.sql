@@ -192,6 +192,9 @@
 --               fail functions that save AI suggestions with checked
 --               citations and write ai_grading.* audit rows (section 29).
 --               Can be applied on its own after sections 1-27.
+--   2026-11-21  Grader speaker corrections: rerun sections 23 and 24
+--               together. Single-segment and all-student edits preserve
+--               segment IDs and record the original label and a revision.
 --   2026-11-21  Finished graders only (task 20.4): viva_grader_finished
 --               (a grader scored every criterion) in section 30;
 --               viva_grader_agreement pairs only graders who have both
@@ -3227,12 +3230,40 @@ NOTIFY pgrst, 'reload schema';
 -- exam_graders), on an active submission of an actively rostered student,
 -- before the exam's grades are approved.
 -- =====================================================================
-CREATE OR REPLACE FUNCTION public.viva_speakers_swap(
+ALTER TABLE public.transcripts ADD COLUMN IF NOT EXISTS speaker_revision integer NOT NULL DEFAULT 0 CHECK (speaker_revision >= 0);
+ALTER TABLE public.transcript_segments ADD COLUMN IF NOT EXISTS original_speaker varchar(20)
+    CHECK (original_speaker IN ('student', 'examiner', 'unknown') AND original_speaker <> speaker);
+
+-- The raw voice keeps its baseline mapping even when a grader corrects
+-- one utterance from that voice. Consumers grade the effective ts.speaker.
+CREATE OR REPLACE FUNCTION public.viva_speaker_summary(p_submission_id bigint)
+RETURNS jsonb LANGUAGE sql STABLE SET search_path = '' AS $$
+    SELECT coalesce(jsonb_agg(to_jsonb(voices) ORDER BY speech_ms DESC, raw_speaker), '[]'::jsonb)
+    FROM (
+        SELECT ts.raw_speaker, min(coalesce(ts.original_speaker, ts.speaker)) AS speaker,
+               sum(ts.end_ms - ts.start_ms) AS speech_ms
+        FROM public.transcript_segments AS ts WHERE ts.submission_id = p_submission_id
+        GROUP BY ts.raw_speaker
+    ) AS voices;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_speaker_summary(bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_speaker_summary(bigint) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.viva_transcript_is_grader(p_actor_id uuid, p_submission public.submissions, p_course_id bigint)
+RETURNS boolean LANGUAGE sql STABLE SET search_path = '' AS $$
+    SELECT public.viva_submission_staff_access(p_actor_id, p_submission.exam_id, p_course_id)
+        OR EXISTS (SELECT 1 FROM public.submission_graders AS sg
+                   JOIN public.enrollments AS en ON en.user_id = sg.grader_id AND en.course_id = p_course_id
+                   WHERE sg.submission_id = p_submission.id AND sg.grader_id = p_actor_id AND en.course_role = 'ta');
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_transcript_is_grader(uuid, public.submissions, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_transcript_is_grader(uuid, public.submissions, bigint) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.viva_speaker_edit_lock(
     p_actor_id uuid,
-    p_submission_id bigint,
-    p_speakers_swapped boolean
+    p_submission_id bigint
 )
-RETURNS jsonb
+RETURNS public.transcripts
 LANGUAGE plpgsql
 SECURITY INVOKER
 SET search_path = ''
@@ -3241,7 +3272,6 @@ DECLARE
     v_active boolean;
     v_submission public.submissions%ROWTYPE;
     v_course_id bigint;
-    v_role text;
     v_transcript public.transcripts%ROWTYPE;
 BEGIN
     SELECT u.is_active INTO v_active
@@ -3250,29 +3280,20 @@ BEGIN
     IF NOT FOUND OR v_active IS NOT TRUE THEN
         RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
     END IF;
-    IF p_submission_id IS NULL OR p_submission_id <= 0 OR p_speakers_swapped IS NULL THEN
+    IF p_submission_id IS NULL OR p_submission_id <= 0 THEN
         RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive submission ID and speakers_swapped are required';
     END IF;
 
+    -- Grade approval locks the exam before updating submissions. Use that
+    -- order so an approval and a speaker correction cannot cross.
+    SELECT e.course_id INTO v_course_id FROM public.submissions AS s
+    JOIN public.exams AS e ON e.id = s.exam_id WHERE s.id = p_submission_id FOR SHARE OF e;
     SELECT * INTO v_submission FROM public.submissions AS s WHERE s.id = p_submission_id FOR UPDATE;
     IF NOT FOUND THEN
         RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Submission not found';
     END IF;
-    SELECT e.course_id INTO v_course_id FROM public.exams AS e WHERE e.id = v_submission.exam_id;
-    SELECT en.course_role INTO v_role
-    FROM public.enrollments AS en
-    WHERE en.course_id = v_course_id AND en.user_id = p_actor_id;
-    -- coalesce: with no enrollment v_role is NULL, and NOT NULL would let
-    -- the caller through.
-    IF NOT coalesce(
-        v_role = 'instructor'
-        OR (v_role = 'ta' AND (
-            EXISTS (SELECT 1 FROM public.submission_graders AS sg
-                    WHERE sg.submission_id = p_submission_id AND sg.grader_id = p_actor_id)
-            OR EXISTS (SELECT 1 FROM public.exam_graders AS g
-                       WHERE g.exam_id = v_submission.exam_id AND g.grader_id = p_actor_id))),
-        false
-    ) OR NOT v_submission.is_active OR NOT EXISTS (
+    IF NOT public.viva_transcript_is_grader(p_actor_id, v_submission, v_course_id)
+       OR NOT v_submission.is_active OR NOT EXISTS (
         SELECT 1 FROM public.exam_assignments AS a
         WHERE a.exam_id = v_submission.exam_id
           AND a.student_id = v_submission.student_id
@@ -3288,11 +3309,28 @@ BEGIN
         RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Transcript is not ready';
     END IF;
 
+    RETURN v_transcript;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_speaker_edit_lock(uuid, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_speaker_edit_lock(uuid, bigint) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.viva_speakers_swap(p_actor_id uuid, p_submission_id bigint, p_speakers_swapped boolean)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+    v_transcript public.transcripts%ROWTYPE;
+BEGIN
+    v_transcript := public.viva_speaker_edit_lock(p_actor_id, p_submission_id);
+    IF p_speakers_swapped IS NULL THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive submission ID and speakers_swapped are required';
+    END IF;
     IF v_transcript.speakers_swapped <> p_speakers_swapped THEN
         UPDATE public.transcript_segments
-        SET speaker = CASE speaker WHEN 'student' THEN 'examiner' WHEN 'examiner' THEN 'student' ELSE speaker END
+        SET speaker = CASE speaker WHEN 'student' THEN 'examiner' WHEN 'examiner' THEN 'student' ELSE speaker END,
+            original_speaker = CASE original_speaker WHEN 'student' THEN 'examiner' WHEN 'examiner' THEN 'student' ELSE original_speaker END
         WHERE submission_id = p_submission_id;
-        UPDATE public.transcripts SET speakers_swapped = p_speakers_swapped WHERE submission_id = p_submission_id;
+        UPDATE public.transcripts SET speakers_swapped = p_speakers_swapped, speaker_revision = speaker_revision + 1
+        WHERE submission_id = p_submission_id;
         INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, submission_id, old_value, new_value)
         VALUES (p_actor_id, 'transcript.speakers_swapped', 'submission', p_submission_id::text, p_submission_id,
                 jsonb_build_object('speakers_swapped', v_transcript.speakers_swapped),
@@ -3302,17 +3340,7 @@ BEGIN
     RETURN jsonb_build_object(
         'submission_id', p_submission_id::text,
         'speakers_swapped', p_speakers_swapped,
-        'speakers', (
-            SELECT coalesce(jsonb_agg(jsonb_build_object(
-                       'raw_speaker', x.raw_speaker, 'speaker', x.speaker, 'speech_ms', x.speech_ms)
-                   ORDER BY x.speech_ms DESC, x.raw_speaker), '[]'::jsonb)
-            FROM (
-                SELECT ts.raw_speaker, min(ts.speaker) AS speaker, sum(ts.end_ms - ts.start_ms)::bigint AS speech_ms
-                FROM public.transcript_segments AS ts
-                WHERE ts.submission_id = p_submission_id
-                GROUP BY ts.raw_speaker
-            ) AS x
-        )
+        'speakers', public.viva_speaker_summary(p_submission_id)
     );
 END;
 $$;
@@ -3336,12 +3364,13 @@ NOTIFY pgrst, 'reload schema';
 -- section 18. Earlier attempts and approved exams stay readable; nothing
 -- is written.
 -- =====================================================================
-CREATE OR REPLACE FUNCTION public.viva_transcript_read(
+CREATE OR REPLACE FUNCTION public.viva_transcript_annotated_read(
     p_actor_id uuid,
     p_submission_id bigint
 )
 RETURNS jsonb
 LANGUAGE plpgsql
+STABLE
 SECURITY INVOKER
 SET search_path = ''
 AS $$
@@ -3350,6 +3379,7 @@ DECLARE
     v_submission public.submissions%ROWTYPE;
     v_course_id bigint;
     v_transcript public.transcripts%ROWTYPE;
+    v_grader boolean;
 BEGIN
     SELECT u.is_active INTO v_active
     FROM public.users AS u
@@ -3366,6 +3396,7 @@ BEGIN
         RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Submission not found';
     END IF;
     SELECT e.course_id INTO v_course_id FROM public.exams AS e WHERE e.id = v_submission.exam_id;
+    v_grader := public.viva_transcript_is_grader(p_actor_id, v_submission, v_course_id);
 
     IF NOT EXISTS (
            SELECT 1 FROM public.exam_assignments AS a
@@ -3373,15 +3404,12 @@ BEGIN
              AND a.student_id = v_submission.student_id
              AND a.status = 'active')
        OR NOT (
-           public.viva_submission_staff_access(p_actor_id, v_submission.exam_id, v_course_id)
+           v_grader
            OR EXISTS (
                SELECT 1 FROM public.enrollments AS en
                WHERE en.course_id = v_course_id
                  AND en.user_id = p_actor_id
-                 AND ((en.course_role = 'ta' AND EXISTS (
-                          SELECT 1 FROM public.submission_graders AS sg
-                          WHERE sg.submission_id = p_submission_id AND sg.grader_id = p_actor_id))
-                      OR (en.course_role = 'student' AND v_submission.student_id = p_actor_id)))
+                 AND en.course_role = 'student' AND v_submission.student_id = p_actor_id)
        ) THEN
         RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Transcript access is not permitted';
     END IF;
@@ -3396,22 +3424,15 @@ BEGIN
         'speech_model', v_transcript.speech_model,
         'completed_at', v_transcript.completed_at,
         'speakers_swapped', v_transcript.speakers_swapped,
-        'speakers', (
-            SELECT coalesce(jsonb_agg(jsonb_build_object(
-                       'raw_speaker', x.raw_speaker, 'speaker', x.speaker, 'speech_ms', x.speech_ms)
-                   ORDER BY x.speech_ms DESC, x.raw_speaker), '[]'::jsonb)
-            FROM (
-                SELECT ts.raw_speaker, min(ts.speaker) AS speaker, sum(ts.end_ms - ts.start_ms)::bigint AS speech_ms
-                FROM public.transcript_segments AS ts
-                WHERE ts.submission_id = p_submission_id
-                GROUP BY ts.raw_speaker
-            ) AS x
-        ),
+        'speaker_revision', v_transcript.speaker_revision,
+        'can_correct_speakers', v_grader AND v_submission.is_active AND NOT EXISTS (
+            SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = v_submission.exam_id),
+        'speakers', public.viva_speaker_summary(p_submission_id),
         'segments', (
-            SELECT coalesce(jsonb_agg(jsonb_build_object(
+            SELECT coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
                        'segment_id', ts.id::text, 'segment_no', ts.segment_no,
                        'start_ms', ts.start_ms, 'end_ms', ts.end_ms,
-                       'speaker', ts.speaker, 'raw_speaker', ts.raw_speaker, 'text', ts.text)
+                       'speaker', ts.speaker, 'original_speaker', ts.original_speaker, 'raw_speaker', ts.raw_speaker, 'text', ts.text))
                    ORDER BY ts.segment_no), '[]'::jsonb)
             FROM public.transcript_segments AS ts
             WHERE ts.submission_id = p_submission_id
@@ -3419,8 +3440,63 @@ BEGIN
     );
 END;
 $$;
+REVOKE EXECUTE ON FUNCTION public.viva_transcript_annotated_read(uuid, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_transcript_annotated_read(uuid, bigint) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.viva_transcript_read(p_actor_id uuid, p_submission_id bigint)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
+    SELECT public.viva_transcript_annotated_read(p_actor_id, p_submission_id) - 'speaker_revision' - 'can_correct_speakers';
+$$;
 REVOKE EXECUTE ON FUNCTION public.viva_transcript_read(uuid, bigint) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.viva_transcript_read(uuid, bigint) TO service_role;
+
+-- Both actions set an explicit role. The revision protects another grader's
+-- intervening change; replaying an already-satisfied request is harmless.
+CREATE OR REPLACE FUNCTION public.viva_transcript_speakers_set(
+    p_actor_id uuid, p_submission_id bigint, p_expected_revision integer,
+    p_scope text, p_segment_id bigint, p_speaker text
+)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+    v_transcript public.transcripts%ROWTYPE;
+    v_segment public.transcript_segments%ROWTYPE;
+    v_changed integer;
+BEGIN
+    v_transcript := public.viva_speaker_edit_lock(p_actor_id, p_submission_id);
+    IF p_expected_revision IS NULL OR p_expected_revision < 0 OR p_scope IS NULL OR p_speaker IS NULL
+       OR NOT ((p_scope = 'all_student' AND p_segment_id IS NULL AND p_speaker = 'student')
+          OR (p_scope = 'segment' AND p_segment_id IS NOT NULL AND p_segment_id > 0
+              AND p_speaker IN ('student', 'examiner', 'unknown'))) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Invalid speaker correction';
+    END IF;
+    IF p_scope = 'segment' THEN
+        SELECT * INTO v_segment FROM public.transcript_segments AS ts
+        WHERE ts.submission_id = p_submission_id AND ts.id = p_segment_id;
+        IF NOT FOUND OR (p_speaker = 'unknown' AND coalesce(v_segment.original_speaker, v_segment.speaker) <> 'unknown') THEN
+            RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Invalid speaker correction';
+        END IF;
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.transcript_segments AS ts WHERE ts.submission_id = p_submission_id
+               AND (p_scope = 'all_student' OR ts.id = p_segment_id) AND ts.speaker <> p_speaker) THEN
+        IF v_transcript.speaker_revision <> p_expected_revision THEN
+            RAISE EXCEPTION USING ERRCODE = 'PT412', MESSAGE = 'Speaker labels have changed';
+        END IF;
+        UPDATE public.transcript_segments AS ts
+        SET original_speaker = nullif(coalesce(ts.original_speaker, ts.speaker), p_speaker), speaker = p_speaker
+        WHERE ts.submission_id = p_submission_id AND (p_scope = 'all_student' OR ts.id = p_segment_id) AND ts.speaker <> p_speaker;
+        GET DIAGNOSTICS v_changed = ROW_COUNT;
+        UPDATE public.transcripts SET speaker_revision = speaker_revision + 1 WHERE submission_id = p_submission_id;
+        INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, submission_id, old_value, new_value)
+        VALUES (p_actor_id, 'transcript.speakers_corrected', 'submission', p_submission_id::text, p_submission_id,
+                jsonb_strip_nulls(jsonb_build_object('revision', v_transcript.speaker_revision, 'speaker', v_segment.speaker)),
+                jsonb_strip_nulls(jsonb_build_object('scope', p_scope, 'segment_id', p_segment_id::text, 'speaker', p_speaker,
+                                                     'changed_segments', v_changed, 'revision', v_transcript.speaker_revision + 1)));
+    END IF;
+    RETURN public.viva_transcript_annotated_read(p_actor_id, p_submission_id);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_transcript_speakers_set(uuid, bigint, integer, text, bigint, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_transcript_speakers_set(uuid, bigint, integer, text, bigint, text) TO service_role;
 
 NOTIFY pgrst, 'reload schema';
 
