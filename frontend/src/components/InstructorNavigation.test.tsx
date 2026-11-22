@@ -50,4 +50,13 @@ describe('instructor sidebar destinations', () => {
       expect(html).toMatch(/aria-current="page"[^>]*href="\/instructor\/submissions"/)
     },
   )
+  it('adds Grading only for an instructor who is a TA elsewhere', () => {
+    const plain = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(InstructorNavigation)))
+    expect(plain).not.toContain('/grader/submissions')
+    const html = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/grader/submissions/21'] },
+      createElement(InstructorNavigation, { grading: true })))
+    expect(html).toContain('aria-label="Grading (TA)" title="Grading (TA)"')
+    expect(html).toMatch(/aria-current="page"[^>]*href="\/grader\/submissions"/)
+    expect(html.match(/aria-current="page"/g)).toHaveLength(1)
+  })
 })

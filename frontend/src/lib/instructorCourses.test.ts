@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { describe, expect, it, vi } from 'vitest'
-import { COURSES_UNAVAILABLE, INSTRUCTOR_COURSES_SELECT, loadInstructorCourses, parseInstructorCourses } from './instructorCourses'
+import { COURSES_UNAVAILABLE, INSTRUCTOR_COURSES_SELECT, loadInstructorCourses, loadStudentCourses, loadTaCourses, parseInstructorCourses } from './instructorCourses'
 
 const row = (id: string, code: string) => ({ course: { id, code, title: 'Synthetic course', term: 'Fall 2026', section: '001' } })
 
@@ -25,6 +25,22 @@ describe('instructor course list', () => {
     ])
     expect(INSTRUCTOR_COURSES_SELECT).toContain('id::text')
     expect(courses).toEqual([{ id: '2', label: 'CS 4520 – Synthetic course (Fall 2026, section 001)' }])
+  })
+
+  it('lists TA courses from the caller\'s TA enrollments only', async () => {
+    const { client, calls } = fakeClient({ data: [row('3', 'CS 5934')], error: null })
+    const courses = await loadTaCourses(client, 'user-1', new AbortController().signal)
+    expect(calls).toEqual([
+      ['from', 'enrollments'], ['select', INSTRUCTOR_COURSES_SELECT],
+      ['eq', 'user_id', 'user-1'], ['eq', 'course_role', 'ta'],
+    ])
+    expect(courses.map((course) => course.id)).toEqual(['3'])
+  })
+
+  it('lists student courses from the caller\'s student enrollments only', async () => {
+    const { client, calls } = fakeClient({ data: [], error: null })
+    expect(await loadStudentCourses(client, 'user-1', new AbortController().signal)).toEqual([])
+    expect(calls.at(-1)).toEqual(['eq', 'course_role', 'student'])
   })
 
   it('sorts courses by label and removes duplicates', () => {

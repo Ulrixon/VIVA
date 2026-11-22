@@ -29,6 +29,8 @@ function listQuery(examId: string, filter: SubmissionReviewFilter, search: strin
 interface InstructorSubmissionsPageProps {
   actorId: string
   submissionId?: string
+  /** TAs review at /grader/submissions; links stay under the page's own path. */
+  basePath?: '/instructor/submissions' | '/grader/submissions'
   disabled?: boolean
   /** Normal sign-in injects the real service; omission is only for the isolated mock preview. */
   api?: SubmissionReviewApi
@@ -37,7 +39,7 @@ interface InstructorSubmissionsPageProps {
 }
 
 /** Full roster review: missing work appears only after both list reads succeed. */
-export default function InstructorSubmissionsPage({ actorId, submissionId, disabled = false, api: suppliedApi, workspaceApi, workApi }: InstructorSubmissionsPageProps) {
+export default function InstructorSubmissionsPage({ actorId, submissionId, basePath = '/instructor/submissions', disabled = false, api: suppliedApi, workspaceApi, workApi }: InstructorSubmissionsPageProps) {
   const defaultApi = useMemo(() => createMockSubmissionReviewApi(actorId), [actorId])
   const api = suppliedApi ?? defaultApi
   const navigate = useNavigate()
@@ -114,13 +116,13 @@ export default function InstructorSubmissionsPage({ actorId, submissionId, disab
       return next
     }, { replace: true })
   }, [actorId, submissionId, setParams])
-  const backToRoster = '/instructor/submissions' + listQuery(authoritativeExam, filter, search)
+  const backToRoster = basePath + listQuery(authoritativeExam, filter, search)
   const open = (id: string) => {
     if (disabled || !isSubmissionId(id)) return
-    navigate(`/instructor/submissions/${id}` + listQuery(selectedExam, filter, search))
+    navigate(`${basePath}/${id}` + listQuery(selectedExam, filter, search))
   }
   return <section className="instructor-submissions" aria-labelledby={`${prefix}-title`}>
-    <header className="instructor-submissions__header"><div><p className="instructor-submissions__eyebrow">Instructor workspace</p>
+    <header className="instructor-submissions__header"><div><p className="instructor-submissions__eyebrow">{basePath === '/grader/submissions' ? 'Grader workspace' : 'Instructor workspace'}</p>
       <h1 id={`${prefix}-title`}>{submissionId === undefined ? 'Student submissions' : 'Grading workspace'}</h1>
       <p>{submissionId === undefined ? 'See who has submitted, then open each student’s video and written report.' : 'Keep rubric definitions beside the recording and transcript as you review evidence.'}</p></div>
       {submissionId !== undefined && <Link to={backToRoster} aria-disabled={disabled || undefined}
