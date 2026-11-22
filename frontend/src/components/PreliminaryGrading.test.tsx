@@ -151,6 +151,13 @@ describe('preliminary grading watcher (task 13.2 slice C)', () => {
 })
 
 describe('preliminary grading banner', () => {
+  it('says the worker may be down when a job has waited in the queue for over 5 minutes', () => {
+    const now = Date.parse('2026-11-22T12:00:00Z')
+    const waited = (minutes: number) => renderToStaticMarkup(<PreliminaryGradingBanner now={now} onStart={() => {}}
+      view={{ job: { jobId: '7001', state: 'queued', reason: null, requestedAt: new Date(now - minutes * 60000).toISOString() }, busy: false, error: null }} />)
+    expect(waited(6)).toContain('Still waiting for the grading worker. If this lasts, tell the course staff.')
+    expect(waited(4)).not.toContain('Still waiting')
+  })
   const job = (state: 'queued' | 'running' | 'done' | 'failed', reason: string | null = null) => ({ job: { jobId: '7001', state, reason }, busy: false, error: null })
   it('offers the start button when no job exists', () => {
     const html = banner({ job: null, busy: false, error: null })

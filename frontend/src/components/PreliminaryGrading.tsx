@@ -3,10 +3,15 @@ import type { GradingApi, GradingView } from '../lib/preliminaryGrading'
 import { active, reasonText, watchGradingJob } from '../lib/preliminaryGrading'
 import './PreliminaryGrading.css'
 
-export function PreliminaryGradingBanner({ view, onStart }: { view: GradingView; onStart: () => void }) {
+// Queued jobs are claimed within 30 s; this long means the CS Launch worker is down or cannot reach the API.
+const STALE_QUEUE_MS = 5 * 60_000
+
+export function PreliminaryGradingBanner({ view, onStart, now = Date.now() }: { view: GradingView; onStart: () => void; now?: number }) {
   const { job, busy, error } = view
   const state = job?.state
-  const message = error ?? (state === 'queued' ? 'Preliminary grading is queued.'
+  const stale = state === 'queued' && job?.requestedAt !== undefined && now - Date.parse(job.requestedAt) > STALE_QUEUE_MS
+  const message = error ?? (stale ? 'Preliminary grading is queued. Still waiting for the grading worker. If this lasts, tell the course staff.'
+    : state === 'queued' ? 'Preliminary grading is queued.'
     : state === 'running' ? 'ARC is grading this submission. This can take up to 3 minutes.'
       : state === 'done' ? 'Preliminary grading finished.'
         : state === 'failed' ? ['Preliminary grading failed.', reasonText(job!.reason), 'Score by hand or restart.'].filter(Boolean).join(' ') : null)

@@ -67,7 +67,7 @@ describe('grader-only rubric workspace read contract', () => {
   it('starts preliminary grading with POST /StartPreliminaryGrading (task 13.2)', async () => {
     const post200 = vi.fn().mockResolvedValue({ job: job(), started: false })
     const api = createSubmissionWorkspaceApi({ get: vi.fn(), post200 })
-    await expect(api.startGrading!('21')).resolves.toEqual({ jobId: '12', state: 'queued', reason: null })
+    await expect(api.startGrading!('21')).resolves.toEqual({ jobId: '12', state: 'queued', reason: null, requestedAt: '2026-11-21T15:00:00Z' })
     expect(post200).toHaveBeenCalledWith('/StartPreliminaryGrading', { submission_id: '21' }, undefined)
     await expect(api.startGrading!('x')).rejects.toMatchObject({ status: 400 })
   })
@@ -75,13 +75,13 @@ describe('grader-only rubric workspace read contract', () => {
     const get = vi.fn().mockResolvedValueOnce({ job: job({ state: 'failed', reason: 'arc_timeout', finished_at: '2026-11-21T15:03:00Z' }) })
       .mockResolvedValueOnce({ job: null })
     const api = createSubmissionWorkspaceApi({ get, post200: vi.fn() })
-    await expect(api.gradingStatus!('21')).resolves.toEqual({ jobId: '12', state: 'failed', reason: 'arc_timeout' })
+    await expect(api.gradingStatus!('21')).resolves.toEqual({ jobId: '12', state: 'failed', reason: 'arc_timeout', requestedAt: '2026-11-21T15:00:00Z' })
     expect(get).toHaveBeenCalledWith('/PreliminaryGrading', undefined, { submission_id: '21' })
     await expect(api.gradingStatus!('21')).resolves.toBeNull()
   })
   it.each([
     { job: job({ submission_id: '22' }) }, { job: job({ state: 'paused' }) }, { job: job({ job_id: '0' }) },
-    { job: job({ state: 'failed' }) }, { job: job({ reason: 'arc_timeout' }) }, { job: job({ state: 'failed', reason: 'ARC timed out' }) }, {},
+    { job: job({ state: 'failed' }) }, { job: job({ reason: 'arc_timeout' }) }, { job: job({ state: 'failed', reason: 'ARC timed out' }) }, { job: job({ requested_at: 'soon' }) }, {},
   ])('refuses a grading reply that does not fit the contract %#', async (reply) => {
     const api = createSubmissionWorkspaceApi({ get: vi.fn().mockResolvedValue(reply), post200: vi.fn() })
     await expect(api.gradingStatus!('21')).rejects.toMatchObject({ status: 503 })
