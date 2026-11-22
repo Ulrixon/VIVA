@@ -112,7 +112,7 @@ Under the cited-evidence status in the rubric panel: **Start preliminary grading
 | no job | **Start preliminary grading** |
 | `queued` | "Preliminary grading is queued." Button disabled. |
 | `running` | "ARC is grading this submission. This can take up to 3 minutes." Button disabled. |
-| `done` | "Preliminary grading finished." No button. The workspace refreshes cited evidence once (`refreshCriterionEvidence`, task 11.7). A job that was already done when the workspace opened does not trigger a refresh. |
+| `done` | "Preliminary grading finished." A **Run preliminary grading again** button queues a re-grade (newest suggestion per criterion wins). On finishing, the workspace reloads its data (AI scores) as well as the evidence. A job that was already done when the workspace opened does not trigger a refresh. |
 | `failed` | A plain sentence for the reason, then the reason code, and **Restart preliminary grading**. Known codes: `arc_timeout`, `arc_unreachable`, `arc_http_<status>`, `arc_bad_json`, `bad_job`. Any other code (for example a reply-check rejection) is shown as-is. |
 
 The banner shows no per-criterion scores; showing suggestions is task 13.5.

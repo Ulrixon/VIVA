@@ -18,8 +18,8 @@ export function PreliminaryGradingBanner({ view, onStart, now = Date.now() }: { 
   return <div className="grading-workspace__preliminary">
     {message && <p role="status" aria-live="polite">{message}
       {!error && state === 'failed' && job!.reason && <> <code>{job!.reason}</code></>}</p>}
-    {state !== 'done' && <button type="button" className="grading-workspace__reload" disabled={busy || active(job)} onClick={onStart}>
-      {state === 'failed' ? 'Restart preliminary grading' : 'Start preliminary grading'}</button>}
+    <button type="button" className="grading-workspace__reload" disabled={busy || active(job)} onClick={onStart}>
+      {state === 'failed' ? 'Restart preliminary grading' : state === 'done' ? 'Run preliminary grading again' : 'Start preliminary grading'}</button>
   </div>
 }
 

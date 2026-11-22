@@ -121,11 +121,15 @@ def suggestions(rows, cited: dict[str, list[str]], student: set[str], rubric: Wo
     if not isinstance(rows, list):
         raise unexpected()
     newest: dict[str, AiSuggestion] = {}
+    seen: set[str] = set()
     try:
         for row in rows:
             criterion_id = identifier(row["criterion_id"])
-            if criterion_id not in maximum or criterion_id in newest:
+            if criterion_id not in maximum or criterion_id in seen:
                 continue  # an older suggestion, or a criterion no longer in the rubric
+            seen.add(criterion_id)  # the newest row decides, so a re-grade never lets an older score show through
+            if row["status"] != "supported":
+                continue
             if not set(cited.get(identifier(row["id"]), [])) <= student:
                 continue  # a speaker swap since grading made a cited line the examiner's: the checker would reject it now
             value = points(row["suggested_points"])

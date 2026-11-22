@@ -172,10 +172,11 @@ describe('preliminary grading banner', () => {
       expect(html).toContain('role="status"')
     }
   })
-  it('hides the button when done and shows no per-criterion scores', () => {
+  it('offers to grade again when done (re-grade) and shows no per-criterion scores', () => {
     const html = banner(job('done'))
     expect(html).toContain('Preliminary grading finished.</p>')
-    expect(html).not.toContain('<button')
+    expect(html).toMatch(/<button[^>]*>Run preliminary grading again<\/button>/)
+    expect(html).not.toContain('disabled')
     expect(html).not.toMatch(/points|score of/i)
   })
   it('explains the reason codes the API sets (task 13.2 slice B)', () => {

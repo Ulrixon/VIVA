@@ -216,16 +216,29 @@ describe('grading jobs: start and status', () => {
     assert.deepEqual((await status()).job, result.job)
   })
 
-  it('returns a queued, running or done job unchanged, with no new audit row', async () => {
-    const first = await start()
+  it('returns a queued or running job unchanged, with no new audit row', async () => {
+    await start()
     assert.equal((await start(actor.taGrader)).started, false)
     await claim()
-    assert.equal((await start()).job.state, 'running')
-    await complete(first.job.job_id, reply())
     const again = await start()
     assert.equal(again.started, false)
-    assert.equal(again.job.state, 'done')
+    assert.equal(again.job.state, 'running')
     assert.equal((await audit('ai_grading.started')).length, 1)
+  })
+
+  it('queues a done job again (re-grade), keeps its earlier suggestions, and audits the restart', async () => {
+    const first = await start()
+    await claim()
+    await complete(first.job.job_id, reply())
+    const kept = await call('SELECT count(*)::int AS result FROM public.ai_suggestions WHERE submission_id = $1', [submission.a])
+    const again = await start(actor.taGrader)
+    assert.equal(again.started, true)
+    assert.deepEqual([again.job.job_id, again.job.state, again.job.reason, again.job.finished_at], [first.job.job_id, 'queued', null, null])
+    assert.deepEqual(await call('SELECT count(*)::int AS result FROM public.ai_suggestions WHERE submission_id = $1', [submission.a]), kept)
+    assert.deepEqual((await audit('ai_grading.started')).at(-1), {
+      actor_user_id: actor.taGrader, target_id: first.job.job_id, submission_id: submission.a,
+      old_value: { state: 'done' }, new_value: { state: 'queued' },
+    })
   })
 
   it('lets an assigned TA start, by exam or by submission', async () => {

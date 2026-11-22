@@ -65,10 +65,11 @@ class SubmissionWorkspaceRepository:
         })
 
     async def read_suggestions(self, submission_id: str) -> Any:
-        # Task 12.3: supported suggestions only (unsupported/failed show no score), newest first.
+        # Every status, newest first: after a re-grade the newest row per criterion decides, and only a
+        # supported one is offered (unsupported/failed show no score).
         return await self._request("ai_suggestions", {
-            "select": "id,criterion_id,suggested_points,rationale",
-            "submission_id": f"eq.{submission_id}", "status": "eq.supported", "order": "created_at.desc,id.desc", "limit": "200",
+            "select": "id,criterion_id,suggested_points,rationale,status",
+            "submission_id": f"eq.{submission_id}", "order": "created_at.desc,id.desc", "limit": "200",
         })
 
 

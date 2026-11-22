@@ -60,8 +60,8 @@ This matches slice C's `GradingJob` (`jobId`, `state`, `reason`) in `frontend/sr
 
 - Who may start: an instructor of the course, or a TA of the course assigned to the submission (`submission_graders`) or its exam (`exam_graders`). This is the same rule as score saves, and matches the roles matrix §4.4 `POST /StartPreliminaryGrading` (TA: Assigned; Instructor: Own course).
 - Only an active submission by an actively rostered student can be started.
-- An existing queued, running or done job is returned unchanged, with `started: false` and no audit row.
-- A failed job is queued again with `attempts` reset to 0, and audited with `old_value {state: failed}`.
+- An existing queued or running job is returned unchanged, with `started: false` and no audit row.
+- A failed or done job is queued again with `attempts` reset to 0, and audited with `old_value {state: failed}` or `{state: done}`. Grading a done job again (re-grade, 2026-11-22) keeps its earlier `ai_suggestions` rows; `GET /SubmissionWorkspace` offers only each criterion's newest one. Who may re-grade is an open decision: until it is settled, the same callers as a first start (course instructor, or an assigned TA).
 
 | Code | HTTP | Message |
 | --- | --- | --- |
