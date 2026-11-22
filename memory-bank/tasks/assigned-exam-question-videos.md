@@ -2,7 +2,7 @@
 
 ## 2026-11-22
 
-The student asked to restore per-question video submission. At main `4e5c12f`, only practice offered that mode. Branch `feat/assigned-exam-question-videos` implements it for an assigned, published exam. The student can mix selected files and camera recordings, save the draft, and submit all answers with one PDF.
+The student asked to restore per-question video submission. At main `4e5c12f`, only practice offered that mode. Branch `feat/assigned-exam-question-videos` implements it for an assigned, published exam. The student can mix selected files and camera recordings, save the draft, and submit all answers with one PDF. [PR #90](https://github.com/Ulrixon/VIVA/pull/90)
 
 The shared contract keeps each verified original immutable and saves its question ID in exam order in the same SQL transaction as the attempt. This makes the original clips available immediately and preserves their meaning when questions are later edited. Discovery assembles one MP4 and sends that same timeline to WhisperX so existing grading, transcript and citation timestamps stay aligned. Existing whole-exam attempts continue to use the original submission route. [API contract](../../docs/api/student-cloud-submission.md)
 
