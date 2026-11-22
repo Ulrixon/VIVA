@@ -3,6 +3,7 @@ next and result steps. The worker only calls ARC; this side builds the request (
 checks the reply (13.1) and its citations (13.3), and saves (schema section 29).
 """
 
+import logging
 from decimal import Decimal, InvalidOperation
 from typing import Annotated, Any
 
@@ -14,6 +15,8 @@ from llm.citations import check_citations, failure_reason, to_payload
 from llm.grading import MODEL, PROMPT_VERSION, Criterion, Level, PromptTooLarge, Question, Segment, build_request, check_reply
 from repositories.grading_jobs import GradingJobFailed, GradingJobsRepository, grading_jobs_repository
 from schemas.grading_jobs import StartReply, StatusReply
+
+logger = logging.getLogger(__name__)
 
 # Longer than the worker's 180 s ARC wait plus posting the result (~385 s worst case).
 LEASE_SECONDS = 600
@@ -64,6 +67,9 @@ class GradingJobsService:
             raise GradingJobFailed("job_not_running")
         _, criteria, segments = parse_payload(payload)
         checked = check_citations(check_reply(response, criteria), segments)
+        faults = [f"{c.criterion_id}={c.reason}" for c in checked if c.status == "unsupported"]
+        if faults:  # reason codes only: never the rationale or transcript text
+            logger.warning("grading job %s unsupported: %s", job_id, ", ".join(faults))
         reason = failure_reason(checked)
         if reason:
             return outcome(await self.repository.fail(job_id, reason))

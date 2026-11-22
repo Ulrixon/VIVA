@@ -26,6 +26,8 @@ export interface GradingJob {
   readonly state: GradingJobState
   /** A reason code when failed (slice A codes such as `arc_timeout`, or a reply-check code); otherwise null. */
   readonly reason: string | null
+  /** When the job was queued (ISO time); the banner flags a job left waiting. Absent only in demo data. */
+  readonly requestedAt?: string
 }
 export interface SubmissionWorkspaceApi {
   load(submissionId: string, signal?: AbortSignal): Promise<SubmissionWorkspaceDetail>
@@ -61,7 +63,8 @@ export function parseGradingJob(value: unknown, submissionId: string): GradingJo
       typeof value.state !== 'string' || !GRADING_STATES.includes(value.state)) return fail()
   const reason = value.reason
   if (value.state === 'failed' ? typeof reason !== 'string' || !/^[a-z][a-z0-9_]{0,39}$/.test(reason) : reason !== null) return fail()
-  return { jobId: value.job_id as string, state: value.state as GradingJobState, reason: reason as string | null }
+  if (typeof value.requested_at !== 'string' || !Number.isFinite(Date.parse(value.requested_at))) return fail()
+  return { jobId: value.job_id as string, state: value.state as GradingJobState, reason: reason as string | null, requestedAt: value.requested_at }
 }
 
 export function workspaceErrorMessage(error: unknown): string {

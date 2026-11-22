@@ -65,10 +65,11 @@ class SubmissionWorkspaceRepository:
         })
 
     async def read_suggestions(self, submission_id: str) -> Any:
-        # Task 12.3: supported suggestions only (unsupported/failed show no score), newest first.
+        # Every status, newest first: after a re-grade the newest row per criterion decides, and only a
+        # supported one is offered (unsupported/failed show no score).
         return await self._request("ai_suggestions", {
-            "select": "id,criterion_id,suggested_points,rationale",
-            "submission_id": f"eq.{submission_id}", "status": "eq.supported", "order": "created_at.desc,id.desc", "limit": "200",
+            "select": "id,criterion_id,suggested_points,rationale,status",
+            "submission_id": f"eq.{submission_id}", "order": "created_at.desc,id.desc", "limit": "200",
         })
 
 
@@ -76,6 +77,14 @@ class SubmissionWorkspaceRepository:
         # Stored only for suggestions the 13.3 checker accepted (viva_grading_complete).
         return await self._request("ai_suggestion_citations", {
             "select": "suggestion_id,segment_id", "submission_id": f"eq.{submission_id}", "order": "suggestion_id.asc,segment_id.asc",
+        })
+
+
+    async def read_student_segments(self, submission_id: str, segment_ids: list[str]) -> Any:
+        # IDs only, never text: which cited segments are still the student's after any speaker swap.
+        return await self._request("transcript_segments", {
+            "select": "id", "submission_id": f"eq.{submission_id}", "speaker": "eq.student",
+            "id": f"in.({','.join(segment_ids)})",
         })
 
 

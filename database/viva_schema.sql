@@ -4322,6 +4322,7 @@ DECLARE
     v_active boolean;
     v_submission public.submissions%ROWTYPE;
     v_job public.grading_jobs%ROWTYPE;
+    v_job_was varchar(20);
 BEGIN
     SELECT u.is_active INTO v_active FROM public.users AS u WHERE u.id = p_actor_id;
     IF NOT FOUND OR v_active IS NOT TRUE THEN
@@ -4348,9 +4349,12 @@ BEGIN
     END IF;
 
     SELECT * INTO v_job FROM public.grading_jobs AS j WHERE j.submission_id = p_submission_id FOR UPDATE;
-    IF FOUND AND v_job.state <> 'failed' THEN
+    v_job_was := v_job.state;
+    IF FOUND AND v_job.state IN ('queued', 'running') THEN
         RETURN jsonb_build_object('job', public.viva_grading_job_json(v_job), 'started', false);
     END IF;
+    -- A failed job, or a done one being graded again (re-grade). Earlier suggestions stay: the
+    -- workspace offers each criterion's newest, and saved scores may point at the old rows.
     IF FOUND THEN
         UPDATE public.grading_jobs AS j
         SET state = 'queued', reason = NULL, attempts = 0, claimed_at = NULL,
@@ -4359,7 +4363,7 @@ BEGIN
         RETURNING * INTO v_job;
         INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, submission_id, old_value, new_value)
         VALUES (p_actor_id, 'ai_grading.started', 'grading_job', v_job.id::text, p_submission_id,
-                jsonb_build_object('state', 'failed'), jsonb_build_object('state', 'queued'));
+                jsonb_build_object('state', v_job_was), jsonb_build_object('state', 'queued'));
     ELSE
         INSERT INTO public.grading_jobs (submission_id, requested_by)
         VALUES (p_submission_id, p_actor_id)

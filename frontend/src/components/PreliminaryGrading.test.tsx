@@ -138,9 +138,26 @@ describe('preliminary grading watcher (task 13.2 slice C)', () => {
     expect(views.at(-1)?.error).toMatch(/permission/i)
     watcher.dispose()
   })
+  it('explains a refused start (transcript or rubric not ready, or grades approved) instead of blaming the connection', async () => {
+    const startGrading = vi.fn().mockRejectedValue(new ApiClientError(409, 'Transcript is not ready'))
+    const views: GradingView[] = []
+    const watcher = watchGradingJob('23', { startGrading, gradingStatus: vi.fn().mockResolvedValue(null) }, (view) => views.push(view), vi.fn(), POLL)
+    await flush()
+    watcher.start()
+    await flush()
+    expect(views.at(-1)?.error).toBe("Preliminary grading can't start yet: the transcript or rubric isn't ready, or grades are approved.")
+    watcher.dispose()
+  })
 })
 
 describe('preliminary grading banner', () => {
+  it('says the worker may be down when a job has waited in the queue for over 5 minutes', () => {
+    const now = Date.parse('2026-11-22T12:00:00Z')
+    const waited = (minutes: number) => renderToStaticMarkup(<PreliminaryGradingBanner now={now} onStart={() => {}}
+      view={{ job: { jobId: '7001', state: 'queued', reason: null, requestedAt: new Date(now - minutes * 60000).toISOString() }, busy: false, error: null }} />)
+    expect(waited(6)).toContain('Still waiting for the grading worker. If this lasts, tell the course staff.')
+    expect(waited(4)).not.toContain('Still waiting')
+  })
   const job = (state: 'queued' | 'running' | 'done' | 'failed', reason: string | null = null) => ({ job: { jobId: '7001', state, reason }, busy: false, error: null })
   it('offers the start button when no job exists', () => {
     const html = banner({ job: null, busy: false, error: null })
@@ -155,10 +172,11 @@ describe('preliminary grading banner', () => {
       expect(html).toContain('role="status"')
     }
   })
-  it('hides the button when done and shows no per-criterion scores', () => {
+  it('offers to grade again when done (re-grade) and shows no per-criterion scores', () => {
     const html = banner(job('done'))
     expect(html).toContain('Preliminary grading finished.</p>')
-    expect(html).not.toContain('<button')
+    expect(html).toMatch(/<button[^>]*>Run preliminary grading again<\/button>/)
+    expect(html).not.toContain('disabled')
     expect(html).not.toMatch(/points|score of/i)
   })
   it('explains the reason codes the API sets (task 13.2 slice B)', () => {
