@@ -1,4 +1,4 @@
-"""Server-only PostgREST RPCs for the speaker swap (schema section 23) and transcript read (section 24)."""
+"""Server-only PostgREST calls for transcript reads and speaker corrections."""
 
 from typing import Any
 
@@ -17,6 +17,10 @@ CODES = {
 READ_CODES = CODES | {
     "PT403": (403, 403, "Transcript access is not permitted", None),
     "PT422": (422, 422, "A positive submission ID is required", None),
+}
+CORRECTION_CODES = CODES | {
+    "PT412": (412, 412, "Speaker labels have changed", "speaker_revision_conflict"),
+    "PT422": (422, 422, "Invalid speaker correction", None),
 }
 # Sections 23 and 24's PT409 messages: fixed text, passed on with a contract code.
 PT409_MESSAGES = {
@@ -41,8 +45,15 @@ class SpeakersRepository:
             CODES,
         )
 
-    async def read(self, actor_id: str, submission_id: str) -> Any:
-        return await self._call("viva_transcript_read", {"p_actor_id": actor_id, "p_submission_id": submission_id}, READ_CODES)
+    async def read(self, actor_id: str, submission_id: str, annotations: bool) -> Any:
+        function = "viva_transcript_annotated_read" if annotations else "viva_transcript_read"
+        return await self._call(function, {"p_actor_id": actor_id, "p_submission_id": submission_id}, READ_CODES)
+
+    async def correct(self, actor_id: str, submission_id: str, revision: int, scope: str, segment_id: str | None, speaker: str) -> Any:
+        return await self._call("viva_transcript_speakers_set", {
+            "p_actor_id": actor_id, "p_submission_id": submission_id, "p_expected_revision": revision,
+            "p_scope": scope, "p_segment_id": segment_id, "p_speaker": speaker,
+        }, CORRECTION_CODES)
 
     async def _call(self, function: str, args: dict, codes: dict) -> Any:
         unavailable = HTTPException(503, "Transcript service unavailable")

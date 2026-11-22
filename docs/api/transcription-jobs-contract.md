@@ -38,7 +38,27 @@ Unchanged: `POST /internal/transcription/next` and `/result`. Changed and new:
 
 When the transcript is saved, the raw speaker with the **most speech time** becomes `student`, the next `examiner`, and any others `unknown`. WhisperX's speaker IDs are random (10.6 found the interviewer was `SPEAKER_00` in 5 of 10 logs). In the 10 mock exams of `eval/speaker_labels`, the candidate spoke most in 10 of 10, while "first speaker is the examiner" held in 9. The 10.6 LLM step (ARC) was also 10/10 but needs a network call; talk time needs none. Graders fix a reversed recording with the swap below.
 
-## `POST /SwapSpeakers`
+## Grader speaker corrections
+
+The instructor and assigned TA workspaces load `GET /Transcript?submission_id=21&annotations=true`. The response includes `speaker_revision` and the current viewer's `can_correct_speakers`. Each segment's `speaker` is its effective label. A changed row also includes `original_speaker`, the label it had before individual corrections relative to the recording-wide mapping. Returning a row to that label clears the marker. Two segments with the same `raw_speaker` can have different effective labels.
+
+Send one of these bodies to authenticated `POST /Transcript/Speakers`. Use the revision from the latest transcript.
+
+```json
+{"submission_id":"21","expected_revision":0,"scope":"segment","segment_id":"901","speaker":"student"}
+```
+
+```json
+{"submission_id":"21","expected_revision":1,"scope":"all_student"}
+```
+
+The first request sets one segment to `student` or `examiner`. A segment originally labeled `unknown` can also be restored to `unknown`. The second sets every segment in that submission to `student`, including unknown voices. The response is the updated annotated transcript. A write that changes labels advances the revision and records the actor, scope and changed segment count in the audit log. An already-satisfied write returns the current snapshot. A stale write that would change a label returns HTTP 412 with `speaker_revision_conflict`. Reload before editing again.
+
+Writes require a course instructor or assigned TA, an active submission, an active roster entry and a completed transcript before grade approval. Students who can read their own transcript receive read-only labels. Unknown segment IDs and IDs belonging to another submission return HTTP 422.
+
+For an existing database, apply the updated sections 23 and 24 of `database/viva_schema.sql` together in one transaction, then release the backend and frontend. Existing rows start at revision zero and keep their stored roles, including earlier recording-wide swaps.
+
+## Legacy recording-wide `POST /SwapSpeakers`
 
 ```http
 POST /SwapSpeakers
@@ -110,7 +130,7 @@ Authorization: Bearer <session token>
 ```
 
 - `segments` are in order, numbered from 1. `speaker` already reflects any swap. `segment_id` is the ID AI suggestions cite; `start_ms` is where the video player seeks.
-- `speakers` and `speakers_swapped` are the same shape as the `/SwapSpeakers` reply, so the page can render the swap control from this read and replace them with the swap's reply. After a swap, re-read to get the relabelled segments.
+- `speakers` describes the baseline mapping of each detected voice. Render each segment's own `speaker`. The `speakers_swapped` flag records earlier recording-wide flips.
 - All segments come in one reply (no paging).
 
 | Status | `code` | When |
@@ -124,6 +144,5 @@ Authorization: Bearer <session token>
 
 ## Not covered
 
-- Frontend (2026-11-08): `frontend/src/components/SubmissionTranscriptPanel.tsx` shows the transcript under the video on the instructor review page (`/instructor/submissions/:id`) and the grader page (`/grader/submissions/:id`). Clicking a segment's time seeks the video; "Swap speakers" posts the opposite of the current state and relabels the shown segments from the reply. Client: `frontend/src/lib/submissionTranscriptApi.ts`. The instructor page's demo backend serves a synthetic transcript. The frontend client only sees status codes, so a swap's 409 is shown as "grades are approved" (the read before it proved the transcript exists).
 - Open question: whether students should see their own transcript. Allowed now to match `GET /IndividualSubmission`; removing it is a one-line change in section 24.
 - `TRANSCRIPTION_WORKER_SECRET` is not set on `viva-dev-api`, and sections 19–24 are not on the hosted project.

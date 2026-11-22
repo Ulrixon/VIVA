@@ -71,6 +71,7 @@ ROUTES = {
     ("POST", "/ApproveGrades"): {"instructor"},
     ("GET", "/GraderAgreement"): {"instructor"},
     ("POST", "/SwapSpeakers"): ANY,
+    ("POST", "/Transcript/Speakers"): ANY,
     ("GET", "/Transcript"): ANY,
     ("POST", "/SubmitScore"): ANY,
     ("POST", "/StartPreliminaryGrading"): ANY,
@@ -111,6 +112,7 @@ REQUESTS = {
     ("POST", "/ApproveGrades"): ("/ApproveGrades", {"json": {"exam_id": "7"}}),
     ("GET", "/GraderAgreement"): ("/GraderAgreement?exam_id=7", {}),
     ("POST", "/SwapSpeakers"): ("/SwapSpeakers", {"json": {"submission_id": "21", "speakers_swapped": True}}),
+    ("POST", "/Transcript/Speakers"): ("/Transcript/Speakers", {"json": {"submission_id": "21", "scope": "all_student", "expected_revision": 0}}),
     ("GET", "/Transcript"): ("/Transcript?submission_id=21", {}),
     ("POST", "/SubmitScore"): ("/SubmitScore", {"json": {
         "submission_id": "21", "criterion_id": "7", "points": "1.00", "decision": "accepted",

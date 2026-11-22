@@ -3,7 +3,7 @@ import type { AuthenticatedUploadClient } from './authenticatedApiClient'
 import { isSubmissionId } from './submissionPlaybackApi'
 import { dueAtToLocalInput } from './examSettings'
 
-/** GET /Transcript and POST /SwapSpeakers (docs/api/transcription-jobs-contract.md). */
+/** Transcript reads, grader corrections and the legacy recording-wide swap. */
 export type TranscriptSpeaker = 'examiner' | 'student' | 'unknown'
 export interface SpeakerRole {
   readonly rawSpeaker: string
@@ -21,21 +21,27 @@ export interface TranscriptSegment {
   readonly startMs: number
   readonly endMs: number
   readonly speaker: TranscriptSpeaker
+  /** Present only while this segment differs from its saved baseline mapping. */
+  readonly originalSpeaker?: TranscriptSpeaker
   readonly rawSpeaker: string
   readonly text: string
 }
 export interface SubmissionTranscript extends SpeakerMapping {
+  readonly speakerRevision?: number
+  readonly canCorrectSpeakers?: boolean
   readonly speechModel: string
   readonly completedAt: string
   readonly segments: readonly TranscriptSegment[]
 }
+export type SpeakerCorrection = { scope: 'all_student' } | { scope: 'segment'; segmentId: string; speaker: TranscriptSpeaker }
 export interface SubmissionTranscriptApi {
   load(submissionId: string, signal?: AbortSignal): Promise<SubmissionTranscript>
+  correct(submissionId: string, revision: number, correction: SpeakerCorrection, signal?: AbortSignal): Promise<SubmissionTranscript>
   /** The state wanted, not a toggle: a repeated request cannot undo itself. */
   swap(submissionId: string, speakersSwapped: boolean, signal?: AbortSignal): Promise<SpeakerMapping>
 }
 
-export type TranscriptApiErrorKind = 'unauthorized' | 'forbidden' | 'not-found' | 'not-ready' | 'locked' | 'unavailable' | 'invalid'
+export type TranscriptApiErrorKind = 'unauthorized' | 'forbidden' | 'not-found' | 'not-ready' | 'locked' | 'conflict' | 'unavailable' | 'invalid'
 
 /** Fixed messages only: never expose the response body. */
 export class TranscriptApiError extends Error {
@@ -96,22 +102,32 @@ export function parseSpeakerMapping(value: unknown, submissionId: string, speake
 }
 
 export function parseSubmissionTranscript(value: unknown, submissionId: string): SubmissionTranscript {
-  if (!record(value) || !keys(value, ['submission_id', 'speakers_swapped', 'speakers', 'speech_model', 'completed_at', 'segments']) ||
+  if (!record(value)) return invalid()
+  const annotated = 'speaker_revision' in value
+  const metadata = annotated ? ['speaker_revision', 'can_correct_speakers'] : []
+  if (!keys(value, ['submission_id', 'speakers_swapped', 'speakers', 'speech_model', 'completed_at', 'segments', ...metadata]) ||
+      (annotated && (!count(value.speaker_revision) || value.speaker_revision > MAX_INT || typeof value.can_correct_speakers !== 'boolean')) ||
       value.submission_id !== submissionId || typeof value.speakers_swapped !== 'boolean' ||
       typeof value.speech_model !== 'string' || value.speech_model.trim() === '' || value.speech_model.length > 60 ||
       !timestamp(value.completed_at) || !Array.isArray(value.segments) || value.segments.length === 0) return invalid()
   const speakers = speakerRoles(value.speakers)
   const roles = new Map(speakers.map((role) => [role.rawSpeaker, role.speaker]))
   const segments = value.segments.map((entry: unknown, index): TranscriptSegment => {
-    if (!record(entry) || !keys(entry, ['segment_id', 'segment_no', 'start_ms', 'end_ms', 'speaker', 'raw_speaker', 'text']) ||
+    if (!record(entry)) return invalid()
+    const corrected = 'original_speaker' in entry
+    if (!keys(entry, ['segment_id', 'segment_no', 'start_ms', 'end_ms', 'speaker', 'raw_speaker', 'text', ...(corrected ? ['original_speaker'] : [])]) ||
         !isSubmissionId(entry.segment_id) || entry.segment_no !== index + 1 ||
         !count(entry.start_ms) || !count(entry.end_ms, 1) || entry.end_ms > MAX_INT || entry.end_ms <= entry.start_ms ||
-        !rawSpeaker(entry.raw_speaker) || roles.get(entry.raw_speaker) !== entry.speaker || !spoken(entry.text)) return invalid()
+        !rawSpeaker(entry.raw_speaker) || !roles.has(entry.raw_speaker) || typeof entry.speaker !== 'string' || !SPEAKERS.includes(entry.speaker) ||
+        roles.get(entry.raw_speaker) !== (corrected ? entry.original_speaker : entry.speaker) ||
+        entry.original_speaker === entry.speaker || !spoken(entry.text)) return invalid()
     return Object.freeze({ segmentId: entry.segment_id, segmentNo: entry.segment_no, startMs: entry.start_ms, endMs: entry.end_ms,
+      ...(corrected ? { originalSpeaker: entry.original_speaker as TranscriptSpeaker } : {}),
       speaker: entry.speaker as TranscriptSpeaker, rawSpeaker: entry.raw_speaker, text: entry.text })
   })
   if (new Set(segments.map((segment) => segment.segmentId)).size !== segments.length) return invalid()
   return Object.freeze({ submissionId, speakersSwapped: value.speakers_swapped, speakers: Object.freeze(speakers),
+    ...(annotated ? { speakerRevision: value.speaker_revision as number, canCorrectSpeakers: value.can_correct_speakers as boolean } : {}),
     speechModel: value.speech_model, completedAt: value.completed_at, segments: Object.freeze(segments) })
 }
 
@@ -122,9 +138,17 @@ export function applySpeakerMapping(transcript: SubmissionTranscript, mapping: S
   const segments = transcript.segments.map((segment) => {
     const speaker = roles.get(segment.rawSpeaker)
     if (!speaker) return invalid()
+    if (segment.originalSpeaker) {
+      const effective = transcript.speakersSwapped === mapping.speakersSwapped ? segment.speaker : flipSpeaker(segment.speaker)
+      return Object.freeze({ ...segment, originalSpeaker: speaker, speaker: effective })
+    }
     return speaker === segment.speaker ? segment : Object.freeze({ ...segment, speaker })
   })
   return Object.freeze({ ...transcript, speakersSwapped: mapping.speakersSwapped, speakers: mapping.speakers, segments: Object.freeze(segments) })
+}
+
+export function flipSpeaker(speaker: TranscriptSpeaker): TranscriptSpeaker {
+  return speaker === 'student' ? 'examiner' : speaker === 'examiner' ? 'student' : 'unknown'
 }
 
 /** "m:ss", or "h:mm:ss" from one hour. */
@@ -147,12 +171,14 @@ function failure(error: unknown, write: boolean): TranscriptApiError {
     ? 'You do not have permission to change the speaker labels on this submission.'
     : 'You do not have permission to view this transcript.')
   if (status === 404) return new TranscriptApiError(404, 'not-found', 'The submission was not found, or the transcript service is not available yet.')
-  // A read's only 409 is transcript_not_ready. A swap follows a successful read, so its 409 is almost always approved grades.
+  if (write && status === 412) return new TranscriptApiError(412, 'conflict', 'Another grader changed the speaker labels. Reload the transcript before editing again.')
+  if (write && status === 422) return new TranscriptApiError(422, 'invalid', 'This speaker correction could not be applied. Reload the transcript.')
+  // Writes also conflict if approval or transcription readiness changed since the read.
   if (status === 409) return write
-    ? new TranscriptApiError(409, 'locked', 'Speaker labels can no longer be changed: this exam’s grades are approved. Reload to check.')
+    ? new TranscriptApiError(409, 'locked', 'Speaker labels cannot be edited in the current grading or transcription state. Reload the transcript.')
     : new TranscriptApiError(409, 'not-ready', 'The transcript is not ready yet. It appears here once transcription finishes.')
   return new TranscriptApiError(status, 'unavailable', write
-    ? 'The speaker swap may not have been saved. Reload the transcript to check before trying again.'
+    ? 'The speaker correction may not have been saved. Reload the transcript to check before trying again.'
     : 'The transcript could not be loaded. Check your connection and retry.')
 }
 
@@ -162,10 +188,27 @@ export function createSubmissionTranscriptApi(client: Pick<AuthenticatedUploadCl
       signal?.throwIfAborted()
       if (!isSubmissionId(submissionId)) throw new TranscriptApiError(400, 'invalid', 'Enter a valid submission ID.')
       try {
-        const response = await client.get('/Transcript', signal, { submission_id: submissionId })
+        const response = await client.get('/Transcript', signal, { submission_id: submissionId, annotations: 'true' })
         signal?.throwIfAborted()
         return parseSubmissionTranscript(response, submissionId)
       } catch (error) { signal?.throwIfAborted(); throw failure(error, false) }
+    },
+    async correct(submissionId, revision, correction, signal) {
+      signal?.throwIfAborted()
+      if (!isSubmissionId(submissionId) || !count(revision) || revision > MAX_INT) return invalid()
+      if (correction.scope !== 'all_student' && (correction.scope !== 'segment' ||
+          !isSubmissionId(correction.segmentId) || !SPEAKERS.includes(correction.speaker))) return invalid()
+      const target = correction.scope === 'segment' ? { segment_id: correction.segmentId, speaker: correction.speaker } : {}
+      try {
+        const body = { submission_id: submissionId, expected_revision: revision, scope: correction.scope, ...target }
+        const response = await client.post200('/Transcript/Speakers', body, signal)
+        signal?.throwIfAborted()
+        const saved = parseSubmissionTranscript(response, submissionId)
+        if (saved.speakerRevision === undefined || saved.speakerRevision < revision ||
+            (correction.scope === 'all_student' ? saved.segments.some(s => s.speaker !== 'student')
+              : !saved.segments.some(s => s.segmentId === correction.segmentId && s.speaker === correction.speaker))) return invalid()
+        return saved
+      } catch (error) { signal?.throwIfAborted(); throw failure(error, true) }
     },
     async swap(submissionId, speakersSwapped, signal) {
       signal?.throwIfAborted()

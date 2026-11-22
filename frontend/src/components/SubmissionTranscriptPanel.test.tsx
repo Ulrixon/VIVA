@@ -8,38 +8,60 @@ import type { SubmissionTranscript } from '../lib/submissionTranscriptApi'
 
 const transcript = parseSubmissionTranscript({
   submission_id: '21', speakers_swapped: false, speech_model: 'whisperx-large-v3', completed_at: '2026-11-08T10:00:00Z',
+  speaker_revision: 0, can_correct_speakers: true,
   speakers: [{ raw_speaker: 'SPEAKER_00', speaker: 'student', speech_ms: 26000 }, { raw_speaker: 'SPEAKER_01', speaker: 'examiner', speech_ms: 4000 }],
   segments: [
     { segment_id: '901', segment_no: 1, start_ms: 0, end_ms: 4000, speaker: 'examiner', raw_speaker: 'SPEAKER_01', text: 'Tell me about stacks.' },
     { segment_id: '902', segment_no: 2, start_ms: 65000, end_ms: 70000, speaker: 'student', raw_speaker: 'SPEAKER_00', text: 'Last in, first out.' },
   ],
 }, '21')
-const api = () => ({ load: vi.fn(), swap: vi.fn() })
+const api = () => ({ load: vi.fn(), swap: vi.fn(), correct: vi.fn() })
 
 describe('transcript panel', () => {
   it('renders loading without requesting during server rendering', () => {
     const a = api()
     const html = renderToStaticMarkup(<SubmissionTranscriptPanel submissionId="21" api={a} />)
-    expect(html).toContain('Loading transcript'); expect(html).not.toContain('Swap speakers')
+    expect(html).toContain('Loading transcript'); expect(html).not.toContain('Swap Speaker')
     expect(a.load).not.toHaveBeenCalled()
   })
   it('lists labelled segments with seek buttons and the swap control', () => {
     const html = renderToStaticMarkup(<SubmissionTranscriptPanel submissionId="21" api={api()} onSeek={vi.fn()}
       initial={{ status: 'ready', transcript }} />)
-    expect(html).toContain('Swap speakers'); expect(html).toContain('Examiner'); expect(html).toContain('Student')
+    expect(html).toContain('All Student Speaker'); expect(html).toContain('Examiner'); expect(html).toContain('Student')
     expect(html).toContain('Tell me about stacks.'); expect(html).toContain('aria-label="Play from 1:05"')
-    expect(html).toContain('the person who speaks most is the student')
+    expect(html.match(/>Swap Speaker<\/button>/g)).toHaveLength(2)
+    expect(html).toContain('Swap Speaker for segment 1 to Student')
+    expect(html).toContain('Swap Speaker for segment 2 to Examiner')
     expect(html).toContain('role="region" aria-label="Transcript segments" tabindex="0"')
   })
   it('explains a swapped recording', () => {
     const html = renderToStaticMarkup(<SubmissionTranscriptPanel submissionId="21" api={api()}
       initial={{ status: 'ready', transcript: { ...transcript, speakersSwapped: true } }} />)
-    expect(html).toContain('A grader swapped the Examiner and Student labels'); expect(html).not.toContain('Play from')
+    expect(html).toContain('A grader swapped the recording-wide Student and Examiner labels'); expect(html).not.toContain('Play from')
+  })
+  it('shows the saved correction and preserves the seek control on a read-only transcript', () => {
+    const saved = { ...transcript, canCorrectSpeakers: false, segments: [
+      { ...transcript.segments[0], speaker: 'student' as const, originalSpeaker: 'examiner' as const }, transcript.segments[1]] }
+    const html = renderToStaticMarkup(<SubmissionTranscriptPanel submissionId="21" api={api()} onSeek={vi.fn()} initial={{ status: 'ready', transcript: saved }} />)
+    expect(html).toContain('Swapped · was Examiner')
+    expect(html).toContain('All segments are labeled Student.')
+    expect(html).toContain('Speaker labels are read-only.')
+    expect(html).not.toContain('>Swap Speaker</button>')
+    expect(html).not.toContain('>All Student Speaker</button>')
+    expect(html).toContain('aria-label="Play from 0:00"')
+  })
+  it('offers an explicit examiner label for an unknown speaker and restoration for a corrected unknown', () => {
+    const segments = [{ ...transcript.segments[0], speaker: 'unknown' as const },
+      { ...transcript.segments[1], originalSpeaker: 'unknown' as const }]
+    const html = renderToStaticMarkup(<SubmissionTranscriptPanel submissionId="21" api={api()} initial={{ status: 'ready', transcript: { ...transcript, segments } }} />)
+    expect(html).toContain('Set segment 1 to Examiner')
+    expect(html).toContain('Swap Speaker for segment 1 to Student')
+    expect(html).toContain('Restore Other speaker for segment 2')
   })
   it('offers a re-check while transcription is still running', () => {
     const html = renderToStaticMarkup(<SubmissionTranscriptPanel submissionId="21" api={api()}
       initial={{ status: 'not-ready', message: 'The transcript is not ready yet.' }} />)
-    expect(html).toContain('The transcript is not ready yet.'); expect(html).toContain('Check again'); expect(html).not.toContain('Swap speakers')
+    expect(html).toContain('The transcript is not ready yet.'); expect(html).toContain('Check again'); expect(html).not.toContain('Swap Speaker')
   })
 
   it('uses one complete native button per valid row and preserves legacy accessible seek labels', () => {
@@ -98,7 +120,7 @@ describe('transcript panel', () => {
     renderToStaticMarkup(<SubmissionTranscriptPanel submissionId="21" api={a} currentTime={65} citedSegmentIds={['901']}
       onActiveSegmentChange={onActiveSegmentChange} onTranscriptChange={onTranscriptChange} initial={{ status: 'ready', transcript }} />)
     expect(onActiveSegmentChange).not.toHaveBeenCalled(); expect(onTranscriptChange).not.toHaveBeenCalled()
-    expect(a.load).not.toHaveBeenCalled(); expect(a.swap).not.toHaveBeenCalled()
+    expect(a.load).not.toHaveBeenCalled(); expect(a.correct).not.toHaveBeenCalled()
   })
 
   it('renders an explicit empty state without unusable row controls', () => {
@@ -126,7 +148,7 @@ describe('transcript panel', () => {
     const html = renderToStaticMarkup(<SubmissionTranscriptPanel submissionId="22" api={api()} currentTime={1} onSeek={vi.fn()}
       initial={{ status: 'ready', transcript }} />)
     expect(html).toContain('could not be matched to this submission')
-    expect(html).not.toContain('Tell me about stacks.'); expect(html).not.toContain('Swap speakers')
+    expect(html).not.toContain('Tell me about stacks.'); expect(html).not.toContain('Swap Speaker')
     expect(html).not.toContain('Play from')
   })
 
@@ -134,7 +156,7 @@ describe('transcript panel', () => {
     const html = renderToStaticMarkup(<SubmissionTranscriptPanel submissionId="21" api={api()}
       initial={{ status: 'error', message: 'The transcript service is unavailable.' }} />)
     expect(html).toContain('role="alert"'); expect(html).toContain('The transcript service is unavailable.')
-    expect(html).not.toContain('Swap speakers'); expect(html).not.toContain('Play from')
+    expect(html).not.toContain('Swap Speaker'); expect(html).not.toContain('Play from')
     const failed = renderToStaticMarkup(<SubmissionTranscriptPanel submissionId="21" api={api()} submissionStatus="error"
       initial={{ status: 'not-ready', message: 'Transcription failed. Check again for updated results.' }} />)
     expect(failed).toContain('role="alert"'); expect(failed).toContain('Check again')

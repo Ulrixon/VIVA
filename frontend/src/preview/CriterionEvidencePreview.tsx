@@ -4,6 +4,7 @@ import AppShell from '../components/AppShell'
 import GradingWorkspace from '../components/GradingWorkspace'
 import { useGradingWorkspace } from '../hooks/useGradingWorkspace'
 import type { CriterionEvidenceApi } from '../lib/criterionEvidence'
+import { createMockTranscriptApi } from '../lib/mockTranscriptAnnotations'
 import type { SubmissionTranscriptApi } from '../lib/submissionTranscriptApi'
 import type { SubmissionWorkspaceApi } from '../lib/submissionWorkspaceApi'
 import type { SubmissionWorkApi } from '../lib/submissionWorkApi'
@@ -37,14 +38,7 @@ export default function CriterionEvidencePreview() {
     return { submissionId: id, examId: '7', examTitle: 'Synthetic evidence review', status: 'ready_for_grading',
       rubric: evidencePreviewRubric, totalPoints: '20.00', myScores: [], aiSuggestions: [] }
   } }), [])
-  const transcript = useMemo<SubmissionTranscriptApi>(() => ({ async load(id, signal) {
-    signal?.throwIfAborted(); return evidencePreviewTranscript(id)
-  }, async swap(id, swapped, signal) {
-    signal?.throwIfAborted()
-    return { submissionId: id, speakersSwapped: swapped, speakers: evidencePreviewTranscript(id).speakers.map((speaker) => ({
-      ...speaker, speaker: swapped ? speaker.speaker === 'student' ? 'examiner' : 'student' : speaker.speaker,
-    })) }
-  } }), [])
+  const transcript = useMemo(() => createMockTranscriptApi(evidencePreviewTranscript), [])
   const reviewApi = useMemo<SubmissionWorkApi & { transcript: SubmissionTranscriptApi }>(() => ({ transcript, async loadWork(id, signal) {
     signal?.throwIfAborted()
     const asset = id === '21' ? fixtureA : fixtureB

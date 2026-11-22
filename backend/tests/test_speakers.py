@@ -101,7 +101,7 @@ def test_passed_on_messages_match_the_schema():
     schema = (Path(__file__).parents[2] / "database" / "viva_schema.sql").read_text()
     section = schema[schema.index("-- 23. SERVER-ONLY SPEAKER SWAP"):schema.index("-- 24. SERVER-ONLY TRANSCRIPT READ")]
     assert set(re.findall(r"ERRCODE = 'PT409', MESSAGE = '([^']*)'", section)) == set(module.PT409_MESSAGES)
-    read = schema[schema.index("-- 24. SERVER-ONLY TRANSCRIPT READ"):schema.index("-- 25. SERVER-ONLY REPORT ATTACHMENT")]
+    read = schema[schema.index("-- 24. SERVER-ONLY TRANSCRIPT READ"):schema.index("CREATE OR REPLACE FUNCTION public.viva_transcript_speakers_set")]
     assert set(re.findall(r"ERRCODE = 'PT409', MESSAGE = '([^']*)'", read)) <= set(module.PT409_MESSAGES)
     for code in ("PT403", "PT422"):
         assert re.findall(rf"ERRCODE = '{code}', MESSAGE = '([^']*)'", read) == [module.READ_CODES[code][2]]
@@ -160,3 +160,67 @@ def test_read_database_errors(client, monkeypatch, db_status, body, status, expe
 def test_read_unexpected_replies_are_503(client, monkeypatch, reply):
     install_database(monkeypatch, replying(200, reply))
     assert client.get("/Transcript?submission_id=21").status_code == 503
+
+
+# Two utterances share one diarizer label. Only the first was corrected.
+ANNOTATED = TRANSCRIPT | {
+    "speaker_revision": 1, "can_correct_speakers": True,
+    "segments": [SEGMENT | {"speaker": "student", "original_speaker": "examiner"},
+                 TRANSCRIPT["segments"][1], SEGMENT | {"segment_id": "903", "segment_no": 3, "start_ms": 9000, "end_ms": 12000}],
+}
+SINGLE = {"submission_id": "21", "scope": "segment", "segment_id": "901", "speaker": "student", "expected_revision": 0}
+BULK = {"submission_id": "21", "scope": "all_student", "expected_revision": 1}
+
+
+def test_annotated_read_and_edit_use_verified_actor_and_return_mixed_speakers(client, monkeypatch):
+    calls = install_database(monkeypatch, replying(200, ANNOTATED))
+    read = client.get("/Transcript?submission_id=21&annotations=true")
+    saved = client.post("/Transcript/Speakers", json=SINGLE)
+    assert saved.status_code == read.status_code == 200
+    assert saved.json() == read.json()
+    assert saved.json()["segments"] == ANNOTATED["segments"]
+    assert saved.headers["cache-control"] == "no-store"
+    assert calls[0].url.path.endswith("/viva_transcript_annotated_read")
+    assert calls[1].url.path.endswith("/viva_transcript_speakers_set")
+    assert json.loads(calls[1].content) == {
+        "p_actor_id": USER, "p_submission_id": "21", "p_scope": "segment", "p_segment_id": "901",
+        "p_speaker": "student", "p_expected_revision": 0,
+    }
+
+
+def test_bulk_is_explicit_and_the_reply_verifies_all_saved_roles(client, monkeypatch):
+    calls = install_database(monkeypatch, replying(200, ANNOTATED | {"speaker_revision": 2, "segments": [
+        *ANNOTATED["segments"][:2], ANNOTATED["segments"][2] | {"speaker": "student", "original_speaker": "examiner"}]}))
+    saved = client.post("/Transcript/Speakers", json=BULK)
+    assert saved.status_code == 200
+    assert all(s["speaker"] == "student" for s in saved.json()["segments"])
+    assert json.loads(calls[0].content)["p_scope"] == "all_student"
+    assert json.loads(calls[0].content)["p_segment_id"] is None
+
+
+@pytest.mark.parametrize("body", [
+    {k: v for k, v in SINGLE.items() if k != "segment_id"}, SINGLE | {"scope": "all_student"},
+    SINGLE | {"expected_revision": True}, SINGLE | {"expected_revision": -1}, SINGLE | {"speaker": "lecturer"},
+    SINGLE | {"segment_id": "9223372036854775808"}, BULK | {"actor_id": USER}, BULK | {"scope": "all"},
+])
+def test_invalid_corrections_never_reach_the_database(client, monkeypatch, body):
+    calls = install_database(monkeypatch, replying(200, ANNOTATED))
+    assert client.post("/Transcript/Speakers", json=body).status_code == 422
+    assert not calls
+
+
+@pytest.mark.parametrize("reply,request_body", [
+    (ANNOTATED, BULK), (TRANSCRIPT, SINGLE), (ANNOTATED | {"submission_id": "22"}, SINGLE),
+    (ANNOTATED, SINGLE | {"segment_id": "909"}), (ANNOTATED, SINGLE | {"expected_revision": 3}),
+    (ANNOTATED | {"segments": [ANNOTATED["segments"][0] | {"original_speaker": "unknown"}]}, SINGLE),
+])
+def test_does_not_acknowledge_an_inconsistent_write(client, monkeypatch, reply, request_body):
+    install_database(monkeypatch, replying(200, reply))
+    assert client.post("/Transcript/Speakers", json=request_body).status_code == 503
+
+
+@pytest.mark.parametrize("status,code", [(403, "PT403"), (412, "PT412"), (422, "PT422")])
+def test_correction_refusals_are_sanitized(client, monkeypatch, status, code):
+    install_database(monkeypatch, replying(status, {"code": code, "message": "database-only detail"}))
+    response = client.post("/Transcript/Speakers", json=SINGLE)
+    assert response.status_code == status and "database-only detail" not in response.text

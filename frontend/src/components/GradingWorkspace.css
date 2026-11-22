@@ -66,8 +66,7 @@
      row and the follow controls visible at short desktop heights, without
      shrinking spoken text or the native playback controls. */
   .grading-workspace__transcript-panel > .submission-transcript { padding: 10px; }
-  .grading-workspace__transcript-panel .submission-transcript__eyebrow,
-  .grading-workspace__transcript-panel .submission-transcript__help { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .grading-workspace__transcript-panel .submission-transcript__eyebrow { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .grading-workspace__transcript-panel .submission-transcript__follow { margin-top: 4px; gap: 4px 10px; }
   .grading-workspace__transcript-panel .submission-transcript__segments { margin-top: 4px; }
   .grading-workspace__transcript-panel .submission-transcript__row { padding: 8px 10px; }

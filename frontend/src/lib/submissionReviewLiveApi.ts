@@ -14,7 +14,7 @@ export const CLASS_SUBMISSIONS_PAGE = 100
 const MAX_PAGES = 10
 
 export interface SubmissionReviewServices {
-  /** post200 enables the transcript panel's speaker swap (POST /SwapSpeakers). */
+  /** post200 enables saved transcript speaker corrections. */
   readonly client: Pick<AuthenticatedApiClient, 'get'> & Partial<Pick<AuthenticatedUploadClient, 'post200'>>
   readonly setup: Pick<InstructorExamSetupApi, 'listExams'>
   readonly courses: readonly CourseOption[]

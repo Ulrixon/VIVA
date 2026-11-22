@@ -22,6 +22,15 @@ button.submission-transcript__row:hover { background: #f3f8fc; }
 .submission-transcript__time { padding: 0; border: 0; color: #075985; background: none; font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; text-align: left; }
 .submission-transcript__segment--active .submission-transcript__time { color: #0069eb; font-weight: 650; }
 .submission-transcript__speaker { color: #334155; font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .03em; }
+.submission-transcript__corrected { border-radius: 4px; padding: 1px 5px; background: #dcf4e8; color: #185640; font-size: 11px; font-weight: 650; }
+.submission-transcript .submission-transcript__annotation-status, .submission-transcript .submission-transcript__message { margin-top: 4px; font-size: 12px; color: #334155; }
+.submission-transcript .submission-transcript__segments .submission-transcript__segment:has(.submission-transcript__row-actions) {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start;
+}
+.submission-transcript__row-actions { display: grid; gap: 4px; padding: 5px; }
+.submission-transcript__row-actions button { min-height: 36px; padding: 4px 8px; border: 1px solid #a9bfce; border-radius: 6px; background: #fff; color: #075985; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.submission-transcript__row-actions button:hover:enabled { background: #eef6fb; }
+.submission-transcript__row-actions button:disabled { opacity: .6; cursor: default; }
 .submission-transcript__current, .submission-transcript__citation { display: inline-block; border-radius: 4px; padding: 1px 5px; font-size: 11px; font-weight: 650; }
 .submission-transcript__current { background: #0069eb; color: #fff; }
 .submission-transcript__citation { border: 1px solid #b7791f; background: #fff7e6; color: #8d5c16; }
@@ -34,4 +43,6 @@ button.submission-transcript__row:hover { background: #f3f8fc; }
 @media (max-width: 600px) {
   .submission-transcript { padding: 14px; }
   .submission-transcript__row { padding: 9px; }
+  .submission-transcript .submission-transcript__segments .submission-transcript__segment:has(.submission-transcript__row-actions) { grid-template-columns: minmax(0, 1fr); }
+  .submission-transcript__row-actions { display: flex; flex-wrap: wrap; padding: 0 9px 6px; }
 }
