@@ -1,0 +1,31 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grader-worker
+  labels: {app: grader-worker}
+spec:
+  # Two pods during a rolling update are safe: each job claim holds a 600 s lease.
+  replicas: 1
+  selector:
+    matchLabels: {app: grader-worker}
+  template:
+    metadata:
+      labels: {app: grader-worker}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: worker
+          image: viva-grader
+          envFrom:
+            - secretRef: {name: grader-worker}
+          env:
+            - name: VIVA_API_URL
+              value: https://viva-dev-api.cchengshun.workers.dev
+          resources:
+            # An HTTP relay: it waits on the API and ARC, so it needs little CPU or memory.
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
