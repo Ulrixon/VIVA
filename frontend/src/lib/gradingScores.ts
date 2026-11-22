@@ -21,6 +21,8 @@ export interface AiSuggestion {
   readonly criterionId: string
   readonly suggestedPoints: string
   readonly rationale: string | null
+  /** Transcript segments the 13.3 checker accepted; empty from a backend that does not send them yet. */
+  readonly segmentIds: readonly string[]
 }
 /** The POST /SubmitScore body (docs/api/submit-score-contract.md). The grader comes from the token. */
 export interface ScoreRequest {
@@ -130,7 +132,9 @@ export function parseWorkspaceScores(value: Record<string, unknown>, rubric: rea
     if (!record(item) || typeof item.suggestion_id !== 'string' || !ID.test(item.suggestion_id) ||
         typeof item.criterion_id !== 'string' || typeof item.suggested_points !== 'string' || !POINTS.test(item.suggested_points) ||
         (item.rationale !== null && typeof item.rationale !== 'string')) return invalid()
-    return { suggestionId: item.suggestion_id, criterionId: item.criterion_id, suggestedPoints: item.suggested_points, rationale: item.rationale }
+    const segmentIds = item.segment_ids ?? []
+    if (!Array.isArray(segmentIds) || !segmentIds.every((id) => typeof id === 'string' && ID.test(id))) return invalid()
+    return { suggestionId: item.suggestion_id, criterionId: item.criterion_id, suggestedPoints: item.suggested_points, rationale: item.rationale, segmentIds }
   })
   const unique = (ids: string[]) => new Set(ids).size === ids.length
   if (!myScores.every((score) => fits(score.criterionId, score.points)) || !unique(myScores.map((score) => score.criterionId)) ||

@@ -93,13 +93,16 @@ def my_scores(rows, rubric: WorkspaceRubric) -> list[MyScore]:
         raise unexpected() from None
 
 
-def suggestions(rows, rubric: WorkspaceRubric) -> list[AiSuggestion]:
+def suggestions(rows, citations, rubric: WorkspaceRubric) -> list[AiSuggestion]:
     """Keep the newest supported suggestion per criterion (rows arrive newest first)."""
     maximum = {criterion.criterion_id: Decimal(criterion.max_points) for criterion in rubric.criteria}
-    if not isinstance(rows, list):
+    if not isinstance(rows, list) or not isinstance(citations, list):
         raise unexpected()
     newest: dict[str, AiSuggestion] = {}
     try:
+        cited: dict[str, list[str]] = {}
+        for citation in citations:
+            cited.setdefault(identifier(citation["suggestion_id"]), []).append(identifier(citation["segment_id"]))
         for row in rows:
             criterion_id = identifier(row["criterion_id"])
             if criterion_id not in maximum or criterion_id in newest:
@@ -108,7 +111,8 @@ def suggestions(rows, rubric: WorkspaceRubric) -> list[AiSuggestion]:
             if Decimal(value) > maximum[criterion_id]:
                 continue  # never offer a score the grader could not save
             newest[criterion_id] = AiSuggestion(suggestion_id=identifier(row["id"]), criterion_id=criterion_id,
-                suggested_points=value, rationale=row["rationale"])
+                suggested_points=value, rationale=row["rationale"],
+                segment_ids=sorted(cited.get(identifier(row["id"]), []), key=int))
         order = [criterion.criterion_id for criterion in rubric.criteria]
         return sorted(newest.values(), key=lambda item: order.index(item.criterion_id))
     except (KeyError, TypeError, ValidationError):
@@ -144,7 +148,8 @@ class SubmissionWorkspaceService:
         await self.repository.require_staff(user.id, submission.exam_id, course_id)
         rubric = rubric_snapshot(await self.repository.read_rubric(submission.exam_id))
         scores = my_scores(await self.repository.read_my_scores(submission_id, user.id), rubric)
-        offered = suggestions(await self.repository.read_suggestions(submission_id), rubric)
+        offered = suggestions(await self.repository.read_suggestions(submission_id),
+            await self.repository.read_citations(submission_id), rubric)
         return SubmissionWorkspace(submission_id=submission_id, exam_id=submission.exam_id, exam_title=title,
             status=submission.status, error_message=submission.error_message, rubric=rubric,
             my_scores=scores, ai_suggestions=offered)

@@ -47,7 +47,8 @@ Only after these checks does the server read rubric rows, the caller's own saved
      "ai_suggestion_id": null, "updated_at": "2026-11-13T15:00:00Z"}
   ],
   "ai_suggestions": [
-    {"suggestion_id": "71", "criterion_id": "31", "suggested_points": "4.00", "rationale": "Explains LIFO with an example."}
+    {"suggestion_id": "71", "criterion_id": "31", "suggested_points": "4.00", "rationale": "Explains LIFO with an example.",
+     "segment_ids": ["501", "502"]}
   ]
 }
 ```
@@ -58,6 +59,7 @@ Added 2026-11-13 (task 12.3, Wei-Ju), so the score controls show saved work afte
 
 - `my_scores`: the caller's own `criterion_scores` rows for this submission (`grader_id` = the token's user), at most one per criterion. Another grader's scores are never returned, so double grading stays blind (task 20.2). Saving still goes through `POST /SubmitScore` ([contract](submit-score-contract.md)).
 - `ai_suggestions`: for each criterion, the newest `ai_suggestions` row with `status = 'supported'` (unsupported and failed ones carry no score). A suggestion for a criterion no longer in the rubric, or above its maximum, is left out. Empty until tasks 13.1–13.3 write suggestions. The grading workspace offers **Accept** only when a suggestion exists.
+- `segment_ids` (added 2026-11-22, task 13.2 follow-up): the transcript segments that suggestion cites, read from `ai_suggestion_citations`, ascending. Citations are stored only after the 13.3 checker accepted them (`viva_grading_complete`), so the grading page shows them as cited evidence. A malformed citation returns 503; a frontend talking to an older backend treats a missing `segment_ids` as empty.
 - A malformed saved score (unknown criterion, points over the maximum, unknown decision, duplicate criterion) returns 503. A frontend talking to a backend without these fields treats them as empty.
 
 `status` is the submission’s existing processing state: `uploaded`, `transcribing`, `ready_for_grading`, `error`, `graded`, or `approved`. `error_message` is its staff-facing processing message. Rubric access does not depend on transcription finishing: a processing or failed transcript does not hide the saved rubric.

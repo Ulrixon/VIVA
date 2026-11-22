@@ -43,7 +43,7 @@ describe('score controls (task 12.3)', () => {
     expect(html.match(/aria-label="Command for criterion/g)).toHaveLength(1)
   })
   it('enables Accept when a suggestion exists and shows its points and rationale', () => {
-    const { html } = render({ aiSuggestions: [{ suggestionId: '301', criterionId: '7', suggestedPoints: '8.00', rationale: 'Says LIFO' }] })
+    const { html } = render({ aiSuggestions: [{ suggestionId: '301', criterionId: '7', suggestedPoints: '8.00', rationale: 'Says LIFO', segmentIds: [] }] })
     expect(html).toContain('AI suggests <strong>8 / 10</strong>'); expect(html).toContain('Says LIFO')
     expect(html).toMatch(/aria-keyshortcuts="A">Accept/)
   })

@@ -33,6 +33,8 @@ class AiSuggestion(Strict):
     criterion_id: Id
     suggested_points: PointsText
     rationale: str | None
+    # Citations stored only after the 13.3 checker accepted them (viva_grading_complete).
+    segment_ids: list[Id] = Field(max_length=200)
 
 
 class SubmissionWorkspace(Strict):
