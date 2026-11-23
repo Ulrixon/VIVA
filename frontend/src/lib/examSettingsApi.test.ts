@@ -14,7 +14,8 @@ const savedSettings: SavedExamSettings = {
 
 describe('proposed settings API adapter', () => {
   it('loads decimal-string IDs and preserves the exact revision; one authenticated atomic save', async () => {
-    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => Response.json(responseBody))
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async (_url, init) => Response.json(init?.method === 'PUT'
+      ? { ...responseBody, is_published: true, updated_at: '2026-10-12T14:00:00.123457Z' } : responseBody))
     const api = createExamSettingsApi('https://api.example', fetcher)
     const saved = await api.load(responseBody.exam_id, 'session')
     expect(saved.examId).toBe('9007199254740993')
@@ -28,6 +29,17 @@ describe('proposed settings API adapter', () => {
     expect(init?.redirect).toBe('error')
     expect(init?.cache).toBe('no-store')
     expect(JSON.parse(init?.body as string)).toEqual({ due_at: null, is_published: true, grader_ids: [grader], expected_updated_at: revision })
+  })
+
+  it.each([
+    { is_published: false }, { updated_at: revision }, { grader_ids: [] }, { due_at: '2026-10-12T14:10:00Z' },
+  ])('does not confirm a well-formed 200 that misses the submitted change or its revision', async (change) => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json({
+      ...responseBody, is_published: true, updated_at: '2026-10-12T14:00:00.123457Z', ...change,
+    }))
+    const value = { ...examSettingsFromSnapshot(savedSettings), isPublished: true }
+    await expect(createExamSettingsApi('https://api.example', fetcher).save(savedSettings.examId, 'session', value, options, savedSettings))
+      .rejects.toMatchObject({ outcome: 'unknown' })
   })
 
   it('maps course-scoped eligible graders', async () => {

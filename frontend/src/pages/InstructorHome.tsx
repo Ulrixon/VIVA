@@ -10,7 +10,8 @@ import { createExamBuilderApi } from '../lib/examBuilderApi'
 import type { SavedExam } from '../lib/examBuilder'
 import { COURSES_UNAVAILABLE, loadInstructorCourses } from '../lib/instructorCourses'
 import { createInstructorExamSetupApi } from '../lib/instructorExamSetupApi'
-import type { InstructorExamReference } from '../lib/instructorExamSetupApi'
+import type { InstructorExamReference, SavedExamReference } from '../lib/instructorExamSetupApi'
+import type { InstructorSettingsRevision } from '../lib/instructorExamSetupState'
 import { createStudentListApi } from '../lib/studentListApi'
 import type { SubmissionReviewApi } from '../lib/submissionReview'
 import { createSubmissionReviewApi, unavailableSubmissionReviewApi } from '../lib/submissionReviewLiveApi'
@@ -37,16 +38,14 @@ export default function InstructorHome({ instructorId, onBusyChange }: { instruc
     const courseId = searchParams.get('setup_course'), examId = searchParams.get('setup_exam')
     return courseId && examId ? { courseId, examId } : null
   })
-  const [recentlySaved, setRecentlySaved] = useState<InstructorExamReference | null>(null)
+  const [recentlySaved, setRecentlySaved] = useState<SavedExamReference | null>(null)
   const [boundExam, setBoundExam] = useState<InstructorExamReference | null>(null)
   const [settingsEpoch, setSettingsEpoch] = useState(0)
   const writeOwner = useRef<'content' | 'setup' | null>(null)
   const [contentPending, setContentPending] = useState(false)
   const [setupPending, setSetupPending] = useState(false)
   const [listRevision, setListRevision] = useState(0)
-  const [latestSetupRevision, setLatestSetupRevision] = useState<{
-    examId: string; expectedRevision: string; updatedAt: string; isPublished: boolean
-  } | null>(null)
+  const [latestSetupRevision, setLatestSetupRevision] = useState<InstructorSettingsRevision | null>(null)
   const onContentSaving = useCallback((pending: boolean) => {
     if (pending && writeOwner.current !== null) throw new Error('Another exam operation is pending.')
     if (pending) writeOwner.current = 'content'
@@ -62,7 +61,7 @@ export default function InstructorHome({ instructorId, onBusyChange }: { instruc
     onBusyChange?.(writeOwner.current !== null)
   }, [onBusyChange])
   useEffect(() => () => onBusyChange?.(false), [onBusyChange])
-  const onSettingsSaved = useCallback((event: NonNullable<typeof latestSetupRevision>) => {
+  const onSettingsRevision = useCallback((event: NonNullable<typeof latestSetupRevision>) => {
     setLatestSetupRevision(event)
     setListRevision((value) => value + 1)
   }, [])
@@ -86,8 +85,8 @@ export default function InstructorHome({ instructorId, onBusyChange }: { instruc
       }
     } catch { return null }
   }, [instructorId])
-  const onSaved = useCallback((exam: { exam_id: string; course_id: string; title: string }) => {
-    const reference = { examId: exam.exam_id, courseId: exam.course_id, title: exam.title }
+  const onSaved = useCallback((exam: Pick<SavedExam, 'exam_id' | 'course_id' | 'title' | 'updated_at'>) => {
+    const reference = { examId: exam.exam_id, courseId: exam.course_id, title: exam.title, updatedAt: exam.updated_at }
     setBoundExam(reference)
     setRecentlySaved(reference)
     setListRevision((value) => value + 1)
@@ -163,7 +162,7 @@ export default function InstructorHome({ instructorId, onBusyChange }: { instruc
   const settings = <InstructorExamSetup key={`settings-${settingsEpoch}`} mode="settings" targetExam={boundExam}
     courses={courses} api={services?.setup ?? null} rosterApi={null}
     recentlySaved={recentlySaved} onOpened={onOpened} externalBusy={contentPending}
-    onBusyChange={onSetupBusy} onSettingsSaved={onSettingsSaved} />
+    onBusyChange={onSetupBusy} onSettingsRevision={onSettingsRevision} />
 
   return <>
     {submissionPage && <Suspense fallback={<p role="status">Loading submission review…</p>}>
@@ -191,7 +190,7 @@ export default function InstructorHome({ instructorId, onBusyChange }: { instruc
       {courses.status === 'error' && <button type="button" onClick={onRetryCourses}>Retry courses</button>}
     <InstructorExamSetup mode="roster" courses={courses} api={services?.setup ?? null} rosterApi={services?.roster ?? null}
       initialSelection={rosterPage ? initialSelection : null} onOpened={onOpened}
-      externalBusy={contentPending || opening !== null} onBusyChange={onSetupBusy} onSettingsSaved={onSettingsSaved} />
+      externalBusy={contentPending || opening !== null} onBusyChange={onSetupBusy} onSettingsRevision={onSettingsRevision} />
     </div>
   </>
 }

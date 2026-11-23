@@ -225,6 +225,8 @@ The supplied instructor credential authorizes sign-in/read-only UI verification,
 
 ## 2026-10-24 — Coordinate content/settings revisions and preserve current main
 
+The 2026-11-22 revision uses a verified settings read after a content save because the two editors share a PostgreSQL revision. [Current synchronization decision](tasks/exam-update-confirmation.md)
+
 Confirmed implementation: preserve merged PR #32 through a normal main-to-feature merge, including the new instructor list and rubric editor. Use one synchronous page lock for content/settings/import operations. A verified settings handoff may advance only an exactly matching content revision without replacing dirty fields; a fresh full content GET before PUT also detects submission-lock changes that do not advance `updated_at`. Mismatch means retain the draft, no PUT, explicit reopen. After content writes, retain settings drafts but require explicit reload before settings writes; do not silently overwrite drafts with automatic GETs. Reason: content/settings share an exam timestamp, while first submissions and roster revisions have independent behavior.
 
 Local dev URLs are requested only after implementation/verification. The real authenticated route uses existing services, while the Builder review entry remains wholly synthetic and resets on refresh. No hosted data/schema/key/provisioning write, main merge, teammate approval or end-to-end hosted acceptance is inferred. The requested PR stays subject to normal teammate review.
