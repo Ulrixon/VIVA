@@ -126,7 +126,7 @@ export default function InstructorSubmissionsPage({ actorId, submissionId, baseP
   return <section className="instructor-submissions" aria-labelledby={`${prefix}-title`}>
     <header className="instructor-submissions__header"><div><p className="instructor-submissions__eyebrow">{basePath === '/grader/submissions' ? 'Grader workspace' : 'Instructor workspace'}</p>
       <h1 id={`${prefix}-title`}>{submissionId === undefined ? 'Student submissions' : 'Grading workspace'}</h1>
-      <p>{submissionId === undefined ? 'See who has submitted, then open each student’s video and written report.' : 'Keep rubric definitions beside the recording and transcript as you review evidence.'}</p></div>
+      {submissionId === undefined && <p>Choose an exam, then select <strong>Grade submission</strong> beside a student to open their work and rubric.</p>}</div>
       {submissionId !== undefined && <Link to={backToRoster} aria-disabled={disabled || undefined}
         onClick={(event) => { if (disabled) event.preventDefault() }}>← Back to student submissions</Link>}
     </header>
@@ -153,8 +153,12 @@ export default function InstructorSubmissionsPage({ actorId, submissionId, baseP
       {exams.status === 'ready' && (exams.exams.length === 0 ? <div className="instructor-submissions__empty"><h2>No exams available</h2><p>There are no exams available for submission review.</p></div>
         : chosenExam ? <><div className="instructor-submissions__exam-heading"><div><h2>{chosenExam.title}</h2><p>{chosenExam.courseName}</p></div>
           <button type="button" disabled={disabled || rows.status === 'loading'} onClick={() => setRosterAttempt((value) => value + 1)}>Refresh submissions</button></div>
-          {api.approval && <GradeApprovalPanel key={`approval:${actorId}:${selectedExam}`} examId={selectedExam} api={api.approval} disabled={disabled}
-            onApproved={() => setRosterAttempt((value) => value + 1)} onReview={open} />}
+          {api.approval && <details key={`approval:${actorId}:${selectedExam}`} className="instructor-submissions__approval">
+            <summary>Final grade approval for this exam</summary>
+            <p>Once every submission is fully scored, approve the class’s final grades here to lock them.</p>
+            <GradeApprovalPanel examId={selectedExam} api={api.approval} disabled={disabled}
+              onApproved={() => setRosterAttempt((value) => value + 1)} onReview={open} />
+          </details>}
           <InstructorSubmissionsList state={rows} filter={filter} search={search} disabled={disabled}
             onFilterChange={(value) => setListParam('status', value, 'all')} onSearchChange={(value) => setListParam('q', value, '')} onReview={(row) => { if (row.submission) open(row.submission.submissionId) }}
             onRetry={() => setRosterAttempt((value) => value + 1)} />
@@ -212,7 +216,8 @@ export function InstructorSubmissionsList({ state, filter, search, disabled = fa
               {row.submission && <small>Submission {row.submission.submissionId}</small>}</td>
             <td>{row.submission ? <time dateTime={row.submission.uploadedAt}>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(row.submission.uploadedAt))}</time> : '—'}</td>
             <td>{row.submission ? row.submission.hasReport ? 'PDF attached' : 'No report attached' : '—'}</td>
-            <td>{row.submission ? <button type="button" disabled={disabled} aria-label={`Review submission for ${row.fullName ?? row.email}`} onClick={() => onReview(row)}>Review work</button>
+            <td>{row.submission ? <button type="button" disabled={disabled} onClick={() => onReview(row)}>
+              {row.submission.status === 'approved' ? 'View approved work' : 'Grade submission'}<span className="sr-only"> for {row.fullName ?? row.email}</span></button>
               : <span className="instructor-submissions__awaiting">Awaiting submission</span>}</td>
           </tr>)}</tbody>
         </table></div>}

@@ -8,8 +8,8 @@ Current update (2026-11-09): normal instructor review now uses the real submissi
 
 1. Sign in as an instructor and choose **Submissions** in the persistent left sidebar (`/instructor/submissions`). On narrow screens its label is **Review**.
 2. Choose an exam. **Algorithms oral exam** has eight rostered students: six submitted, two not submitted, and one submitted video with a processing failure. **Practice oral exam** has eight students with no submissions. **Empty roster exam** has no students.
-3. Review counts, search by name/email, and filter **All students**, **Submitted**, **Not submitted**, or **Needs attention**. Uploaded, transcribing, ready for review, graded, approved and processing-failed records all count as submitted: a later processing failure does not mean a student failed to submit. Under **By status** (task 11.3), filter by one exact status; each option shows its count. A processing failure shows its `error_message` under the status. The exam, filter and search are kept in the URL (`?exam=501&status=error&q=amber`), so they survive **Review work** → **Back**, a reload or a shared link.
-4. Press a student’s **Review work** button to open `/instructor/submissions/21?exam=501`. Each detail displays the student, exam, submission state/upload time, actual sample video and optional PDF report. A student without work has **Awaiting submission** instead of an action that invents a submission.
+3. Review counts, search by name/email, and filter **All students**, **Submitted**, **Not submitted**, or **Needs attention**. Uploaded, transcribing, ready for review, graded, approved and processing-failed records all count as submitted: a later processing failure does not mean a student failed to submit. Under **By status** (task 11.3), filter by one exact status; each option shows its count. A processing failure shows its `error_message` under the status. The exam, filter and search are kept in the URL (`?exam=501&status=error&q=amber`), so they survive **Grade submission** → **Back**, a reload or a shared link.
+4. Press a student’s **Grade submission** button to open `/instructor/submissions/21?exam=501`. Each detail displays the student, exam, submission state/upload time, actual sample video and optional PDF report. Approved work opens read-only through **View approved work**. A student without work has **Awaiting submission** instead of an action that invents a submission.
 5. Play the video, select a speed, seek, adjust volume or open fullscreen. **Open PDF report**, **Download PDF report**, and **Refresh report link** work for attached reports; missing reports have an explicit state.
 6. **Back to student submissions** returns to the correct exam. If a copied URL contains the wrong exam query, the detail response reconciles the link to its actual exam. Existing Builder/roster drafts and operation locks remain intact across instructor sidebar navigation.
 
@@ -19,9 +19,9 @@ The demo service has no real student-data reads, storage writes, grades or submi
 
 ## Final grades — task 12.4
 
-Instructors approve an exam's final grades in the **Final grades** panel, above the student list on `/instructor/submissions`. The panel uses `GET /GradeApproval` and `POST /ApproveGrades` ([contract](../api/grade-approval-contract.md)).
+Instructors open **Final grade approval for this exam**, above the student list on `/instructor/submissions`. The panel uses `GET /GradeApproval` and `POST /ApproveGrades` ([contract](../api/grade-approval-contract.md)).
 
-- **Not approved:** shows how many submissions are fully scored, lists each unfinished one with its status and a **Review work** button, and shows the totals so far. **Approve final grades…** stays disabled until every submission is fully scored by its main grader.
+- **Not approved:** shows how many submissions are fully scored, lists each unfinished one with its status and a **Grade submission** button, and shows the totals so far. **Approve final grades…** stays disabled until every submission is fully scored by its main grader.
 - **Approve:** asks first, and says that scores lock, students can no longer submit, and rostered students without a submission get no grade. Cancel changes nothing.
 - **Approved:** shows who approved and when, and the final total for each student. The student list reloads, so every graded submission shows **Approved**.
 - If approval fails or the result is unknown, the panel reloads the state from the server and says so; it never assumes success.

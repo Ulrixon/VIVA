@@ -20,7 +20,7 @@ describe('grading rubric definitions', () => {
     expect(html).toContain('Complete reasoning with evidence.'); expect(html).toContain('Some reasoning is missing.')
     expect(html).toContain('5.5 points'); expect(html).toContain('10 points'); expect(html).not.toContain('10.00 points')
     expect(html.match(/aria-pressed="true"/g)).toHaveLength(1); expect(html.match(/aria-pressed="false"/g)).toHaveLength(1)
-    expect(html).toMatch(/aria-pressed="true"[^>]*aria-label="Select criterion 2: Accuracy"/)
+    expect(html).toMatch(/aria-pressed="true"><span class="sr-only">Select criterion <\/span><span[^>]*>2<\/span><span[^>]*>Accuracy<\/span><span[^>]*>4 points/)
     expect(html).toContain('grading-workspace__criterion--selected'); expect(onSelect).not.toHaveBeenCalled()
   })
   it('provides a keyboard-focusable scrolling region and leaves definitions visible outside select buttons', () => {
