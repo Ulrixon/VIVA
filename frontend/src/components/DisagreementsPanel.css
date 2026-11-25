@@ -1,0 +1,12 @@
+.disagreements { background:white; border:1px solid #d9e3ef; padding:1.1rem; border-radius:.55rem; margin:1rem 0; color:#18304b; }
+.disagreements h3,.disagreements h4 { font-weight:700; font-size:1.15rem; }
+.disagreements h4,.disagreements h5 { margin:.8rem 0 .25rem; }
+.disagreements h5,.disagreements h6 { font-weight:650; }
+.disagreements button:not(.vjs-button) { color:#075985; text-decoration:underline; text-underline-offset:3px; }
+.disagreements li { margin:.4rem 0; }
+.disagreements .submission-video { max-width:38rem; margin:1rem 0; }
+.disagreements__criterion { margin:.7rem 0; border-top:1px solid #c8d6e5; }
+.disagreements__pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem; }
+.disagreements__pair>div { background:#f3f7fb; border-radius:.4rem; padding:.65rem; overflow-wrap:anywhere; }
+.disagreements__pair h6 { display:flex; justify-content:space-between; gap:.5rem; }
+@media(max-width:600px) { .disagreements__pair { grid-template-columns:minmax(0,1fr); } }

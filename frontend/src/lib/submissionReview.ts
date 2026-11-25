@@ -1,3 +1,4 @@
+import type { DisagreementsReader } from './disagreements'
 import type { GradeApprovalApi } from './gradeApproval'
 import type { SubmissionTranscriptApi } from './submissionTranscriptApi'
 import type { SubmissionPlaybackLoader } from './submissionPlaybackApi'
@@ -28,6 +29,7 @@ export interface SubmissionReviewRoster {
   readonly invited?: number
 }
 export interface SubmissionReviewApi {
+  disagreements?: DisagreementsReader
   listExams(signal?: AbortSignal): Promise<readonly ReviewExam[]>
   list(examId: string, signal?: AbortSignal): Promise<SubmissionReviewRoster>
   loadPlayback: SubmissionPlaybackLoader

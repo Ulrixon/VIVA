@@ -1,3 +1,4 @@
+import DisagreementsPanel from '../components/DisagreementsPanel'
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import GradeApprovalPanel from '../components/GradeApprovalPanel'
@@ -155,6 +156,7 @@ export default function InstructorSubmissionsPage({ actorId, submissionId, baseP
           <button type="button" disabled={disabled || rows.status === 'loading'} onClick={() => setRosterAttempt((value) => value + 1)}>Refresh submissions</button></div>
           {api.approval && <GradeApprovalPanel key={`approval:${actorId}:${selectedExam}`} examId={selectedExam} api={api.approval} disabled={disabled}
             onApproved={() => setRosterAttempt((value) => value + 1)} onReview={open} />}
+          {api.disagreements && <DisagreementsPanel key={selectedExam} examId={selectedExam} read={api.disagreements} playback={api.loadPlayback} />}
           <InstructorSubmissionsList state={rows} filter={filter} search={search} disabled={disabled}
             onFilterChange={(value) => setListParam('status', value, 'all')} onSearchChange={(value) => setListParam('q', value, '')} onReview={(row) => { if (row.submission) open(row.submission.submissionId) }}
             onRetry={() => setRosterAttempt((value) => value + 1)} />

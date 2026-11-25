@@ -26,14 +26,20 @@ class DoubleGradingRepository:
             raise HTTPException(503, "Double grading service is not configured")
 
     async def read(self, actor_id: str, submission_id: str) -> Any:
+        return await self._rpc("viva_double_grading_read", {"p_actor_id": actor_id, "p_submission_id": submission_id})
+
+    async def disagreements(self, actor_id: str, exam_id: str, submission_id: str | None) -> Any:
+        return await self._rpc("viva_disagreement_review", {"p_actor_id": actor_id, "p_exam_id": exam_id, "p_submission_id": submission_id})
+
+    async def _rpc(self, function: str, args: dict) -> Any:
         # p_actor_id comes only from the verified token.
         unavailable = HTTPException(503, "Double grading service unavailable")
         try:
             async with AsyncClient(timeout=10) as client:
                 response = await client.post(
-                    f"{self.url.rstrip('/')}/rest/v1/rpc/viva_double_grading_read",
+                    f"{self.url.rstrip('/')}/rest/v1/rpc/{function}",
                     headers={"apikey": self.key, "Content-Type": "application/json"},
-                    json={"p_actor_id": actor_id, "p_submission_id": submission_id},
+                    json=args,
                 )
         except HTTPError:
             raise unavailable from None

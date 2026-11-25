@@ -1,3 +1,4 @@
+import { disagreementReader } from './disagreements'
 import type { AuthenticatedApiClient, AuthenticatedUploadClient } from './authenticatedApiClient'
 import type { CourseOption } from './examBuilder'
 import { createGradeApprovalApi } from './gradeApproval'
@@ -131,6 +132,7 @@ export function createSubmissionReviewApi({ client, setup, courses, approval = t
       if (!isSubmissionId(examId)) return invalid()
       return loadClassSubmissions(client, examId, signal)
     },
+    ...(approval ? { disagreements: disagreementReader(client) } : {}),
     loadPlayback: playback.load,
     loadWork: work.loadWork,
     ...(client.post200 ? {
