@@ -32,6 +32,11 @@ await page.route('https://*.viva.test/**', async route => {
   }
   assert.equal(req.headers().authorization, 'Bearer ' + access)
   if (url.pathname === '/SubmissionWorkspace') return send(200, workspace)
+  if (url.pathname === '/SummaryReview') {
+    assert.equal(req.method(), 'GET')
+    assert.equal(url.searchParams.get('submission_id'), workspace.submission_id)
+    return send(200, { submission_id: workspace.submission_id, saved_comment: null, locked: true, draft: null, decision: null })
+  }
   if (url.pathname === '/IndividualSubmission') return send(200, { ...workspace, student: { student_id: id, full_name: 'Demo learner', email: 'student@example.test' },
     uploaded_at: '2026-11-23T12:00:00Z', duration_ms: null, is_active: true, has_report: false, video: null, report: null })
   if (url.pathname === '/PreliminaryGrading') return send(200, { job: null })
@@ -49,10 +54,10 @@ try {
   const start = page.getByRole('button', { name: /start preliminary grading/i })
   await mkdir(output, { recursive: true })
   if (await start.count()) {
+    const gradingResult = page.waitForResponse(response =>
+      new URL(response.url()).pathname === '/StartPreliminaryGrading' && response.request().method() === 'POST')
     await start.click()
-    await page.waitForFunction(() => document.querySelector('.grading-workspace__preliminary [role=status]')?.textContent?.includes('could not') ||
-      document.querySelector('.grading-workspace__preliminary [role=status]')?.textContent?.includes('failed') ||
-      document.querySelector('.grading-workspace__preliminary [role=status]')?.textContent?.length > 0)
+    assert.equal((await gradingResult).status(), 409)
     await page.screenshot({ path: output + '/before.png' })
   }
   assert.deepEqual(requests, [], 'An approved submission offered a grading action rejected by the API (409)')

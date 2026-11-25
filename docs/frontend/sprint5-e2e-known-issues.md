@@ -6,6 +6,8 @@ On base `4e5c12f`, sign in as a course instructor and open an approved submissio
 
 The fixed run verifies the lock message, the lack of a grading write and the presence of the closed-state explanation. The browser starts from the login form and uses synthetic auth and API responses. Compare [before](../previews/sprint5-e2e/before.png) and [after](../previews/sprint5-e2e/after.png).
 
+The same browser check also passed with all six Sprint 5 PRs combined locally. Its service fixture allows the optional summary panel to read the locked submission. An unexpected write to the summary endpoint fails the check.
+
 From `frontend/`, install the normal dependencies and start Vite with test-only origins. From a second terminal install the standalone browser check and run it.
 
 ```sh
