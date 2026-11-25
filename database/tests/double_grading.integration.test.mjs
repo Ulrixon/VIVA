@@ -345,13 +345,17 @@ describe('instructor disagreement view', () => {
   const review = async (sub=null, who=actor.instructor) => (await db.query(
     'SELECT public.viva_disagreement_review($1,$2,$3) AS r',[who,exam.main,sub])).rows[0].r
   it('ranks completed current pairs by the absolute total gap and protects unfinished pairs', async () => {
-    // A's totals are 12 and 12. B has only its main grader finished.
-    assert.ok(!(await review()).pairs.some(p=>p.submission_id===submission.b))
     await expectSqlState('PT404',()=>review(submission.b))
     await expectSqlState('PT403',()=>review(null,actor.foreignInstructor))
     await expectSqlState('PT403',()=>review(null,actor.taMain))
     await db.exec('BEGIN')
     try {
+      // Set up the scored pairs even when this suite runs on its own.
+      await submit(actor.taSecond, submission.a, criterion.content, 7)
+      await submit(actor.taSecond, submission.a, criterion.delivery, 5)
+      await submit(actor.instructor, submission.b, criterion.content, 9)
+      await submit(actor.instructor, submission.b, criterion.delivery, 5)
+      assert.deepEqual((await review()).pairs.map(p => [p.submission_id, p.gap]), [[submission.a, '0']])
       await submit(actor.taSecond,submission.b,criterion.content,2)
       await submit(actor.taSecond,submission.b,criterion.delivery,3)
       const result=await review()
