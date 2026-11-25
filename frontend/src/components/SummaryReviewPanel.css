@@ -1,0 +1,10 @@
+.summary-review { margin-top:1rem; max-width:64rem; padding:1.25rem; border-radius:.65rem; border:1px solid #d9e3ef; background:white; color:#172b46; }
+.summary-review h2 { font-size:1.35rem; font-weight:700; }
+.summary-review h3,.summary-review label { display:block; font-weight:650; margin-top:.85rem; }
+.summary-review__saved,.summary-review textarea { white-space:pre-wrap; overflow-wrap:anywhere; }
+.summary-review textarea { width:100%; padding:.65rem; border:1px solid #8b9cb1; border-radius:.4rem; margin:.5rem 0; }
+.summary-review button { border:1px solid #8b9cb1; border-radius:.35rem; padding:.4rem .8rem; }
+.summary-review__actions { display:flex; flex-wrap:wrap; gap:.6rem; }
+.summary-review .summary-review__accept { background:#075985; color:white; }
+.summary-review [role=status] { margin-top:.7rem; color:#375268; }
+.summary-review [role=alert] { margin-top:.7rem; color:#9a3412; }

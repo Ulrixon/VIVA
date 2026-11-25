@@ -1,3 +1,5 @@
+import { summaryApi } from './summaryReview'
+import type { SummaryApi } from './summaryReview'
 import { ApiClientError } from './authenticatedApiClient'
 import type { AuthenticatedApiClient, AuthenticatedUploadClient } from './authenticatedApiClient'
 import type { CriterionEvidenceApi } from './criterionEvidence'
@@ -30,6 +32,7 @@ export interface GradingJob {
   readonly requestedAt?: string
 }
 export interface SubmissionWorkspaceApi {
+  readonly summaries?: SummaryApi
   load(submissionId: string, signal?: AbortSignal): Promise<SubmissionWorkspaceDetail>
   /** Task 12.3: POST /SubmitScore. Absent when the client cannot write; the score controls are then hidden. */
   submitScore?(request: ScoreRequest, signal?: AbortSignal): Promise<SavedScore>
@@ -78,7 +81,7 @@ export function workspaceErrorMessage(error: unknown): string {
 /** No mock fallback. The verified actor token is supplied by the existing API client. */
 export function createSubmissionWorkspaceApi(client: Pick<AuthenticatedApiClient, 'get'> & Partial<Pick<AuthenticatedUploadClient, 'post200'>>): SubmissionWorkspaceApi {
   const post200 = client.post200
-  return { async load(submissionId, signal) {
+  return { ...(post200 ? {summaries: summaryApi({ get: client.get.bind(client), post200: post200.bind(client) })} : {}), async load(submissionId, signal) {
     if (!isSubmissionId(submissionId)) throw new ApiClientError(400, 'Use a valid submission ID.')
     signal?.throwIfAborted()
     const response = await client.get('/SubmissionWorkspace', signal, { submission_id: submissionId })
