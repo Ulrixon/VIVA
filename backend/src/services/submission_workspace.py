@@ -12,7 +12,7 @@ from repositories.submissions import SubmissionsRepository, submissions_reposito
 from repositories.submission_workspace import SubmissionWorkspaceRepository, submission_workspace_repository
 from schemas.exams import CriterionOut
 from schemas.submissions import SubmissionRecord
-from schemas.submission_workspace import AiSuggestion, MyScore, SubmissionWorkspace, WorkspaceRubric
+from schemas.submission_workspace import AiSuggestion, MyScore, SubmissionWorkspace, SuggestionVerdict, WorkspaceRubric
 
 
 def unexpected() -> HTTPException:
@@ -115,12 +115,13 @@ def segment_ids(rows) -> set[str]:
         raise unexpected() from None
 
 
-def suggestions(rows, cited: dict[str, list[str]], student: set[str], rubric: WorkspaceRubric) -> list[AiSuggestion]:
+def suggestions(rows, cited: dict[str, list[str]], student: set[str], rubric: WorkspaceRubric) -> tuple[list[AiSuggestion], list[SuggestionVerdict]]:
     """Keep the newest supported suggestion per criterion (rows arrive newest first)."""
     maximum = {criterion.criterion_id: Decimal(criterion.max_points) for criterion in rubric.criteria}
     if not isinstance(rows, list):
         raise unexpected()
     newest: dict[str, AiSuggestion] = {}
+    verdicts = []
     seen: set[str] = set()
     try:
         for row in rows:
@@ -129,17 +130,20 @@ def suggestions(rows, cited: dict[str, list[str]], student: set[str], rubric: Wo
                 continue  # an older suggestion, or a criterion no longer in the rubric
             seen.add(criterion_id)  # the newest row decides, so a re-grade never lets an older score show through
             if row["status"] != "supported":
+                verdicts.append(SuggestionVerdict(criterion_id=criterion_id, status=row["status"]))
                 continue
             if not set(cited.get(identifier(row["id"]), [])) <= student:
+                verdicts.append(SuggestionVerdict(criterion_id=criterion_id, status="unsupported"))
                 continue  # a speaker swap since grading made a cited line the examiner's: the checker would reject it now
             value = points(row["suggested_points"])
             if Decimal(value) > maximum[criterion_id]:
+                verdicts.append(SuggestionVerdict(criterion_id=criterion_id, status="failed"))
                 continue  # never offer a score the grader could not save
             newest[criterion_id] = AiSuggestion(suggestion_id=identifier(row["id"]), criterion_id=criterion_id,
                 suggested_points=value, rationale=row["rationale"],
                 segment_ids=sorted(cited.get(identifier(row["id"]), []), key=int))
         order = [criterion.criterion_id for criterion in rubric.criteria]
-        return sorted(newest.values(), key=lambda item: order.index(item.criterion_id))
+        return sorted(newest.values(), key=lambda item: order.index(item.criterion_id)), verdicts
     except (KeyError, TypeError, ValidationError):
         raise unexpected() from None
 
@@ -177,10 +181,10 @@ class SubmissionWorkspaceService:
         cited = cited_segments(await self.repository.read_citations(submission_id))
         wanted = sorted({segment for segments in cited.values() for segment in segments}, key=int)
         student = segment_ids(await self.repository.read_student_segments(submission_id, wanted)) if wanted else set()
-        offered = suggestions(rows, cited, student, rubric)
+        offered, verdicts = suggestions(rows, cited, student, rubric)
         return SubmissionWorkspace(submission_id=submission_id, exam_id=submission.exam_id, exam_title=title,
             status=submission.status, error_message=submission.error_message, rubric=rubric,
-            my_scores=scores, ai_suggestions=offered)
+            my_scores=scores, ai_suggestions=offered, suggestion_verdicts=verdicts)
 
 
 def submission_workspace_service(
