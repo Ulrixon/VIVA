@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import AppShell from '../components/AppShell'
 import DisagreementsPanel from '../components/DisagreementsPanel'
 import { parseDisagreements } from '../lib/disagreements'
 import type { DisagreementsReader } from '../lib/disagreements'
 import type { SubmissionPlaybackLoader } from '../lib/submissionPlaybackApi'
-import media from '../assets/submission-review/demo-response-a.mp4'
+import ReviewRecording from './ReviewRecording'
 import '../index.css'
 
 const a='00000000-0000-4000-8000-000000000001',b='00000000-0000-4000-8000-000000000002'
@@ -20,12 +20,16 @@ const read:DisagreementsReader=async(exam,sub)=>{
     citations:sub?[{suggestion_id:'51',criterion_id:'1',segment_id:'71',start_ms:0,text:'My first observation was a change in pressure.'},
       {suggestion_id:'52',criterion_id:'1',segment_id:'72',start_ms:2000,text:'I compared this result with the second measurement.'}]:[]},exam,sub)
 }
-const playback:SubmissionPlaybackLoader=async id=>({submissionId:id,examId:'5',studentName:'Demo learner',status:'graded',durationMs:null,
-  video:{url:new URL(media,location.href).href,expiresAt:new Date(Date.now()+3600000).toISOString(),mimeType:'video/mp4'}})
-export default function Preview(){
-  const [exam,setExam]=useState('5')
+export default function Preview({ recordingUrl }: { recordingUrl: string }) {
+  const [exam, setExam] = useState('5')
+  const playback = useCallback<SubmissionPlaybackLoader>(async id => ({
+    submissionId: id, examId: '5', studentName: 'Demo learner', status: 'graded', durationMs: null,
+    video: { url: recordingUrl, expiresAt: new Date(Date.now() + 3_600_000).toISOString(), mimeType: 'video/mp4' },
+  }), [recordingUrl])
   return <AppShell account="Instructor · Development preview"><div className="mx-auto max-w-5xl"><h1 className="text-3xl font-bold">Exam submissions</h1>
     <label>Exam <select value={exam} onChange={e=>setExam(e.target.value)}><option value="5">Physiology oral exam</option><option value="6">Clinical practicum</option></select></label>
     <DisagreementsPanel examId={exam} read={read} playback={playback}/></div></AppShell>
 }
-createRoot(document.getElementById('root')!).render(<Preview/>)
+createRoot(document.getElementById('root')!).render(
+  <ReviewRecording>{url => <Preview recordingUrl={url} />}</ReviewRecording>,
+)

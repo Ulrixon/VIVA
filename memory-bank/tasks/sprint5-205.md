@@ -9,3 +9,5 @@ Instructors can open a ranked comparison from the selected exam’s submissions 
 Implemented and verified locally with completed synthetic pairs. Deploy the additive migration and API for hosted use. Task 20.1 has no assignment control on this base; exam-wide grader assignment alone does not create the second grader for an individual submission.
 
 The review-only browser entry is /previews/sprint5/grading-disagreements/. Production builds exclude its synthetic records.
+
+The hosted Pages example returned the complete sample MP4 for byte-range requests. Chromium could read the duration but reported a seekable range of 0–0. The review page now buffers its small synthetic clip in a revocable object URL for evidence seeking. The authenticated player continues to read the signed recording directly. Chromium then verified both evidence jumps on a static server reproducing the complete-file HTTP 200 response.
