@@ -1,3 +1,4 @@
+import { formatTranscriptTime } from '../lib/submissionTranscriptApi'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import SubmissionVideoPlayer from '../components/SubmissionVideoPlayer'
@@ -8,11 +9,6 @@ import { PlaybackApiError } from '../lib/submissionPlaybackApi'
 import { displayPoints } from '../lib/gradingScores'
 import './StudentFeedbackPage.css'
 
-const timestamp = (ms: number) => {
-  const seconds = Math.floor(ms / 1000)
-  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
-    .slice(seconds < 3600 ? 1 : 0).map((v, i) => i ? String(v).padStart(2, '0') : String(v)).join(':')
-}
 export default function StudentFeedbackPage({ studentId, examId, read }: { studentId: string; examId: string; read: FeedbackReader | null }) {
   return <FeedbackSession key={studentId + '/' + examId} examId={examId} read={read} />
 }
@@ -60,8 +56,8 @@ function FeedbackSession({ examId, read }: { examId: string; read: FeedbackReade
         {result.criteria.length === 0 && <p>No criterion feedback is available.</p>}
         {result.criteria.map(c => <article key={c.id}><div className="student-feedback__score"><h4>{c.name}</h4>
           <strong>{displayPoints(c.score)} / {displayPoints(c.maxPoints)}</strong></div>{c.comment && <p>{c.comment}</p>}
-          {c.startMs !== null && result.playback.video && <button type="button" aria-label={`Jump to evidence for ${c.name} at ${timestamp(c.startMs)}`}
-            onClick={() => player.current?.seekTo(c.startMs! / 1000)}>Jump to {timestamp(c.startMs)}</button>}</article>)}</div>
+          {c.startMs !== null && result.playback.video && <button type="button" aria-label={`Jump to evidence for ${c.name} at ${formatTranscriptTime(c.startMs)}`}
+            onClick={() => player.current?.seekTo(c.startMs! / 1000)}>Jump to {formatTranscriptTime(c.startMs)}</button>}</article>)}</div>
         <div><h3>Your recording</h3>{result.playback.video ? <SubmissionVideoPlayer ref={player} submissionId={result.playback.submissionId}
           loadPlayback={playback} title="Your exam recording" /> : <p>Your recording is unavailable.</p>}</div></div>}
   </section>
