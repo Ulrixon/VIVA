@@ -1,34 +1,8 @@
 import { useState } from 'react'
 import './SectionComparison.css'
 
-/** Dashboard integration model. The dashboard must supply only chair-authorized sections of one course and term. */
-export interface ChairCourse {
-  courseKey: string
-  term: string
-  title: string
-  sections: readonly {
-    id: string
-    label: string
-    criteria: readonly { criterionKey: string; name: string; average: number | null }[]
-  }[]
-}
-type Section = ChairCourse['sections'][number]
-
-export function comparisonRows(left: Section, right: Section) {
-  const criteria = new Map<string, { key: string; name: string; left: number | null; right: number | null }>()
-  for (const [side, section] of [['left', left], ['right', right]] as const) {
-    const seen = new Set<string>()
-    for (const c of section.criteria) {
-      if (!c.criterionKey || seen.has(c.criterionKey) ||
-          (c.average !== null && (!Number.isFinite(c.average) || c.average < 0))) throw Error('Invalid section averages')
-      seen.add(c.criterionKey)
-      const row = criteria.get(c.criterionKey) ?? { key: c.criterionKey, name: c.name, left: null, right: null }
-      row[side] = c.average
-      criteria.set(c.criterionKey, row)
-    }
-  }
-  return [...criteria.values()]
-}
+import { comparisonRows } from '../lib/sectionComparison'
+import type { ChairCourse } from '../lib/sectionComparison'
 
 export default function SectionComparison({ course }: { course: ChairCourse }) {
   if (new Set(course.sections.map(s => s.id)).size !== course.sections.length || course.sections.length < 2) return null
@@ -38,6 +12,10 @@ function Comparison({ course }: { course: ChairCourse }) {
   const [ids, setIds] = useState(() => [course.sections[0].id, course.sections[1].id])
   const left = course.sections.find(s => s.id === ids[0]) ?? course.sections[0]
   const right = course.sections.find(s => s.id === ids[1] && s.id !== left.id) ?? course.sections.find(s => s.id !== left.id)!
+  function choose(side: number, id: string) {
+    if (id === (side === 0 ? right.id : left.id)) setIds([right.id, left.id])
+    else setIds(side === 0 ? [id, right.id] : [left.id, id])
+  }
   let rows
   try { rows = comparisonRows(left, right) }
   catch { return <p role="alert">These section averages could not be verified.</p> }
@@ -45,8 +23,8 @@ function Comparison({ course }: { course: ChairCourse }) {
     <h2>Compare sections</h2><p>{course.title} · {course.term}</p>
     <div className="section-comparison__controls">{[left, right].map((section, index) =>
       <label key={index}>{index === 0 ? 'First section' : 'Second section'}
-        <select value={section.id} onChange={e => setIds(index === 0 ? [e.target.value, right.id] : [left.id, e.target.value])}>
-          {course.sections.map(s => <option key={s.id} value={s.id} disabled={s.id === (index === 0 ? right.id : left.id)}>{s.label}</option>)}
+        <select value={section.id} onChange={e => choose(index, e.target.value)}>
+          {course.sections.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
         </select></label>)}</div>
     <table><caption>Average points per criterion</caption><thead><tr><th scope="col">Rubric criterion</th>
       <th scope="col">{left.label}</th><th scope="col">{right.label}</th></tr></thead><tbody>

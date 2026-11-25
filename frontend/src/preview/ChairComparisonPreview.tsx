@@ -8,7 +8,7 @@ const group = (id: string, label: string, accuracy: number, reasoning: number | 
   { criterionKey: 'accuracy', name: 'Conceptual accuracy', average: accuracy },
   { criterionKey: 'reasoning', name: 'Clinical reasoning', average: reasoning }] })
 const sections = [group('11','Section 001',3.5,0), group('12','Section 002',3,2.75), group('13','Section 003',2.5,null)]
-function Preview() {
+export default function Preview() {
   const [single,setSingle] = useState(false)
   return <AppShell account="Department chair · Development preview"><div className="max-w-4xl mx-auto">
     <h1 className="text-3xl font-bold mb-3">Course results</h1>

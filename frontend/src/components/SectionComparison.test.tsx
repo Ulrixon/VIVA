@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import SectionComparison, { comparisonRows } from './SectionComparison'
+import SectionComparison from './SectionComparison'
+import { comparisonRows } from '../lib/sectionComparison'
 const a = { id:'1', label:'Section A', criteria:[{ criterionKey:'logic',name:'Reasoning',average:0 }] }
 const b = { id:'2', label:'Section B', criteria:[{ criterionKey:'different',name:'Reasoning',average:3 },{ criterionKey:'logic',name:'Logic',average:2.5 }] }
 const course = { courseKey:'BIO',term:'Fall',title:'Physiology',sections:[a,b] }
