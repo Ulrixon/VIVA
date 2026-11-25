@@ -36,7 +36,7 @@ export default function StudentHome({ studentId, recordingExamId }: { studentId:
   if (examId !== undefined) return <StudentExamRecordingPage key={studentId + ':' + (practiceRoute ? 'practice:' : 'exam:') + examId}
     studentId={studentId} examId={examId} api={practiceRoute ? practiceApi : apis?.recording ?? null} uploadApi={practiceRoute ? null : apis?.upload ?? null}
     reviewApi={practiceRoute ? null : apis?.review ?? null} />
-  return <StudentExamsPage studentId={studentId} api={apis?.exams ?? null} onRecordExam={(selectedId) => {
+  return <StudentExamsPage studentId={studentId} api={apis?.exams ?? null} practiceHref="/student/recording-demo" onRecordExam={(selectedId) => {
     if (isValidStudentRecordingExamId(selectedId)) navigate('/student/exams/' + selectedId + '/record')
   }} />
 }

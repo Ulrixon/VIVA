@@ -1,5 +1,7 @@
 # Student recording and submission — tasks 9.5 and 9.6
 
+For current instructions, open the [student submission walkthrough](student-cloud-submission.md).
+
 ## Clearer submission controls — 2026-11-09
 
 The submission panel now has prominent **Choose video file** and **Choose PDF report** buttons, visible selected filenames, four numbered steps, and a **Next step** message beside final submission. The message explains which requirement is missing while **Submit answers** is disabled.
@@ -17,7 +19,7 @@ The existing demo/backend boundary is unchanged: the current application uses si
 
 ## Navigation and demo
 
-1. Student login → **Practice recording** in the persistent left sidebar. On narrow screens the visible label is **Practice**, with the full accessible name. This page needs no assigned exam. Alternatively use **My Exams → Record response** for an eligible published exam without an existing submission. That route rechecks authenticated `GET /Exams` before displaying sample prompts; an access failure never falls back to practice.
+1. Student login → **Practice recording** in the persistent left sidebar. On narrow screens the visible label is **Practice**, with the full accessible name. This page needs no assigned exam. For an assigned exam, use **My Exams → Open exam**. Its questions come from the authenticated `GET /StudentExamSubmission` response.
 2. Choose **One video for the whole exam** or **Separate video for each question**. In per-question mode use **Answer/Review question**, **Previous question** and **Next question**. Each question owns its latest video and transcript; switching mode preserves both sets. Only the selected mode is submitted.
 3. Choose a **Camera** and **Microphone**. **Refresh devices** updates the list without requesting capture. Names may stay generic until permission is granted. Press **Record**, allow both devices, speak for about 15 seconds, and show the live camera, timer and sound-level meter. Stop before changing recording sources. Playback speaker selection appears only where supported; system output remains the fallback.
 4. Optionally enable **Live transcript while recording** before Record. Final and interim words appear separately. **Start/Retry live transcript** and **Stop live transcript** let you recover or pause dictation while video capture continues. Typed responses remain available without speech support. Recognition may send audio to the browser provider and may use its default microphone rather than the microphone selected for the recorded video. Review the words for mistakes; typed notes are appended to the recognized final transcript.

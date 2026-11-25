@@ -72,6 +72,8 @@ export function StudentSubmittedWork({ exam, submission, reviewApi, onReplace }:
 }) {
   const scope = useMemo(() => ({ reviewApi, id: submission.submissionId }), [reviewApi, submission.submissionId])
   const current = useRef(scope)
+  const receiptHeading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { receiptHeading.current?.focus() }, [submission.submissionId])
   useLayoutEffect(() => { current.current = scope }, [scope])
   const [view, setView] = useState<{ scope: object; work: SubmissionWorkDetail | null; denied: boolean } | null>(null)
   const [, refreshClock] = useState(0)
@@ -92,7 +94,7 @@ export function StudentSubmittedWork({ exam, submission, reviewApi, onReplace }:
     return () => clearTimeout(timer)
   }, [report])
   return <section className="student-recording">
-    <Link to="/student">← My Exams</Link><h1>Submitted</h1>
+    <Link to="/student">← My Exams</Link><h1 tabIndex={-1} ref={receiptHeading}>Submitted</h1>
     <p>Your video{submission.hasReport ? ' and report have' : ' has'} been recorded for {exam.title}. Submission #{submission.submissionId}.</p>
     <p>Submitted {new Date(submission.submittedAt).toLocaleString()} · {submission.status.replaceAll('_', ' ')}.</p>
     <p>Processing and grading happen after submission. You do not need to submit again while they run.</p>
@@ -112,6 +114,16 @@ export function StudentSubmittedWork({ exam, submission, reviewApi, onReplace }:
 export function RecordingAnswers({ studentId, exam, cloudUploadApi = null, onCloudSubmitted }: { studentId: string; exam: StudentRecordingExam; cloudUploadApi?: SubmissionUploadApi | null; onCloudSubmitted?: (receipt: SubmissionUploadReceipt) => void }) {
   const practice = exam.contentSource === 'mock' && exam.examId === 'practice'
   const [mode, setMode] = useState<RecordingMode>('whole-exam')
+  const [stage, setStage] = useState<'prepare' | 'upload'>('prepare')
+  const preparePanel = useRef<HTMLElement>(null)
+  const uploadPanel = useRef<HTMLElement>(null)
+  const movedStage = useRef(false)
+  useLayoutEffect(() => {
+    if (!movedStage.current) return
+    const panel = (stage === 'prepare' ? preparePanel : uploadPanel).current
+    const focusTarget = panel?.querySelector<HTMLElement>('h2[tabindex="-1"]') ?? panel
+    focusTarget?.focus()
+  }, [stage])
   const [questionIndex, setQuestionIndex] = useState(0)
   const [answers, setAnswers] = useState<Record<string, RecordingAnswerState>>({})
   const [transcriptionEnabled, setTranscriptionEnabled] = useState(false)
@@ -163,6 +175,13 @@ export function RecordingAnswers({ studentId, exam, cloudUploadApi = null, onClo
   const recordingBusy = Object.values(answers).some((answer) => ['requesting', 'recording', 'stopping'].includes(answer.status))
   const speechBusy = Object.values(answers).some((answer) => answer.speechBusy)
   const busy = draftLoading || operation !== null || uploadBusy || recordingBusy || speechBusy
+  function showStage(next: typeof stage) {
+    if (next === stage || busy || lock.current || uploadLock.current || captureOwner.current) return
+    const leaving = stage === 'prepare' ? preparePanel : uploadPanel
+    leaving.current?.querySelectorAll('video').forEach((video) => video.pause())
+    movedStage.current = true
+    setStage(next)
+  }
   const activeKey = mode === 'whole-exam' ? 'whole' : questionIds[questionIndex]
   const selected = answers[activeKey]
   function selectMode(next: RecordingMode) { if (!practice && next === 'per-question') return; if (!busy && !captureOwner.current && !lock.current && !uploadLock.current) { setMode(next); setError('') } }
@@ -209,7 +228,8 @@ export function RecordingAnswers({ studentId, exam, cloudUploadApi = null, onClo
   function loadSaved() {
     if (!saved || busy || lock.current || captureOwner.current || uploadLock.current) return
     if (!practice && saved.mode === 'per-question') { setError('This draft has separate question videos. Cloud submission requires one whole-exam video. Your saved draft is retained.'); return }
-    if (!replaceSaved && Object.values(answers).some((answer) => answer.take || answer.transcript)) { setReplaceSaved(true); return }
+    if (!replaceSaved && (Object.values(answers).some((answer) => answer.take || answer.transcript) ||
+      uploadSelection.externalVideo || uploadSelection.report)) { setReplaceSaved(true); return }
     setInitial(Object.fromEntries(saved.answers.map((answer) => [answer.questionId ?? 'whole', { take: answer.take, transcript: answer.transcript }])))
     const selection = saved.uploadSelection ?? { report: null, externalVideo: null, videoSource: 'recording' as const }
     setUploadSelection(selection); setInitialUploadSelection(selection)
@@ -223,69 +243,85 @@ export function RecordingAnswers({ studentId, exam, cloudUploadApi = null, onClo
   }, [])
 
   return <section className="student-recording" data-node-id="10:205">
-    <nav aria-label="Breadcrumb"><Link to="/student">My Exams</Link><span aria-hidden="true">›</span><span>{exam.title}</span></nav>
-    <header className="student-recording__heading"><h1>Take Your Oral Exam</h1><p>Choose how to record, review each answer, save a draft, then submit your answers.</p></header>
-    <p className="student-recording__mock" role="note">{practice ? <><strong>Practice demo · mock submission.</strong> Questions are samples and submissions stay on this device.</> : <><strong>Assigned exam · cloud submission.</strong> {exam.notice} Saving a draft keeps a local copy; Submit answers confirms your cloud submission.</>}</p>
+    <nav aria-label="Breadcrumb"><Link to="/student">My Exams</Link><span aria-hidden="true">›</span><span>Exam response</span></nav>
+    <header className="student-recording__heading"><h1>{exam.title}</h1>
+      <p>{practice ? 'Practice exam' : `Course #${exam.courseId}`} · {exam.dueAt ? `Due ${studentExamDeadline(exam.dueAt)}` : 'No due date'}</p></header>
+    {practice && <p className="student-recording__mock" role="note"><strong>Practice submission.</strong> Try every step here. Only this browser keeps the practice receipt.</p>}
     {!practice && !exam.canSubmit && <p role="alert">This exam is currently closed for new submissions. Your saved draft is kept. Return to My Exams or contact your instructor.</p>}
-    <fieldset className="student-recording__mode" disabled={busy}>
-      <legend>How would you like to answer?</legend>
-      <label><input type="radio" name="recording-mode" value="whole-exam" checked={mode === 'whole-exam'} onChange={() => selectMode('whole-exam')} /> One video for the whole exam</label>
-      {practice && <label><input type="radio" name="recording-mode" value="per-question" checked={mode === 'per-question'} onChange={() => selectMode('per-question')} /> Separate video for each question</label>}
-      {!practice && <p>The cloud submission accepts one final video answering all exam questions.</p>}
-      <p>Each mode keeps its own recordings. Stop recording and finish transcription before switching.</p>
-    </fieldset>
-    <label className="student-recording__transcription"><input type="checkbox" checked={transcriptionEnabled} disabled={operation !== null}
-      onChange={(event) => setTranscriptionEnabled(event.currentTarget.checked)} /> Enable live transcript while recording</label>
-    <p className="student-recording__privacy">Optional speech recognition may process audio through your browser provider and may use the browser’s default microphone. You can always type instead.</p>
-    <div className="student-recording__columns">
-      <div className="student-recording__main">
-        <section className="student-recording__card" aria-labelledby="recording-exam-title" data-node-id="10:212">
-          <h2 id="recording-exam-title">{exam.title}</h2><p>{exam.examId === 'practice' ? 'Practice session' : `Course #${exam.courseId}`} · {exam.dueAt ? `Due ${studentExamDeadline(exam.dueAt)}` : 'No due date'}</p>
-          <p>{exam.instructions}</p>
-        </section>
-        <section className="student-recording__card" aria-label={practice ? "Sample exam questions" : "Exam questions"}><h2>Exam prompts</h2><ol>{exam.questions.map((question, index) =>
-          <li key={question.id}><span className="student-recording__question-label">Question {index + 1}</span><p>{question.prompt}</p>
-            {mode === 'per-question' && <button type="button" disabled={busy} aria-current={questionIndex === index ? 'step' : undefined}
-              onClick={() => selectQuestion(index)}>{answers[question.id]?.take ? 'Review' : 'Answer'} question {index + 1}</button>}</li>)}</ol></section>
-        {mode === 'per-question' && <nav className="student-recording__question-nav" aria-label="Question recording navigation">
-          <button type="button" disabled={busy || questionIndex === 0} onClick={() => selectQuestion(questionIndex - 1)}>Previous question</button>
-          <strong>Question {questionIndex + 1} of {questionIds.length}</strong>
-          <button type="button" disabled={busy || questionIndex === questionIds.length - 1} onClick={() => selectQuestion(questionIndex + 1)}>Next question</button>
-        </nav>}
-        {['whole', ...questionIds].map((key) => <div key={key + ':' + epoch} hidden={activeKey !== key} className="student-recording__answer">
-          <RecordingAnswerCard answerKey={key} contextKey={studentId + ':' + exam.examId + ':' + epoch}
-            description={key === 'whole' ? 'One video answers every question. Stop and review the sound and picture.'
-              : `Record only question ${questionIds.indexOf(key) + 1}: ${exam.questions.find((question) => question.id === key)?.prompt}`}
-            active={activeKey === key} disabled={draftLoading || uploadBusy || operation !== null || (recordingBusy && !['recording', 'requesting', 'stopping'].includes(answers[key]?.status))}
-            transcriptionEnabled={transcriptionEnabled} initial={initial[key]} onChange={report} claimCapture={claimCapture} releaseCapture={releaseCapture} />
-        </div>)}
-      </div>
-      <aside className="student-recording__aside" aria-label="Recording selection and checklist">
-        <RecordingHandoff take={selected?.take ?? null} />
-        {uploadApi ? <SubmissionUpload key={'upload:' + epoch} context={context} mode={mode} recordings={recordings} api={uploadApi}
-          disabled={draftLoading || operation !== null || recordingBusy || speechBusy || (!practice && !exam.canSubmit)} initialSelection={initialUploadSelection}
-          onSelectionChange={setUploadSelection} onBusyChange={uploadBusyChange} onSubmitted={(receipt) => {
-            if (practice) setSavedReceipt(receipt); else onCloudSubmitted?.(receipt)
-          }} /> : <p role="alert">The cloud upload service is not configured. Your local draft can still be saved; no submission has been made.</p>}
-        <section className="student-recording__card"><h2>Save your progress</h2>
-          <p>Save draft keeps videos, transcripts and selected report in this browser for this student and exam, including both recording modes. It does not submit them. On a shared device, delete the saved draft when finished.</p>
-          <button type="button" disabled={busy} onClick={() => void perform('save')}>{operation === 'save' ? 'Saving draft…' : 'Save draft'}</button>
-          {draftLoading && <p role="status">Checking saved draft…</p>}
-          {saved && <><p>Saved draft available · {new Date(saved.savedAt).toLocaleString()}</p>
-            <button type="button" disabled={busy} onClick={loadSaved}>{replaceSaved ? 'Replace current work with saved draft' : 'Load saved draft'}</button>
-            {replaceSaved && <button type="button" disabled={busy} onClick={() => setReplaceSaved(false)}>Cancel loading draft</button>}
-            <button type="button" disabled={busy} onClick={() => void perform('delete')}>{operation === 'delete' ? 'Deleting…' : 'Delete saved draft'}</button></>}
-        </section>
-        {error && <p role="alert" className="student-recording__feedback">{error}</p>}
-        {message && <p role="status" className="student-recording__feedback">{message}</p>}
-        {savedReceipt && <section className="student-recording__card student-recording__receipt" aria-label="Saved demo submission"><h2>Submitted (demo)</h2>
-          <p>{savedReceipt.uploads.length} verified files · {savedReceipt.submissionId}</p>
-          <p>Latest demo receipt: {new Date(savedReceipt.submittedAt).toLocaleString()}. Saved on this device and restored after refresh. Your hosted exam status is unchanged.</p>
-          <button type="button" disabled={busy} onClick={() => void perform('clear-receipt')}>Clear local demo receipt</button>
-        </section>}
-        <section className="student-recording__card"><h2>Your devices and recordings</h2><p>Camera and microphone turn on only after Record. Leaving or signing out stops capture. Switching tabs stops active capture and keeps completed takes; use Save draft or Download before leaving.</p></section>
-      </aside>
+    <div className="student-recording__stages" role="group" aria-label="Submission steps">
+      <button type="button" aria-current={stage === 'prepare' ? 'step' : undefined} aria-controls="response-prepare"
+        disabled={busy && stage !== 'prepare'} onClick={() => showStage('prepare')}>Prepare response</button>
+      <button type="button" aria-current={stage === 'upload' ? 'step' : undefined} aria-controls="response-upload"
+        disabled={busy && stage !== 'upload'} onClick={() => showStage('upload')}>Upload and submit</button>
     </div>
+    {(recordingBusy || speechBusy) && <p role="status">Stop recording and let the transcript finish to continue to upload.</p>}
+    <section ref={preparePanel} id="response-prepare" hidden={stage !== 'prepare'} tabIndex={-1} aria-labelledby="prepare-title">
+      <div className="student-recording__instructions">
+        <h2 id="prepare-title" tabIndex={-1}>Prepare response</h2>
+        <p>{exam.instructions}</p>
+        <p>Already recorded your answers? Choose <strong>Upload and submit</strong> to use a video from your device.</p>
+      </div>
+      <div className="student-recording__columns">
+        <div className="student-recording__main">
+          <section className="student-recording__card" aria-label={practice ? "Sample exam questions" : "Exam questions"}><h2>Exam prompts</h2><ol>{exam.questions.map((question, index) =>
+            <li key={question.id}><span className="student-recording__question-label">Question {index + 1}</span><p>{question.prompt}</p>
+              {mode === 'per-question' && <button type="button" disabled={busy} aria-current={questionIndex === index ? 'step' : undefined}
+                onClick={() => selectQuestion(index)}>{answers[question.id]?.take ? 'Review' : 'Answer'} question {index + 1}</button>}</li>)}</ol></section>
+          {uploadApi?.supportsPerQuestion && <fieldset className="student-recording__mode" disabled={busy}>
+            <legend>How would you like to answer?</legend>
+            <label><input type="radio" name="recording-mode" value="whole-exam" checked={mode === 'whole-exam'} onChange={() => selectMode('whole-exam')} /> One video for the whole exam</label>
+            {practice && <label><input type="radio" name="recording-mode" value="per-question" checked={mode === 'per-question'} onChange={() => selectMode('per-question')} /> Separate video for each question</label>}
+            <p>Each mode keeps its own recordings. Stop recording and finish transcription before switching.</p>
+          </fieldset>}
+          <label className="student-recording__transcription"><input type="checkbox" checked={transcriptionEnabled} disabled={operation !== null}
+            onChange={(event) => setTranscriptionEnabled(event.currentTarget.checked)} /> Enable live transcript while recording</label>
+          <p className="student-recording__privacy">Optional speech recognition may process audio through your browser provider and may use the browser’s default microphone. You can always type instead.</p>
+          {mode === 'per-question' && <nav className="student-recording__question-nav" aria-label="Question recording navigation">
+            <button type="button" disabled={busy || questionIndex === 0} onClick={() => selectQuestion(questionIndex - 1)}>Previous question</button>
+            <strong>Question {questionIndex + 1} of {questionIds.length}</strong>
+            <button type="button" disabled={busy || questionIndex === questionIds.length - 1} onClick={() => selectQuestion(questionIndex + 1)}>Next question</button>
+          </nav>}
+          {['whole', ...questionIds].map((key) => <div key={key + ':' + epoch} hidden={activeKey !== key} className="student-recording__answer">
+            <RecordingAnswerCard answerKey={key} contextKey={studentId + ':' + exam.examId + ':' + epoch}
+              description={key === 'whole' ? 'One video answers every question. Stop and review the sound and picture.'
+                : `Record only question ${questionIds.indexOf(key) + 1}: ${exam.questions.find((question) => question.id === key)?.prompt}`}
+              active={stage === 'prepare' && activeKey === key} disabled={draftLoading || uploadBusy || operation !== null || (recordingBusy && !['recording', 'requesting', 'stopping'].includes(answers[key]?.status))}
+              transcriptionEnabled={transcriptionEnabled} initial={initial[key]} onChange={report} claimCapture={claimCapture} releaseCapture={releaseCapture} />
+          </div>)}
+        </div>
+        <aside className="student-recording__aside" aria-label="Recording selection and checklist">
+          <RecordingHandoff take={selected?.take ?? null} />
+          <section className="student-recording__card"><h2>Your devices and recordings</h2><p>Camera and microphone turn on when you choose Record. Switching tabs stops active capture. Save your draft before leaving to keep a completed take.</p></section>
+        </aside>
+      </div>
+      <button className="student-recording__continue" type="button" disabled={busy} onClick={() => showStage('upload')}>Continue to upload</button>
+    </section>
+    <section ref={uploadPanel} id="response-upload" hidden={stage !== 'upload'} tabIndex={-1} aria-label="Upload and submit">
+      {uploadApi ? <SubmissionUpload key={'upload:' + epoch} context={context} mode={mode} recordings={recordings} api={uploadApi}
+        disabled={draftLoading || operation !== null || recordingBusy || speechBusy || (!practice && !exam.canSubmit)}
+        disabledReason={!practice && !exam.canSubmit ? 'This exam is closed for new submissions. You can save a local draft or return to My Exams.' : undefined}
+        initialSelection={initialUploadSelection}
+        onSelectionChange={setUploadSelection} onBusyChange={uploadBusyChange} onSubmitted={(receipt) => {
+          if (practice) setSavedReceipt(receipt); else onCloudSubmitted?.(receipt)
+        }} /> : <p role="alert">The cloud upload service is not configured. Your local draft can still be saved; no submission has been made.</p>}
+    </section>
+    <section className="student-recording__card student-recording__draft"><h2>Save your progress</h2>
+      <p>Save a draft to return on this device. {practice ? 'Practice drafts and receipts stay in this browser.' :
+        <>Your instructor receives your work after you choose <strong>Submit answers</strong> and see your receipt.</>}</p>
+      <button type="button" disabled={busy} onClick={() => void perform('save')}>{operation === 'save' ? 'Saving draft…' : 'Save draft'}</button>
+      {draftLoading && <p role="status">Checking saved draft…</p>}
+      {saved && <><p>Saved draft available · {new Date(saved.savedAt).toLocaleString()}</p>
+        <button type="button" disabled={busy} onClick={loadSaved}>{replaceSaved ? 'Replace current work with saved draft' : 'Load saved draft'}</button>
+        {replaceSaved && <button type="button" disabled={busy} onClick={() => setReplaceSaved(false)}>Cancel loading draft</button>}
+        <button type="button" disabled={busy} onClick={() => void perform('delete')}>{operation === 'delete' ? 'Deleting…' : 'Delete saved draft'}</button></>}
+    </section>
+    {error && <p role="alert" className="student-recording__feedback">{error}</p>}
+    {message && <p role="status" className="student-recording__feedback">{message}</p>}
+    {savedReceipt && <section className="student-recording__card student-recording__receipt" aria-label="Saved demo submission"><h2>Submitted (demo)</h2>
+      <p>{savedReceipt.uploads.length} verified files · {savedReceipt.submissionId}</p>
+      <p>Latest demo receipt: {new Date(savedReceipt.submittedAt).toLocaleString()}. Saved on this device and restored after refresh. Your hosted exam status is unchanged.</p>
+      <button type="button" disabled={busy} onClick={() => void perform('clear-receipt')}>Clear local demo receipt</button>
+    </section>}
   </section>
 }
 

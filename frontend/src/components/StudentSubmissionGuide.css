@@ -1,0 +1,14 @@
+.submission-guide { margin: 20px 0; padding: 18px 22px; border: 1px solid #c5d9ee; border-radius: 10px; background: #f3f8ff; }
+.submission-guide__header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
+.submission-guide h2 { color: #17365b; font-size: 19px; line-height: 1.4; font-weight: 650; }
+.submission-guide a { display: inline-flex; align-items: center; min-height: 32px; color: #0757a6; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.submission-guide ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin: 14px 0 0; padding-inline-start: 1.45em; list-style: decimal; }
+.submission-guide li { padding-inline-start: 3px; }
+.submission-guide li::marker { color: #245885; font-weight: 700; }
+.submission-guide li strong { color: #162f50; font-weight: 650; }
+.submission-guide li p { margin-top: 4px; color: #3b5067; line-height: 1.5; }
+.submission-guide li b { font-weight: 600; }
+@media (max-width: 740px) {
+  .submission-guide { padding: 14px 16px; }
+  .submission-guide ol { grid-template-columns: 1fr; gap: 10px; }
+}

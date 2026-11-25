@@ -17,10 +17,12 @@ describe('student cloud recording and confirmed preview presentation', () => {
   it('renders assigned content with only the supported cloud mode and performs no transfer while rendering', () => {
     const cloud = api()
     const html = renderToStaticMarkup(<MemoryRouter><RecordingAnswers studentId={studentId} exam={exam} cloudUploadApi={cloud} /></MemoryRouter>)
-    expect(html).toContain('Assigned exam · cloud submission')
+    expect(html).toContain('<h1>Synthetic assigned exam</h1>')
+    expect(html).toContain('aria-current="step" aria-controls="response-prepare"')
+    expect(html).toMatch(/id="response-upload"[^>]*hidden/)
     expect(html).toContain('Real saved question.')
     expect(html).not.toContain('Separate video for each question')
-    expect(html).not.toContain('Practice demo')
+    expect(html).not.toContain('Practice submission.')
     expect(html).toContain('Upload and submit answers')
     expect(cloud.requestUpload).not.toHaveBeenCalled(); expect(cloud.finalize).not.toHaveBeenCalled()
   })
@@ -34,14 +36,14 @@ describe('student cloud recording and confirmed preview presentation', () => {
   it('keeps separate-question mocks only on the explicit practice route', () => {
     const practice: StudentRecordingExam = { ...exam, examId: 'practice', courseId: 'practice', contentSource: 'mock' }
     const html = renderToStaticMarkup(<MemoryRouter><RecordingAnswers studentId={studentId} exam={practice} /></MemoryRouter>)
-    expect(html).toContain('Practice demo · mock submission')
+    expect(html).toContain('Practice submission.')
     expect(html).toContain('Separate video for each question')
   })
   it('shows confirmed backend status and reuses the authenticated media reader, without fabricating a viewing URL', () => {
     const loadWork = vi.fn()
     const submission = { submissionId: '99', status: 'transcribing' as const, submittedAt: '2026-11-11T12:00:00Z', hasReport: true }
     const html = renderToStaticMarkup(<MemoryRouter><StudentSubmittedWork exam={exam} submission={submission} reviewApi={{ loadWork }} /></MemoryRouter>)
-    expect(html).toContain('<h1>Submitted</h1>')
+    expect(html).toMatch(/<h1[^>]*tabIndex="-1"[^>]*>Submitted<\/h1>/i)
     expect(html).toContain('video and report have been recorded')
     expect(html).toContain('transcribing')
     expect(html).toContain('Student response video'); expect(html).toContain('Written report')

@@ -74,11 +74,19 @@ describe('explicit upload and finalization UI', () => {
     const html = render({ assets: verified(), canReview: true })
     expect(html).toContain('Selected files verified')
     expect(html).toMatch(/disabled=""[^>]*>Submit answers/)
+    expect(html).toMatch(/disabled=""[^>]*>Files verified</)
+    expect(html).not.toMatch(/>Upload files<\/button>/)
     const reviewed = render({ assets: verified(), reviewed: true, canReview: true, canFinalize: true })
     const button = reviewed.match(/<button\b([^>]*)>Submit answers<\/button>/)
     expect(button).not.toBeNull()
     expect(button![1]).not.toContain('disabled')
     expect(button![1]).toContain('aria-describedby=')
+  })
+  it('offers a source switch only when a recording and an alternative file are available', () => {
+    const selection = { report, externalVideo: video, videoSource: 'file' as const }
+    expect(render({ selection, hasRecording: false })).not.toContain('type="radio"')
+    expect(render({ selection, hasRecording: true })).toContain('Use current recording')
+    expect(render({ hasRecording: true })).toContain('Using your recording · answer.webm')
   })
   it('locks changing files/source/review while busy and exposes explicit cancellation for uploads', () => {
     const html = render({ busy: true, canUpload: false, canCancel: true })
@@ -192,7 +200,7 @@ describe('beginner submission guidance', () => {
     const positions = labels.map((label) => html.indexOf(label))
     expect(positions.every((position) => position >= 0)).toBe(true)
     expect(positions).toEqual([...positions].sort((a, b) => a - b))
-    expect(html).toContain('Selecting files or saving a draft does not submit your answers.')
+    expect(html.indexOf('Next step')).toBeLessThan(positions[0])
     expect(html).toContain('You need one video and a PDF report.')
     expect(html).toContain('Keep this page open until every file is uploaded and verified.')
   })
@@ -203,7 +211,7 @@ describe('beginner submission guidance', () => {
     expect(html).toMatch(/<button[^>]*type="button"[^>]*>Choose PDF report<\/button>/)
     expect(html).toContain('MP4/WebM · up to 500 MiB')
     expect(html).toContain('PDF report (required · up to 25 MiB)')
-    expect(html).toContain('No video file selected. You can use your current recording instead.')
+    expect(html).toContain('No video selected yet.')
     expect(html).toContain('No PDF report selected yet.')
     expect(html).toMatch(/type="file"[^>]*hidden=""[^>]*aria-label="Existing video file"/)
     expect(html).toMatch(/type="file"[^>]*hidden=""[^>]*aria-label="PDF report"/)
@@ -228,7 +236,7 @@ describe('beginner submission guidance', () => {
 
   it('first directs a missing-video student to record or choose a file', () => {
     const html = render({ assets: [{ id: 'report', kind: 'report', file: report, phase: 'idle', loadedBytes: 0, error: null, retryable: false }], canUpload: false })
-    expect(html).toContain('Record and stop your answer, or choose a video file in step 1.')
+    expect(html).toContain('Choose a video file below, or record in Prepare response.')
     expect(html).toMatch(/disabled=""[^>]*>Upload files/)
     expect(html).toMatch(/disabled=""[^>]*>Submit answers/)
   })
@@ -256,13 +264,12 @@ describe('beginner submission guidance', () => {
   it('announces readiness after explicit review while keeping demo scope clear', () => {
     const html = render({ assets: verified(), canReview: true, reviewed: true, canFinalize: true })
     expect(html).toContain('You are ready. Choose Submit answers below, then wait for your confirmation receipt.')
-    expect(html).toContain('Practice demo: uploads are simulated.')
-    expect(html).toContain('Submit answers creates a demo receipt and does not submit your actual exam.')
+    expect(html).toContain('Practice upload is simulated. Your receipt stays in this browser.')
   })
 
   it('explains the exact per-question requirement without offering an unsupported existing-file picker', () => {
     const html = render({ mode: 'per-question', expectedVideos: 3, canUpload: false })
-    expect(html).toContain('Finish recording all 3 question videos in step 1 (1 ready).')
+    expect(html).toContain('Return to Prepare response to record your question videos (1 of 3 ready).')
     expect(html).toContain('1 of 3 videos are ready.')
     expect(html).toContain('Replace PDF report')
     expect(html).not.toContain('Choose video file</button>')
@@ -276,13 +283,19 @@ describe('beginner submission guidance', () => {
     const html = render({ ...change, assets: [], selection: { report: null, externalVideo: null, videoSource: 'recording' }, canUpload: false })
     expect(html).toContain(expected)
     expect(html.match(/<fieldset[^>]*disabled=""/g)).toHaveLength(2)
-    expect(html).not.toContain('Record and stop your answer, or choose a video file in step 1.')
+    expect(html).not.toContain('Choose a video file below, or record in Prepare response.')
   })
 
   it('directs a failed final confirmation to Submit answers without asking for another upload', () => {
     const html = render({ assets: verified(), canReview: true, reviewed: true, canFinalize: true, error: 'Confirmation failed. Retry.' })
     expect(html).toContain('Your files are verified, but submission was not confirmed. Choose Submit answers to try again.')
     expect(html).not.toContain('Choose Upload files in step 3 and wait')
+  })
+  it('explains a closed exam even when a student already selected the required files', () => {
+    const html = render({ disabled: true, canUpload: false, disabledReason: 'This exam is closed for new submissions.' })
+    expect(html).toContain('This exam is closed for new submissions.')
+    expect(html).not.toContain('Stop recording and finish the live transcript')
+    expect(html).toMatch(/disabled=""[^>]*>Upload files/)
   })
 
   it('shows the confirmed receipt as the next step instead of prompting another submission', () => {

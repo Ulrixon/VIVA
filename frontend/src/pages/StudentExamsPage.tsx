@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ApiClientError } from '../lib/authenticatedApiClient'
 import { studentExamDeadline, studentExamTimeZone, studentSubmissionLabel } from '../lib/studentExamPresentation'
 import type { StudentExam, StudentExamsApi } from '../lib/studentExamsTypes'
+import StudentSubmissionGuide from '../components/StudentSubmissionGuide'
 import './StudentExamsPage.css'
 
 export type StudentExamsViewState =
@@ -14,17 +15,18 @@ export interface StudentExamsPageProps {
   api: StudentExamsApi | null
   /** Supplied by the real student route; sample previews need no router. */
   onRecordExam?: (examId: string) => void
+  practiceHref?: string
 }
 
 /** Real UI; network/auth boundary injected so previews never need a real student session. */
-export default function StudentExamsPage({ studentId, api, onRecordExam }: StudentExamsPageProps) {
+export default function StudentExamsPage({ studentId, api, onRecordExam, practiceHref }: StudentExamsPageProps) {
   if (!studentId) return <StudentExamsContent state={{ status: 'error', message: 'Sign in with a student account to view My Exams.' }} onRetry={null} />
-  if (!api) return <StudentExamsContent state={{ status: 'error', message: 'The exam service is not configured. Ask the project maintainer to configure VITE_API_BASE_URL.' }} onRetry={null} />
+  if (!api) return <StudentExamsContent state={{ status: 'error', message: 'The exam service is not configured. Ask the project maintainer to configure VITE_API_BASE_URL.' }} onRetry={null} practiceHref={practiceHref} />
   // Account changes must remove the previous student's list immediately, before effects run.
-  return <StudentExamsSession key={studentId} studentId={studentId} api={api} onRecordExam={onRecordExam} />
+  return <StudentExamsSession key={studentId} studentId={studentId} api={api} onRecordExam={onRecordExam} practiceHref={practiceHref} />
 }
 
-function StudentExamsSession({ studentId, api, onRecordExam }: { studentId: string; api: StudentExamsApi; onRecordExam?: (examId: string) => void }) {
+function StudentExamsSession({ studentId, api, onRecordExam, practiceHref }: StudentExamsPageProps & { studentId: string; api: StudentExamsApi }) {
   const [attempt, setAttempt] = useState(0)
   const [response, setResponse] = useState<{ api: StudentExamsApi; attempt: number; state: StudentExamsViewState; loadedAt: number } | null>(null)
 
@@ -49,20 +51,22 @@ function StudentExamsSession({ studentId, api, onRecordExam }: { studentId: stri
   // No stale list is displayed during retry/API-context changes or a failed refresh.
   const state: StudentExamsViewState = response?.api === api && response.attempt === attempt
     ? response.state : { status: 'loading' }
-  return <StudentExamsContent state={state} now={response?.loadedAt} onRetry={() => setAttempt((value) => value + 1)} onRecordExam={onRecordExam} />
+  return <StudentExamsContent state={state} now={response?.loadedAt} onRetry={() => setAttempt((value) => value + 1)} onRecordExam={onRecordExam} practiceHref={practiceHref} />
 }
 
 /** Pure view for state tests; it does not make requests or infer eligibility on the client. */
-export function StudentExamsContent({ state, onRetry, now, onRecordExam }: {
+export function StudentExamsContent({ state, onRetry, now, onRecordExam, practiceHref }: {
   state: StudentExamsViewState; onRetry: (() => void) | null; now?: number; onRecordExam?: (examId: string) => void;
+  practiceHref?: string
 }) {
   return (
-    <section className="student-exams" aria-labelledby="student-exams-heading" aria-busy={state.status === 'loading'}>
+    <section className="student-exams" aria-labelledby="student-exams-heading">
       <header className="student-exams__header">
-        <div><p className="student-exams__eyebrow">Student workspace</p><h1 id="student-exams-heading">My Exams</h1></div>
+        <h1 id="student-exams-heading">My Exams</h1>
         {onRetry && state.status === 'ready' && <button className="student-exams__secondary" type="button" onClick={onRetry}>Refresh exams</button>}
       </header>
-      <p className="student-exams__description">Published exams available to your account, with your current submission state.</p>
+      {practiceHref && <StudentSubmissionGuide practiceHref={practiceHref} />}
+      <div aria-busy={state.status === 'loading'}>
       {state.status === 'loading' && <div className="student-exams__state" role="status"><span className="student-exams__spinner" aria-hidden="true" /><h2>Loading your exams…</h2><p>Checking the exams available to your student account.</p></div>}
       {state.status === 'error' && <div className="student-exams__state student-exams__state--error" role="alert"><h2>Unable to load exams</h2><p>{state.message}</p>{onRetry && <button type="button" className="student-exams__primary" onClick={onRetry}>Try again</button>}</div>}
       {state.status === 'ready' && state.exams.length === 0 && <div className="student-exams__state" role="status"><span className="student-exams__empty-icon" aria-hidden="true">—</span><h2>No exams available</h2><p>You have no published exams assigned to you right now. If you expected an exam, contact your instructor.</p></div>}
@@ -77,20 +81,16 @@ export function StudentExamsContent({ state, onRetry, now, onRecordExam }: {
                 <div><dt>Submission</dt><dd><span className={`student-exams__badge${exam.submission?.status === 'error' ? ' student-exams__badge--error' : exam.submission === null ? ' student-exams__badge--pending' : ''}`}>{studentSubmissionLabel(exam.submission)}</span></dd></div></dl>
               {overdue && <p className="student-exams__past-due">Deadline has passed. Submission availability is determined by the exam service.</p>}
               {exam.submission?.status === 'error' && <p className="student-exams__processing-error">Your uploaded response could not be processed. Contact your instructor before re-uploading; this status does not prove final submission failed.</p>}
-              {onRecordExam && exam.submission === null && <>
-                <button type="button" className="student-exams__primary student-exams__record" aria-label={'Record response for ' + exam.title}
-                  onClick={() => onRecordExam(exam.exam_id)}>Record response</button>
-                <p className="student-exams__record-notice">Open your saved exam questions, record or choose one video, preview your PDF report, then upload and confirm submission.</p>
-              </>}
+              {onRecordExam && exam.submission === null && <button type="button" className="student-exams__primary student-exams__record"
+                aria-label={'Open exam for ' + exam.title} onClick={() => onRecordExam(exam.exam_id)}>Open exam</button>}
               {onRecordExam && exam.submission !== null && <button type="button" className="student-exams__secondary"
                 aria-label={'Review submission for ' + exam.title} onClick={() => onRecordExam(exam.exam_id)}>Review submission</button>}
             </li>
           })}
         </ul>
-        <p className="student-exams__footnote">{onRecordExam
-          ? 'Record response opens the assigned exam. Review submission opens your saved cloud video, report and current processing status.'
-          : 'This page shows status only. Exam taking and approved feedback access are separate features.'}</p>
+        {!onRecordExam && <p className="student-exams__footnote">This list shows status only. Exam taking and approved feedback access are separate features.</p>}
       </>}
+      </div>
     </section>
   )
 }
