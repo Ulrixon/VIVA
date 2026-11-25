@@ -9,3 +9,5 @@ My Exams now links submitted attempts to a student-only feedback page. It checks
 Implemented but awaiting Rahil’s 16.1 integration. The permission document specifies GET /Feedback; the proposed exam/submission/owner, approved, criteria and signed video fields are isolated in the adapter. Hosted owner, approval and link-renewal enforcement still need Rahil’s endpoint. The Figma walkthrough leaves the dedicated results page open.
 
 The complete frontend suite passed 2,466 tests. The PR-only demo at /previews/sprint5/student-feedback/ uses synthetic records. The production and review artifact guards verify that it ships only in the review build.
+
+The hosted Pages example returned the complete sample MP4 for byte-range requests. Chromium could read the duration but reported a seekable range of 0–0. The review page now buffers its small synthetic clip in a revocable object URL for evidence seeking. The authenticated player continues to read the signed recording directly. Chromium then verified both evidence jumps on a static server reproducing the complete-file HTTP 200 response.
