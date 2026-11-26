@@ -63,11 +63,16 @@ class ViewLink(Strict):
     expires_at: AwareDatetime
 
 
+class QuestionVideoLink(ViewLink):
+    question_id: str = Field(pattern=ID_PATTERN)
+
+
 class IndividualSubmission(SubmissionRow):
     exam_id: str = Field(pattern=ID_PATTERN)
     is_active: bool
-    video: ViewLink
+    video: ViewLink | None
     report: ViewLink | None
+    question_videos: list[QuestionVideoLink] = Field(default_factory=list)
 
 
 # Database replies (schema section 18).

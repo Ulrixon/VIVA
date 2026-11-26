@@ -25,6 +25,7 @@ export interface UploadGrant {
   readonly expiresAt: string
 }
 export interface VerifiedUpload {
+  readonly questionReceipt?: string
   readonly uploadId: string
   readonly submissionId?: string
   readonly kind: SubmissionFileKind
@@ -57,7 +58,7 @@ export interface UploadFinalizationInput extends SubmissionUploadContext {
 export interface SubmissionUploadApi {
   readonly demo: boolean
   readonly supportsPerQuestion: boolean
-  requestUpload(request: { examId: string; kind: SubmissionFileKind; contentType: string; sizeBytes: number }, signal?: AbortSignal): Promise<UploadGrant>
+  requestUpload(request: { examId: string; kind: SubmissionFileKind; contentType: string; sizeBytes: number; questionId?: string }, signal?: AbortSignal): Promise<UploadGrant>
   put(grant: UploadGrant, file: File, progress: (loadedBytes: number) => void, signal?: AbortSignal): Promise<void>
   verifyUpload(uploadId: string, signal?: AbortSignal): Promise<VerifiedUpload>
   finalize(input: UploadFinalizationInput, signal?: AbortSignal): Promise<SubmissionUploadReceipt>
@@ -169,7 +170,7 @@ export function createSubmissionUploadController({ context, api, now = () => Dat
       throw new SubmissionUploadError('context', 'These files belong to another student or exam. Reopen the correct exam.', false)
     }
     if (input.mode !== 'whole-exam' && input.mode !== 'per-question') return invalid('Choose how you are answering the exam.')
-    if (!api.supportsPerQuestion && input.mode === 'per-question') return invalid('Per-question cloud uploads need an agreed backend contract. Use the clearly labelled demo or one whole-exam video.')
+    if (!api.supportsPerQuestion && input.mode === 'per-question') return invalid('This upload service accepts one whole-exam video. Keep your saved question videos.')
     if (!api.demo && input.examId === 'practice') return invalid('Practice recordings cannot be submitted to the hosted exam API.')
     const count = input.mode === 'whole-exam' ? 1 : bound.questionIds.length
     if (!Array.isArray(input.videos) || input.videos.length !== count) return invalid('Select one whole-exam video or record a video for every question.')
@@ -185,7 +186,10 @@ export function createSubmissionUploadController({ context, api, now = () => Dat
       return Object.freeze({ ...video, transcript: video.transcript.trim() })
     })
     if (!(input.report instanceof File)) return invalid('Select a written report in PDF format before uploading.')
-    if (input.mode === 'per-question') videos.sort((left, right) => bound.questionIds.indexOf(left.questionId!) - bound.questionIds.indexOf(right.questionId!))
+    if (input.mode === 'per-question') {
+      if (videos.reduce((sum, item) => sum + item.file.size, 0) > SUBMISSION_VIDEO_MAX_BYTES) return invalid('The question videos together exceed the 500 MiB exam limit.')
+      videos.sort((left, right) => bound.questionIds.indexOf(left.questionId!) - bound.questionIds.indexOf(right.questionId!))
+    }
     return Object.freeze({ ...bound, mode: input.mode, videos: Object.freeze(videos), report: input.report })
   }
   function select(input: SubmissionUploadInput): string {
@@ -211,7 +215,8 @@ export function createSubmissionUploadController({ context, api, now = () => Dat
   function verifyReply(reply: VerifiedUpload, asset: Asset): VerifiedUpload {
     if (!reply || reply.uploadId !== asset.uploadId || reply.kind !== asset.kind || reply.status !== 'verified' ||
         reply.sizeBytes !== asset.file.size || reply.contentType !== submissionContentType(asset.file, asset.kind) ||
-        (api.demo && (typeof reply.submissionId !== 'string' || !reply.submissionId)) || !Number.isFinite(Date.parse(reply.verifiedAt))) {
+        (api.demo && (typeof reply.submissionId !== 'string' || !reply.submissionId)) ||
+        (!api.demo && asset.questionId !== null && !reply.questionReceipt) || !Number.isFinite(Date.parse(reply.verifiedAt))) {
       throw new SubmissionUploadError('verification', 'The backend upload result could not be verified. Retry verification before submitting.')
     }
     return Object.freeze({ ...reply })
@@ -246,7 +251,7 @@ export function createSubmissionUploadController({ context, api, now = () => Dat
             if (asset.grant && Date.parse(asset.grant.expiresAt) <= now()) { asset.grant = null; asset.uploadId = null }
             if (!asset.grant) {
               asset.phase = 'requesting'; asset.loadedBytes = 0; update({})
-              const grant = await api.requestUpload({ examId: value.examId, kind: asset.kind,
+              const grant = await api.requestUpload({ examId: value.examId, kind: asset.kind, ...(asset.questionId ? { questionId: asset.questionId } : {}),
                 contentType: submissionContentType(asset.file, asset.kind), sizeBytes: asset.file.size }, controller.signal)
               checkUploadCancellation(controller.signal)
               if (!grant || typeof grant.uploadId !== 'string' || !grant.uploadId || !Number.isFinite(Date.parse(grant.expiresAt)) ||

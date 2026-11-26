@@ -10,16 +10,17 @@ const exam: StudentRecordingExam = { examId: '41', courseId: '12', title: 'Synth
   instructions: 'Real saved instructions.', questions: [{ id: '71', prompt: 'Real saved question.' }], contentSource: 'api', notice: 'Saved content.',
   canSubmit: true, allowMultipleAttempts: false, submission: null }
 function api(): SubmissionUploadApi {
-  return { demo: false, supportsPerQuestion: false, requestUpload: vi.fn(), put: vi.fn(), verifyUpload: vi.fn(), finalize: vi.fn() }
+  return { demo: false, supportsPerQuestion: true, requestUpload: vi.fn(), put: vi.fn(), verifyUpload: vi.fn(), finalize: vi.fn() }
 }
 
 describe('student cloud recording and confirmed preview presentation', () => {
-  it('renders assigned content with only the supported cloud mode and performs no transfer while rendering', () => {
+  it('offers both recording modes for an assigned exam and performs no transfer while rendering', () => {
     const cloud = api()
     const html = renderToStaticMarkup(<MemoryRouter><RecordingAnswers studentId={studentId} exam={exam} cloudUploadApi={cloud} /></MemoryRouter>)
     expect(html).toContain('Assigned exam · cloud submission')
     expect(html).toContain('Real saved question.')
-    expect(html).not.toContain('Separate video for each question')
+    expect(html).toContain('Separate video for each question')
+    expect(html).toContain('One video for the whole exam')
     expect(html).not.toContain('Practice demo')
     expect(html).toContain('Upload and submit answers')
     expect(cloud.requestUpload).not.toHaveBeenCalled(); expect(cloud.finalize).not.toHaveBeenCalled()

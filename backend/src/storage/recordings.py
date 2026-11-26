@@ -22,3 +22,12 @@ def signed_get_url(env: Any, key: str, expires_in: int) -> str:
         expires_in=expires_in,
         now=datetime.now(timezone.utc),
     )
+
+
+def signed_assembly_put(env: Any, key: str, expires_in: int) -> str:
+    return presign_url(
+        "PUT", r2_object_url(env.R2_ACCOUNT_ID, env.R2_RECORDINGS_BUCKET, key),
+        access_key_id=env.R2_ACCESS_KEY_ID, secret_access_key=env.R2_SECRET_ACCESS_KEY,
+        expires_in=expires_in, now=datetime.now(timezone.utc),
+        signed_headers={"Content-Type": "video/mp4", "If-None-Match": "*"},
+    )

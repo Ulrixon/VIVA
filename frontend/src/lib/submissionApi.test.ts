@@ -39,7 +39,7 @@ describe('real staged-upload and atomic submission adapter', () => {
     expect(r2UploadHosts(` ${host}, , ${host} `)).toEqual([host, host])
     const api = createHostedSubmissionUploadApi(client, ` ${host} `)
     expect(api?.demo).toBe(false)
-    expect(api?.supportsPerQuestion).toBe(false)
+    expect(api?.supportsPerQuestion).toBe(true)
     expect(client.post200).not.toHaveBeenCalled()
   })
   it('does not substitute demo uploads for missing or invalid deployment hosts', () => {
@@ -57,7 +57,7 @@ describe('real staged-upload and atomic submission adapter', () => {
     expect(result).toEqual(grant())
     expect(Object.isFrozen(result.requiredHeaders)).toBe(true)
     expect(api.demo).toBe(false)
-    expect(api.supportsPerQuestion).toBe(false)
+    expect(api.supportsPerQuestion).toBe(true)
   })
   it('safely refuses exam integers that JSON cannot represent exactly', async () => {
     const { api, client } = setup()
@@ -177,12 +177,41 @@ describe('real staged-upload and atomic submission adapter', () => {
     expect(() => createRealSubmissionUploadApi({ ...options, allowedR2Hosts: ['other.example'] })).toThrow('configured R2 hosts')
     expect(() => createRealSubmissionUploadApi({ ...options, client: null, allowedR2Hosts: [host] } as unknown as RealSubmissionUploadOptions)).toThrow('authenticated submission client')
   })
-  it('refuses per-question or practice finalization through the current one-video contract', async () => {
+  it('refuses incomplete question sets and hosted practice finalization', async () => {
     const { api, client } = setup()
     const input = { studentId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', examId: '41', mode: 'per-question', questionIds: ['q1'], operationId: '1', uploads: [], transcripts: [] } as const
-    await expect(api.finalize(input)).rejects.toThrow('one whole-exam video')
-    await expect(api.finalize({ ...input, mode: 'whole-exam', examId: 'practice' })).rejects.toThrow('one whole-exam video')
+    await expect(api.finalize(input)).rejects.toThrow('Verify the selected videos')
+    await expect(api.finalize({ ...input, mode: 'whole-exam', examId: 'practice' })).rejects.toThrow('Practice answers')
     expect(client.post200).not.toHaveBeenCalled()
+  })
+  it('requires a create-only grant for question uploads and verifies a previous successful PUT on retry', async () => {
+    const { api, client, xhr } = setup()
+    const req = { ...request, questionId: '71' }
+    client.post200.mockResolvedValue(grant())
+    await expect(api.requestUpload(req)).rejects.toThrow('could not be verified')
+    const requiredHeaders = { 'Content-Type': 'video/webm', 'If-None-Match': '*' }
+    client.post200.mockResolvedValue({ ...grant(), requiredHeaders })
+    const granted = await api.requestUpload(req)
+    expect(client.post200).toHaveBeenLastCalledWith('/UploadUrl', expect.objectContaining({ questionId: '71', finalization: 'atomic' }), undefined)
+    const put = api.put(granted, movie(), () => {})
+    expect(xhr.setRequestHeader).toHaveBeenCalledWith('If-None-Match', '*')
+    xhr.status = 412; xhr.onload?.()
+    await put
+  })
+  it('finalizes two distinct question proofs in order and checks the server receipt', async () => {
+    const { api, client } = setup()
+    const asset = { status: 'verified' as const, sizeBytes: 5, verifiedAt: '2026-11-22T12:00:00Z' }
+    const input: UploadFinalizationInput = { studentId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', examId: '41', mode: 'per-question',
+      operationId: 'op', questionIds: ['71', '72'], transcripts: [], uploads: [
+        ...['71','72'].map(id => ({ ...asset, assetId: id, questionId: id, uploadId: 'upload.' + id, questionReceipt: 'proof.' + id, kind: 'video' as const, contentType: 'video/mp4' })),
+        { ...asset, assetId: 'report', questionId: null, uploadId: 'pdf.token', kind: 'report', contentType: 'application/pdf' }] }
+    const saved = { studentId: input.studentId, examId: '41', submissionId: '91', status: 'uploaded', submittedAt: asset.verifiedAt,
+      questionIds: ['71', '72'], reportUploadId: 'pdf.token', replay: false }
+    client.post200.mockResolvedValue(saved)
+    expect((await api.finalize(input)).uploads).toHaveLength(3)
+    expect(client.post200).toHaveBeenLastCalledWith('/SubmitQuestionExam', { questionReceipts: ['proof.71','proof.72'], reportUploadId: 'pdf.token' }, undefined)
+    client.post200.mockResolvedValue({ ...saved, questionIds: ['72','71'] })
+    await expect(api.finalize(input)).rejects.toMatchObject({ code: 'finalization' })
   })
   it('accepts bounded opaque signed tokens longer than the former 128-character fake-ID cap', async () => {
     const { api, client } = setup(), token = 'a'.repeat(500) + '.' + 'b'.repeat(43)
