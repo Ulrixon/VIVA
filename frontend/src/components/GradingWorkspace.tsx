@@ -277,7 +277,7 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
   }, [workspaceApi, actorId, rubricIds])
   // Task 12.3: Accept / Override / Annotate per criterion once the workspace has loaded and the client can save.
   const rubric = data && submitScore ? <GradingScoreControls key={`scores:${actorId ?? ''}:${submissionId}`} submitScore={submitScore} evidence={evidenceStatus} />
-    : <GradingRubricPanel rubric={data?.rubric ?? []} selectedCriterionId={selectedCriterionId}
+    : <GradingRubricPanel suggestions={data ?? undefined} rubric={data?.rubric ?? []} selectedCriterionId={selectedCriterionId}
       onSelect={selectCriterion} loading={!data && (!current || current.loading)} evidence={evidenceStatus} />
   const transcriptPanel = <div className="grading-workspace__transcript-panel">
     {!data ? <section className="grading-workspace__loading"><h2>Transcript</h2><p role="status">Checking submission access…</p></section>
