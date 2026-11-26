@@ -7,16 +7,18 @@ import RequireRole from './components/RequireRole'
 import AdminHome from './pages/AdminHome'
 import InstructorHome from './pages/InstructorHome'
 import InstructorNavigation from './components/InstructorNavigation'
+import AdminNavigation from './components/AdminNavigation'
 import LoginPage from './pages/LoginPage'
 import SignupPage from './pages/SignupPage'
 import StudentHome from './pages/StudentHome'
 import StudentNavigation from './components/StudentNavigation'
-import { homePathFor, parseRole } from './lib/roles'
+import { loadStudentCourses, loadTaCourses } from './lib/instructorCourses'
+import { parseRole, startPathFor } from './lib/roles'
 import { supabase } from './lib/supabase'
 
 const UNKNOWN_ROLE_NOTICE =
   'Your account role is not recognized. Contact your instructor or an administrator.'
-const SubmissionDetailsPage = lazy(() => import('./pages/SubmissionDetailsPage'))
+const GraderHome = lazy(() => import('./pages/GraderHome'))
 
 export default function App() {
   // undefined: still checking for a saved session. null: signed out.
@@ -24,6 +26,25 @@ export default function App() {
   const [notice, setNotice] = useState<string | null>(null)
   const [showSignup, setShowSignup] = useState(false)
   const [instructorBusy, setInstructorBusy] = useState(false)
+  // TA is a course role, so a student or instructor account may also grade.
+  // ta: show the Grading link. student: false for a TA who takes no course,
+  // whose start page is then Grading instead of an empty My Exams.
+  const [courseRoles, setCourseRoles] = useState<{ userId: string; ta: boolean; student: boolean } | null>(null)
+  const userId = session?.user.id
+  const accountRole = session ? parseRole(session.user.app_metadata.role) : null
+  useEffect(() => {
+    if (!userId || (accountRole !== 'student' && accountRole !== 'instructor')) return
+    const controller = new AbortController()
+    Promise.all([
+      loadTaCourses(supabase, userId, controller.signal),
+      accountRole === 'student' ? loadStudentCourses(supabase, userId, controller.signal) : [],
+    ]).then(
+      ([ta, student]) => setCourseRoles({ userId, ta: ta.length > 0, student: student.length > 0 }),
+      // Unknown: no Grading link, and the usual start page.
+      () => { if (!controller.signal.aborted) setCourseRoles({ userId, ta: false, student: true }) },
+    )
+    return () => controller.abort()
+  }, [userId, accountRole])
 
   useEffect(() => {
     // Fires once right away with the saved session (INITIAL_SESSION),
@@ -56,11 +77,13 @@ export default function App() {
   const role = parseRole(session.user.app_metadata.role)
   // The auth listener never stores a session with an unknown role.
   if (!role) return null
+  const roles = courseRoles?.userId === session.user.id ? courseRoles : null
+  const home = startPathFor(role, roles)
 
   return (
     <AppShell
-      navigation={role === 'instructor' ? <InstructorNavigation disabled={instructorBusy} />
-        : role === 'student' ? <StudentNavigation /> : undefined}
+      navigation={role === 'instructor' ? <InstructorNavigation disabled={instructorBusy} grading={roles?.ta ?? false} />
+        : role === 'student' ? <StudentNavigation grading={roles?.ta ?? false} /> : <AdminNavigation />}
       account={<AccountMenu key={session.user.id} email={session.user.email} role={role} onSignOut={async () => {
         const { error } = await supabase.auth.signOut()
         if (error) throw new Error('Sign out failed')
@@ -69,9 +92,9 @@ export default function App() {
       <Routes>
         {/* TA is a course role, so the API authorizes this shared signed-in reader. */}
         <Route path="/grader/submissions" element={<Suspense fallback={<p role="status">Loading submission review…</p>}>
-          <SubmissionDetailsPage key={session.user.id} actorId={session.user.id} basePath="/grader/submissions" /></Suspense>} />
+          <GraderHome key={session.user.id} actorId={session.user.id} /></Suspense>} />
         <Route path="/grader/submissions/:submissionId" element={<Suspense fallback={<p role="status">Loading submission review…</p>}>
-          <SubmissionDetailsPage key={session.user.id} actorId={session.user.id} basePath="/grader/submissions" /></Suspense>} />
+          <GraderHome key={session.user.id} actorId={session.user.id} /></Suspense>} />
         <Route element={<RequireRole allow="student" role={role} />}>
           <Route path="/student" element={<StudentHome key={session.user.id} studentId={session.user.id} />} />
           <Route path="/student/recording-demo" element={<StudentHome key={session.user.id} studentId={session.user.id} recordingExamId="practice" />} />
@@ -81,9 +104,10 @@ export default function App() {
           <Route path="/instructor/*" element={<InstructorHome key={session.user.id} instructorId={session.user.id} onBusyChange={setInstructorBusy} />} />
         </Route>
         <Route element={<RequireRole allow="admin" role={role} />}>
-          <Route path="/admin" element={<AdminHome />} />
+          <Route path="/admin/*" element={<AdminHome key={session.user.id} adminId={session.user.id} />} />
         </Route>
-        <Route path="*" element={<Navigate to={homePathFor(role)} replace />} />
+        {/* A student account waits for its course roles, so a TA-only account starts on Grading. */}
+        <Route path="*" element={role === 'student' && !roles ? null : <Navigate to={home} replace />} />
       </Routes>
     </AppShell>
   )

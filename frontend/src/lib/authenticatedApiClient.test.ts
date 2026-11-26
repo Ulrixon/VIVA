@@ -305,6 +305,22 @@ describe('authenticated PUT transport', () => {
     await expect(api.put('/UpdateAssignment', body)).rejects.toMatchObject({ message: expect.stringContaining('The save result is unknown') })
     expect(fetcher).toHaveBeenCalledTimes(2)
   })
+
+  it('keeps only a plain contract code from a 4xx body when the caller opts in', async () => {
+    const { api, fetcher } = setup()
+    fetcher.mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'PRIVATE detail', code: 'account_not_found' }), { status: 404 }))
+    await expect(api.putCoded('/UpdateCourseStaff', {})).rejects.toMatchObject({ status: 404, code: 'account_not_found' })
+    fetcher.mockResolvedValueOnce(new Response(JSON.stringify({ code: 'PRIVATE <b>' }), { status: 409 }))
+    const error = await api.postCoded('/Courses', {}).catch((failure: unknown) => failure)
+    expect(error).toMatchObject({ status: 409 })
+    expect((error as ApiClientError).code).toBeUndefined()
+    expect((error as Error).message).not.toContain('PRIVATE')
+    const server = new Response(JSON.stringify({ code: 'boom' }), { status: 500 })
+    const json = vi.spyOn(server, 'json')
+    fetcher.mockResolvedValueOnce(server)
+    await expect(api.putCoded('/UpdateCourseStaff', {})).rejects.toMatchObject({ status: 500 })
+    expect(json).not.toHaveBeenCalled()
+  })
 })
 
 describe('authenticated CSV download (task 15.3)', () => {

@@ -143,6 +143,22 @@ describe('mock transcript', () => {
     expect((await api.transcript!.load('23')).speakersSwapped).toBe(true)
     await expect(api.transcript!.swap('25', true)).rejects.toMatchObject({ kind: 'locked' })
   })
+  it('keeps synthetic corrections across reads and rejects a conflicting simultaneous bulk edit', async () => {
+    const service = create().api.transcript!
+    const original = await service.load('23')
+    const [single, bulk] = await Promise.allSettled([
+      service.correct('23', 0, { scope: 'segment', segmentId: original.segments[0].segmentId, speaker: 'student' }),
+      service.correct('23', 0, { scope: 'all_student' }),
+    ])
+    expect(single.status).toBe('fulfilled')
+    expect(bulk).toMatchObject({ status: 'rejected', reason: { kind: 'conflict' } })
+    const reloaded = await service.load('23')
+    expect(reloaded.segments[0]).toMatchObject({ speaker: 'student', originalSpeaker: 'examiner' })
+    expect(reloaded.segments[2]).toEqual(original.segments[2])
+    expect((await service.correct('23', 1, { scope: 'all_student' })).segments.every(s => s.speaker === 'student')).toBe(true)
+    expect((await service.load('24')).segments[0].speaker).toBe('examiner')
+    await expect(service.correct('25', 0, { scope: 'all_student' })).rejects.toMatchObject({ kind: 'locked' })
+  })
 })
 
 describe('mock grading workspace (tasks 11.5, 11.8 demo)', () => {
@@ -156,5 +172,53 @@ describe('mock grading workspace (tasks 11.5, 11.8 demo)', () => {
   it('refuses a submission that is not in the demo roster', async () => {
     const { api } = create()
     await expect(api.workspace.load('99')).rejects.toMatchObject({ status: 404 })
+  })
+  it('offers one AI suggestion and keeps saved scores across a reload (task 12.3)', async () => {
+    const store = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { store.set(key, value) } })
+    try {
+      const { api } = create()
+      const first = await api.workspace.load('23')
+      expect(first.aiSuggestions).toEqual([expect.objectContaining({ criterionId: '9001', suggestedPoints: '10.00' })])
+      expect(first.myScores).toEqual([])
+      const saved = await api.workspace.submitScore!({ submission_id: '23', criterion_id: '9002', points: '2.00', decision: 'overridden', comment: 'Weak link', ai_suggestion_id: null })
+      expect(saved).toMatchObject({ criterionId: '9002', points: '2.00', comment: 'Weak link' })
+      const reloaded = await create().api.workspace.load('23')
+      expect(reloaded.myScores).toEqual([expect.objectContaining({ criterionId: '9002', points: '2.00', decision: 'overridden' })])
+      await expect(api.workspace.submitScore!({ submission_id: '23', criterion_id: '9002', points: '6.00', decision: 'overridden', comment: null, ai_suggestion_id: null }))
+        .rejects.toMatchObject({ status: 422 })
+      await expect(api.workspace.submitScore!({ submission_id: '25', criterion_id: '9001', points: '1.00', decision: 'overridden', comment: null, ai_suggestion_id: null }))
+        .rejects.toMatchObject({ status: 409 })
+    } finally { vi.unstubAllGlobals() }
+  })
+})
+
+describe('demo preliminary grading job (task 13.2 slice C)', () => {
+  it('moves one job per submission from queued to running to done, and a duplicate start returns it', async () => {
+    const { api } = create()
+    const { startGrading, gradingStatus } = api.workspace
+    await expect(gradingStatus!('23')).resolves.toBeNull()
+    const job = await startGrading!('23')
+    expect(job).toEqual({ jobId: expect.stringMatching(/^\d+$/), state: 'queued', reason: null })
+    await expect(startGrading!('23')).resolves.toEqual(job)
+    await expect(gradingStatus!('23')).resolves.toEqual({ ...job, state: 'running' })
+    await expect(gradingStatus!('23')).resolves.toEqual({ ...job, state: 'done' })
+    await expect(gradingStatus!('23')).resolves.toEqual({ ...job, state: 'done' })
+    await expect(startGrading!('23')).resolves.toEqual({ ...job, state: 'done' })
+  })
+  it('fails Synthetic Student 04 with arc_timeout and lets a failed job restart as a new job', async () => {
+    const { api } = create()
+    const { startGrading, gradingStatus } = api.workspace
+    const first = await startGrading!('24')
+    await gradingStatus!('24')
+    await expect(gradingStatus!('24')).resolves.toEqual({ jobId: first.jobId, state: 'failed', reason: 'arc_timeout' })
+    const again = await startGrading!('24')
+    expect(again).toMatchObject({ state: 'queued', reason: null })
+    expect(again.jobId).not.toBe(first.jobId)
+  })
+  it('refuses unknown submissions', async () => {
+    const { api } = create()
+    await expect(api.workspace.startGrading!('99')).rejects.toMatchObject({ status: 404 })
+    await expect(api.workspace.gradingStatus!('99')).rejects.toMatchObject({ status: 404 })
   })
 })

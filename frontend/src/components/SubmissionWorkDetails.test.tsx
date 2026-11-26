@@ -12,13 +12,13 @@ describe('submitted-work composition', () => {
     expect(html).not.toContain('href='); expect(html).not.toContain('Download PDF report')
   })
   it('adds the transcript panel when the review service offers one', () => {
-    const transcript = { load: vi.fn(), swap: vi.fn() }
+    const transcript = { load: vi.fn(), swap: vi.fn(), correct: vi.fn() }
     const html = renderToStaticMarkup(<SubmissionWorkDetails submissionId="21" reviewApi={{ loadWork: vi.fn(), transcript }} />)
     expect(html).toContain('Transcript'); expect(html).toContain('Loading transcript'); expect(transcript.load).not.toHaveBeenCalled()
     expect(renderToStaticMarkup(<SubmissionWorkDetails submissionId="21" reviewApi={{ loadWork: vi.fn() }} />)).not.toContain('Loading transcript')
   })
   it('renders a supplied workspace transcript once instead of adding the default reader underneath', () => {
-    const transcript = { load: vi.fn(), swap: vi.fn() }
+    const transcript = { load: vi.fn(), swap: vi.fn(), correct: vi.fn() }
     const html = renderToStaticMarkup(<SubmissionWorkDetails submissionId="21" reviewApi={{ loadWork: vi.fn(), transcript }}
       panels={{ rubric: <section>Rubric definitions</section>, transcript: <section aria-label="Single transcript">Existing transcript controls</section> }} />)
     expect(html).toContain('Rubric definitions')

@@ -179,6 +179,11 @@ describe('transcription functions: privileges', () => {
       'public.viva_transcription_fail(bigint, text)',
       'public.viva_speakers_swap(uuid, bigint, boolean)',
       'public.viva_transcript_read(uuid, bigint)',
+      'public.viva_transcript_annotated_read(uuid, bigint)',
+      'public.viva_transcript_speakers_set(uuid, bigint, integer, text, bigint, text)',
+      'public.viva_speaker_edit_lock(uuid, bigint)',
+      'public.viva_speaker_summary(bigint)',
+      'public.viva_transcript_is_grader(uuid, public.submissions, bigint)',
     ]) {
       const row = await one(
         `SELECT has_function_privilege('anon', $1, 'EXECUTE') AS anon,
@@ -380,6 +385,92 @@ describe('speaker swap (task 10.5)', () => {
     await expectSqlState('PT409', () => swap(submission.approved, true), 'Grades for this exam are approved')
     await expectSqlState('PT404', () => swap(submission.missing, true), 'Submission not found')
     await expectSqlState('PT422', () => swap(submission.b, null))
+  })
+})
+
+describe('grader speaker annotations', () => {
+  const annotated = (id, caller = actor.instructor) => one(
+    'SELECT public.viva_transcript_annotated_read($1::uuid, $2::bigint) AS t', [caller, id]).then(row => row.t)
+  const correct = (id, rev, scope, segment, role, caller = actor.instructor) => one(
+    'SELECT public.viva_transcript_speakers_set($1::uuid, $2::bigint, $3, $4, $5::bigint, $6) AS t',
+    [caller, id, rev, scope, segment, role]).then(row => row.t)
+  const bulk = (id, rev, caller) => correct(id, rev, 'all_student', null, 'student', caller)
+  const row = (id, rev, segment, role, caller) => correct(id, rev, 'segment', segment, role, caller)
+  beforeEach(async () => {
+    for (const id of [submission.b, submission.c, submission.approved, submission.removed]) await save(id)
+  })
+
+  it('saves only one utterance of a shared raw voice, preserves IDs and timing, and distinguishes restoration', async () => {
+    const initial = await annotated(submission.b)
+    const first = initial.segments[0]
+    assert.equal(initial.can_correct_speakers, true)
+    const saved = await row(submission.b, 0, first.segment_id, 'student', actor.taGrader)
+    assert.deepEqual(saved.segments, [{ ...first, speaker: 'student', original_speaker: 'examiner' }, ...initial.segments.slice(1)])
+    assert.deepEqual(saved.speakers, initial.speakers)
+    assert.deepEqual(await annotated(submission.b), saved)
+    assert.deepEqual((await read(submission.b)).segments, saved.segments)
+    assert.equal(saved.speaker_revision, 1)
+    assert.deepEqual(await row(submission.b, 0, first.segment_id, 'student'), saved)
+    const restored = await row(submission.b, 1, first.segment_id, 'examiner')
+    assert.deepEqual(restored.segments, initial.segments)
+    assert.equal(restored.speaker_revision, 2)
+    assert.equal((await one("SELECT count(*)::int AS n FROM public.audit_logs WHERE action = 'transcript.speakers_corrected'")).n, 2)
+  })
+
+  it('labels every segment Student including unknown, preserves the before-labels and isolates submissions', async () => {
+    const before = await annotated(submission.c)
+    const other = await annotated(submission.b)
+    const after = await bulk(submission.c, 0, actor.taBySubmission)
+    assert.deepEqual(after.segments.map(s => s.speaker), Array(5).fill('student'))
+    assert.deepEqual(after.segments.map(s => s.original_speaker), ['examiner', undefined, 'examiner', undefined, 'unknown'])
+    assert.deepEqual(await speakers(submission.c), Array(5).fill('student'))
+    assert.deepEqual(await annotated(submission.c), after)
+    assert.deepEqual(await bulk(submission.c, 0), after)
+    assert.deepEqual(await annotated(submission.b), other)
+    const audit = await one("SELECT actor_user_id, new_value FROM public.audit_logs WHERE action = 'transcript.speakers_corrected'")
+    assert.equal(audit.actor_user_id, actor.taBySubmission)
+    assert.deepEqual(audit.new_value, { revision: 1, scope: 'all_student', speaker: 'student', changed_segments: 3 })
+    const last = before.segments.at(-1)
+    assert.deepEqual((await row(submission.c, 1, last.segment_id, 'unknown')).segments.at(-1), last)
+  })
+
+  it('protects a later single-row correction from a stale bulk retry and interoperates with an earlier whole-transcript swap', async () => {
+    await swap(submission.b, true)
+    const initial = await annotated(submission.b)
+    assert.equal(initial.speakers_swapped, true)
+    const all = await bulk(submission.b, initial.speaker_revision)
+    const next = await row(submission.b, all.speaker_revision, all.segments[1].segment_id, 'examiner')
+    await expectSqlState('PT412', () => bulk(submission.b, initial.speaker_revision))
+    assert.deepEqual(await annotated(submission.b), next)
+    assert.deepEqual(next.segments[1], initial.segments[1])
+    await swap(submission.b, false)
+    const flipped = await annotated(submission.b)
+    assert.equal(flipped.segments[3].speaker, 'examiner')
+    assert.equal(flipped.segments[3].original_speaker, 'student')
+    assert.equal(flipped.segments[4].original_speaker, 'unknown')
+  })
+
+  it('rejects wrong segment IDs and malformed scopes atomically', async () => {
+    const initial = await annotated(submission.b)
+    const foreign = (await annotated(submission.c)).segments[0].segment_id
+    for (const [scope, id, role] of [['segment', foreign, 'student'], ['segment', null, 'student'], ['all_student', null, 'examiner'],
+      ['all_student', initial.segments[0].segment_id, 'student'], ['segment', initial.segments[0].segment_id, 'unknown']]) {
+      await expectSqlState('PT422', () => correct(submission.b, 0, scope, id, role))
+    }
+    assert.deepEqual(await annotated(submission.b), initial)
+  })
+
+  it('allows owning students and approved graders to read corrections but protects writes', async () => {
+    await bulk(submission.b, 0)
+    assert.equal((await annotated(submission.b, actor.studentB)).can_correct_speakers, false)
+    assert.equal((await annotated(submission.approved)).can_correct_speakers, false)
+    for (const caller of [actor.studentB, actor.taOther, actor.foreignInstructor]) {
+      await expectSqlState('PT403', () => bulk(submission.b, 1, caller))
+    }
+    await expectSqlState('PT401', () => bulk(submission.b, 1, actor.inactive))
+    await expectSqlState('PT403', () => bulk(submission.removed, 0))
+    await expectSqlState('PT409', () => bulk(submission.approved, 0))
+    await expectSqlState('PT409', () => bulk(submission.a, 0))
   })
 })
 

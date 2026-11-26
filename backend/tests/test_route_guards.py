@@ -16,10 +16,14 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+import repositories.administration
+import repositories.double_grading
 import repositories.exam_documents
 import repositories.exam_settings
 import repositories.grade_approval
 import repositories.grade_export
+import repositories.grader_agreement
+import repositories.grading_jobs
 import repositories.scores
 import repositories.speakers
 import repositories.exams
@@ -34,9 +38,11 @@ from test_exams import BODY as EXAM_BODY
 
 ANY = "any account role"
 PUBLIC = {("GET", "/health")}
-# Shared-secret routes for the CS Launch worker; user tokens are rejected (test_transcription_routes.py).
+# Shared-secret routes for the CS Launch workers; user tokens are rejected (test_transcription_routes.py,
+# test_grading_jobs.py).
 WORKER = {("POST", "/internal/transcription/next"), ("POST", "/internal/transcription/result"),
-          ("POST", "/internal/transcription/failure")}
+          ("POST", "/internal/transcription/failure"),
+          ("POST", "/internal/grading/next"), ("POST", "/internal/grading/result")}
 # (method, path) -> account roles the backend allows, or ANY when access is
 # decided only by course role inside the database function.
 ROUTES = {
@@ -65,9 +71,22 @@ ROUTES = {
     ("GET", "/ExportGrades"): {"instructor"},
     ("GET", "/GradeApproval"): {"instructor"},
     ("POST", "/ApproveGrades"): {"instructor"},
+    ("GET", "/DoubleGrading"): ANY,
+    ("GET", "/GraderAgreement"): {"instructor"},
     ("POST", "/SwapSpeakers"): ANY,
+    ("POST", "/Transcript/Speakers"): ANY,
     ("GET", "/Transcript"): ANY,
     ("POST", "/SubmitScore"): ANY,
+    ("POST", "/StartPreliminaryGrading"): ANY,
+    ("GET", "/PreliminaryGrading"): ANY,
+    ("GET", "/Users"): {"admin"},
+    ("PUT", "/UpdateUserRole"): {"admin"},
+    ("PUT", "/DeactivateUser"): {"admin"},
+    ("PUT", "/ReactivateUser"): {"admin"},
+    ("POST", "/Courses"): {"instructor"},
+    ("GET", "/Courses"): {"admin"},
+    ("GET", "/CourseStaff"): {"instructor", "admin"},
+    ("PUT", "/UpdateCourseStaff"): {"instructor", "admin"},
 }
 # What each route needs to get past request validation to the database.
 REQUESTS = {
@@ -102,10 +121,25 @@ REQUESTS = {
     ("GET", "/ExportGrades"): ("/ExportGrades?exam_id=7", {}),
     ("GET", "/GradeApproval"): ("/GradeApproval?exam_id=7", {}),
     ("POST", "/ApproveGrades"): ("/ApproveGrades", {"json": {"exam_id": "7"}}),
+    ("GET", "/DoubleGrading"): ("/DoubleGrading?submission_id=21", {}),
+    ("GET", "/GraderAgreement"): ("/GraderAgreement?exam_id=7", {}),
     ("POST", "/SwapSpeakers"): ("/SwapSpeakers", {"json": {"submission_id": "21", "speakers_swapped": True}}),
+    ("POST", "/Transcript/Speakers"): ("/Transcript/Speakers", {"json": {"submission_id": "21", "scope": "all_student", "expected_revision": 0}}),
     ("GET", "/Transcript"): ("/Transcript?submission_id=21", {}),
     ("POST", "/SubmitScore"): ("/SubmitScore", {"json": {
         "submission_id": "21", "criterion_id": "7", "points": "1.00", "decision": "accepted",
+    }}),
+    ("POST", "/StartPreliminaryGrading"): ("/StartPreliminaryGrading", {"json": {"submission_id": "21"}}),
+    ("GET", "/PreliminaryGrading"): ("/PreliminaryGrading?submission_id=21", {}),
+    ("GET", "/Users"): ("/Users", {}),
+    ("PUT", "/UpdateUserRole"): ("/UpdateUserRole", {"json": {"user_id": "22222222-2222-4222-8222-222222222222", "role": "instructor"}}),
+    ("PUT", "/DeactivateUser"): ("/DeactivateUser", {"json": {"user_id": "22222222-2222-4222-8222-222222222222"}}),
+    ("PUT", "/ReactivateUser"): ("/ReactivateUser", {"json": {"user_id": "22222222-2222-4222-8222-222222222222"}}),
+    ("POST", "/Courses"): ("/Courses", {"json": {"code": "SYN 1", "title": "Synthetic", "term": "Fall 2026"}}),
+    ("GET", "/Courses"): ("/Courses", {}),
+    ("GET", "/CourseStaff"): ("/CourseStaff?course_id=12", {}),
+    ("PUT", "/UpdateCourseStaff"): ("/UpdateCourseStaff", {"json": {
+        "course_id": "12", "email": "synthetic.ta@vt.edu", "course_role": "ta", "action": "add",
     }}),
 }
 # /CompleteUpload checks its signed upload token before any database call; this harness sets no
@@ -114,7 +148,9 @@ NO_DATABASE_YET = {("POST", "/CompleteUpload"), ("POST", "/VerifyUpload"), ("POS
 REPOSITORIES = (
     repositories.exam_documents, repositories.exam_settings, repositories.exams, repositories.student_exams,
     repositories.uploads,
-    repositories.submissions, repositories.submission_workspace, repositories.grade_export, repositories.grade_approval, repositories.speakers, repositories.scores,
+    repositories.submissions, repositories.submission_workspace, repositories.grade_export, repositories.grade_approval, repositories.double_grading,
+    repositories.grader_agreement, repositories.grading_jobs, repositories.speakers, repositories.scores,
+    repositories.administration,
 )
 USER_ID = "11111111-1111-4111-8111-111111111111"
 FUTURE = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()

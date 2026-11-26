@@ -15,7 +15,7 @@ Rows are ordered by start, segment number, then stable segment ID. Active interv
 - Click a transcript row, or focus it and press Enter/Space, to seek the same player. Seeking preserves playback speed and the existing paused/playing state.
 - The blue **Current** row follows actual player time and native seeks. It is independent of the amber **Cited evidence** state reserved for Task 11.7 callers.
 - Following scrolls only the transcript region when the active segment changes. Wheel, touch, or scroll-navigation keys inside that region pause following. Use the follow control to resume; it does not start playback or move keyboard focus.
-- Existing **Swap speakers**, **Reload transcript**, rubric selection, navigation and report actions remain available. Transcript reads and speaker changes do not reload the video.
+- Each row has a separate **Swap Speaker** button. **All Student Speaker** labels a solo recording, and **Reload transcript** reads the saved annotations. Seeking, rubric selection and playback continue independently.
 - The player queues seeks before metadata is ready. Signed-link refresh retains the previous valid time until the replacement source is restored, avoiding a temporary highlight at zero.
 - Submission or authenticated API changes retire the previous data/time scope. Player subscriptions and listeners are removed when their owner unmounts.
 
@@ -50,6 +50,6 @@ These are integration points, not a new citation-saving or scoring workflow. Tas
 
 The existing [Figma grading-workspace reference, node 10:275](https://www.figma.com/design/VhO818H7Uo0Enp1FOXlbXi?node-id=10-275) was inspected with design context and screenshot. The existing split layout, white cards, blue controls and pale-blue active treatment are reused. Follow-paused, simultaneous playing/cited, processing/error and narrow-width states are not specified in that illustration and use application conventions.
 
-Normal routes require the existing `/SubmissionWorkspace`, `/IndividualSubmission`, `/Transcript` and `/SwapSpeakers` APIs and their database prerequisites. Fixtures and synthetic media used in automated browser checks do not establish live Supabase/R2/transcription acceptance. This task does not deploy services or alter hosted records.
+Normal routes require `/SubmissionWorkspace`, `/IndividualSubmission`, `/Transcript` and `/Transcript/Speakers` and their database prerequisites. [Transcript API contract](../api/transcription-jobs-contract.md)
 
 Final verification passed **2,172 frontend tests**, lint/TypeScript, production and combined-six-preview builds, all 12 artifact guards and **23 strict browser groups**. See the [screenshots and exact browser-test limits](../previews/transcript-sync/README.md).

@@ -131,6 +131,12 @@ describe('createSubmissionReviewApi', () => {
     expect(createSubmissionReviewApi({ client: { get: vi.fn(), post200: vi.fn() }, setup, courses }).approval).toBeDefined()
   })
 
+  it('leaves grade approval out for TAs but keeps the speaker swap', () => {
+    const api = createSubmissionReviewApi({ client: { get: vi.fn(), post200: vi.fn() }, setup, courses, approval: false })
+    expect(api.approval).toBeUndefined()
+    expect(api.transcript).toBeDefined()
+  })
+
   it('refuses an invalid exam ID without a request', async () => {
     const { client } = pagedClient(1)
     await expect(createSubmissionReviewApi({ client, setup, courses }).list('0')).rejects.toThrow('could not be verified')

@@ -42,10 +42,11 @@ let suggestion
 
 function submit(fields = {}) {
   const f = { caller: actor.instructor, submissionId: submission.a, criterionId: criterion.content, points: '8.5',
-    decision: 'overridden', comment: null, suggestionId: null, timeSpent: null, takeOver: false, ...fields }
+    decision: 'overridden', comment: null, suggestionId: null, timeSpent: null, takeOver: false, intervals: null, ...fields }
   return db.query(
-    `SELECT public.viva_score_submit($1::uuid, $2::bigint, $3::bigint, $4::numeric, $5, $6, $7::bigint, $8::integer, $9) AS result`,
-    [f.caller, f.submissionId, f.criterionId, f.points, f.decision, f.comment, f.suggestionId, f.timeSpent, f.takeOver],
+    `SELECT public.viva_score_submit($1::uuid, $2::bigint, $3::bigint, $4::numeric, $5, $6, $7::bigint, $8::integer, $9, $10::jsonb) AS result`,
+    [f.caller, f.submissionId, f.criterionId, f.points, f.decision, f.comment, f.suggestionId, f.timeSpent, f.takeOver,
+      f.intervals === null ? null : JSON.stringify(f.intervals)],
   ).then(({ rows }) => rows[0].result)
 }
 
@@ -170,7 +171,7 @@ describe('score save: privileges', () => {
       `SELECT has_function_privilege('anon', $1, 'EXECUTE') AS anon,
               has_function_privilege('authenticated', $1, 'EXECUTE') AS authenticated,
               has_function_privilege('service_role', $1, 'EXECUTE') AS service`,
-      ['public.viva_score_submit(uuid, bigint, bigint, numeric, text, text, bigint, integer, boolean)'],
+      ['public.viva_score_submit(uuid, bigint, bigint, numeric, text, text, bigint, integer, boolean, jsonb)'],
     )
     assert.deepEqual(rows[0], { anon: false, authenticated: false, service: true })
   })
@@ -293,6 +294,93 @@ describe('score save: refusals', () => {
     const { rows } = await db.query('SELECT (SELECT count(*) FROM public.criterion_scores)::int + (SELECT count(*) FROM public.audit_logs)::int AS n')
     assert.equal(rows[0].n, 0)
     assert.deepEqual(await graders(), [{ grader_id: actor.secondGrader, is_second_grader: true }])
+  })
+})
+
+async function intervals(grader = actor.instructor, submissionId = submission.a) {
+  const { rows } = await db.query(
+    `SELECT start_ms, end_ms, criterion_id::text, note FROM public.grader_intervals
+     WHERE submission_id = $1::bigint AND grader_id = $2::uuid ORDER BY start_ms`, [submissionId, grader])
+  return rows
+}
+
+describe('score save: marked intervals (task 12.2)', () => {
+  const mark = (fields = {}) => ({ start_ms: 1000, end_ms: 2500, criterion_id: null, note: null, ...fields })
+
+  it('saves the set and replaces it on replay', async () => {
+    await submit({ intervals: [mark({ criterion_id: criterion.content, note: '  Explains LIFO  ' }), mark({ start_ms: 0, end_ms: 500, note: '   ' })] })
+    assert.deepEqual(await intervals(), [
+      { start_ms: 0, end_ms: 500, criterion_id: null, note: null },
+      { start_ms: 1000, end_ms: 2500, criterion_id: criterion.content, note: 'Explains LIFO' },
+    ])
+    await submit({ intervals: [mark({ start_ms: 3000, end_ms: 4000 })] })
+    assert.deepEqual(await intervals(), [{ start_ms: 3000, end_ms: 4000, criterion_id: null, note: null }])
+  })
+
+  it('keeps saved intervals when intervals is omitted', async () => {
+    await submit({ intervals: [mark()] })
+    await submit({ points: 9 })
+    assert.equal((await intervals()).length, 1)
+  })
+
+  it('clears them with an empty list', async () => {
+    await submit({ intervals: [mark()] })
+    await submit({ intervals: [] })
+    assert.deepEqual(await intervals(), [])
+  })
+
+  it("keeps each grader's intervals separate", async () => {
+    await submit({ intervals: [mark()] })
+    await submit({ caller: actor.secondGrader, intervals: [mark({ start_ms: 5 })] })
+    await submit({ intervals: [] })
+    assert.deepEqual(await intervals(), [])
+    assert.equal((await intervals(actor.secondGrader)).length, 1)
+  })
+
+  it('refuses invalid intervals', async () => {
+    for (const bad of [
+      [mark({ end_ms: 1000 })], [mark({ start_ms: -1 })], [mark({ start_ms: '5' })], [mark({ start_ms: 1.5 })],
+      [mark({ end_ms: 2147483648 })], [mark({ criterion_id: criterion.otherExam })], [mark({ note: 'x'.repeat(501) })],
+      [mark({ note: 5 })], [{ start_ms: 1 }], ['x'], { start_ms: 1, end_ms: 2 }, Array.from({ length: 101 }, () => mark()),
+    ]) {
+      await expectSqlState('PT422', () => submit({ intervals: bad }), 'Intervals are invalid for this submission')
+    }
+  })
+
+  it('records the intervals before and after in the audit row (task 12.5)', async () => {
+    await submit({ intervals: [mark({ criterion_id: criterion.content, note: ' First ' })] })
+    await submit({ points: 9, decision: 'annotated', intervals: [mark({ start_ms: 3000, end_ms: 4000 }), mark({ start_ms: 0, end_ms: 500 })] })
+    const [first] = await audit('score.overridden')
+    assert.deepEqual(first.old_value, { intervals: [] })
+    assert.deepEqual(first.new_value.intervals, [{ start_ms: 1000, end_ms: 2500, criterion_id: criterion.content, note: 'First' }])
+    const [second] = await audit('score.annotated')
+    assert.deepEqual(second.old_value, {
+      points: '8.5', decision: 'overridden', comment: null,
+      intervals: [{ start_ms: 1000, end_ms: 2500, criterion_id: criterion.content, note: 'First' }],
+    })
+    assert.deepEqual(second.new_value.intervals, [
+      { start_ms: 0, end_ms: 500, criterion_id: null, note: null },
+      { start_ms: 3000, end_ms: 4000, criterion_id: null, note: null },
+    ])
+  })
+
+  it('records a cleared set, and no intervals key when intervals is omitted', async () => {
+    await submit({ intervals: [mark()] })
+    await submit({ decision: 'annotated', intervals: [] })
+    await submit({ decision: 'accepted' })
+    const [cleared] = await audit('score.annotated')
+    assert.equal(cleared.old_value.intervals.length, 1)
+    assert.deepEqual(cleared.new_value.intervals, [])
+    const [kept] = await audit('score.accepted')
+    assert.equal('intervals' in kept.old_value, false)
+    assert.equal('intervals' in kept.new_value, false)
+  })
+
+  it('writes no intervals when it refuses', async () => {
+    await expectSqlState('PT403', () => submit({ caller: actor.studentA, intervals: [mark()] }))
+    await expectSqlState('PT409', () => submit({ submissionId: submission.approved, criterionId: criterion.approvedExam, points: 5, intervals: [mark()] }))
+    const { rows } = await db.query('SELECT count(*)::int AS n FROM public.grader_intervals')
+    assert.equal(rows[0].n, 0)
   })
 })
 

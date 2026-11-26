@@ -58,6 +58,18 @@ describe('transcript reply boundary', () => {
   it('formats segment start times', () => {
     expect([0, 4_999, 65_000, 3_600_000 + 61_000].map(formatTranscriptTime)).toEqual(['0:00', '0:04', '1:05', '1:01:01'])
   })
+  it('accepts a corrected segment beside the same raw voice with its original role', () => {
+    const segments = [{ ...SEGMENTS[0], speaker: 'student', original_speaker: 'examiner' }, SEGMENTS[1],
+      { ...SEGMENTS[0], segment_id: '903', segment_no: 3, start_ms: 30000, end_ms: 34000 }]
+    const transcript = parseSubmissionTranscript(reply({ segments, speaker_revision: 2, can_correct_speakers: true }), '21')
+    expect(transcript.segments.map(s => [s.speaker, s.originalSpeaker])).toEqual([
+      ['student', 'examiner'], ['student', undefined], ['examiner', undefined]])
+    expect(transcript.speakerRevision).toBe(2)
+    for (const baseline of ['student', 'unknown', null]) {
+      expect(() => parseSubmissionTranscript(reply({ segments: [{ ...segments[0], original_speaker: baseline }] }), '21')).toThrow()
+    }
+    expect(() => parseSubmissionTranscript(reply({ speaker_revision: 0 }), '21')).toThrow()
+  })
 })
 
 describe('transcript client', () => {
@@ -71,7 +83,7 @@ describe('transcript client', () => {
     const c = client()
     const api = createSubmissionTranscriptApi(c)
     expect((await api.load('21')).segments).toHaveLength(2)
-    expect(c.get).toHaveBeenCalledWith('/Transcript', undefined, { submission_id: '21' })
+    expect(c.get).toHaveBeenCalledWith('/Transcript', undefined, { submission_id: '21', annotations: 'true' })
     expect((await api.swap('21', true)).speakersSwapped).toBe(true)
     expect(c.post200).toHaveBeenCalledWith('/SwapSpeakers', { submission_id: '21', speakers_swapped: true }, undefined)
   })
@@ -80,6 +92,30 @@ describe('transcript client', () => {
     await expect(createSubmissionTranscriptApi(c).load('0')).rejects.toThrow(TranscriptApiError)
     await expect(createSubmissionTranscriptApi(c).swap('x', true)).rejects.toThrow(TranscriptApiError)
     expect(c.get).not.toHaveBeenCalled(); expect(c.post200).not.toHaveBeenCalled()
+  })
+  it('posts explicit segment and bulk targets and verifies the returned labels and revision', async () => {
+    const body = reply({ speaker_revision: 5, can_correct_speakers: true,
+      segments: [{ ...SEGMENTS[0], original_speaker: 'examiner', speaker: 'student' }, SEGMENTS[1]] })
+    const c = client(body, body), api = createSubmissionTranscriptApi(c)
+    const signal = new AbortController().signal
+    const saved = await api.correct('21', 4, { scope: 'segment', segmentId: '901', speaker: 'student' }, signal)
+    expect(c.post200).toHaveBeenCalledWith('/Transcript/Speakers', {
+      submission_id: '21', expected_revision: 4, scope: 'segment', segment_id: '901', speaker: 'student',
+    }, signal)
+    expect(saved.segments[0].originalSpeaker).toBe('examiner')
+    expect(await api.correct('21', 5, { scope: 'all_student' })).toEqual(saved)
+    expect(c.post200).toHaveBeenLastCalledWith('/Transcript/Speakers', { submission_id: '21', expected_revision: 5, scope: 'all_student' }, undefined)
+    await expect(api.correct('21', 4, { scope: 'segment', segmentId: '903', speaker: 'student' })).rejects.toThrow(TranscriptApiError)
+    await expect(api.correct('21', 6, { scope: 'all_student' })).rejects.toThrow(TranscriptApiError)
+    await expect(createSubmissionTranscriptApi(client(undefined, reply({ speaker_revision: 5, can_correct_speakers: true })))
+      .correct('21', 4, { scope: 'all_student' })).rejects.toThrow(TranscriptApiError)
+  })
+  it('requires a valid target and reports conflicting writes as reloadable', async () => {
+    const c = client(undefined, new ApiClientError(412, 'private'))
+    const api = createSubmissionTranscriptApi(c)
+    await expect(api.correct('21', 1, { scope: 'segment', segmentId: '0', speaker: 'student' })).rejects.toThrow()
+    expect(c.post200).not.toHaveBeenCalled()
+    await expect(api.correct('21', 1, { scope: 'all_student' })).rejects.toMatchObject({ kind: 'conflict' })
   })
   it.each([
     [409, false, 'not-ready'], [409, true, 'locked'], [403, false, 'forbidden'], [401, true, 'unauthorized'],

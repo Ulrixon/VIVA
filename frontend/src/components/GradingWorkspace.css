@@ -17,6 +17,10 @@
 .grading-workspace__panel-heading > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .grading-workspace h2 { margin: 0; font-size: 18px; font-weight: 650; }
 .grading-workspace__panel-count { margin: 0; color: #64748b; font-size: 12px; }
+.grading-workspace__citation-status { flex-shrink: 0; padding: 10px 14px; border-bottom: 1px solid #e2e8f0; background: #f8fafc; font-size: 12px; line-height: 1.5; }
+.grading-workspace__citation-status p { margin: 0 0 6px; }
+.grading-workspace__citation-status p:last-child { margin-bottom: 0; }
+.grading-workspace__citation-demo { color: #854d0e; }
 .grading-workspace__criterion-heading { margin: 0; }
 .grading-workspace__criterion { border: 1px solid #d9e3ef; border-radius: 8px; padding: 14px; margin-bottom: 12px; overflow-wrap: anywhere; }
 .grading-workspace__criterion:last-child { margin-bottom: 0; }
@@ -54,7 +58,7 @@
 .grading-workspace .video-js .vjs-progress-control { display: flex !important; flex: 1 1 auto; min-width: 40px; }
 .grading-workspace .submission-video__status { padding: 8px 14px 0; min-height: 22px; }
 .grading-workspace .submission-video__help { padding: 4px 14px 6px; font-size: 11px; }
-@media (min-width: 901px) and (max-height: 850px) {
+@media (min-width: 901px) and (max-height: 1000px) {
   /* Native controls retain their labels; keep the longer help available to
      assistive technology while leaving room for readable transcript text. */
   .grading-workspace .submission-video__help { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -62,8 +66,7 @@
      row and the follow controls visible at short desktop heights, without
      shrinking spoken text or the native playback controls. */
   .grading-workspace__transcript-panel > .submission-transcript { padding: 10px; }
-  .grading-workspace__transcript-panel .submission-transcript__eyebrow,
-  .grading-workspace__transcript-panel .submission-transcript__help { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .grading-workspace__transcript-panel .submission-transcript__eyebrow { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .grading-workspace__transcript-panel .submission-transcript__follow { margin-top: 4px; gap: 4px 10px; }
   .grading-workspace__transcript-panel .submission-transcript__segments { margin-top: 4px; }
   .grading-workspace__transcript-panel .submission-transcript__row { padding: 8px 10px; }
@@ -76,4 +79,8 @@
   .grading-workspace__transcript-panel { height: auto; }
   .grading-workspace__transcript-panel .submission-transcript__segments { flex: initial; max-height: 360px; }
   .grading-workspace__transcript-scroll { flex: initial; max-height: 360px; }
+}
+@media (min-width: 901px) and (max-height: 850px) {
+  /* Leave a complete cited sentence visible below the native player controls. */
+  .grading-workspace .video-js.vjs-fluid { height: 128px; }
 }

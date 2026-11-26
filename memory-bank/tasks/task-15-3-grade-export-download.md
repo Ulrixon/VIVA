@@ -24,3 +24,9 @@ Not done / open
 - Commit, push, PR (user).
 - Real end-to-end export needs schema section 28 (12.4) on the hosted DB plus backend deploy; not checked against hosted. Whether hosted has section 20 `viva_grade_export` is still unconfirmed.
 - `final_comment` has no writer yet, so the comments file's Comment column is empty.
+
+## 2026-11-25 — Merge main into PR #76
+
+- Fact: approvals on #76 were auto-dismissed 5 times ("The merge-base changed after approval") because #75 (12.4) merged into main and the #76 branch was not updated. Main then gained PRs #82–#89 and conflicted in `authenticatedApiClient.ts` and `submissionReviewLiveApi.ts`.
+- Resolution: main added `readErrorCode` as the 7th `send()` argument (for `postCoded`/`putCoded`), the same slot 15.3 used for `csv`. `csv` is now the 8th argument and `getCsv` passes `200, false, true`. Kept main's `approval?: boolean` service flag (TAs) and added `Partial<AuthenticatedFileClient>` to the client type.
+- Verification (local): frontend 2,475 tests, tsc, oxlint, production + all-preview builds, 12 guards; backend 1,791; database 307. No browser check after the merge.

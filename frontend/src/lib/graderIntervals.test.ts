@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   browserDraftStore, clearIntervalDraft, draftStorageKey, emptyDraft, formatIntervalTime, intervalReducer, loadIntervalDraft,
-  markEndError, MAX_INTERVALS, MAX_MS, MAX_NOTE_LENGTH, parseDraft, serializeDraft, toIntervalPayload, toMs,
+  markEndError, MAX_INTERVALS, MAX_MS, MAX_NOTE_LENGTH, parseDraft, saveDraft, serializeDraft, toIntervalPayload, toMs, withIntervals,
 } from './graderIntervals'
 import type { GraderInterval, IntervalDraft } from './graderIntervals'
 
@@ -127,5 +127,47 @@ describe('payload for /SubmitScore (task 12.2)', () => {
       { start_ms: 1000, end_ms: 2000, criterion_id: '7', note: null },
       { start_ms: 5000, end_ms: 9000, criterion_id: null, note: 'strong example' },
     ])
+  })
+})
+
+describe('intervals sent with a score (task 12.2)', () => {
+  const request = { submission_id: '21', criterion_id: '7', points: '8.00', decision: 'accepted' as const, comment: null, ai_suggestion_id: null }
+  const draft: IntervalDraft = { pendingStartMs: 9000, intervals: [
+    { id: 'b', startMs: 5000, endMs: 6000, criterionId: null, note: '  ' },
+    { id: 'a', startMs: 1000, endMs: 2000, criterionId: '7', note: ' LIFO ' },
+  ] }
+  it("adds the grader's saved intervals for that submission, in time order", () => {
+    const storage = memoryStorage()
+    storage.setItem(draftStorageKey('grader-1', '21'), serializeDraft(draft))
+    expect(withIntervals(request, 'grader-1', ['7'], storage)).toEqual({ ...request, intervals: [
+      { start_ms: 1000, end_ms: 2000, criterion_id: '7', note: 'LIFO' },
+      { start_ms: 5000, end_ms: 6000, criterion_id: null, note: null },
+    ] })
+    expect(storage.getItem(draftStorageKey('grader-1', '21'))).not.toBeNull()
+  })
+  it('leaves intervals out when this browser has no draft, so saved intervals are not cleared', () => {
+    expect(withIntervals(request, 'grader-1', ['7'], memoryStorage())).toEqual(request)
+    expect(withIntervals(request, 'grader-1', ['7'], throwing)).toEqual(request)
+  })
+  it('sends an empty list when the grader removed every interval in this browser', () => {
+    const storage = memoryStorage()
+    storage.setItem(draftStorageKey('grader-1', '21'), serializeDraft(emptyDraft))
+    expect(withIntervals(request, 'grader-1', ['7'], storage)).toEqual({ ...request, intervals: [] })
+  })
+  it('keeps an emptied draft stored, so the next score save clears the saved intervals', () => {
+    const storage = memoryStorage()
+    const store = browserDraftStore('grader-1', '21', storage)
+    const marked = mark(emptyDraft, 1000, 2000, 'a')
+    expect(saveDraft(store, marked)).toBe(true)
+    expect(saveDraft(store, intervalReducer(marked, { type: 'remove', id: 'a' }))).toBe(true)
+    expect(withIntervals(request, 'grader-1', ['7'], storage)).toEqual({ ...request, intervals: [] })
+    expect(saveDraft(browserDraftStore('grader-1', '21', throwing), marked)).toBe(false)
+  })
+  it('leaves intervals out when the stored draft cannot be read', () => {
+    for (const text of ['not json', '{"version":99,"intervals":[]}', '{"version":1}']) {
+      const storage = memoryStorage()
+      storage.setItem(draftStorageKey('grader-1', '21'), text)
+      expect(withIntervals(request, 'grader-1', ['7'], storage)).toEqual(request)
+    }
   })
 })

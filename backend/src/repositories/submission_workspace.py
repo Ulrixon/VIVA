@@ -57,5 +57,36 @@ class SubmissionWorkspaceRepository:
             "exam_id": f"eq.{exam_id}", "order": "position.asc", "rubric_levels.order": "points.desc,id.asc", "limit": "21",
         })
 
+    async def read_my_scores(self, submission_id: str, actor_id: str) -> Any:
+        # Task 12.3: only the caller's own rows, so double grading stays blind (task 20.2).
+        return await self._request("criterion_scores", {
+            "select": "criterion_id,points,decision,comment,ai_suggestion_id,updated_at",
+            "submission_id": f"eq.{submission_id}", "grader_id": f"eq.{actor_id}", "order": "criterion_id.asc", "limit": "21",
+        })
+
+    async def read_suggestions(self, submission_id: str) -> Any:
+        # Every status, newest first: after a re-grade the newest row per criterion decides, and only a
+        # supported one is offered (unsupported/failed show no score).
+        return await self._request("ai_suggestions", {
+            "select": "id,criterion_id,suggested_points,rationale,status",
+            "submission_id": f"eq.{submission_id}", "order": "created_at.desc,id.desc", "limit": "200",
+        })
+
+
+    async def read_citations(self, submission_id: str) -> Any:
+        # Stored only for suggestions the 13.3 checker accepted (viva_grading_complete).
+        return await self._request("ai_suggestion_citations", {
+            "select": "suggestion_id,segment_id", "submission_id": f"eq.{submission_id}", "order": "suggestion_id.asc,segment_id.asc",
+        })
+
+
+    async def read_student_segments(self, submission_id: str, segment_ids: list[str]) -> Any:
+        # IDs only, never text: which cited segments are still the student's after any speaker swap.
+        return await self._request("transcript_segments", {
+            "select": "id", "submission_id": f"eq.{submission_id}", "speaker": "eq.student",
+            "id": f"in.({','.join(segment_ids)})",
+        })
+
+
 def submission_workspace_repository(request: Request) -> SubmissionWorkspaceRepository:
     return SubmissionWorkspaceRepository(request)

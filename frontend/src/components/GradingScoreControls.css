@@ -1,0 +1,32 @@
+/* Task 12.3: Accept / Override / Annotate in the selected rubric criterion; saved scores on the others. */
+.grading-score__summary { flex-shrink: 0; display: grid; gap: 4px; padding: 8px 14px; border-bottom: 1px solid #e2e8f0; font-size: 12px; color: #334155; }
+.grading-score__summary p { margin: 0; }
+.grading-score__summary [role="status"] { font-weight: 650; color: #101a35; }
+.grading-score__locked { color: #92400e; }
+.grading-score__keys { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; color: #60728c; }
+.grading-workspace kbd { display: inline-block; min-width: 1.5em; padding: 0 4px; border: 1px solid #cbd5e1; border-bottom-width: 2px; border-radius: 4px; background: #f8fafc; color: #334155; font: 600 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center; }
+
+.grading-score__line { margin: 10px 0 0; color: #60728c; font-size: 12px; }
+.grading-score__line--saved { color: #166534; font-weight: 600; }
+.grading-score__comment { color: #475569; font-weight: 400; }
+.grading-score { display: grid; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #bfdbfe; }
+.grading-score .grading-score__line { margin: 0; }
+.grading-score__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.grading-score__row--end { align-items: start; }
+.grading-score__suggestion, .grading-score__hint { flex: 1 1 180px; margin: 0; font-size: 12px; color: #475569; line-height: 1.5; }
+.grading-score__points { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #101a35; }
+.grading-score__points span { font-weight: 400; color: #475569; }
+.grading-score input, .grading-score textarea { min-width: 0; border: 1px solid #94a3b8; border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 13px; background: #fff; color: #0f172a; }
+.grading-score input { width: 5.5em; min-height: 36px; }
+.grading-score__comment-field { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: #101a35; }
+.grading-score textarea { resize: vertical; font-weight: 400; }
+.grading-score input:focus-visible, .grading-score textarea:focus-visible, .grading-score button:focus-visible { outline: 2px solid #0369a1; outline-offset: 1px; }
+.grading-score button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #cbd5e1; padding: 6px 10px; border-radius: 6px; color: #0369a1; background: #fff; font-weight: 600; font-size: 12px; cursor: pointer; }
+.grading-score button:disabled { cursor: not-allowed; opacity: .55; }
+.grading-score .grading-score__primary { color: #fff; background: #0369a1; border-color: #0369a1; }
+.grading-score .grading-score__primary kbd { background: #e0f2fe; border-color: #7dd3fc; }
+.grading-score__levels { display: flex; flex-wrap: wrap; gap: 4px; }
+.grading-workspace .grading-score__levels button { min-height: 30px; padding: 3px 8px; font-weight: 500; color: #334155; }
+.grading-score__levels button[aria-pressed="true"] { background: #dbeafe; border-color: #60a5fa; color: #1e3a8a; }
+.grading-score__status, .grading-score__error { min-height: 1.2em; margin: 0; font-size: 12px; color: #166534; }
+.grading-score__error { color: #991b1b; }

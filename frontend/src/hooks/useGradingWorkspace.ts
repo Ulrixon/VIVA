@@ -17,9 +17,12 @@ export interface GradingWorkspaceContextValue {
   readonly activeTranscriptSegmentId: string | null
   /** Evidence is independent of the segment currently playing. No persistence is implied. */
   readonly citedTranscriptSegmentIds: readonly string[]
+  /** Narrow the accepted current criterion set; unvalidated IDs cannot be added. */
   setCitedTranscriptSegmentIds(ids: readonly string[]): void
   /** Returns false for unknown IDs; uses the existing readiness-aware player. */
   seekToTranscriptSegment(id: string): boolean
+  /** Refresh accepted citations without automatically seeking or starting media. */
+  refreshCriterionEvidence(): void
 }
 export const GradingWorkspaceContext = createContext<GradingWorkspaceContextValue | null>(null)
 export function useGradingWorkspace(): GradingWorkspaceContextValue {

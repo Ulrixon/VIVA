@@ -1,0 +1,58 @@
+name: Grader image
+
+# Builds the ARC grading worker image (services/grader) and pushes it to
+# ghcr.io/<repo owner>/viva-grader for the CS Launch deployment in
+# deploy/k8s/grader-worker. Pushes to main build it automatically; for another
+# branch, use "Run workflow" (a merge from main would otherwise rebuild it on
+# every PR branch). Every build is tagged sha-<commit>; only main also moves
+# "latest". Deploying stays a manual kubectl step.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/grader/**"
+      - ".github/workflows/grader-image.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: grader-image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: Build and push viva-grader
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Build
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/viva-grader"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+          # The source label links the package to this repo, so repo collaborators can pull it.
+          docker build -t "$image:sha-$GITHUB_SHA" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            services/grader
+
+      - name: Push
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:sha-$GITHUB_SHA"
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            docker tag "$IMAGE:sha-$GITHUB_SHA" "$IMAGE:latest"
+            docker push "$IMAGE:latest"
+          fi
+          echo "Pushed $IMAGE:sha-$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
