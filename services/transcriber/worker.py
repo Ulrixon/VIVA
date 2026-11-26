@@ -15,6 +15,7 @@ import time
 
 import httpx
 
+from question_video import assemble
 from utterances import utterances_from
 
 MODEL = os.environ.get("WHISPER_MODEL", "large-v3")
@@ -33,19 +34,24 @@ class DownloadFailed(Exception):
     pass
 
 
-def download(url: str, dest) -> None:
+def download(url: str, dest, max_bytes: int | None = None, *, missing_ok=False) -> bool:
     total = 0
+    if max_bytes is None:
+        max_bytes = MAX_BYTES
     try:
         with httpx.stream("GET", url, timeout=300, follow_redirects=False) as response:
+            if missing_ok and response.status_code == 404:
+                return False
             response.raise_for_status()
             for chunk in response.iter_bytes():
                 total += len(chunk)
-                if total > MAX_BYTES:
+                if total > max_bytes:
                     raise DownloadFailed("Recording is larger than the upload limit")
                 dest.write(chunk)
     except httpx.HTTPError as error:
         raise DownloadFailed("Recording download failed") from error
     dest.flush()
+    return True
 
 
 def diarize_model() -> str | None:
@@ -114,15 +120,24 @@ def poll_once(client: httpx.Client, api_url: str, secret: str) -> bool:
         return False
     try:
         job = reply.json() if reply.status_code == 200 else None
-        submission_id, url = job["submission_id"], job["audio_url"]
-        if not isinstance(submission_id, str) or not isinstance(url, str):
+        submission_id = job["submission_id"]
+        question_job = "question_urls" in job
+        if question_job:
+            urls = job["question_urls"]
+            if (not isinstance(urls, list) or not 1 <= len(urls) <= 1000 or not all(isinstance(u, str) for u in urls)
+                    or not all(isinstance(job.get(k), str) for k in ("assembly_put_url", "assembled_url"))):
+                raise TypeError
+        if not isinstance(submission_id, str) or (not question_job and not isinstance(job.get("audio_url"), str)):
             raise TypeError
     except (ValueError, KeyError, TypeError):
         log.warning("next returned an unusable reply: HTTP %s", reply.status_code)
         return False
     try:
-        with tempfile.NamedTemporaryFile(suffix=".media") as media:
-            download(url, media)
+        with tempfile.NamedTemporaryFile(suffix=".mp4" if question_job else ".media") as media:
+            if question_job:
+                assemble(job, media, download, 500 * 1024 * 1024)
+            else:
+                download(job["audio_url"], media)
             segments = run_whisperx(media.name)
     except Exception as error:  # one bad recording must not stop the worker; the claim already counted
         # Name the cause (HTTP status or error type), never its text: httpx messages contain the signed URL.

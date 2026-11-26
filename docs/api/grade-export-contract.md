@@ -68,5 +68,5 @@ A 409 exports nothing; there is no partial file.
 
 ## Not covered
 
-- No screen calls this yet; the instructor page needs a download button. The CORS setup does not expose `Content-Disposition` to the browser, so the frontend should name the file itself.
+- The instructor page calls this from the **Final grades** panel after approval (task 15.3, `frontend/src/lib/gradeExport.ts`). The CORS setup does not expose `Content-Disposition` to the browser, so the frontend names the file the same way (`viva-exam-<exam_id>-<format>.csv`) and keeps the bytes as sent, including the comments file's byte order mark.
 - Approval (task 12.4, `POST /ApproveGrades`, schema section 28, `docs/api/grade-approval-contract.md`) writes `grade_approvals` and sets status `approved`. Until section 28 is on the hosted database, tests use seeded data.

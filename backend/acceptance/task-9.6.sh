@@ -15,3 +15,7 @@ expect GET /VerifyUpload 405 '' \
   "Upload verification is POST only"
 expect GET /SubmitExam 405 '' \
   "Final submission is POST only"
+expect POST /SubmitQuestionExam 401 '.detail != null' \
+  "Submitting question videos requires an authenticated student"
+expect GET /SubmitQuestionExam 405 '' \
+  "Submitting question videos requires POST"

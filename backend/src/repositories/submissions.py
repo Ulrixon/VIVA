@@ -52,6 +52,9 @@ class SubmissionsRepository:
             "p_actor_id": actor_id, "p_submission_id": submission_id,
         }, READ_CODES)
 
+    async def clips(self, submission_id: str) -> Any:
+        return await self._rpc("viva_submission_clips", {"p_submission_id": submission_id}, READ_CODES)
+
     async def _rpc(self, name: str, payload: dict[str, Any], codes: dict) -> Any:
         # New sb_secret_* keys go in apikey, not Authorization: Bearer. The
         # SQL function checks access for p_actor_id, which comes only from

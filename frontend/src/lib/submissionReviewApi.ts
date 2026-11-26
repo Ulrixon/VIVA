@@ -2,6 +2,7 @@ import fixtureA from '../assets/submission-review/demo-response-a.mp4'
 import fixtureB from '../assets/submission-review/demo-response-b.mp4'
 import { ApiClientError } from './authenticatedApiClient'
 import { canApprove, parseGradeApproval } from './gradeApproval'
+import { checkExport } from './gradeExport'
 import { isSubmissionId, PlaybackApiError } from './submissionPlaybackApi'
 import type { ReviewExam, ReviewStudent, SubmissionReviewApi, SubmissionReviewRoster } from './submissionReview'
 import { parseSubmissionTranscript, TranscriptApiError } from './submissionTranscriptApi'
@@ -307,6 +308,26 @@ export function createMockSubmissionReviewApi(actorId: string, { delayMs = 160, 
         if (state.approval || !canApprove(state)) throw new ApiClientError(409, 'Not approved: the grades changed, or they were already approved.')
         approvals.set(examId, new Date(now()).toISOString().replace(/\.\d{3}Z$/, 'Z'))
         return approvalState(examId)
+      },
+    },
+    /** The approved demo grades in the same CSV layouts as GET /ExportGrades; nothing leaves the browser. */
+    gradeExport: {
+      async download(examId, format, signal) {
+        const owner = generation
+        await delay(signal, owner, 'roster')
+        const state = approvalState(examId)
+        if (!state.approval) throw new ApiClientError(409, 'Not exported: the grades are not approved.')
+        const rows = [...state.submissions].sort((a, b) => a.email.localeCompare(b.email)).map((item) => {
+          const login = item.email.split('@')[0].toLowerCase()
+          return format === 'canvas' ? [item.fullName ?? item.email, '', '', login, '', item.score]
+            : [item.fullName ?? item.email, item.email, '', login, item.score, state.pointsPossible, '']
+        })
+        const lines = format === 'canvas'
+          ? [['Student', 'ID', 'SIS User ID', 'SIS Login ID', 'Section', state.title], ['Points Possible', '', '', '', '', state.pointsPossible], ...rows]
+          : [['Student', 'Email', 'SIS User ID', 'SIS Login ID', 'Score', 'Points Possible', 'Comment'], ...rows]
+        // Demo values have no commas or quotes, so no quoting is needed.
+        const text = lines.map((line) => line.join(',')).join('\r\n') + '\r\n'
+        return checkExport(new Blob([format === 'comments' ? '\ufeff' + text : text], { type: 'text/csv;charset=utf-8' }), format)
       },
     },
     dispose() {

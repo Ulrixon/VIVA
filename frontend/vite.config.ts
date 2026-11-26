@@ -1,6 +1,6 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 
@@ -10,6 +10,14 @@ const includeStudentListPreview = process.env.VIVA_STUDENT_LIST_PREVIEW === 'tru
 const includeSpeechPreview = process.env.VIVA_SPEECH_CAPTURE_PREVIEW === 'true'
 const includeExamBuilderPreview = process.env.VIVA_EXAM_BUILDER_PREVIEW === 'true'
 const includeSubmissionVideoPreview = process.env.VIVA_SUBMISSION_VIDEO_PREVIEW === 'true'
+// Isolated review entries are included only in explicitly enabled PR artifacts.
+const includeSprintReviews = process.env.VIVA_SPRINT5_PREVIEW === 'true'
+const sprintReviewInputs = includeSprintReviews ? Object.fromEntries(
+  readdirSync(new URL('./previews/sprint5/', import.meta.url), { withFileTypes: true })
+    .filter(entry => entry.isDirectory()).map(entry => [
+      'sprint5-' + entry.name, fileURLToPath(new URL('./previews/sprint5/' + entry.name + '/index.html', import.meta.url)),
+    ]),
+) : {}
 const reviewScreenshotPlugin: Plugin = {
   name: 'exam-settings-review-screenshots',
   apply: 'build',
@@ -73,7 +81,8 @@ export default defineConfig({
     // Independent review entries. Normal production builds include only the
     // authenticated app, never synthetic preview pages or their providers.
     rolldownOptions: {
-      input: includeSettingsPreview || includeStudentExamsPreview || includeStudentListPreview || includeSpeechPreview || includeExamBuilderPreview || includeSubmissionVideoPreview ? {
+      input: includeSprintReviews || includeSettingsPreview || includeStudentExamsPreview || includeStudentListPreview || includeSpeechPreview || includeExamBuilderPreview || includeSubmissionVideoPreview ? {
+        ...sprintReviewInputs,
         app: fileURLToPath(new URL('./index.html', import.meta.url)),
         ...(includeSettingsPreview ? { examSettings: fileURLToPath(new URL('./previews/exam-settings/index.html', import.meta.url)) } : {}),
         ...(includeStudentExamsPreview ? { studentExams: fileURLToPath(new URL('./previews/student-exams/index.html', import.meta.url)) } : {}),

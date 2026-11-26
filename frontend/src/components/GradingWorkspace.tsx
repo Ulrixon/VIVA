@@ -267,7 +267,8 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
     {criterionEvidence.ignoredCount > 0 && <p>Unavailable or unvalidated references were not used.</p>}
     {evidenceApi && <button type="button" className="grading-workspace__reload" disabled={!evidence || !ready}
       onClick={refreshCriterionEvidence}>Refresh cited evidence</button>}
-    {data && grading && <PreliminaryGrading key={submissionId} submissionId={submissionId} api={grading} onDone={gradingDone} />}
+    {data?.status === 'approved' ? <p>Preliminary grading is closed for this approved submission.</p>
+      : data && grading && <PreliminaryGrading key={submissionId} submissionId={submissionId} api={grading} onDone={gradingDone} />}
   </div>
   // Task 12.2: each score save also sends the grader's marked intervals (task 11.8 keeps them in this browser).
   const rubricIds = useMemo(() => data?.rubric.map((criterion) => criterion.criterion_id) ?? [], [data])
@@ -277,7 +278,7 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
   }, [workspaceApi, actorId, rubricIds])
   // Task 12.3: Accept / Override / Annotate per criterion once the workspace has loaded and the client can save.
   const rubric = data && submitScore ? <GradingScoreControls key={`scores:${actorId ?? ''}:${submissionId}`} submitScore={submitScore} evidence={evidenceStatus} />
-    : <GradingRubricPanel rubric={data?.rubric ?? []} selectedCriterionId={selectedCriterionId}
+    : <GradingRubricPanel suggestions={data ?? undefined} rubric={data?.rubric ?? []} selectedCriterionId={selectedCriterionId}
       onSelect={selectCriterion} loading={!data && (!current || current.loading)} evidence={evidenceStatus} />
   const transcriptPanel = <div className="grading-workspace__transcript-panel">
     {!data ? <section className="grading-workspace__loading"><h2>Transcript</h2><p role="status">Checking submission access…</p></section>

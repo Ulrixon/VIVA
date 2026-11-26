@@ -322,3 +322,28 @@ describe('authenticated PUT transport', () => {
     expect(json).not.toHaveBeenCalled()
   })
 })
+
+describe('authenticated CSV download (task 15.3)', () => {
+  const csv = (text: string | Blob, type = 'text/csv; charset=utf-8', status = 200) =>
+    new Response(text, { status, headers: { 'Content-Type': type } })
+
+  it('asks for CSV and returns the exact bytes, byte order mark included', async () => {
+    const { fetcher, api } = setup()
+    const bytes = new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode('Student,Email\n')])
+    fetcher.mockResolvedValueOnce(csv(new Blob([bytes])))
+    const file = await api.getCsv('/ExportGrades', undefined, { exam_id: '7', format: 'comments' })
+    expect(new Uint8Array(await file.arrayBuffer())).toEqual(bytes)
+    expect(file.type).toBe('text/csv;charset=utf-8')
+    expect(fetcher).toHaveBeenCalledWith(`${ORIGIN}/ExportGrades?exam_id=7&format=comments`, expect.objectContaining({
+      method: 'GET', headers: { Authorization: `Bearer ${TOKEN}`, Accept: 'text/csv' }, credentials: 'omit', cache: 'no-store',
+    }))
+  })
+
+  it('refuses a reply that is not CSV, and passes on the status of a refusal', async () => {
+    const { fetcher, api } = setup()
+    fetcher.mockResolvedValueOnce(csv('<html>', 'text/html'))
+    await expect(api.getCsv('/ExportGrades')).rejects.toMatchObject({ status: 503 })
+    fetcher.mockResolvedValueOnce(Response.json({ code: 'grades_not_approved' }, { status: 409 }))
+    await expect(api.getCsv('/ExportGrades')).rejects.toMatchObject({ status: 409 })
+  })
+})

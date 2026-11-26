@@ -54,6 +54,20 @@ function serverInstant(iso: string): Date {
   return date
 }
 
+/** Compare PostgreSQL timestamps across UTC offsets without losing their last three digits. */
+export function examTimestampMicros(iso: string): bigint {
+  const millis = serverInstant(iso).getTime()
+  const fraction = /\.(\d+)/.exec(iso)?.[1] ?? ''
+  return BigInt(millis) * 1000n + BigInt(fraction.padEnd(6, '0').slice(3))
+}
+
+export function settingsMatchPayload(saved: ExamSettingsSnapshot, sent: ExamSettingsPayload): boolean {
+  const sameDue = saved.dueAt === null || sent.due_at === null ? saved.dueAt === sent.due_at
+    : examTimestampMicros(saved.dueAt) === examTimestampMicros(sent.due_at)
+  return sameDue && saved.isPublished === sent.is_published && saved.graderIds.length === sent.grader_ids.length &&
+    saved.graderIds.every(id => sent.grader_ids.includes(id))
+}
+
 function pad(value: number): string {
   return String(value).padStart(2, '0')
 }

@@ -102,6 +102,7 @@ function backendError(error: unknown): SubmissionUploadError {
   if (error instanceof SubmissionUploadError) return error
   if (error instanceof ApiClientError) {
     if (error.status === 401) return new SubmissionUploadError('denied', 'Your session expired. Sign in again before uploading.', false)
+    if (error.status === 409 && error.code === 'question_set_changed') return new SubmissionUploadError('context', 'The exam questions changed. Save your draft, reopen the exam, and review the current questions.', false)
     if (error.status === 403 || error.status === 409) return new SubmissionUploadError('denied', 'This account cannot upload or replace this exam response. Check the exam deadline and permissions.', false)
     if (error.status === 410) return new SubmissionUploadError('expired', 'The upload expired. Retry to request a new upload link.', true, true)
     if (error.status === 422) return new SubmissionUploadError('verification', 'The stored file could not be verified. Retry to start a new upload, or choose a corrected file.', true, true)
@@ -121,14 +122,17 @@ function validSignedUrl(value: unknown, hosts: readonly string[]): string {
     return value
   } catch { return invalidReply() }
 }
-function parseGrant(raw: unknown, request: { kind: 'video' | 'report'; contentType: string; sizeBytes: number }, hosts: readonly string[]): UploadGrant {
+function parseGrant(raw: unknown, request: { kind: 'video' | 'report'; contentType: string; sizeBytes: number; questionId?: string }, hosts: readonly string[]): UploadGrant {
   if (!record(raw) || !record(raw.requiredHeaders) || !Number.isInteger(raw.maxSizeBytes) ||
       Number(raw.maxSizeBytes) < request.sizeBytes || Number(raw.maxSizeBytes) > (request.kind === 'video' ? SUBMISSION_VIDEO_MAX_BYTES : SUBMISSION_REPORT_MAX_BYTES) ||
       typeof raw.expiresAt !== 'string' || !Number.isFinite(Date.parse(raw.expiresAt))) return invalidReply()
   const entries = Object.entries(raw.requiredHeaders)
-  if (entries.length !== 1 || entries[0][0].toLowerCase() !== 'content-type' || entries[0][1] !== request.contentType) return invalidReply()
+  const expected: Record<string, string> = { 'Content-Type': request.contentType }
+  if (request.questionId) expected['If-None-Match'] = '*'
+  if (entries.length !== Object.keys(expected).length || Object.entries(expected).some(([key, value]) =>
+    !entries.some(([name, entry]) => name.toLowerCase() === key.toLowerCase() && entry === value))) return invalidReply()
   return Object.freeze({ uploadId: safeId(raw.uploadId), uploadUrl: validSignedUrl(raw.uploadUrl, hosts),
-    requiredHeaders: Object.freeze({ 'Content-Type': request.contentType }), maxSizeBytes: Number(raw.maxSizeBytes), expiresAt: raw.expiresAt })
+    requiredHeaders: Object.freeze(expected), maxSizeBytes: Number(raw.maxSizeBytes), expiresAt: raw.expiresAt })
 }
 function parseVerified(raw: unknown, uploadId: string): VerifiedUpload {
   if (!record(raw) || raw.uploadId !== uploadId || 'submissionId' in raw ||
@@ -136,7 +140,8 @@ function parseVerified(raw: unknown, uploadId: string): VerifiedUpload {
       typeof raw.contentType !== 'string' || !['video/webm', 'video/mp4', 'application/pdf'].includes(raw.contentType) ||
       typeof raw.verifiedAt !== 'string' || !Number.isFinite(Date.parse(raw.verifiedAt))) return invalidReply()
   return Object.freeze({ uploadId, kind: raw.kind as 'video' | 'report', status: 'verified',
-    sizeBytes: Number(raw.sizeBytes), contentType: raw.contentType, verifiedAt: raw.verifiedAt })
+    sizeBytes: Number(raw.sizeBytes), contentType: raw.contentType, verifiedAt: raw.verifiedAt,
+    ...(raw.questionReceipt === undefined ? {} : { questionReceipt: safeId(raw.questionReceipt) }) })
 }
 
 /** Public R2 hostname allowlist; shared with the existing deployment setting. */
@@ -159,14 +164,15 @@ export function createRealSubmissionUploadApi({ client, allowedR2Hosts, xhrFacto
     throw new SubmissionUploadError('invalid', 'Real uploads need configured R2 hosts and an authenticated submission client.', false)
   }
   return {
-    demo: false, supportsPerQuestion: false,
+    demo: false, supportsPerQuestion: true,
     async requestUpload(request, signal) {
       checkUploadCancellation(signal); online(isOnline)
       if (!/^[1-9][0-9]*$/.test(request.examId) || !Number.isSafeInteger(Number(request.examId))) {
         throw new SubmissionUploadError('invalid', 'This exam ID cannot be sent safely through the current upload contract.', false)
       }
       try { return parseGrant(await client.post200('/UploadUrl', { examId: Number(request.examId), kind: request.kind,
-        contentType: request.contentType, sizeBytes: request.sizeBytes, finalization: 'atomic' }, signal), request, hosts) }
+        contentType: request.contentType, sizeBytes: request.sizeBytes, finalization: 'atomic',
+        ...(request.questionId ? { questionId: request.questionId } : {}) }, signal), request, hosts) }
       catch (error) { checkUploadCancellation(signal); throw backendError(error) }
     },
     put(grant, file, progress, signal) {
@@ -174,8 +180,9 @@ export function createRealSubmissionUploadApi({ client, allowedR2Hosts, xhrFacto
       catch (error) { return Promise.reject(error) }
       const headers = Object.entries(grant.requiredHeaders)
       const fileType = file.type.split(';', 1)[0].trim().toLowerCase() || (file.type === '' && /\.pdf$/i.test(file.name) ? 'application/pdf' : '')
-      if (headers.length !== 1 || headers[0][0].toLowerCase() !== 'content-type' ||
-          !['video/webm', 'video/mp4', 'application/pdf'].includes(headers[0][1]) || headers[0][1] !== fileType || file.size <= 0 || file.size > grant.maxSizeBytes) {
+      const conditional = headers.some(([name, value]) => name.toLowerCase() === 'if-none-match' && value === '*')
+      if (headers.length !== (conditional ? 2 : 1) || !headers.some(([name, value]) => name.toLowerCase() === 'content-type' && value === fileType) ||
+          !['video/webm', 'video/mp4', 'application/pdf'].includes(fileType) || (conditional && fileType === 'application/pdf') || file.size <= 0 || file.size > grant.maxSizeBytes) {
         return Promise.reject(new SubmissionUploadError('invalid', 'The upload headers or file size could not be verified.', false))
       }
       return new Promise((resolve, reject) => {
@@ -189,7 +196,8 @@ export function createRealSubmissionUploadApi({ client, allowedR2Hosts, xhrFacto
         xhr.onload = () => {
           if (settled) return
           if (xhr.status === 403) { fail(new SubmissionUploadError('expired', 'The signed upload link expired or was rejected. Retry to request a new link.', true, true)); return }
-          if (xhr.status < 200 || xhr.status >= 300) { fail(new SubmissionUploadError('unavailable', 'The file transfer failed. Retry this file; verified files are kept.')); return }
+          // If the first response was lost, the same write-once key already exists. VerifyUpload checks its bytes next.
+          if ((xhr.status < 200 || xhr.status >= 300) && !(conditional && xhr.status === 412)) { fail(new SubmissionUploadError('unavailable', 'The file transfer failed. Retry this file; verified files are kept.')); return }
           if (xhr.responseURL) {
             try { if (new URL(xhr.responseURL).origin !== new URL(grant.uploadUrl).origin) return fail(new SubmissionUploadError('unavailable', 'The upload destination changed unexpectedly. Keep your file and try again.')) }
             catch { return fail(new SubmissionUploadError('unavailable', 'The upload destination could not be verified.')) }
@@ -215,20 +223,27 @@ export function createRealSubmissionUploadApi({ client, allowedR2Hosts, xhrFacto
     },
     async finalize(input, signal) {
       checkUploadCancellation(signal); online(isOnline)
-      if (input.mode !== 'whole-exam' || input.examId === 'practice') throw new SubmissionUploadError('invalid', 'The current cloud contract supports one whole-exam video only.', false)
+      if (input.examId === 'practice') throw new SubmissionUploadError('invalid', 'Practice answers stay on this device.', false)
       const video = input.uploads.filter((upload) => upload.kind === 'video')
       const reports = input.uploads.filter((upload) => upload.kind === 'report')
-      if (video.length !== 1 || reports.length !== 1 || input.uploads.length !== 2 || video[0].questionId !== null) {
-        throw new SubmissionUploadError('invalid', 'Upload one whole-exam video and one PDF report before submitting.', false)
+      const perQuestion = input.mode === 'per-question'
+      if (reports.length !== 1 || reports[0].questionId !== null || !video.length || video.length + 1 !== input.uploads.length ||
+          (perQuestion ? video.length !== input.questionIds.length || video.some((v, i) => !v.questionReceipt || v.questionId !== input.questionIds[i])
+            : video.length !== 1 || video[0].questionId !== null)) {
+        throw new SubmissionUploadError('invalid', 'Verify the selected videos and PDF report before submitting.', false)
       }
       try {
-        const videoUploadId = safeId(video[0].uploadId), reportUploadId = safeId(reports[0].uploadId)
-        const raw = await client.post200('/SubmitExam', { videoUploadId, reportUploadId }, signal)
+        const reportUploadId = safeId(reports[0].uploadId)
+        const raw = perQuestion
+          ? await client.post200('/SubmitQuestionExam', { questionReceipts: video.map(v => safeId(v.questionReceipt)), reportUploadId }, signal)
+          : await client.post200('/SubmitExam', { videoUploadId: safeId(video[0].uploadId), reportUploadId }, signal)
         checkUploadCancellation(signal)
         const statuses = ['uploaded', 'transcribing', 'ready_for_grading', 'graded', 'approved', 'error']
         if (!record(raw) || typeof raw.submissionId !== 'string' || !/^[1-9][0-9]{0,18}$/.test(raw.submissionId) ||
             BigInt(raw.submissionId) > 9223372036854775807n || raw.examId !== input.examId || raw.studentId !== input.studentId ||
-            raw.videoUploadId !== videoUploadId || raw.reportUploadId !== reportUploadId || typeof raw.status !== 'string' ||
+            (perQuestion ? !Array.isArray(raw.questionIds) || raw.questionIds.length !== video.length ||
+              raw.questionIds.some((id, i) => id !== video[i].questionId) : raw.videoUploadId !== video[0].uploadId) ||
+            raw.reportUploadId !== reportUploadId || typeof raw.status !== 'string' ||
             !statuses.includes(raw.status) || typeof raw.replay !== 'boolean' ||
             typeof raw.submittedAt !== 'string' || !Number.isFinite(Date.parse(raw.submittedAt))) return invalidReply()
         return Object.freeze({ demo: false, submissionId: raw.submissionId, studentId: input.studentId,

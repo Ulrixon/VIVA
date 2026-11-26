@@ -1,4 +1,4 @@
-import { examSettingsToPayload, dueAtToLocalInput } from './examSettings'
+import { examSettingsToPayload, dueAtToLocalInput, examTimestampMicros, settingsMatchPayload } from './examSettings'
 import type { ExamSettingsSnapshot, ExamSettingsValue, GraderOption } from './examSettings'
 
 export interface SavedExamSettings extends ExamSettingsSnapshot {
@@ -20,7 +20,7 @@ export class ExamSettingsApiError extends Error {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const ID = /^[1-9][0-9]{0,18}$/
-const UNKNOWN_SAVE = 'The save result is unknown. Reload before retrying; your changes are still in the form.'
+const UNKNOWN_SAVE = 'The save result is unknown. Check the latest settings before retrying.'
 
 function id(value: unknown): value is string {
   if (typeof value !== 'string') return false
@@ -67,7 +67,7 @@ function unknownSave(status = 503): never {
 
 function invalidResponse(write = false): never {
   if (write) return unknownSave()
-  throw new ExamSettingsApiError(503, 'The settings response was invalid. Reload before saving.')
+  throw new ExamSettingsApiError(503, 'The saved settings could not be verified. Try checking again.')
 }
 
 function snapshot(value: unknown, examId: string, write = false): SavedExamSettings {
@@ -124,7 +124,7 @@ export function createExamSettingsApi(baseUrl: string, fetcher: typeof fetch = f
         401: 'Your session has expired or your account is inactive. Sign in again.',
         403: 'You do not have permission to change this exam.',
         404: 'This exam no longer exists.',
-        409: 'Someone changed this exam. Reload and compare before saving again.',
+        409: 'This exam has a newer version. Check its saved settings before saving again.',
         422: 'A setting or grader assignment was rejected. Reload the eligible graders.',
       }
       throw new ExamSettingsApiError(response.status, messages[response.status] ?? 'The settings service is unavailable. Keep your edits and reload before retrying.')
@@ -176,7 +176,9 @@ export function createExamSettingsApi(baseUrl: string, fetcher: typeof fetch = f
         throw new ExamSettingsApiError(422, 'Check the due date and eligible grader selections before saving.')
       }
       const result = snapshot(await request(path, token, 'PUT', body, signal), examId, true)
-      if (result.courseId !== saved.courseId) return invalidResponse(true)
+      const revision = examTimestampMicros(result.updatedAt), previous = examTimestampMicros(saved.updatedAt)
+      if (result.courseId !== saved.courseId || !settingsMatchPayload(result, body) || revision < previous ||
+          (revision === previous && !settingsMatchPayload(saved, body))) return invalidResponse(true)
       return result
     },
   }

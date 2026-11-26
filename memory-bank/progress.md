@@ -4,6 +4,8 @@ Current task progress and verification are recorded in separate [task notes](tas
 
 The [grader speaker correction verification](tasks/grader-speaker-corrections.md#verification-and-release) covers both grader routes and the database rollout dependency.
 
+For recording, upload, media assembly and grading readback, see the [cross-service verification and rollout notes](tasks/assigned-exam-question-videos.md#verification-and-release).
+
 ## Update 2026-11-11 — Student exam questions done locally
 
 - Tests: database 198, backend 1143, frontend 2066; tsc, oxlint, build pass. Local route check: student 200 without sample answers, instructor 403.
@@ -273,6 +275,8 @@ Added `backend/src/llm/workers_ai.py` and the `AI` binding on `feat/workers-ai-c
 
 
 ## Update 2026-10-24 — New/Edit settings and sidebar student upload
+
+For subsequent verification of the instructor update flow across the browser, API and database, see [exam update confirmation](tasks/exam-update-confirmation.md).
 
 Implemented the user's navigation corrections on PR #33's branch. Exams→New/Edit owns inline settings and automatic saved-ID binding; `/instructor/students` is a separate left-sidebar page with its own roster picker/CSV workflow. Mobile header navigation mirrors desktop. Stable settings slot outside the content form preserves drafts/controller through receipts; sidebar roundtrips preserve independent roster recovery; new exams reset prior IDs/settings. Root/API/component guides and PR navigation instructions updated.
 

@@ -4,12 +4,16 @@ Sign in as a student, open **My Exams → Record response**, and read the instru
 
 ## Student walkthrough
 
-1. Record one video answering the exam, or choose an MP4/WebM from your device. Stop recording before continuing. Cloud submissions support one whole-exam video; separate question recordings remain available in practice only.
-2. Choose the required PDF report. The limit is 500 MiB for video and 25 MiB for the PDF.
+1. Choose **One video for the whole exam** or **Separate video for each question**. In either mode you can record in the browser or select an MP4/WebM. In question mode, use **Next question** to record the next answer, or choose a file beside its question number. A selected file takes precedence over that question’s recording. Remove it to use the recording again.
+2. Choose the required PDF report. The exam allows 500 MiB of video in total and a 25 MiB PDF.
 3. Select **Upload files**. The browser uploads directly to private R2 storage using temporary signed URLs. Video and report have independent progress/error states. A retry retains successful uploads and selected files; interrupted single PUTs restart that file, not a multipart offset.
 4. In **Review and submit**, play the exact selected video and inspect the selected PDF. The native video has playback/volume/seeking/fullscreen controls. PDF preview includes **Open selected PDF** and **Download selected PDF** for browsers with limited inline viewing or a larger view. Replacing a file updates its preview and resets review confirmation.
-5. After both files are verified, tick the review checkbox and choose **Submit answers**. Submitted appears only after the backend confirms an atomic video/PDF submission.
+5. After every file is verified, tick the review checkbox and choose **Submit answers**. Submitted appears when the backend has saved the PDF and the complete set of answers together.
 6. Return to **My Exams → Review submission**, or reload the exam page. The saved server submission is read again, with its cloud video, written-report actions and inline final PDF. Processing/transcription continues after submission confirmation.
+
+For separate answers, **Question videos** opens each saved clip as soon as submission is confirmed. Use **Refresh question video links** if a link expires. The grader can open the same clips. Once processing finishes, the main player and transcript use a continuous video in the saved question order.
+
+The screenshots show a synthetic assigned exam with two answers. Question 1 uses a selected MP4 and question 2 uses a camera recording. [Recording-mode selector](../previews/student-cloud-submission/question-video-workspace.png) · [Per-question file controls](../previews/student-cloud-submission/question-video-selection.png) · [Saved question videos](../previews/student-cloud-submission/question-video-review.png)
 
 Opening a file in another tab stops active camera/microphone/recognition work but preserves an already stopped take and its final recognized words. A take still finishing after Stop can complete while hidden; capture still in progress is discarded. Leaving the recorder route disposes resources. Preview URLs are released when files are replaced/removed or their owner unmounts, not when upload progress changes. **Save draft** remains local to this device and is separate from cloud submission.
 
@@ -22,6 +26,7 @@ Opening a file in another tab stops active camera/microphone/recognition work bu
 | Browser `PUT` to R2 | Transfer file bytes and report native upload progress. No Supabase/Worker Bearer token or storage credential is sent to R2. |
 | `POST /VerifyUpload` | Check ownership, eligibility and the actual stored file's size, MIME type and header. This creates no submission row. |
 | `POST /SubmitExam` | Verify both owned same-exam tokens/files, make private final copies and atomically save the video/PDF pair. Identical retries return the canonical submission; a conflicting report is rejected. |
+| `POST /SubmitQuestionExam` | Check the verified clips against the exam’s saved questions and commit the ordered clips and PDF as one attempt. |
 | `GET /Exams`, `/StudentExamSubmission`, `/IndividualSubmission` | Retrieve persistent submission status and authorized signed viewing links after reload. |
 
 The backend's `uploaded`, `transcribing`, `ready_for_grading`, `error`, `graded` and `approved` states all represent an already recorded submission. Transcription failure is not a reason to send duplicate answers. A legacy video-only submission is shown honestly without claiming that it contains a report.
@@ -30,14 +35,14 @@ The backend's `uploaded`, `transcribing`, `ready_for_grading`, `error`, `graded`
 
 ## Rollout
 
-1. Apply the updated additive [SubmitExam migration (section 27)](../../database/migrations/2026-11-11-submit-exam.sql) to the target Supabase project, even if its November 11 version was installed. It adds durable upload identity columns/index and service-only atomic functions, and prevents legacy report replacement of an atomic pair; it does not reset or backfill existing submissions.
-2. Deploy the backend with existing `SUPABASE_SECRET_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `UPLOAD_TOKEN_SECRET` secrets and recordings/reports R2 bindings. Deploy the frontend only after the three new API routes are available.
-3. Verify the Pages origin is allowed by the existing API and R2 PUT/GET CORS rules. No new bucket, paid plan, queue, compute instance or secret is required by this change.
-4. Test with a small isolated synthetic exam/student: video + report upload, final confirmation, refresh/readback and duplicate retry. Remove only those test fixtures after verification.
+1. Apply the updated [SubmitExam migration (section 27)](../../database/migrations/2026-11-11-submit-exam.sql) and the [question-video migration (section 33)](../../database/migrations/2026-11-22-question-videos.sql) to the target Supabase project. Section 33 saves the ordered clip list with the submission. Both migrations are additive.
+2. Apply the Terraform change that allows `If-None-Match` on recording-bucket PUTs. Verify that the Pages origin is allowed by the API and by the R2 PUT and GET rules.
+3. Roll out the updated Discovery transcriber, then the backend with its existing Supabase and R2 configuration, then the frontend. A Pages PR preview deploys the frontend only.
+4. With an isolated student and assigned exam, submit two different question clips and a PDF. Reload, play both clips, and check the combined video and transcript once processing finishes. Also exercise a whole-exam submission and a retry. Remove only the test fixtures afterward.
 
 Private final keys prevent a still-valid staging PUT URL from changing submitted work. Copies temporarily add storage/operation usage. Known-unlinked attempt copies are removed on safe failures/confirmed losing retries; uncertain database outcomes retain files to avoid deleting committed evidence. Retention cleanup must check database references. Do not add a blanket `uploads/` deletion rule: legacy `/CompleteUpload` submissions may still point there.
 
-Rollback: revert the frontend/backend changes together. The additive columns/function can remain installed; existing `/CompleteUpload` behavior is preserved. Do not remove final objects or alter existing student submissions as part of a code rollback.
+To stop new per-question attempts, roll back the frontend first. Keep the compatible backend, schema and transcriber in place to finish processing and serve already submitted clips. Retention jobs must preserve referenced `question-videos/` objects as well as the combined playback MP4.
 
 Historical development acceptance on November 11, 2026: that revision's additive migration was installed and backend `3fba84e` was deployed. The [verification report](../previews/student-cloud-submission/cloud-verification.json) confirms real upload/finalization, replay, signed-file hash readback, staging immutability and Pages-origin CORS/range support for that revision. All isolated fixtures were removed. The November 16 main integration adds `/StudentExamSubmission`, explicit atomic upload grants and the updated legacy-report guard; those changes require the rollout above and fresh hosted acceptance. They have not been deployed as part of resolving PR conflicts.
 
