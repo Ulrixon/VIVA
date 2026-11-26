@@ -1,5 +1,6 @@
 import type { GradeApprovalApi } from './gradeApproval'
 import type { GradeExportApi } from './gradeExport'
+import type { TaDriftApi } from './taDrift'
 import type { SubmissionTranscriptApi } from './submissionTranscriptApi'
 import type { SubmissionPlaybackLoader } from './submissionPlaybackApi'
 import { isSubmissionId } from './submissionPlaybackApi'
@@ -39,6 +40,8 @@ export interface SubmissionReviewApi {
   approval?: GradeApprovalApi
   /** GET /ExportGrades as CSV files (task 15.3). */
   gradeExport?: GradeExportApi
+  /** GET /TaDrift (task 20.6): instructors see every TA, a TA only themselves. */
+  taDrift?: TaDriftApi
   dispose?(): void
 }
 export interface SubmissionReviewRow extends ReviewStudent { readonly submission: ReviewSubmission | null }

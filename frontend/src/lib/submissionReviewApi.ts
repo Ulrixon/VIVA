@@ -3,6 +3,7 @@ import fixtureB from '../assets/submission-review/demo-response-b.mp4'
 import { ApiClientError } from './authenticatedApiClient'
 import { canApprove, parseGradeApproval } from './gradeApproval'
 import { checkExport } from './gradeExport'
+import { parseTaDrift } from './taDrift'
 import { isSubmissionId, PlaybackApiError } from './submissionPlaybackApi'
 import type { ReviewExam, ReviewStudent, SubmissionReviewApi, SubmissionReviewRoster } from './submissionReview'
 import { parseSubmissionTranscript, TranscriptApiError } from './submissionTranscriptApi'
@@ -308,6 +309,25 @@ export function createMockSubmissionReviewApi(actorId: string, { delayMs = 160, 
         if (state.approval || !canApprove(state)) throw new ApiClientError(409, 'Not approved: the grades changed, or they were already approved.')
         approvals.set(examId, new Date(now()).toISOString().replace(/\.\d{3}Z$/, 'Z'))
         return approvalState(examId)
+      },
+    },
+    /** A fixed demo of TA drift (task 20.6), checked by the real parser: one TA with an alert, one without enough scores. */
+    taDrift: {
+      async read(examId, signal) {
+        const owner = generation
+        await delay(signal, owner, 'roster')
+        if (!EXAMS.some((exam) => exam.examId === examId)) throw new ApiClientError(404, 'This demo exam was not found.')
+        const rubric = examId === '503' ? [] : DEMO_RUBRIC.map((criterion, index) => ({ id: String(9001 + index), name: criterion.name,
+          max_points: criterion.max_points.replace(/\.00$/, ''), threshold: index === 0 ? '1' : '0.5',
+          instructors: { scores: 4, mean: index === 0 ? '6.5' : '3.5' } }))
+        const row = (index: number, scores: number, mean: string, gap: string, status: string) => ({ criterion_id: String(9001 + index), scores, mean, gap, status })
+        return parseTaDrift({ exam_id: examId, viewer_role: 'instructor', threshold_ratio: '0.1', min_scores: 3, criteria: rubric,
+          tas: examId === '503' ? [] : [
+            { id: '00000000-0000-4000-8000-00000000d0a1', full_name: 'Demo TA', email: 'ta@example.test', alerts: 1,
+              criteria: [row(0, 4, '8.75', '2.25', 'alert'), row(1, 4, '3.5', '0', 'ok')] },
+            { id: '00000000-0000-4000-8000-00000000d0a2', full_name: 'Second Demo TA', email: 'ta2@example.test', alerts: 0,
+              criteria: [row(0, 2, '7', '0.5', 'not_enough_scores'), row(1, 2, '4', '0.5', 'not_enough_scores')] },
+          ] }, examId)
       },
     },
     /** The approved demo grades in the same CSV layouts as GET /ExportGrades; nothing leaves the browser. */

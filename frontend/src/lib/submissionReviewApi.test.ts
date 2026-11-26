@@ -28,6 +28,14 @@ describe('explicit instructor mock review backend', () => {
     await expect(api.approval!.approve('504')).rejects.toMatchObject({ status: 409 })
     expect((await api.approval!.read('502')).submissions).toEqual([])
   })
+  it('demo TA drift: one TA with an alert, one without enough scores; none on the exam without a rubric', async () => {
+    const { api } = create()
+    const drift = await api.taDrift!.read('504')
+    expect(drift.tas.map((ta) => [ta.fullName, ta.alerts, ta.criteria.map((row) => row.status)])).toEqual([
+      ['Demo TA', 1, ['alert', 'ok']], ['Second Demo TA', 0, ['not_enough_scores', 'not_enough_scores']]])
+    expect((await api.taDrift!.read('503')).tas).toEqual([])
+    await expect(api.taDrift!.read('999')).rejects.toMatchObject({ status: 404 })
+  })
   it('demo export: refused before approval, then both CSV layouts', async () => {
     const { api } = create()
     await expect(api.gradeExport!.download('504', 'canvas')).rejects.toMatchObject({ status: 409 })

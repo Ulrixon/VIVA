@@ -22,6 +22,7 @@ from controllers.submissions import router as submissions_router
 from controllers.submission_workspace import router as submission_workspace_router
 from core.errors import CodedHTTPException
 from controllers.student_exams import router as student_exams_router
+from controllers.ta_drift import router as ta_drift_router
 
 app = FastAPI(title="VIVA API")
 app.add_middleware(
@@ -51,6 +52,7 @@ app.include_router(speakers_router)
 app.include_router(scores_router)
 app.include_router(grading_jobs_router)
 app.include_router(grading_worker_router)
+app.include_router(ta_drift_router)
 
 
 @app.exception_handler(CodedHTTPException)
