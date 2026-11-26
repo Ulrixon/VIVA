@@ -28,7 +28,9 @@ Instructors approve an exam's final grades in the **Final grades** panel, above 
 
 TAs cannot approve; the panel appears only when the page has an approval service (normal sign-in or the demo backend).
 
-In the demo backend (`/previews/submission-video/#overview`), **Algorithms oral exam** shows unfinished grading, and **Graded oral exam** has four fully scored submissions that can be approved. Demo approvals last until the page reloads.
+**Export (task 15.3):** after approval the panel shows **Export Canvas CSV** and **Export comments CSV**. Each downloads `GET /ExportGrades` as `viva-exam-<exam_id>-canvas.csv` or `-comments.csv`. Import the Canvas file in Canvas under **Grades → Import**; Canvas cannot import comments, so they are in the second file (with a byte order mark, so Excel reads it as UTF-8). Before approval the panel only says export becomes available after approval. A refused or unverifiable download shows a message and saves nothing.
+
+In the demo backend (`/previews/submission-video/#overview`), **Algorithms oral exam** shows unfinished grading, and **Graded oral exam** has four fully scored submissions that can be approved and then exported. Demo approvals last until the page reloads; demo CSV files are built in the browser.
 
 ## Preview without login
 

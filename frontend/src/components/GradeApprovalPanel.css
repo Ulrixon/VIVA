@@ -32,7 +32,14 @@
 .grade-approval tbody th small { display: block; font-weight: 400; color: #64748b; overflow-wrap: anywhere; }
 .grade-approval__partial { color: #92400e; }
 .grade-approval :focus-visible { outline: 2px solid #0369a1; outline-offset: 2px; }
+/* Task 15.3: export after approval. */
+.grade-export { margin-top: 16px; padding-top: 14px; border-top: 1px solid #e2e8f0; }
+.grade-export p { margin: 0; }
+.grade-export .grade-export__hint { margin-top: 4px; color: #64748b; }
+.grade-export__actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+.grade-export [role="status"], .grade-export [role="alert"] { margin-top: 8px; }
 @media (max-width: 640px) {
+  .grade-export__actions button { flex: 1 1 100%; }
   .grade-approval { padding: 12px; }
   .grade-approval__actions button { flex: 1 1 100%; }
 }
