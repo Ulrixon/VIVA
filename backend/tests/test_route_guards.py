@@ -26,6 +26,7 @@ import repositories.grader_agreement
 import repositories.grading_jobs
 import repositories.scores
 import repositories.speakers
+import repositories.ta_drift
 import repositories.exams
 import repositories.student_exams
 import repositories.uploads
@@ -74,6 +75,7 @@ ROUTES = {
     ("POST", "/ApproveGrades"): {"instructor"},
     ("GET", "/DoubleGrading"): ANY,
     ("GET", "/GraderAgreement"): {"instructor"},
+    ("GET", "/TaDrift"): ANY,
     ("POST", "/SwapSpeakers"): ANY,
     ("POST", "/Transcript/Speakers"): ANY,
     ("GET", "/Transcript"): ANY,
@@ -125,6 +127,7 @@ REQUESTS = {
     ("POST", "/ApproveGrades"): ("/ApproveGrades", {"json": {"exam_id": "7"}}),
     ("GET", "/DoubleGrading"): ("/DoubleGrading?submission_id=21", {}),
     ("GET", "/GraderAgreement"): ("/GraderAgreement?exam_id=7", {}),
+    ("GET", "/TaDrift"): ("/TaDrift?exam_id=7", {}),
     ("POST", "/SwapSpeakers"): ("/SwapSpeakers", {"json": {"submission_id": "21", "speakers_swapped": True}}),
     ("POST", "/Transcript/Speakers"): ("/Transcript/Speakers", {"json": {"submission_id": "21", "scope": "all_student", "expected_revision": 0}}),
     ("GET", "/Transcript"): ("/Transcript?submission_id=21", {}),
@@ -151,7 +154,7 @@ REPOSITORIES = (
     repositories.exam_documents, repositories.exam_settings, repositories.exams, repositories.student_exams,
     repositories.uploads,
     repositories.submissions, repositories.submission_workspace, repositories.grade_export, repositories.grade_approval, repositories.double_grading,
-    repositories.grader_agreement, repositories.grading_jobs, repositories.speakers, repositories.scores,
+    repositories.grader_agreement, repositories.grading_jobs, repositories.speakers, repositories.scores, repositories.ta_drift,
     repositories.administration,
 )
 USER_ID = "11111111-1111-4111-8111-111111111111"
