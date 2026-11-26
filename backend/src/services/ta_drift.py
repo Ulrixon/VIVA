@@ -1,6 +1,6 @@
 """TA drift (task 20.6): check the database reply and decide which gaps are alerts.
 
-The SQL function (schema section 34) decides who may read it and which scores
+The SQL function (schema section 35) decides who may read it and which scores
 count, and returns counts and totals. This module computes the averages.
 
 A TA's average on a criterion is compared with the course instructors' average.

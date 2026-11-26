@@ -11,7 +11,7 @@ Decisions (user, 2026-11-26)
 - Implementation calls (mine): counts every saved score (finished or not) so TAs can correct early; nothing stored, alert computed per read (clears when scores change); exactly 10% is not an alert; TAs shown to an instructor = TAs who scored the exam or are in `exam_graders`.
 
 Built
-- SQL section 34 `viva_ta_drift_read(actor, exam)` at end of schema; header list now also names section 33. PT401/422/404/403 'TA drift is not permitted'. Returns counts and totals; service_role only.
+- SQL section 35 (first written as 34; renumbered 2026-11-26 after 17.1 took 34) `viva_ta_drift_read(actor, exam)` at end of schema; header list now also names section 33. PT401/422/404/403 'TA drift is not permitted'. Returns counts and totals; service_role only.
 - Backend: `controllers|services|repositories|schemas/ta_drift.py`, `GET /TaDrift` (any account role; SQL decides), route-guard matrix, `tests/test_ta_drift.py` (36).
 - Frontend: `lib/taDrift.ts` (strict parser), `components/TaDriftPanel.tsx` (+css) on InstructorSubmissionsPage under the approval panel; `SubmissionReviewApi.taDrift` always set by the live API (GraderHome too); demo backend data for every demo exam.
 - Docs: `docs/api/ta-drift-contract.md`, section in `docs/frontend/submission-video.md`.
@@ -26,5 +26,5 @@ Verification (2026-11-26, local)
 | Chrome, demo backend | Exam "Graded oral exam": 1 alert, details open/close, Refresh; no page overflow at 375 px; only console error the favicon 404 |
 
 Open
-- Section 34 not on hosted: needs Anil's review, then SQL Editor, then backend deploy. Not tested against hosted data.
+- Section 35 not on hosted: needs Anil's review, then SQL Editor, then backend deploy. Not tested against hosted data.
 - TA view not checked in a browser (the demo signs in as an instructor); covered by component tests.

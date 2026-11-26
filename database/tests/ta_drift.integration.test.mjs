@@ -1,4 +1,4 @@
-// Task 20.6: viva_ta_drift_read (schema section 34). Synthetic data only.
+// Task 20.6: viva_ta_drift_read (schema section 35). Synthetic data only.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { isAbsolute } from 'node:path'
@@ -94,8 +94,8 @@ before(async () => {
   `)
   const schema = await readFile(new URL('../viva_schema.sql', import.meta.url), 'utf8')
   await db.exec(schema)
-  // Section 34 is applied on its own to an existing database, so rerunning it must stay safe.
-  const section = schema.indexOf('-- 34. SERVER-ONLY TA DRIFT READ')
+  // Section 35 is applied on its own to an existing database, so rerunning it must stay safe.
+  const section = schema.indexOf('-- 35. SERVER-ONLY TA DRIFT READ')
   assert.ok(section > 0)
   await db.exec(schema.slice(section))
   await db.exec(`

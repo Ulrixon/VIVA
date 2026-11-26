@@ -1,6 +1,6 @@
 # TA Drift API Contract: `GET /TaDrift`
 
-Status (2026-11-26): written and implemented by Wei-Ju Li for task 20.6 (branch `feat/task-20-6-ta-drift-alert`). The SQL is schema section 34. Section 34 needs review by the schema owner, Anil Kommineni, before it is applied to the hosted database.
+Status (2026-11-26): written and implemented by Wei-Ju Li for task 20.6 (branch `feat/task-20-6-ta-drift-alert`). The SQL is schema section 35. Section 35 needs review by the schema owner, Anil Kommineni, before it is applied to the hosted database.
 
 ## Purpose
 
@@ -76,7 +76,7 @@ Means and gaps are decimal strings rounded to 4 places; `gap` is the TA's averag
 
 ## Rollout
 
-Section 34 adds one read-only function, `service_role` only, and no columns, indexes or browser RLS grants. On the hosted database, run section 34 on its own in the SQL Editor; it is `CREATE OR REPLACE` and safe to rerun. Deploy the backend after the SQL.
+Section 35 adds one read-only function, `service_role` only, and no columns, indexes or browser RLS grants. On the hosted database, run section 35 on its own in the SQL Editor; it is `CREATE OR REPLACE` and safe to rerun. Deploy the backend after the SQL.
 
 ## Not covered
 

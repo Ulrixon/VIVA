@@ -1,4 +1,4 @@
-"""Server-only PostgREST RPC for TA drift (schema section 34, task 20.6)."""
+"""Server-only PostgREST RPC for TA drift (schema section 35, task 20.6)."""
 
 from typing import Any
 

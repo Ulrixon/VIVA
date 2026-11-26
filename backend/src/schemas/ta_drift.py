@@ -1,4 +1,4 @@
-"""The database reply behind GET /TaDrift (task 20.6, schema section 34).
+"""The database reply behind GET /TaDrift (task 20.6, schema section 35).
 
 Contract: docs/api/ta-drift-contract.md. Extra fields are refused.
 """

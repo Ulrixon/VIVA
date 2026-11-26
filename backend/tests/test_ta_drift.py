@@ -188,7 +188,7 @@ def test_unreachable_database_is_503(client, monkeypatch):
 
 def test_passed_on_messages_match_the_schema():
     schema = (Path(__file__).parents[2] / "database" / "viva_schema.sql").read_text()
-    start = schema.index("-- 34. SERVER-ONLY TA DRIFT READ")
+    start = schema.index("-- 35. SERVER-ONLY TA DRIFT READ")
     end = schema.find("\n-- =====", schema.index("NOTIFY pgrst", start))
     section = schema[start:end if end > 0 else None]
     raised = dict(re.findall(r"ERRCODE = '(PT\d{3})', MESSAGE = '([^']+)'", section))
