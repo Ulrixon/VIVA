@@ -212,6 +212,12 @@
 --               course instructor, co-instructors by an admin), each
 --               change with an audit row (section 32). No new columns,
 --               indexes or browser RLS grants; can be applied on its own.
+--   2026-11-26  Exam statistics (task 17.1): viva_exam_statistics for the
+--               dashboard API (task 17.2): summary, score distribution,
+--               per-criterion averages, review time, AI-assist use and the
+--               student table in one read-only reply (section 34). Adds
+--               index idx_audit_submission; no new columns or browser RLS
+--               grants; can be applied on its own.
 -- =====================================================================
 
 
@@ -5528,4 +5534,229 @@ REVOKE EXECUTE ON FUNCTION public.viva_submission_clips(bigint),
     public.viva_submit_question_exam(uuid,bigint,text,text,text,text,jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.viva_submission_clips(bigint),
     public.viva_submit_question_exam(uuid,bigint,text,text,text,text,jsonb) TO service_role;
+NOTIFY pgrst, 'reload schema';
+
+-- =====================================================================
+-- 34. SERVER-ONLY EXAM STATISTICS
+-- =====================================================================
+-- viva_exam_statistics(p_actor_id, p_exam_id): the dashboard numbers for
+-- one exam (task 17.1), in one call for the dashboard API (task 17.2).
+--
+-- Same checks and codes as viva_grader_agreement: PT401 inactive or
+-- missing account, PT422 bad exam ID, PT404 no exam, PT403 no instructor
+-- enrollment in the exam's course (so a TA gets PT403).
+--
+-- Which grades count, the same rules as the export (section 20) without
+-- requiring approval:
+--   * current submissions: active submissions of actively assigned
+--     students;
+--   * graded: a current submission whose main grader (submission_graders
+--     with is_second_grader = FALSE) has scored every criterion of the
+--     exam's rubric. Only the main grader's scores count; second graders
+--     and graders before a take-over are left out. An exam with no rubric
+--     has no graded submissions.
+--
+-- Parts of the reply:
+--   summary       rostered, submitted and graded counts, whether grades
+--                 are approved, and the mean, median, minimum, maximum
+--                 and population standard deviation of graded totals.
+--   distribution  graded totals in ten bands of percent of points
+--                 possible (0-10, ..., 90-100; 100% is in the last band).
+--   criteria      per rubric criterion: graded count, mean, minimum and
+--                 maximum, and the mean as a percent of max_points.
+--   review_time   the main grader's time_spent_ms on score saves (audit
+--                 rows score.*, section 21) per graded submission:
+--                 submissions with any time recorded, total, mean and
+--                 median. Saves with no time recorded are left out.
+--   ai_assist     main-grader scores on graded submissions: how many had
+--                 a supported AI suggestion for that criterion, how many
+--                 started from one (ai_suggestion_id), and of those how
+--                 many were accepted, overridden or annotated, and the
+--                 mean absolute gap between suggested and final points.
+--   students      every actively assigned student with their current
+--                 submission (if any), whether it is graded, and the
+--                 graded total.
+--
+-- Nothing graded is not an error: counts are 0, statistics are null and
+-- distribution is empty. Points are decimal text without trailing zeros;
+-- means, medians and standard deviations are rounded to 2 places and
+-- percents to 1. Read-only: no audit row.
+-- ---------------------------------------------------------------------
+
+-- Review time reads audit rows by submission.
+CREATE INDEX IF NOT EXISTS idx_audit_submission
+    ON public.audit_logs (submission_id) WHERE submission_id IS NOT NULL;
+
+CREATE OR REPLACE FUNCTION public.viva_exam_statistics(
+    p_actor_id uuid,
+    p_exam_id bigint
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_exam public.exams%ROWTYPE;
+    v_criteria integer;
+    v_points numeric;
+    v_approved boolean;
+    v_result jsonb;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_exam_id IS NULL OR p_exam_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive exam ID is required';
+    END IF;
+
+    SELECT * INTO v_exam FROM public.exams AS e WHERE e.id = p_exam_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Exam not found';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.enrollments AS en
+        WHERE en.course_id = v_exam.course_id
+          AND en.user_id = p_actor_id
+          AND en.course_role = 'instructor'
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Exam statistics are not permitted';
+    END IF;
+
+    SELECT count(*), coalesce(sum(rc.max_points), 0) INTO v_criteria, v_points
+    FROM public.rubric_criteria AS rc
+    WHERE rc.exam_id = p_exam_id;
+    v_approved := EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = p_exam_id);
+
+    WITH roster AS (
+        SELECT a.student_id
+        FROM public.exam_assignments AS a
+        WHERE a.exam_id = p_exam_id AND a.status = 'active'
+    ), current_submissions AS (
+        SELECT s.id, s.student_id, s.status,
+               (SELECT sg.grader_id FROM public.submission_graders AS sg
+                WHERE sg.submission_id = s.id AND NOT sg.is_second_grader) AS main_grader
+        FROM public.submissions AS s
+        JOIN roster AS r ON r.student_id = s.student_id
+        WHERE s.exam_id = p_exam_id AND s.is_active
+    ), main_scores AS (
+        SELECT cs.submission_id, cs.criterion_id, cs.points, cs.decision, cs.ai_suggestion_id
+        FROM current_submissions AS c
+        JOIN public.criterion_scores AS cs
+          ON cs.submission_id = c.id AND cs.grader_id = c.main_grader
+        JOIN public.rubric_criteria AS rc
+          ON rc.id = cs.criterion_id AND rc.exam_id = p_exam_id
+    ), graded AS (
+        SELECT ms.submission_id, sum(ms.points) AS total
+        FROM main_scores AS ms
+        GROUP BY ms.submission_id
+        HAVING v_criteria > 0 AND count(DISTINCT ms.criterion_id) = v_criteria
+    ), graded_scores AS (
+        SELECT ms.*
+        FROM main_scores AS ms
+        WHERE ms.submission_id IN (SELECT g.submission_id FROM graded AS g)
+    ), timed AS (
+        SELECT al.submission_id, sum(al.time_spent_ms) AS spent_ms
+        FROM public.audit_logs AS al
+        JOIN current_submissions AS c ON c.id = al.submission_id
+        WHERE al.submission_id IN (SELECT g.submission_id FROM graded AS g)
+          AND al.actor_user_id = c.main_grader
+          AND al.action LIKE 'score.%'
+          AND al.time_spent_ms IS NOT NULL
+        GROUP BY al.submission_id
+    ), bands AS (
+        SELECT least(floor(g.total * 10 / v_points), 9)::integer AS band, count(*) AS students
+        FROM graded AS g
+        GROUP BY 1
+    )
+    SELECT jsonb_build_object(
+        'exam_id', p_exam_id::text,
+        'course_id', v_exam.course_id::text,
+        'title', v_exam.title,
+        'points_possible', trim_scale(v_points)::text,
+        'summary', (
+            SELECT jsonb_build_object(
+                'rostered', (SELECT count(*) FROM roster),
+                'submitted', (SELECT count(*) FROM current_submissions),
+                'graded', count(*),
+                'approved', v_approved,
+                'mean', trim_scale(round(avg(g.total), 2))::text,
+                'median', trim_scale(round((percentile_cont(0.5) WITHIN GROUP (ORDER BY g.total))::numeric, 2))::text,
+                'min', trim_scale(min(g.total))::text,
+                'max', trim_scale(max(g.total))::text,
+                'std_dev', trim_scale(round(stddev_pop(g.total), 2))::text)
+            FROM graded AS g),
+        'distribution', coalesce((
+            SELECT jsonb_agg(jsonb_build_object(
+                       'from_percent', n * 10,
+                       'to_percent', n * 10 + 10,
+                       'students', coalesce(b.students, 0)) ORDER BY n)
+            FROM generate_series(0, 9) AS n
+            LEFT JOIN bands AS b ON b.band = n
+            WHERE EXISTS (SELECT 1 FROM graded)), '[]'::jsonb),
+        'criteria', coalesce((
+            SELECT jsonb_agg(jsonb_build_object(
+                       'id', rc.id::text,
+                       'position', rc.position,
+                       'name', rc.name,
+                       'max_points', trim_scale(rc.max_points)::text,
+                       'graded', st.graded,
+                       'mean', trim_scale(round(st.mean, 2))::text,
+                       'mean_percent', trim_scale(round(st.mean * 100 / rc.max_points, 1))::text,
+                       'min', trim_scale(st.min)::text,
+                       'max', trim_scale(st.max)::text) ORDER BY rc.position, rc.id)
+            FROM public.rubric_criteria AS rc
+            CROSS JOIN LATERAL (
+                SELECT count(gs.points) AS graded, avg(gs.points) AS mean, min(gs.points) AS min, max(gs.points) AS max
+                FROM graded_scores AS gs
+                WHERE gs.criterion_id = rc.id) AS st
+            WHERE rc.exam_id = p_exam_id), '[]'::jsonb),
+        'review_time', (
+            SELECT jsonb_build_object(
+                'submissions', count(*),
+                'total_ms', coalesce(sum(t.spent_ms), 0),
+                'mean_ms', round(avg(t.spent_ms)),
+                'median_ms', round((percentile_cont(0.5) WITHIN GROUP (ORDER BY t.spent_ms))::numeric))
+            FROM timed AS t),
+        'ai_assist', (
+            SELECT jsonb_build_object(
+                'scores', count(*),
+                'with_suggestion_available', count(*) FILTER (WHERE EXISTS (
+                    SELECT 1 FROM public.ai_suggestions AS ai
+                    WHERE ai.submission_id = gs.submission_id
+                      AND ai.criterion_id = gs.criterion_id
+                      AND ai.status = 'supported')),
+                'started_from_suggestion', count(gs.ai_suggestion_id),
+                'accepted', count(gs.ai_suggestion_id) FILTER (WHERE gs.decision = 'accepted'),
+                'overridden', count(gs.ai_suggestion_id) FILTER (WHERE gs.decision = 'overridden'),
+                'annotated', count(gs.ai_suggestion_id) FILTER (WHERE gs.decision = 'annotated'),
+                'mean_abs_difference', trim_scale(round(avg(abs(gs.points - ai.suggested_points)), 2))::text)
+            FROM graded_scores AS gs
+            LEFT JOIN public.ai_suggestions AS ai ON ai.id = gs.ai_suggestion_id),
+        'students', coalesce((
+            SELECT jsonb_agg(jsonb_build_object(
+                       'student_id', u.id,
+                       'full_name', u.full_name,
+                       'email', u.email,
+                       'submission_id', c.id::text,
+                       'status', c.status,
+                       'graded', g.submission_id IS NOT NULL,
+                       'score', trim_scale(g.total)::text) ORDER BY u.email COLLATE "C")
+            FROM roster AS r
+            JOIN public.users AS u ON u.id = r.student_id
+            LEFT JOIN current_submissions AS c ON c.student_id = r.student_id
+            LEFT JOIN graded AS g ON g.submission_id = c.id), '[]'::jsonb)
+    ) INTO v_result;
+
+    RETURN v_result;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_exam_statistics(uuid, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_exam_statistics(uuid, bigint) TO service_role;
+
 NOTIFY pgrst, 'reload schema';
