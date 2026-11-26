@@ -276,6 +276,8 @@ Added `backend/src/llm/workers_ai.py` and the `AI` binding on `feat/workers-ai-c
 
 ## Update 2026-10-24 — New/Edit settings and sidebar student upload
 
+For subsequent verification of the instructor update flow across the browser, API and database, see [exam update confirmation](tasks/exam-update-confirmation.md).
+
 Implemented the user's navigation corrections on PR #33's branch. Exams→New/Edit owns inline settings and automatic saved-ID binding; `/instructor/students` is a separate left-sidebar page with its own roster picker/CSV workflow. Mobile header navigation mirrors desktop. Stable settings slot outside the content form preserves drafts/controller through receipts; sidebar roundtrips preserve independent roster recovery; new exams reset prior IDs/settings. Root/API/component guides and PR navigation instructions updated.
 
 Current local frontend: **1,267 tests**, lint/TS, production/all-five artifact guards pass. Unchanged backend581/SQL93 remain previously verified. Compiled actual-route7 grouped checks and comprehensive mock5 flows pass at1280/375/320 with intercepted synthetic writes/no external requests/errors. A real instructor sign-in and read-only navigation check also pass after restarting stale local Vite5173; no application data writes sent, and no credential values preserved. New PR head still needs push/CI/Pages/conflict read-back. Existing hosted-write/SQL acceptance limits remain; no main merge or provisioning.

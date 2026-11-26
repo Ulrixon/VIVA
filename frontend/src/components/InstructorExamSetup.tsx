@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import ExamSettingsPanel from './ExamSettingsPanel'
 import StudentListUpload from './StudentListUpload'
 import type { CoursesState } from './ExamBuilderForm'
-import type { InstructorExamReference, InstructorExamSetupApi } from '../lib/instructorExamSetupApi'
+import type { InstructorExamReference, InstructorExamSetupApi, SavedExamReference } from '../lib/instructorExamSetupApi'
 import { createInstructorExamSetupController, settingsAreDirty, setupBusy } from '../lib/instructorExamSetupState'
+import type { InstructorSettingsRevision } from '../lib/instructorExamSetupState'
 import type { StudentRosterApi } from '../lib/studentListTypes'
 import './InstructorExamSetup.css'
 
@@ -14,12 +15,12 @@ export interface InstructorExamSetupProps {
   courses: CoursesState
   api: InstructorExamSetupApi | null
   rosterApi: StudentRosterApi | null
-  recentlySaved?: InstructorExamReference | null
+  recentlySaved?: SavedExamReference | null
   initialSelection?: { courseId: string; examId: string } | null
   onOpened?: (exam: InstructorExamReference) => void
   externalBusy?: boolean
   onBusyChange?: (busy: boolean) => void
-  onSettingsSaved?: (event: { examId: string; expectedRevision: string; updatedAt: string; isPublished: boolean }) => void
+  onSettingsRevision?: (event: InstructorSettingsRevision) => void
 }
 type ExamOptions = { courseId: string; attempt: number; status: 'ready' | 'error'; exams: InstructorExamReference[] }
 const ID = /^[1-9][0-9]{0,18}$/
@@ -28,9 +29,9 @@ const validId = (value: string) => ID.test(value) && BigInt(value) <= 9223372036
 /** Real saved-exam settings/roster owner; no preview provider or stored credentials. */
 export default function InstructorExamSetup({ courses, api, rosterApi, mode = 'both', targetExam = null,
   recentlySaved = null, initialSelection = null, onOpened,
-  externalBusy = false, onBusyChange, onSettingsSaved }: InstructorExamSetupProps) {
+  externalBusy = false, onBusyChange, onSettingsRevision }: InstructorExamSetupProps) {
   const [controller] = useState(() => createInstructorExamSetupController(mode === 'roster' ? null : api, mode === 'settings' ? null : rosterApi))
-  useLayoutEffect(() => { controller.setCallbacks({ onBusyChange, onSettingsSaved }) }, [controller, onBusyChange, onSettingsSaved])
+  useLayoutEffect(() => { controller.setCallbacks({ onBusyChange, onSettingsRevision }) }, [controller, onBusyChange, onSettingsRevision])
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot)
   const [courseId, setCourseId] = useState(() => initialSelection && validId(initialSelection.courseId) ? initialSelection.courseId : '')
   const [examId, setExamId] = useState(() => initialSelection && validId(initialSelection.examId) ? initialSelection.examId : '')
@@ -56,17 +57,17 @@ export default function InstructorExamSetup({ courses, api, rosterApi, mode = 'b
   }
 
   useEffect(() => {
-    if (!recentlySaved || savedSeen.current === recentlySaved) return
+    if (!recentlySaved || externalBusy || savedSeen.current === recentlySaved) return
     savedSeen.current = recentlySaved
     initialPending.current = null
     setCourseId(recentlySaved.courseId); setExamId(recentlySaved.examId); setListAttempt((value) => value + 1)
-    setSavedNotice('The exam was saved. Its settings and student roster can be configured below. After a content update, reload settings before saving them again.')
+    setSavedNotice('The exam was saved. Its settings and student roster can be configured below.')
     if (controller.getSnapshot().exam) controller.contentSaved(recentlySaved)
     // Never silently replace another exam's draft or interrupt a sent write.
     if (!controller.getSnapshot().exam && !setupBusy(controller.getSnapshot())) {
       if (controller.open(recentlySaved)) notifyOpened(recentlySaved)
     }
-  }, [controller, recentlySaved])
+  }, [controller, recentlySaved, externalBusy])
 
   useEffect(() => {
     if (mode !== 'settings' || !targetExam || externalBusy) return
@@ -155,11 +156,14 @@ export default function InstructorExamSetup({ courses, api, rosterApi, mode = 'b
         <ExamSettingsPanel value={settings.value} savedValue={settings.saved} onChange={controller.editSettings}
           graderOptions={settings.graders} graderStatus={settings.graderStatus} onSave={() => void controller.saveSettings()}
           saving={settings.saving} dirty={settingsAreDirty(settings)} error={settings.error}
-          disabled={!active || !targetMatches || settings.status !== 'ready' || settings.requiresReload || roster.pending || externalBusy} />
-        {settings.status === 'loading' && active && <p role="status">Loading saved settings. Earlier values are retained until the server responds.</p>}
-        {settings.requiresReload && <p role="alert">The previous save is uncertain or conflicts with a newer revision. Keep your edits for comparison; reload saved settings before another save.</p>}
+          disabled={!active || !targetMatches || settings.status !== 'ready' || !!settings.refresh || roster.pending || externalBusy} />
+        {settings.status === 'loading' && active && <p role="status">Checking the latest saved settings…</p>}
         {settings.message && <p role="status">{settings.message}</p>}
-        <button type="button" disabled={!active || !targetMatches || busy || !api} onClick={() => void controller.loadSettings(true)}>Reload saved settings (discard edits)</button>
+        {settings.previousEdits && <button type="button" disabled={busy || settings.status !== 'ready'} onClick={controller.restoreEdits}>Restore my unsaved changes</button>}
+        {settings.status === 'error' ? <button type="button" disabled={!active || !targetMatches || busy || !api}
+          onClick={() => void controller.loadSettings()}>Retry checking saved settings</button>
+          : <button type="button" disabled={!active || !targetMatches || busy || !api || settings.status === 'loading'}
+            onClick={() => void controller.loadSettings(true)}>Reload saved settings (discard edits)</button>}
         {settings.graderStatus === 'error' && <button type="button" disabled={!active || busy || !api} onClick={() => void controller.loadGraders()}>Retry eligible graders</button>}
       </div>}
       {mode !== 'settings' && <div className="instructor-setup__roster">

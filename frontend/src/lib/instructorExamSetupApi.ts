@@ -8,6 +8,9 @@ export interface InstructorExamReference {
   courseId: string
   title: string
 }
+export interface SavedExamReference extends InstructorExamReference {
+  updatedAt: string
+}
 
 export interface InstructorExamSetupApi {
   listExams(courseId: string, signal?: AbortSignal): Promise<InstructorExamReference[]>

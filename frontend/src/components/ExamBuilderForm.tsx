@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
 import type { ReactNode, SubmitEvent } from 'react'
 import { ApiClientError } from '../lib/authenticatedApiClient'
 import {
@@ -8,7 +8,8 @@ import {
 } from '../lib/examBuilder'
 import type { CourseOption, CriterionDraft, ExamDraft, ExamDraftErrors, SavedExam } from '../lib/examBuilder'
 import type { ExamBuilderApi } from '../lib/examBuilderApi'
-import { rebaseExamAfterSettings, sameExamContentBaseline } from '../lib/examBuilderSetupRevision'
+import { rebaseExamAfterSettings, sameEditableContent, sameExamContentBaseline } from '../lib/examBuilderSetupRevision'
+import { examTimestampMicros } from '../lib/examSettings'
 import type { ExamSetupRevision } from '../lib/examBuilderSetupRevision'
 import './ExamBuilderForm.css'
 
@@ -25,7 +26,7 @@ export type SubmitState =
   | { status: 'idle' }
   | { status: 'saving' }
   | { status: 'error'; message: string }
-  | { status: 'saved'; exam: SavedExam; courseLabel: string; updated: boolean }
+  | { status: 'saved'; exam: SavedExam; courseLabel: string; updated: boolean; refreshed?: boolean }
 
 export interface ExamBuilderFormProps {
   courses: CoursesState
@@ -62,7 +63,9 @@ export default function ExamBuilderForm({ courses, onRetryCourses, api, exam, on
   const [showErrors, setShowErrors] = useState(false)
   const [submit, setSubmit] = useState<SubmitState>({ status: 'idle' })
   const [setupError, setSetupError] = useState<string | null>(null)
-  const [revisionError, setRevisionError] = useState<string | null>(null)
+  const [contentRead, setContentRead] = useState<{ examId: string; courseId: string; revision: string; failed?: boolean } | null>(null)
+  const [newerContent, setNewerContent] = useState<SavedExam | null>(null)
+  const contentEdited = useRef(false)
   // A newly opened editor was loaded with a fresh content GET. Do not replay
   // an older settings handoff retained by its parent across editor remounts.
   const [consumedRevision, setConsumedRevision] = useState<string | null>(() =>
@@ -77,16 +80,42 @@ export default function ExamBuilderForm({ courses, onRetryCourses, api, exam, on
     setConsumedRevision(revisionSignature)
     if (stored && latestSetupRevision && stored.exam_id === latestSetupRevision.examId) {
       const result = rebaseExamAfterSettings(stored, latestSetupRevision)
-      if (result.status === 'stale') {
-        setRevisionError('Saved settings changed from a different revision. Copy your edits, go Back to Exams, and reopen the saved exam before saving content.')
+      if (result.status === 'stale' || contentRead || newerContent) {
+        setContentRead({ examId: stored.exam_id, courseId: stored.course_id, revision: latestSetupRevision.updatedAt })
       } else {
         setEditing((current) => current ? rebaseExamAfterSettings(current, latestSetupRevision).exam : current)
         setSubmit((current) => current.status === 'saved'
           ? { ...current, exam: rebaseExamAfterSettings(current.exam, latestSetupRevision).exam } : current)
-        setRevisionError(null)
       }
     }
   }
+
+  function receiveContent(fresh: SavedExam) {
+    if (submit.status === 'saved') {
+      setSubmit({ ...submit, exam: fresh, refreshed: true })
+      if (editing) setEditing(fresh)
+    } else if (editing && sameEditableContent(editing, fresh)) {
+      setEditing(fresh)
+      setNewerContent(null)
+    } else if (contentEdited.current) {
+      setNewerContent(fresh)
+    } else {
+      adoptSavedContent(fresh)
+    }
+  }
+  const receiveRead = useEffectEvent(receiveContent)
+  useEffect(() => {
+    if (!api || !contentRead || contentRead.failed) return
+    const read = new AbortController()
+    void api.read(contentRead.examId, read.signal).then((fresh) => {
+      if (read.signal.aborted) return
+      if (fresh.exam_id !== contentRead.examId || fresh.course_id !== contentRead.courseId ||
+          examTimestampMicros(fresh.updated_at) < examTimestampMicros(contentRead.revision)) throw new Error('Stale exam content')
+      receiveRead(fresh)
+      setContentRead(null)
+    }).catch(() => { if (!read.signal.aborted) setContentRead({ ...contentRead, failed: true }) })
+    return () => read.abort()
+  }, [api, contentRead])
   // A newly added question, criterion or level takes focus once it has rendered.
   const [focusField, setFocusField] = useState<string | null>(null)
   useEffect(() => {
@@ -103,6 +132,7 @@ export default function ExamBuilderForm({ courses, onRetryCourses, api, exam, on
 
   function update(change: Partial<ExamDraft>, focus?: string) {
     if (disabled || request.current) return
+    contentEdited.current = true
     setDraft((current) => ({ ...current, ...change }))
     if (submit.status === 'error') setSubmit({ status: 'idle' })
     if (focus) setFocusField(focus)
@@ -110,7 +140,7 @@ export default function ExamBuilderForm({ courses, onRetryCourses, api, exam, on
 
   async function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!api || disabled || revisionError || request.current || submit.status === 'saving' || submit.status === 'saved') return
+    if (!api || disabled || contentRead || newerContent || request.current || submit.status === 'saving' || submit.status === 'saved') return
     const found = validate(draft)
     setShowErrors(true)
     const firstInvalid = examDraftFieldOrder(draft).find((field) => found[field])
@@ -134,20 +164,29 @@ export default function ExamBuilderForm({ courses, onRetryCourses, api, exam, on
       if (editing) {
         const fresh = await api.read(editing.exam_id, controller.signal)
         if (controller.signal.aborted) return
-        if (!sameExamContentBaseline(editing, fresh)) {
-          const message = 'The saved exam or submission lock changed. Copy your edits, go Back to Exams, and reopen the saved exam before saving content.'
-          setRevisionError(message)
-          setSubmit({ status: 'error', message })
+        if (fresh.exam_id !== editing.exam_id || fresh.course_id !== editing.course_id ||
+            examTimestampMicros(fresh.updated_at) < examTimestampMicros(editing.updated_at)) {
+          throw new ApiClientError(503, 'The latest exam version could not be verified. Your content edits are kept.')
+        }
+        if (!sameExamContentBaseline(editing, fresh) && !sameEditableContent(editing, fresh)) {
+          setNewerContent(fresh)
+          setSubmit({ status: 'idle' })
           return
         }
         saved = await api.update(examDraftToUpdate(draft, fresh), controller.signal)
       } else saved = await api.create(examDraftToPayload(draft), controller.signal)
       if (controller.signal.aborted) return
       // The next update needs the new updated_at.
+      contentEdited.current = false
       if (editing) setEditing(saved)
       setSubmit({ status: 'saved', exam: saved, courseLabel, updated: editing !== null })
     } catch (failure) {
       if (controller.signal.aborted) return
+      if (editing && failure instanceof ApiClientError && failure.status === 409) {
+        setContentRead({ examId: editing.exam_id, courseId: editing.course_id, revision: editing.updated_at })
+        setSubmit({ status: 'error', message: 'This update was rejected. Review the latest exam before saving again.' })
+        return
+      }
       setSubmit({ status: 'error', message: failure instanceof ApiClientError ? failure.message
         : 'The exam could not be saved. Your form is kept; try again.' })
     } finally {
@@ -176,22 +215,28 @@ export default function ExamBuilderForm({ courses, onRetryCourses, api, exam, on
     setShowErrors(false)
     setSubmit({ status: 'idle' })
     setSetupError(null)
-    setRevisionError(null)
+    contentEdited.current = false
+    setNewerContent(null)
+    setContentRead(null)
     setConsumedRevision(latestSetupRevision ? JSON.stringify(latestSetupRevision) : null)
   }
 
-  function editSaved(saved: SavedExam) {
-    if (disabled || request.current) return
+  function adoptSavedContent(saved: SavedExam) {
+    contentEdited.current = false
+    setNewerContent(null)
     setEditing(saved)
     setDraft(savedExamToDraft(saved, newKey))
     setShowErrors(false)
     setSubmit({ status: 'idle' })
   }
+  function editSaved(saved: SavedExam) {
+    if (!disabled && !request.current) adoptSavedContent(saved)
+  }
 
   return <><ExamBuilderView
     draft={draft} errors={errors} courses={courses} submit={submit} apiReady={api !== null}
     editing={editing !== null} locked={editing?.content_locked ?? false} newKey={newKey}
-    disabled={disabled} saveBlocked={revisionError !== null}
+    disabled={disabled} saveBlocked={!!contentRead || !!newerContent}
     setup={setup}
     onRetryCourses={onRetryCourses} onSubmit={onSubmit} onStartOver={startOver} onEdit={editSaved}
     onDone={onDone ? () => { if (!disabled && !request.current) onDone() } : null}
@@ -207,7 +252,15 @@ export default function ExamBuilderForm({ courses, onRetryCourses, api, exam, on
     }}
     onRemoveQuestion={(key) => update({ questions: draft.questions.filter((question) => question.key !== key) })}
     onRubric={(rubric, focus) => update({ rubric }, focus)}
-  />{setupError && <p role="alert">{setupError}</p>}{revisionError && <p role="alert">{revisionError}</p>}</>
+  />{setupError && <p role="alert">{setupError}</p>}
+    {contentRead && (contentRead.failed ? <div role="alert">The latest exam content could not be verified. Your edits are kept.{' '}
+      <button type="button" onClick={() => setContentRead({ ...contentRead, failed: false })}>Retry checking exam content</button>
+    </div> : <p role="status">Checking the latest exam content…</p>)}
+    {newerContent && <section aria-label="Newer exam content">
+      <p role="status">The saved content or submission lock changed for {newerContent.title}. Your content edits are still in the form.</p>
+      <button type="button" disabled={disabled || !!contentRead} onClick={() => editSaved(newerContent)}>Use latest content (discard my content edits)</button>
+    </section>}
+  </>
 }
 
 export interface ExamBuilderViewProps {
@@ -271,7 +324,7 @@ export function ExamBuilderView(props: ExamBuilderViewProps) {
 
       <div className="exam-builder__layout">
         {submit.status === 'saved'
-          ? <ExamSaved exam={submit.exam} courseLabel={submit.courseLabel} updated={submit.updated}
+          ? <ExamSaved exam={submit.exam} courseLabel={submit.courseLabel} updated={submit.updated} refreshed={submit.refreshed}
           onEdit={props.onEdit} onStartOver={props.onStartOver} onDone={props.onDone} disabled={props.disabled || saving} />
           : <form id={formId} className="exam-builder__main" noValidate onSubmit={props.onSubmit} aria-busy={saving}>
             <fieldset className="exam-builder__card" disabled={saving || props.disabled}>
@@ -508,17 +561,18 @@ interface ExamSavedProps {
   exam: SavedExam
   courseLabel: string
   updated: boolean
+  refreshed?: boolean
   onEdit: (exam: SavedExam) => void
   onStartOver: () => void
   onDone: (() => void) | null
   disabled?: boolean
 }
 
-function ExamSaved({ exam, courseLabel, updated, onEdit, onStartOver, onDone, disabled }: ExamSavedProps) {
+function ExamSaved({ exam, courseLabel, updated, refreshed, onEdit, onStartOver, onDone, disabled }: ExamSavedProps) {
   return (
     <div className="exam-builder__card exam-builder__created" role="status" aria-labelledby="exam-builder-created-heading">
       <p className="exam-builder__badge">{exam.is_published ? 'Published' : 'Draft · not published'}</p>
-      <h2 id="exam-builder-created-heading">{updated ? 'Changes saved' : 'Exam created'}: {exam.title}</h2>
+      <h2 id="exam-builder-created-heading">{refreshed ? 'Latest saved exam' : updated ? 'Changes saved' : 'Exam created'}: {exam.title}</h2>
       <dl className="exam-builder__summary">
         <div><dt>Course</dt><dd>{courseLabel}</dd></div>
         <div><dt>Exam ID</dt><dd>{exam.exam_id}</dd></div>

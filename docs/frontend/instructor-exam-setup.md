@@ -29,9 +29,11 @@ Sign in as an instructor with an instructor enrollment in a course. Use the exis
 
 This is an explicit second operation on a saved exam, not extra fields added to `POST /UploadAssignment` or an atomic create-and-settings transaction. The backend already validates/saves settings and grader assignments atomically. Existing date/time helpers preserve unchanged timestamps and reject invalid/ambiguous edited wall times.
 
-Saved badges change only on verified success. Failures retain edits and previously loaded values. `409`, lost/aborted replies, 5xx/408, unexpected success statuses or malformed replies require reconciliation; no automatic write retry occurs. **Reload saved settings (discard edits)** replaces the draft only after successful GET. **Retry eligible graders** retains dirty fields. A sent request cannot be undone by navigation.
+After **Save Changes** updates exam content, the settings panel reads the latest server revision automatically. It retains your unsaved due date, publication choice and grader changes. Choose **Update Exam** to save those settings. A verified HTTP 200 updates the publication badge and shows **Exam settings saved** on the same page.
 
-Content and settings saves advance the same exam revision. A page-owned synchronous lock prevents overlapping content/settings/import writes. A verified settings save advances the open content editor's revision only when its baseline exactly matches the settings write's expected revision; dirty content fields stay intact. Before content updates, a fresh content GET verifies both revision and submission lock; a mismatch blocks saving and asks for an explicit reopen, rather than overwriting the draft. A content save retains active settings edits but requires **Reload saved settings (discard edits)** before the next settings save. Backend authorization/revision checks remain the authority for concurrent changes from other pages/users.
+If another editor saves first, the panel reads the current settings and displays them immediately. **Restore my unsaved changes** reapplies your edits to the current version for review. Choose **Update Exam** to send them. If the original response is lost, the panel checks what the server saved and confirms when the requested values match. A failed read leaves the draft available and offers **Retry checking saved settings**. These checks only read the exam.
+
+The content editor also checks the saved version and the submission lock before writing. Settings-only changes preserve ongoing content edits. If another editor changed questions, rubric or other content, you can copy your edits and choose **Use latest content (discard my content edits)** on the same screen.
 
 ## Student-list import
 
@@ -48,7 +50,7 @@ Pending writes lock setup navigation/reloads and editor/list navigation. Reads a
 
 ## Review without real services
 
-Open `/previews/exam-builder/` in Vite dev or the PR Pages preview. The real list, Builder, settings and roster components use strictly in-memory providers. Choose **Exams → + New Exam**, or **Edit** the synthetic exam #41. Use the preview's **Student List Upload** navigation for CSV work. Try settings success/conflict/lost-reply and roster success/partial/403/lost-reply. Lost replies deliberately follow an in-memory commit: reload demonstrates reconciliation, not rollback. Refresh/Reset clears synthetic state, never real records.
+Open `/previews/exam-builder/` in Vite dev or the PR Pages preview. The real list, Builder, settings and roster components use strictly in-memory providers. Choose **Exams → + New Exam**, or **Edit** the synthetic exam #41. Use the preview's **Student List Upload** navigation for CSV work. Try settings success/conflict/lost-reply and roster success/partial/403/lost-reply. The lost-reply scenario commits the settings in memory and drops the response so you can see the page verify the save automatically. Refresh/Reset clears synthetic state, never real records.
 
 [PR #33 review preview](https://pr-33.viva-dev.pages.dev/previews/exam-builder/) is available once that PR's Pages deployment succeeds. The authenticated page for that artifact is `https://pr-33.viva-dev.pages.dev/instructor`; it requires existing sign-in and backend CORS/configuration.
 
