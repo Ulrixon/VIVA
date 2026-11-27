@@ -7,7 +7,7 @@ The class dashboard page (17.3, Wei-Ju Li, PR #105, merged) calls `GET /ExamStat
 
 ## Goals
 - `GET /ExamStatistics?exam_id=<positive bigint>` returns the section 34 reply unchanged (snake_case keys, decimal strings), with `Cache-Control: no-store`.
-- Access: only instructor accounts reach the SQL; the SQL then requires an instructor enrollment in the exam's course. Students and admins get 403 from the route guard; a TA, or an instructor of another course, gets 403 from PT403.
+- Access: instructor and admin accounts reach the SQL, which requires an instructor enrollment in the exam's course. Students get 403 from the route guard. A TA, another course's instructor, or an admin who doesn't teach the course gets 403 from PT403. An admin enrolled as the course's instructor gets the statistics (`docs/Roles and Permissions.pdf` §4: admins have no course access by default; an admin who teaches gets it through an instructor enrollment).
 - Errors follow `docs/api/exam-statistics-contract.md`: PT401→401 (`WWW-Authenticate: Bearer`), PT403→403, PT404→404 with code `exam_not_found`, PT422→422. Any other database error, an unreachable database or a reply that doesn't match the schema returns 503, with no database text echoed back.
 - A bad `exam_id` (missing, 0, non-numeric, over bigint) is a 422 before the database is called.
 
@@ -21,11 +21,11 @@ The class dashboard page (17.3, Wei-Ju Li, PR #105, merged) calls `GET /ExamStat
 - C. Recompute in Python: rejected (see Non-goals).
 
 ## How it's built
-Copy `/TaDrift` and `/GraderAgreement`: `controllers/exam_statistics.py`, `repositories/exam_statistics.py` (PostgREST RPC `viva_exam_statistics`, a `CODES` table whose messages match section 34), `schemas/exam_statistics.py`, `services/exam_statistics.py`. Register the router in `app.py`. Tests: `tests/test_exam_statistics.py`, with cases in the style of `test_grader_agreement.py`, a check that the passed-on messages match section 34, and an `instructor`-only entry in `tests/test_route_guards.py`. Task note `memory-bank/tasks/task-17-2-dashboard-api.md`.
+Copy `/TaDrift` and `/GraderAgreement`: `controllers/exam_statistics.py`, `repositories/exam_statistics.py` (PostgREST RPC `viva_exam_statistics`, a `CODES` table whose messages match section 34), `schemas/exam_statistics.py`, `services/exam_statistics.py`. Register the router in `app.py`. Tests: `tests/test_exam_statistics.py`, with cases in the style of `test_grader_agreement.py`, a check that the passed-on messages match section 34, and an instructor-and-admin entry in `tests/test_route_guards.py`. Task note `memory-bank/tasks/task-17-2-dashboard-api.md`.
 
-## Open decisions
-- Open decision: route name: `/ExamStatistics` (merged 17.3 consumer and the 17.1 contract) vs `/DashboardStats*` (proposed in `docs/Roles and Permissions.pdf` §4.4). Interim: `/ExamStatistics`, chosen by Rahil on 2026-11-26 to match the merged consumer. The spec owner should confirm the name or update the spec.
-- Open decision: may an admin read exam statistics? Spec §4.4 says no. Interim: 403 from the route guard.
+## Decisions
+- Ruling: route name `/ExamStatistics` — it matches the merged 17.3 consumer (`STATISTICS_PATH`) and the 17.1 contract; §4.4 marks `/DashboardStats*` as proposed and "not yet in the API specification", and other starred names shipped under their own names too (`/ExportCanvasCsv*` is `/ExportGrades`) — if the spec owner wants `/DashboardStats`, it means renaming this route and 17.3's `STATISTICS_PATH`, and updating the §4.4 row. Chosen by Rahil Desai on 2026-11-26.
+- Admin access follows §4.4 ("No", meaning 403) together with §4's rule for admins who teach. This is not open. Updated 2026-11-26: the first version blocked every admin account at the route guard, which also refused an admin enrolled as the course's instructor.
 
 ## Dependencies
 - Dependency: apply schema section 34 to hosted Supabase — team go-ahead, schema owner Anil Kommineni. Until then the deployed route returns 503.

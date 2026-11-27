@@ -76,7 +76,7 @@ ROUTES = {
     ("POST", "/ApproveGrades"): {"instructor"},
     ("GET", "/DoubleGrading"): ANY,
     ("GET", "/GraderAgreement"): {"instructor"},
-    ("GET", "/ExamStatistics"): {"instructor"},
+    ("GET", "/ExamStatistics"): {"instructor", "admin"},
     ("GET", "/TaDrift"): ANY,
     ("POST", "/SwapSpeakers"): ANY,
     ("POST", "/Transcript/Speakers"): ANY,

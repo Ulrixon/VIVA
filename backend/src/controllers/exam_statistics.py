@@ -1,7 +1,8 @@
 """Task 17.2: GET /ExamStatistics, the class dashboard's statistics for one exam.
 
-Contract: docs/api/exam-statistics-contract.md. Instructor accounts only; the
-SQL function also requires an instructor enrollment in the exam's course.
+Contract: docs/api/exam-statistics-contract.md. Instructor and admin accounts
+reach the SQL function, which requires an instructor enrollment in the exam's
+course: an admin who teaches is enrolled as an instructor (Roles and Permissions §4).
 """
 
 from typing import Annotated
@@ -15,7 +16,7 @@ from schemas.submissions import ID_PATTERN
 from services.exam_statistics import ExamStatisticsService, exam_statistics_service
 
 router = APIRouter()
-Instructor = Annotated[CurrentUser, Depends(require_account_role("instructor"))]
+Instructor = Annotated[CurrentUser, Depends(require_account_role("instructor", "admin"))]
 Service = Annotated[ExamStatisticsService, Depends(exam_statistics_service)]
 
 

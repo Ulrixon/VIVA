@@ -140,3 +140,11 @@ def test_passed_on_messages_match_the_schema():
     section = schema[schema.index("-- 34. SERVER-ONLY EXAM STATISTICS"):schema.index("-- 35. SERVER-ONLY TA DRIFT READ")]
     for code in ("PT401", "PT403", "PT404", "PT422"):
         assert set(re.findall(rf"ERRCODE = '{code}', MESSAGE = '([^']*)'", section)) == {module.CODES[code][2]}
+
+
+def test_an_admin_reaches_the_course_check(client, monkeypatch):
+    # Roles and Permissions §4: an admin who teaches gets course access through an instructor enrollment.
+    app.dependency_overrides[current_user] = lambda: CurrentUser(USER, None, "admin")
+    calls = install_database(monkeypatch, replying(200, REPLY))
+    assert client.get(f"/ExamStatistics?exam_id={EXAM}").status_code == 200
+    assert json.loads(calls[0].content) == {"p_actor_id": USER, "p_exam_id": EXAM}
