@@ -256,7 +256,7 @@ def test_unconfigured_service_is_unavailable(api):
 
 def test_every_section_32_message_is_known():
     schema = (Path(__file__).parents[2] / "database" / "viva_schema.sql").read_text()
-    section = schema[schema.index("-- 32. SERVER-ONLY ADMINISTRATION"):]
+    section = schema.split("-- 32. SERVER-ONLY ADMINISTRATION", 1)[1].split("\n-- 33.", 1)[0]
     found = {(code, message) for code, message in re.findall(r"ERRCODE = '(PT\d{3})', MESSAGE = '([^']*)'", section)}
     known = {(f"PT{status}", message) for message, (status, _) in module.MESSAGES.items()}
     assert {item for item in found if item[0] != "PT401"} == known

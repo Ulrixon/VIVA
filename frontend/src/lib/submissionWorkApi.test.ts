@@ -10,6 +10,15 @@ function response(change: Record<string, unknown> = {}) {
     report: { url: 'https://storage.invalid/signed?synthetic-report', expires_at: '2026-11-02T12:15:00Z', mime_type: 'application/pdf' }, ...change }
 }
 describe('submission work read boundary', () => {
+  it('validates individual question links while the combined player is processing', () => {
+    const clip = { question_id: '71', url: 'https://media.invalid/clip.webm', expires_at: '2026-11-22T12:00:00Z' }
+    const work = parseSubmissionWorkDetail(response({ video:null, question_videos:[clip, {...clip,question_id:'72'}] }), '21')
+    expect(work.playback).toMatchObject({video:null,hasQuestionVideos:true})
+    expect(work.questionVideos?.map(c=>c.questionId)).toEqual(['71','72'])
+    for (const bad of [[clip,clip], [{...clip, url:'http://insecure.invalid/v'}], [{}]]) {
+      expect(() => parseSubmissionWorkDetail(response({question_videos:bad}), '21')).toThrow()
+    }
+  })
   it('retains validated report metadata alongside existing playback without keys/raw payloads', () => {
     const work = parseSubmissionWorkDetail(response({ report_r2_key: 'PRIVATE report key', feedback: 'PRIVATE feedback', token: 'PRIVATE token' }), '21')
     expect(work.playback.examId).toBe('9007199254740993')

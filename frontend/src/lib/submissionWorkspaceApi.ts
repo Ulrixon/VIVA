@@ -18,6 +18,7 @@ export interface SubmissionWorkspaceDetail {
   readonly rubric: readonly SavedCriterion[]
   readonly totalPoints: string
   /** Task 12.3: the caller's own saved scores and the offered AI suggestions; empty before the backend has them. */
+  readonly suggestionVerdicts?: readonly { criterionId: string; status: 'unsupported' | 'failed' }[]
   readonly myScores: readonly SavedScore[]
   readonly aiSuggestions: readonly AiSuggestion[]
 }
@@ -54,8 +55,18 @@ export function parseSubmissionWorkspace(value: unknown, submissionId: string): 
       typeof value.status !== 'string' || !(STUDENT_SUBMISSION_STATES as readonly string[]).includes(value.status) ||
       !record(value.rubric) || typeof value.rubric.total_points !== 'string' || !/^\d{1,5}\.\d{2}$/.test(value.rubric.total_points)) return invalid()
   const rubric = parseSavedRubric(value.rubric.criteria, invalid)
+  const scores = parseWorkspaceScores(value, rubric, invalid)
+  const raw = value.suggestion_verdicts ?? []
+  const seen = new Set(scores.aiSuggestions.map(item => item.criterionId))
+  if (!Array.isArray(raw) || raw.length > rubric.length) return invalid()
+  const verdicts = raw.map(item => {
+    if (!record(item) || !isSubmissionId(item.criterion_id) || seen.has(item.criterion_id) ||
+        !rubric.some(c => c.criterion_id === item.criterion_id) || (item.status !== 'unsupported' && item.status !== 'failed')) return invalid()
+    seen.add(item.criterion_id)
+    return { criterionId: item.criterion_id, status: item.status as 'unsupported' | 'failed' }
+  })
   return { submissionId, examId: value.exam_id, examTitle: value.exam_title, status: value.status,
-    rubric, totalPoints: value.rubric.total_points, ...parseWorkspaceScores(value, rubric, invalid) }
+    rubric, totalPoints: value.rubric.total_points, ...scores, ...(verdicts.length ? {suggestionVerdicts: verdicts} : {}) }
 }
 
 const GRADING_STATES: readonly string[] = ['queued', 'running', 'done', 'failed']
@@ -110,13 +121,12 @@ export function createSubmissionWorkspaceApi(client: Pick<AuthenticatedApiClient
 /**
  * Cited evidence for the real grading page, from the same /SubmissionWorkspace read: the backend stores citations only
  * after the 13.3 checker accepted them, so each one is "accepted".
- * shortcut: unsupported and failed suggestions are not in that reply, so their criteria show no evidence instead of a
- * reason; upgrade when task 13.5 adds them.
+ * Unscored checker verdicts carry no navigable citations.
  */
 export function createWorkspaceEvidenceApi(workspace: Pick<SubmissionWorkspaceApi, 'load'>): CriterionEvidenceApi {
   return { kind: 'backend', async load(submissionId, signal) {
-    const { aiSuggestions } = await workspace.load(submissionId, signal)
-    return { submissionId, criteria: aiSuggestions.map((item) => ({ criterionId: item.criterionId, suggestionStatus: 'supported' as const,
-      citations: item.segmentIds.map((segmentId) => ({ segmentId, validation: 'accepted' as const })) })) }
+    const { aiSuggestions, suggestionVerdicts = [] } = await workspace.load(submissionId, signal)
+    return { submissionId, criteria: [...aiSuggestions.map((item) => ({ criterionId: item.criterionId, suggestionStatus: 'supported' as const,
+      citations: item.segmentIds.map((segmentId) => ({ segmentId, validation: 'accepted' as const })) })), ...suggestionVerdicts.map(item => ({ criterionId: item.criterionId, suggestionStatus: item.status, citations: [] }))] }
   } }
 }

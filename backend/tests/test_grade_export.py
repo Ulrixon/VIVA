@@ -106,6 +106,18 @@ def test_a_title_ending_in_a_number_in_parentheses_is_not_read_as_a_canvas_assig
     assert rows(client.get(f"/ExportGrades?exam_id={EXAM}"))[0][5] == "Oral exam [2026]"
 
 
+@pytest.mark.parametrize("title", ["Final Grade oral exam", "Oral exam: current SCORE", "Section", " root  account ",
+                                   "Override  status check"])
+def test_a_title_canvas_would_not_recognize_gets_a_safe_column_name(client, monkeypatch, title):
+    install_database(monkeypatch, replying(200, EXPORT | {"title": title}))
+    assert rows(client.get(f"/ExportGrades?exam_id={EXAM}"))[0][5] == f"VIVA exam {EXAM}"
+
+
+def test_a_title_that_only_resembles_a_reserved_name_is_kept(client, monkeypatch):
+    install_database(monkeypatch, replying(200, EXPORT | {"title": "Section 3 oral exam"}))
+    assert rows(client.get(f"/ExportGrades?exam_id={EXAM}"))[0][5] == "Section 3 oral exam"
+
+
 @pytest.mark.parametrize("query", ["", "exam_id=0", "exam_id=abc", "exam_id=9223372036854775808",
                                    f"exam_id={EXAM}&format=xlsx"])
 def test_bad_requests_never_reach_the_database(client, monkeypatch, query):

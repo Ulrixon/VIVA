@@ -48,6 +48,15 @@ class TranscriptsRepository:
             raise TranscriptSaveFailed("unavailable")
         return {"submission_id": str(row["submission_id"]), "video_r2_key": row["video_r2_key"]}
 
+    async def clips(self, submission_id: str):
+        response = await self._post("viva_submission_clips", {"p_submission_id": submission_id})
+        try:
+            if response.status_code == 200:
+                return response.json()
+        except ValueError:
+            pass
+        raise TranscriptSaveFailed("unavailable")
+
     async def _post(self, rpc: str, payload: dict):
         if not self.url or not self.key:
             raise TranscriptSaveFailed("not_configured")

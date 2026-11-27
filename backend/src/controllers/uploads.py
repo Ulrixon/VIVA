@@ -11,7 +11,7 @@ from core.auth import CurrentUser, require_account_role
 from core.errors import CodedHTTPException
 from schemas.uploads import (
     CompleteUploadRequest, CompleteUploadResponse, SubmitExamRequest, SubmitExamResponse,
-    UploadUrlRequest, UploadUrlResponse, VerifyUploadRequest, VerifyUploadResponse,
+    UploadUrlRequest, UploadUrlResponse, VerifyUploadRequest, VerifyUploadResponse, SubmitQuestionExamRequest, SubmitQuestionExamResponse,
 )
 from services.uploads import UploadsService, uploads_service
 
@@ -26,14 +26,14 @@ def invalid(field: str | None = None) -> CodedHTTPException:
     return CodedHTTPException(400, "Invalid request", "invalid_request", **extra)
 
 
-async def read_request[T: BaseModel](request: Request, model: type[T]) -> T:
+async def read_request[T: BaseModel](request: Request, model: type[T], max_bytes: int = MAX_BODY_BYTES) -> T:
     # Read the body here rather than as a FastAPI body parameter, so the token
     # and role are checked first and errors use the contract's 400 envelope.
     if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
         raise invalid()
     content = bytearray()
     async for chunk in request.stream():
-        if len(content) + len(chunk) > MAX_BODY_BYTES:
+        if len(content) + len(chunk) > max_bytes:
             raise HTTPException(413, "Request body is too large")
         content.extend(chunk)
     try:
@@ -61,7 +61,7 @@ async def complete_upload(request: Request, user: Student, service: Service):
     return await service.complete_upload(user, body, datetime.now(timezone.utc))
 
 
-@router.post("/VerifyUpload", response_model=VerifyUploadResponse)
+@router.post("/VerifyUpload", response_model=VerifyUploadResponse, response_model_exclude_none=True)
 async def verify_upload(request: Request, user: Student, service: Service, response: Response):
     body = await read_request(request, VerifyUploadRequest)
     response.headers["Cache-Control"] = "no-store"
@@ -73,3 +73,10 @@ async def submit_exam(request: Request, user: Student, service: Service, respons
     body = await read_request(request, SubmitExamRequest)
     response.headers["Cache-Control"] = "no-store"
     return await service.submit_exam(user, body, datetime.now(timezone.utc))
+
+
+@router.post("/SubmitQuestionExam", response_model=SubmitQuestionExamResponse)
+async def submit_question_exam(request: Request, user: Student, service: Service, response: Response):
+    body = await read_request(request, SubmitQuestionExamRequest, max_bytes=1024 * 1024)
+    response.headers["Cache-Control"] = "no-store"
+    return await service.submit_question_exam(user, body, datetime.now(timezone.utc))

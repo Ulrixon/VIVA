@@ -9,3 +9,9 @@ A grading-workspace panel keeps the draft separate from the saved submission com
 Implemented but awaiting the 19.2 producer. The review, database persistence, audit and export behavior are locally verified with seeded drafts. Production requires the migration, backend deployment and a producer that supplies immutable draft rows.
 
 The review-only browser entry is /previews/sprint5/summary-review/. Production builds exclude its synthetic records.
+
+## 2026-11-26 — PR #98 merge with main
+
+Merged main at `0b20885`. The canonical schema retains main’s question recordings, exam statistics and TA drift sections, followed by the summary-review migration. The route-guard matrix includes both summary review and TA drift.
+
+2550 frontend tests and a production build passed. The full backend and database suites passed 1886 and 338 tests respectively.

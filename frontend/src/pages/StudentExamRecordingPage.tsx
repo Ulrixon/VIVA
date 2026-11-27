@@ -165,7 +165,11 @@ export function RecordingAnswers({ studentId, exam, cloudUploadApi = null, onClo
   const busy = draftLoading || operation !== null || uploadBusy || recordingBusy || speechBusy
   const activeKey = mode === 'whole-exam' ? 'whole' : questionIds[questionIndex]
   const selected = answers[activeKey]
-  function selectMode(next: RecordingMode) { if (!practice && next === 'per-question') return; if (!busy && !captureOwner.current && !lock.current && !uploadLock.current) { setMode(next); setError('') } }
+  const useWholeFile = mode === 'whole-exam' && uploadSelection.videoSource === 'file'
+  const selectedFile = mode === 'per-question' ? uploadSelection.questionFiles?.[activeKey]
+    : useWholeFile ? uploadSelection.externalVideo : null
+  const supportsQuestions = practice || !!uploadApi?.supportsPerQuestion
+  function selectMode(next: RecordingMode) { if (!busy && !captureOwner.current && !lock.current && !uploadLock.current) { setMode(next); setError('') } }
   function selectQuestion(index: number) { if (!busy && !captureOwner.current && !lock.current && !uploadLock.current) setQuestionIndex(index) }
 
   const recordings = useMemo<RecordingAnswer[]>(() => {
@@ -208,8 +212,9 @@ export function RecordingAnswers({ studentId, exam, cloudUploadApi = null, onClo
   }
   function loadSaved() {
     if (!saved || busy || lock.current || captureOwner.current || uploadLock.current) return
-    if (!practice && saved.mode === 'per-question') { setError('This draft has separate question videos. Cloud submission requires one whole-exam video. Your saved draft is retained.'); return }
-    if (!replaceSaved && Object.values(answers).some((answer) => answer.take || answer.transcript)) { setReplaceSaved(true); return }
+    if (!supportsQuestions && saved.mode === 'per-question') { setError('Question-video uploads are unavailable. Your saved draft is retained.'); return }
+    if (!replaceSaved && (Object.values(answers).some((answer) => answer.take || answer.transcript) ||
+      uploadSelection.report || uploadSelection.externalVideo || Object.keys(uploadSelection.questionFiles ?? {}).length)) { setReplaceSaved(true); return }
     setInitial(Object.fromEntries(saved.answers.map((answer) => [answer.questionId ?? 'whole', { take: answer.take, transcript: answer.transcript }])))
     const selection = saved.uploadSelection ?? { report: null, externalVideo: null, videoSource: 'recording' as const }
     setUploadSelection(selection); setInitialUploadSelection(selection)
@@ -230,8 +235,7 @@ export function RecordingAnswers({ studentId, exam, cloudUploadApi = null, onClo
     <fieldset className="student-recording__mode" disabled={busy}>
       <legend>How would you like to answer?</legend>
       <label><input type="radio" name="recording-mode" value="whole-exam" checked={mode === 'whole-exam'} onChange={() => selectMode('whole-exam')} /> One video for the whole exam</label>
-      {practice && <label><input type="radio" name="recording-mode" value="per-question" checked={mode === 'per-question'} onChange={() => selectMode('per-question')} /> Separate video for each question</label>}
-      {!practice && <p>The cloud submission accepts one final video answering all exam questions.</p>}
+      {supportsQuestions && <label><input type="radio" name="recording-mode" value="per-question" checked={mode === 'per-question'} onChange={() => selectMode('per-question')} /> Separate video for each question</label>}
       <p>Each mode keeps its own recordings. Stop recording and finish transcription before switching.</p>
     </fieldset>
     <label className="student-recording__transcription"><input type="checkbox" checked={transcriptionEnabled} disabled={operation !== null}
@@ -246,7 +250,7 @@ export function RecordingAnswers({ studentId, exam, cloudUploadApi = null, onClo
         <section className="student-recording__card" aria-label={practice ? "Sample exam questions" : "Exam questions"}><h2>Exam prompts</h2><ol>{exam.questions.map((question, index) =>
           <li key={question.id}><span className="student-recording__question-label">Question {index + 1}</span><p>{question.prompt}</p>
             {mode === 'per-question' && <button type="button" disabled={busy} aria-current={questionIndex === index ? 'step' : undefined}
-              onClick={() => selectQuestion(index)}>{answers[question.id]?.take ? 'Review' : 'Answer'} question {index + 1}</button>}</li>)}</ol></section>
+              onClick={() => selectQuestion(index)}>{answers[question.id]?.take || uploadSelection.questionFiles?.[question.id] ? 'Review' : 'Answer'} question {index + 1}</button>}</li>)}</ol></section>
         {mode === 'per-question' && <nav className="student-recording__question-nav" aria-label="Question recording navigation">
           <button type="button" disabled={busy || questionIndex === 0} onClick={() => selectQuestion(questionIndex - 1)}>Previous question</button>
           <strong>Question {questionIndex + 1} of {questionIds.length}</strong>
@@ -261,7 +265,8 @@ export function RecordingAnswers({ studentId, exam, cloudUploadApi = null, onClo
         </div>)}
       </div>
       <aside className="student-recording__aside" aria-label="Recording selection and checklist">
-        <RecordingHandoff take={selected?.take ?? null} />
+        <RecordingHandoff take={useWholeFile ? null : selected?.take ?? null} selectedFile={selectedFile}
+          questionNumber={mode === 'per-question' ? questionIndex + 1 : undefined} />
         {uploadApi ? <SubmissionUpload key={'upload:' + epoch} context={context} mode={mode} recordings={recordings} api={uploadApi}
           disabled={draftLoading || operation !== null || recordingBusy || speechBusy || (!practice && !exam.canSubmit)} initialSelection={initialUploadSelection}
           onSelectionChange={setUploadSelection} onBusyChange={uploadBusyChange} onSubmitted={(receipt) => {
@@ -289,13 +294,20 @@ export function RecordingAnswers({ studentId, exam, cloudUploadApi = null, onClo
   </section>
 }
 
-/** Task9.6 can consume this same take.file and metadata, with no new recording or encoding. */
-export function RecordingHandoff({ take }: { take: RecordedExamTake | null }) {
+export function RecordingHandoff({ take, selectedFile, questionNumber }: {
+  take: RecordedExamTake | null; selectedFile?: File | null; questionNumber?: number
+}) {
   return <section className="student-recording__card" aria-labelledby="recording-selection-heading" data-node-id="10:269">
-    <h2 id="recording-selection-heading">Your recording</h2><p role="status">{take ? 'Latest take selected · not submitted' : 'No recording selected'}</p>
-    {take && <dl className="student-recording__metadata"><div><dt>File</dt><dd>{take.file.name}</dd></div>
-      <div><dt>Duration</dt><dd>{recordingTime(take.durationMs)}</dd></div><div><dt>Size</dt><dd>{recordingSize(take.sizeBytes)}</dd></div>
-      <div><dt>Recorded format</dt><dd>{take.mimeType}</dd></div></dl>}
-    <p>Only the latest take is selected. Re-recording removes the previous selection.</p>
+    <h2 id="recording-selection-heading">{questionNumber ? `Your video for question ${questionNumber}` : 'Your video'}</h2>
+    {selectedFile ? <>
+      <p role="status">Selected file · {selectedFile.name}</p>
+      <p>{recordingSize(selectedFile.size)} · Ready to preview below.</p>
+    </> : <>
+      <p role="status">{take ? 'Latest take selected · not submitted' : 'No recording selected'}</p>
+      {take && <dl className="student-recording__metadata"><div><dt>File</dt><dd>{take.file.name}</dd></div>
+        <div><dt>Duration</dt><dd>{recordingTime(take.durationMs)}</dd></div><div><dt>Size</dt><dd>{recordingSize(take.sizeBytes)}</dd></div>
+        <div><dt>Recorded format</dt><dd>{take.mimeType}</dd></div></dl>}
+      <p>Only the latest take is selected. Re-recording removes the previous selection.</p>
+    </>}
   </section>
 }

@@ -27,6 +27,7 @@ import repositories.grading_jobs
 import repositories.summary_review
 import repositories.scores
 import repositories.speakers
+import repositories.ta_drift
 import repositories.exams
 import repositories.student_exams
 import repositories.uploads
@@ -63,6 +64,7 @@ ROUTES = {
     ("POST", "/CompleteUpload"): {"student"},
     ("POST", "/VerifyUpload"): {"student"},
     ("POST", "/SubmitExam"): {"student"},
+    ("POST", "/SubmitQuestionExam"): {"student"},
     ("POST", "/UploadAssignment"): {"instructor"},
     ("PUT", "/UpdateAssignment"): {"instructor"},
     ("GET", "/exams/{exam_id}/content"): {"instructor"},
@@ -76,6 +78,7 @@ ROUTES = {
     ("POST", "/ApproveGrades"): {"instructor"},
     ("GET", "/DoubleGrading"): ANY,
     ("GET", "/GraderAgreement"): {"instructor"},
+    ("GET", "/TaDrift"): ANY,
     ("POST", "/SwapSpeakers"): ANY,
     ("POST", "/Transcript/Speakers"): ANY,
     ("GET", "/Transcript"): ANY,
@@ -113,6 +116,7 @@ REQUESTS = {
     ("POST", "/CompleteUpload"): ("/CompleteUpload", {"json": {"uploadId": "u"}}),
     ("POST", "/VerifyUpload"): ("/VerifyUpload", {"json": {"uploadId": "u"}}),
     ("POST", "/SubmitExam"): ("/SubmitExam", {"json": {"videoUploadId": "u", "reportUploadId": "r"}}),
+    ("POST", "/SubmitQuestionExam"): ("/SubmitQuestionExam", {"json": {"questionReceipts": ["q"], "reportUploadId": "r"}}),
     ("POST", "/UploadAssignment"): ("/UploadAssignment", {"json": EXAM_BODY}),
     ("PUT", "/UpdateAssignment"): ("/UpdateAssignment", {"json": {
         "exam_id": "7", "expected_updated_at": "2026-10-20T14:03:11.482913Z", "title": "Renamed",
@@ -128,6 +132,7 @@ REQUESTS = {
     ("POST", "/ApproveGrades"): ("/ApproveGrades", {"json": {"exam_id": "7"}}),
     ("GET", "/DoubleGrading"): ("/DoubleGrading?submission_id=21", {}),
     ("GET", "/GraderAgreement"): ("/GraderAgreement?exam_id=7", {}),
+    ("GET", "/TaDrift"): ("/TaDrift?exam_id=7", {}),
     ("POST", "/SwapSpeakers"): ("/SwapSpeakers", {"json": {"submission_id": "21", "speakers_swapped": True}}),
     ("POST", "/Transcript/Speakers"): ("/Transcript/Speakers", {"json": {"submission_id": "21", "scope": "all_student", "expected_revision": 0}}),
     ("GET", "/Transcript"): ("/Transcript?submission_id=21", {}),
@@ -149,13 +154,13 @@ REQUESTS = {
 }
 # /CompleteUpload checks its signed upload token before any database call; this harness sets no
 # UPLOAD_TOKEN_SECRET, so it stops at 503 storage_unavailable first.
-NO_DATABASE_YET = {("POST", "/CompleteUpload"), ("POST", "/VerifyUpload"), ("POST", "/SubmitExam")}
+NO_DATABASE_YET = {("POST", "/CompleteUpload"), ("POST", "/VerifyUpload"), ("POST", "/SubmitExam"), ("POST", "/SubmitQuestionExam")}
 REPOSITORIES = (
     repositories.exam_documents, repositories.exam_settings, repositories.exams, repositories.student_exams,
     repositories.uploads,
     repositories.submissions, repositories.submission_workspace, repositories.grade_export, repositories.grade_approval, repositories.double_grading,
     repositories.grader_agreement, repositories.grading_jobs, repositories.speakers, repositories.scores,
-    repositories.summary_review, repositories.administration,
+    repositories.summary_review, repositories.ta_drift, repositories.administration,
 )
 USER_ID = "11111111-1111-4111-8111-111111111111"
 FUTURE = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()

@@ -11,7 +11,7 @@ RUN --mount=type=secret,id=hf_token,required=false \
     if [ -s /run/secrets/hf_token ]; then \
       HF_TOKEN="$(cat /run/secrets/hf_token)" uv run --no-sync python -c "from huggingface_hub import snapshot_download; snapshot_download('pyannote/speaker-diarization-community-1', local_dir='/opt/pyannote/speaker-diarization-community-1')"; \
     fi
-COPY worker.py utterances.py ./
+COPY worker.py utterances.py question_video.py ./
 # Non-root, so the CS Launch Deployment can set runAsNonRoot.
 # Only the model cache is written at runtime; chown of /app would copy the whole venv into a new layer.
 RUN useradd -u 1000 -m app && mkdir -p /models && chown app /models

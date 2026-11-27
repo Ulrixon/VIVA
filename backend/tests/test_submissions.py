@@ -215,6 +215,23 @@ def test_database_down_is_503(client, monkeypatch):
 
 # GET /IndividualSubmission
 
+@pytest.mark.parametrize("status,has_combined", [("uploaded", False), ("error", False), ("ready_for_grading", True)])
+def test_question_playback_signs_every_saved_clip_in_order(client, monkeypatch, status, has_combined):
+    owner = RECORD["student"]["student_id"]
+    attempt = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    video_key = f"submissions/{RECORD['exam_id']}/{owner}/{attempt}/answers.mp4"
+    row = RECORD | {"status": status, "storage": RECORD["storage"] | {"video_key": video_key}}
+    clips = [{"question_id": str(i), "key": f"question-videos/{RECORD['exam_id']}/{owner}/{i}/{attempt}.webm"} for i in (71, 72)]
+    install_database(monkeypatch, lambda req: httpx.Response(200, json=clips if req.url.path.endswith("_clips") else row))
+    res = client.get("/IndividualSubmission?submission_id=22")
+    assert res.status_code == 200, res.text
+    data = res.json()
+    assert [c["question_id"] for c in data["question_videos"]] == ["71", "72"]
+    assert all("X-Amz-Signature=" in c["url"] for c in data["question_videos"])
+    assert bool(data["video"]) == has_combined
+    if has_combined:
+        assert "/answers.mp4?" in data["video"]["url"]
+
 def test_reads_one_submission_with_signed_links_and_no_object_keys(client, monkeypatch):
     calls = install_database(monkeypatch, replying(200, RECORD))
     response = client.get("/IndividualSubmission?submission_id=22")
