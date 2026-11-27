@@ -253,7 +253,7 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
   } : null, [submissionId, data, selectedCriterionId, selectCriterion, getCurrentTime, seekTo,
     transcriptSegments, activeTranscriptSegmentId, citedTranscriptSegmentIds, setCitedTranscriptSegmentIds, seekToTranscriptSegment, refreshCriterionEvidence])
   // Task 13.2 slice C: hidden until the workspace API offers both grading-job methods.
-  const grading = gradingApi(workspaceApi)
+  const grading = data && data.status !== 'approved' ? gradingApi(workspaceApi) : null
   const evidenceStatus = <div className="grading-workspace__citation-status">
     {evidenceApi?.kind === 'development-fixture' && <p className="grading-workspace__citation-demo">Development citation fixtures. Production citation API is not connected.</p>}
     <p role="status" aria-live="polite">{!evidenceApi ? 'Cited evidence is currently unavailable.'
@@ -265,11 +265,12 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
               : criterionEvidence.status === 'pending' ? 'Cited evidence is awaiting validation.'
                 : 'Validated cited evidence is unavailable for this criterion.'}</p>
     {criterionEvidence.ignoredCount > 0 && <p>Unavailable or unvalidated references were not used.</p>}
-    {(evidenceApi || (data && grading)) && <details className="grading-workspace__evidence-tools">
-      <summary>{data && grading ? 'Evidence and AI tools' : 'Evidence tools'}</summary>
+    {data?.status === 'approved' && <p>Preliminary grading is closed for this approved submission.</p>}
+    {(evidenceApi || grading) && <details className="grading-workspace__evidence-tools">
+      <summary>{grading ? 'Evidence and AI tools' : 'Evidence tools'}</summary>
       {evidenceApi && <button type="button" className="grading-workspace__reload" disabled={!evidence || !ready}
         onClick={refreshCriterionEvidence}>Refresh cited evidence</button>}
-      {data && grading && <PreliminaryGrading key={submissionId} submissionId={submissionId} api={grading} onDone={gradingDone} />}
+      {grading && <PreliminaryGrading key={submissionId} submissionId={submissionId} api={grading} onDone={gradingDone} />}
     </details>}
   </div>
   // Task 12.2: each score save also sends the grader's marked intervals (task 11.8 keeps them in this browser).
@@ -280,7 +281,7 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
   }, [workspaceApi, actorId, rubricIds])
   // Task 12.3: Accept / Override / Annotate per criterion once the workspace has loaded and the client can save.
   const rubric = data && submitScore ? <GradingScoreControls key={`scores:${actorId ?? ''}:${submissionId}`} submitScore={submitScore} evidence={evidenceStatus} />
-    : <GradingRubricPanel rubric={data?.rubric ?? []} selectedCriterionId={selectedCriterionId}
+    : <GradingRubricPanel suggestions={data ?? undefined} rubric={data?.rubric ?? []} selectedCriterionId={selectedCriterionId}
       onSelect={selectCriterion} loading={!data && (!current || current.loading)} evidence={evidenceStatus} />
   const transcriptPanel = <div className="grading-workspace__transcript-panel">
     {!data ? <section className="grading-workspace__loading"><h2>Transcript</h2><p role="status">Checking submission access…</p></section>

@@ -13,7 +13,8 @@ from controllers.body import read_body
 from core.errors import CodedHTTPException
 from core.worker_auth import require_worker
 from repositories.transcripts import TranscriptSaveFailed, TranscriptsRepository
-from storage.recordings import recordings_configured, signed_get_url
+from storage.recordings import recordings_configured, signed_assembly_put, signed_get_url
+from storage.question_recordings import question_clips
 from transcripts.pipeline import TranscriptionFailed, store_transcript
 
 URL_SECONDS = 900
@@ -62,7 +63,20 @@ async def next_job(request: Request, repository: Repository):
         raise save_failed(error) from None
     if job is None:
         return Response(status_code=204)
-    url = signed_get_url(env, job["video_r2_key"], URL_SECONDS)
+    key = job["video_r2_key"]
+    if key.endswith("/answers.mp4"):
+        try:
+            clips = question_clips(await repository.clips(job["submission_id"]), key)
+        except (ValueError, TranscriptSaveFailed):
+            raise CodedHTTPException(503, "Question recordings are unavailable", "storage_unavailable") from None
+        # A media job may run until its two-hour claim lease expires.
+        lease_seconds = 7200
+        return JSONResponse({"submission_id": job["submission_id"],
+                             "question_urls": [signed_get_url(env, clip.key, lease_seconds) for clip in clips],
+                             "assembled_url": signed_get_url(env, key, lease_seconds),
+                             "assembly_put_url": signed_assembly_put(env, key, lease_seconds)},
+                            headers={"Cache-Control": "no-store"})
+    url = signed_get_url(env, key, URL_SECONDS)
     # The signed URL is a credential for its lifetime: never cache it.
     return JSONResponse({"submission_id": job["submission_id"], "audio_url": url}, headers={"Cache-Control": "no-store"})
 

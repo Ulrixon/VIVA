@@ -85,7 +85,7 @@ def test_grader_workspace_reads_only_actual_rubric_and_context_without_storage_c
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     body = response.json()
-    assert set(body) == {"submission_id", "exam_id", "exam_title", "status", "error_message", "rubric", "my_scores", "ai_suggestions"}
+    assert set(body) == {"submission_id", "exam_id", "exam_title", "status", "error_message", "rubric", "my_scores", "ai_suggestions", "suggestion_verdicts"}
     assert body["my_scores"] == [] and body["ai_suggestions"] == []
     assert (body["submission_id"], body["exam_id"], body["exam_title"]) == ("21", "501", "Synthetic oral exam")
     assert body["rubric"]["total_points"] == "5.00"
@@ -255,7 +255,9 @@ def test_after_a_regrade_only_the_newest_suggestion_per_criterion_counts(client,
     rows = [{"id": 81, "criterion_id": 31, "suggested_points": None, "rationale": "No evidence.", "status": "unsupported"},
             {"id": 71, "criterion_id": 31, "suggested_points": 4, "rationale": "Older run.", "status": "supported"}]
     _, calls = install_database(monkeypatch, suggestions=rows)
-    assert client.get("/SubmissionWorkspace?submission_id=21").json()["ai_suggestions"] == []
+    result = client.get("/SubmissionWorkspace?submission_id=21").json()
+    assert result["ai_suggestions"] == []
+    assert result["suggestion_verdicts"] == [{"criterion_id": "31", "status": "unsupported"}]
     request = next(request for request in calls if request.url.path.endswith("/ai_suggestions"))
     assert "status" not in request.url.params and request.url.params["select"] == "id,criterion_id,suggested_points,rationale,status"
 

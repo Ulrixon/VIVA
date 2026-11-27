@@ -12,3 +12,9 @@
 - Node 22, Vitest 2,465 passing tests across 101 files, TypeScript and production/review builds, and 12 artifact checks. Lint completed with its existing `Date.now` warning in `PreliminaryGrading`.
 - Chromium exercised synthetic roster navigation, manual/suggested and comment-only saves, draft retention, zero/decimal points, focus, confirmed progress, reopening, voice-command cancellation and approved read-only work. Checked at 1366, 768, 375 and 320 px. Axe reported zero violations in the tested roster and scoring regions after the criterion buttons were given accessible names that include their visible text.
 - A separate production-build browser run used synthetic local sign-in and intercepted API responses. Verified the authenticated score payload, retained drafts and zero progress on 409, 422 and mismatched 200 responses, duplicate prevention during a held request, and confirmed readback after a matching 200. No live class grade was used for verification.
+
+## 2026-11-26 — PR #92 merge with main
+
+Merged main at `0b20885`. The rubric shows one checked suggestion and rationale per criterion, separate from manual and suggested-score saves. Approved submissions expose the locked status without offering preliminary grading. The roster keeps the final approval disclosure, Canvas export and TA drift. The shared Playwright grading steps use the visible controls. The signed-in Chromium scoring and approval-lock regressions passed with local synthetic responses.
+
+2553 frontend tests and a production build passed. The hosted E2E spec type-checked and listed successfully. Local browser tests used synthetic data.

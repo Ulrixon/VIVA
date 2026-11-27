@@ -51,5 +51,6 @@ export function examBuilderMockUpdateResponse(previous: SavedExam, payload: Upda
     })),
   }, examId, version)
   // Content updates do not publish/unpublish an exam or undo a submission lock.
-  return Response.json({ ...next, is_published: previous.is_published, content_locked: previous.content_locked })
+  const updatedAt = new Date(Math.max(Date.parse(next.updated_at), Date.parse(previous.updated_at) + 1)).toISOString()
+  return Response.json({ ...next, updated_at: updatedAt, is_published: previous.is_published, content_locked: previous.content_locked })
 }

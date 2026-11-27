@@ -108,3 +108,7 @@
   /* Leave a complete cited sentence visible below the native player controls. */
   .grading-workspace .video-js.vjs-fluid { height: 128px; }
 }
+
+.grading-workspace__suggestion { margin: .65rem 0; padding: .5rem .75rem; border-inline-start: 3px solid #5bada4; background: #f0f8f7; color: #204f50; font-size: .85rem; }
+.grading-workspace__suggestion p { margin: .15rem 0; }
+.grading-workspace__verdict { display: inline-block; border-radius: .35rem; padding: .1rem .45rem; background: #fff0d2; color: #775018; }

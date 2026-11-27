@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import GradeApprovalPanel from '../components/GradeApprovalPanel'
+import TaDriftPanel from '../components/TaDriftPanel'
 import GradingWorkspace from '../components/GradingWorkspace'
 import SubmissionOpenForm from '../components/SubmissionOpenForm'
 import { isSubmissionId } from '../lib/submissionPlaybackApi'
@@ -156,9 +157,10 @@ export default function InstructorSubmissionsPage({ actorId, submissionId, baseP
           {api.approval && <details key={`approval:${actorId}:${selectedExam}`} className="instructor-submissions__approval">
             <summary>Final grade approval for this exam</summary>
             <p>Once every submission is fully scored, approve the class’s final grades here to lock them.</p>
-            <GradeApprovalPanel examId={selectedExam} api={api.approval} disabled={disabled}
+            <GradeApprovalPanel examId={selectedExam} api={api.approval} exportApi={api.gradeExport} disabled={disabled}
               onApproved={() => setRosterAttempt((value) => value + 1)} onReview={open} />
           </details>}
+          {api.taDrift && <TaDriftPanel key={`drift:${actorId}:${selectedExam}`} examId={selectedExam} api={api.taDrift} />}
           <InstructorSubmissionsList state={rows} filter={filter} search={search} disabled={disabled}
             onFilterChange={(value) => setListParam('status', value, 'all')} onSearchChange={(value) => setListParam('q', value, '')} onReview={(row) => { if (row.submission) open(row.submission.submissionId) }}
             onRetry={() => setRosterAttempt((value) => value + 1)} />

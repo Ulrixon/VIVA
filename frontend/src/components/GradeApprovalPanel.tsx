@@ -1,5 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import './GradeApprovalPanel.css'
+import GradeExportControls from './GradeExportControls'
+import type { GradeExportApi } from '../lib/gradeExport'
 import { approvalErrorMessage, canApprove, gradeApprovalCounts } from '../lib/gradeApproval'
 import type { GradeApprovalApi, GradeApprovalRow, GradeApprovalState } from '../lib/gradeApproval'
 import { REVIEW_STATUS_LABELS } from '../lib/submissionReview'
@@ -16,9 +19,11 @@ function formatTime(value: string) {
  * Task 12.4: the instructor approves an exam's final grades once every submission is fully scored,
  * then sees the locked result. The server decides; this panel shows what it returns.
  */
-export default function GradeApprovalPanel({ examId, api, disabled = false, onApproved, onReview, initial }: {
+export default function GradeApprovalPanel({ examId, api, exportApi, disabled = false, onApproved, onReview, initial }: {
   examId: string
   api: GradeApprovalApi
+  /** GET /ExportGrades (task 15.3); the approved view offers downloads only with it. */
+  exportApi?: GradeExportApi
   disabled?: boolean
   /** Called after an approval attempt, so the class list can show the new statuses. */
   onApproved?: () => void
@@ -78,12 +83,13 @@ export default function GradeApprovalPanel({ examId, api, disabled = false, onAp
       <button type="button" disabled={disabled} onClick={reload}>Retry final grades</button></div>}
     {current?.status === 'ready' && <GradeApprovalSummary state={current.value} prefix={prefix} disabled={disabled || busy} confirming={confirming}
       busy={busy} cancelRef={cancelRef} onAsk={() => setConfirming(true)} onCancel={() => setConfirming(false)}
-      onConfirm={() => { void approve() }} onReload={reload} onReview={onReview} />}
+      onConfirm={() => { void approve() }} onReload={reload} onReview={onReview}
+      exportControls={exportApi && <GradeExportControls examId={examId} api={exportApi} disabled={disabled} />} />}
   </section>
 }
 
 /** The loaded state: what is left to grade and the approve control, or the approved result. */
-export function GradeApprovalSummary({ state, prefix, disabled, confirming, busy, cancelRef, onAsk, onCancel, onConfirm, onReload, onReview }: {
+export function GradeApprovalSummary({ state, prefix, disabled, confirming, busy, cancelRef, onAsk, onCancel, onConfirm, onReload, onReview, exportControls }: {
   state: GradeApprovalState
   prefix: string
   disabled: boolean
@@ -95,6 +101,8 @@ export function GradeApprovalSummary({ state, prefix, disabled, confirming, busy
   onConfirm: () => void
   onReload: () => void
   onReview?: (submissionId: string) => void
+  /** Shown with the approved result (task 15.3). */
+  exportControls?: ReactNode
 }) {
   const counts = gradeApprovalCounts(state)
   const ready = canApprove(state)
@@ -107,6 +115,7 @@ export function GradeApprovalSummary({ state, prefix, disabled, confirming, busy
       scores can no longer change and students can no longer submit.
       {counts.notSubmitted > 0 && ` ${plural(counts.notSubmitted, 'rostered student')} did not submit and ${counts.notSubmitted === 1 ? 'has' : 'have'} no grade.`}</p>
     <ScoreTable state={state} prefix={prefix} />
+    {exportControls}
   </>
 
   return <>
@@ -124,6 +133,7 @@ export function GradeApprovalSummary({ state, prefix, disabled, confirming, busy
               aria-label={`Grade submission for ${name(item)}`}>Grade submission</button>}
           </li>)}</ul></>}
     {counts.submitted > 0 && <ScoreTable state={state} prefix={prefix} />}
+    {exportControls && <p className="grade-approval__hint">Export to Canvas becomes available after you approve the final grades.</p>}
     {confirming ? <div className="grade-approval__confirm" role="group" aria-labelledby={`${prefix}-confirm`}>
       <p id={`${prefix}-confirm`}><strong>Approve final grades for {plural(state.submissions.length, 'student')} in {state.title}?</strong></p>
       <ul>

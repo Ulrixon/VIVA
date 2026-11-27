@@ -80,7 +80,7 @@ export function StudentExamsContent({ state, onRetry, now, onRecordExam }: {
               {onRecordExam && exam.submission === null && <>
                 <button type="button" className="student-exams__primary student-exams__record" aria-label={'Record response for ' + exam.title}
                   onClick={() => onRecordExam(exam.exam_id)}>Record response</button>
-                <p className="student-exams__record-notice">Open your saved exam questions, record or choose one video, preview your PDF report, then upload and confirm submission.</p>
+                <p className="student-exams__record-notice">Record or choose a video for each question, or one for the whole exam. Add your PDF report, review your files, then submit.</p>
               </>}
               {onRecordExam && exam.submission !== null && <button type="button" className="student-exams__secondary"
                 aria-label={'Review submission for ' + exam.title} onClick={() => onRecordExam(exam.exam_id)}>Review submission</button>}

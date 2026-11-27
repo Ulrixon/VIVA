@@ -28,7 +28,9 @@ Instructors open **Final grade approval for this exam**, above the student list 
 
 TAs cannot approve; the panel appears only when the page has an approval service (normal sign-in or the demo backend).
 
-In the demo backend (`/previews/submission-video/#overview`), **Algorithms oral exam** shows unfinished grading, and **Graded oral exam** has four fully scored submissions that can be approved. Demo approvals last until the page reloads.
+**Export (task 15.3):** after approval the panel shows **Export Canvas CSV** and **Export comments CSV**. Each downloads `GET /ExportGrades` as `viva-exam-<exam_id>-canvas.csv` or `-comments.csv`. Import the Canvas file in Canvas under **Grades → Import**; Canvas cannot import comments, so they are in the second file (with a byte order mark, so Excel reads it as UTF-8). Before approval the panel only says export becomes available after approval. A refused or unverifiable download shows a message and saves nothing.
+
+In the demo backend (`/previews/submission-video/#overview`), **Algorithms oral exam** shows unfinished grading, and **Graded oral exam** has four fully scored submissions that can be approved and then exported. Demo approvals last until the page reloads; demo CSV files are built in the browser.
 
 ## Preview without login
 
@@ -77,3 +79,7 @@ Current main `332ae4e` still has no `/IndividualSubmission` or `/ClassSubmission
 The player baseline passed 1,737 frontend tests, lint/TypeScript, production/review builds and all six preview guards. Its 24 hosted browser groups covered real native playback, expiry/state preservation, media failures, extensionless MP4/WebM, authentication/permission boundaries and mobile controls using synthetic/intercepted services. The final expanded flow passes **1,823 frontend tests**, lint/TypeScript, both builds and all six guards, plus **37 compiled browser groups**:13overview/report,13player,9authenticatedadapter,2mobile. Checks include normal instructor login, missing-work counts, all filters/search/exams, offline recovery, report failures/timeouts/expiry, verified PDF download and mobile cards. Latest-head hosted verification is recorded in the PR.
 
 See the [screenshots and presentation guide](../previews/submission-video/README.md). No real accounts, student media or backend writes appear in the evidence. Implementation follows the official [Video.js React lifecycle guidance](https://legacy.videojs.org/guides/react/), [options](https://legacy.videojs.org/guides/options/) and [Player API](https://docs.videojs.com/player).
+
+## TA drift — task 20.6
+
+Under the exam heading, after **Final grades**, the **TA grading drift** panel (`components/TaDriftPanel.tsx`, `lib/taDrift.ts`) reads `GET /TaDrift` ([contract](../api/ta-drift-contract.md)). Instructors see every TA: alerts first, then each TA's averages per criterion (open when that TA has an alert). A TA sees **Your grading compared with the instructors**, only their own averages. **Refresh** reads again; an alert clears once the gap is back within 10% of the criterion's points. The demo backend shows exam "Graded oral exam" with one TA alert and one TA without enough scores.

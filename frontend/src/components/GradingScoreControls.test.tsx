@@ -40,7 +40,7 @@ describe('grading an individual submission', () => {
     expect(html).toContain('>Your points</label>')
     expect(html).toContain('>Save score</button>')
     expect(html).toContain('Full · 10'); expect(html).toContain('None · 0')
-    expect(html).toContain('No AI suggestion is available')
+    expect(html).toContain('No AI suggestion for this criterion yet.')
     expect(html).not.toContain('aria-keyshortcuts="A"')
     expect(html).not.toContain('Save comment with')
     expect(html).not.toContain('All criteria have a saved score')
@@ -51,10 +51,10 @@ describe('grading an individual submission', () => {
   })
   it('offers the supported AI score separately and explains the suggested points', () => {
     const { html } = render({ aiSuggestions: [{ suggestionId: '301', criterionId: '7', suggestedPoints: '8.00', rationale: 'Says LIFO', segmentIds: [] }] })
-    expect(html).toContain('AI suggestion · 8 / 10')
-    expect(html).toContain('Says LIFO')
+    expect(html).toContain('AI suggests <strong>8 / 10</strong>')
+    expect(html.match(/Says LIFO/g)).toHaveLength(1)
     expect(html).toMatch(/aria-keyshortcuts="A">Save suggested score/)
-    expect(html.indexOf('>Save score</button>')).toBeLessThan(html.indexOf('AI suggestion · 8 / 10'))
+    expect(html.indexOf('>Save score</button>')).toBeLessThan(html.indexOf('>Save suggested score</button>'))
   })
   it('uses confirmed scores to count progress and direct the grader to a remaining criterion', () => {
     const { html } = render({ myScores: [firstScore] })
@@ -87,4 +87,15 @@ describe('grading an individual submission', () => {
     expect(html).not.toContain('<progress'); expect(html).not.toContain('All criteria have a saved score')
     expect(html).not.toContain('>Save score</button>')
   })
+})
+
+it('keeps a supported zero, a rejected suggestion and a saved human grade independent', () => {
+  const { html, submitScore } = render({ aiSuggestions: [{ suggestionId: '41', criterionId: '7', suggestedPoints: '0.00', rationale: 'No correct examples.', segmentIds: [] }],
+    suggestionVerdicts: [{ criterionId: '8', status: 'unsupported' }],
+    myScores: [{ criterionId: '8', points: '3.00', decision: 'overridden', comment: null, aiSuggestionId: null, updatedAt: '2026-11-25T12:00:00Z' }] })
+  expect(html).toContain('AI suggests <strong>0 / 10</strong>')
+  expect(html).toContain('Unsupported')
+  expect(html).toContain('No suggested score')
+  expect(html).toContain('Saved score · 3 / 5')
+  expect(submitScore).not.toHaveBeenCalled()
 })

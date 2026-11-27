@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MemoryRouter, Route, Routes, useParams } from 'react-router'
 import AppShell from '../components/AppShell'
 import SubmissionVideoPlayer from '../components/SubmissionVideoPlayer'
@@ -6,15 +6,27 @@ import type { SubmissionVideoPlayerHandle } from '../components/SubmissionVideoP
 import { PlaybackApiError } from '../lib/submissionPlaybackApi'
 import type { SubmissionPlaybackLoader } from '../lib/submissionPlaybackApi'
 import InstructorSubmissionsPage from '../pages/InstructorSubmissionsPage'
+import InstructorDashboardPage from '../pages/InstructorDashboardPage'
+import { createMockSubmissionReviewApi } from '../lib/submissionReviewApi'
+import { createDemoExamStatisticsApi } from '../lib/examStatisticsDemo'
 import fixture from '../assets/submission-review/demo-response-a.mp4'
 import fixtureB from '../assets/submission-review/demo-response-b.mp4'
 import './SubmissionVideoPreview.css'
 
 type Outcome = 'ready' | 'forbidden' | 'not-found' | 'network' | 'missing' | 'media-error'
+const PREVIEW_ACTOR = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 
 function OverviewPreviewRoute() {
   const params = useParams()
-  return <InstructorSubmissionsPage actorId="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" submissionId={params['*'] || undefined} />
+  return <InstructorSubmissionsPage actorId={PREVIEW_ACTOR} submissionId={params['*'] || undefined} />
+}
+
+/** Task 17.3: the class dashboard with demo statistics built from the demo final grades. */
+function DashboardPreviewRoute() {
+  const api = useMemo(() => createMockSubmissionReviewApi(PREVIEW_ACTOR), [])
+  const statistics = useMemo(() => createDemoExamStatisticsApi(api.approval!), [api])
+  useEffect(() => () => api.dispose(), [api])
+  return <InstructorDashboardPage exams={api} statistics={statistics} />
 }
 
 /** Local synthetic service, excluded from ordinary production builds. */
@@ -31,7 +43,9 @@ export default function SubmissionVideoPreview() {
   const fixtureBlobs = useRef(new Map<string, Blob>())
   const fixtureUrls = useRef(new Set<string>())
   const [position, setPosition] = useState<number | null>(null)
-  const [overview, setOverview] = useState(() => window.location.hash === '#overview')
+  const [tab, setTab] = useState<'overview' | 'dashboard' | 'player'>(() =>
+    window.location.hash === '#overview' ? 'overview' : window.location.hash === '#dashboard' ? 'dashboard' : 'player')
+  const overview = tab === 'overview'
   useEffect(() => () => {
     for (const url of fixtureUrls.current) URL.revokeObjectURL(url)
     fixtureUrls.current.clear()
@@ -95,13 +109,17 @@ export default function SubmissionVideoPreview() {
     account={<span className="text-xs text-slate-500">Synthetic grader · review demo</span>}>
     <div className="submission-video-preview">
       <p className="submission-video-preview__eyebrow">Task 11.4 · Video playback</p>
-      <h1>{overview ? 'Instructor submission review' : 'Submission video review'}</h1>
+      <h1>{overview ? 'Instructor submission review' : tab === 'dashboard' ? 'Class dashboard' : 'Submission video review'}</h1>
       <p className="submission-video-preview__notice">Synthetic video preview. Playback is real; viewing-link responses are mocked. No student data, grading changes or cloud storage requests.</p>
       <div className="submission-video-preview__tabs" aria-label="Review demonstrations">
-        <button type="button" aria-pressed={overview} onClick={() => { setOverview(true); window.history.replaceState(null, '', '#overview') }}>Student submissions overview</button>
-        <button type="button" aria-pressed={!overview} onClick={() => { setOverview(false); window.history.replaceState(null, '', window.location.pathname) }}>Player link recovery demo</button>
+        <button type="button" aria-pressed={overview} onClick={() => { setTab('overview'); window.history.replaceState(null, '', '#overview') }}>Student submissions overview</button>
+        <button type="button" aria-pressed={tab === 'dashboard'} onClick={() => { setTab('dashboard'); window.history.replaceState(null, '', '#dashboard') }}>Class dashboard</button>
+        <button type="button" aria-pressed={tab === 'player'} onClick={() => { setTab('player'); window.history.replaceState(null, '', window.location.pathname) }}>Player link recovery demo</button>
       </div>
       {overview ? <MemoryRouter initialEntries={['/instructor/submissions']}><Routes>
+        <Route path="/instructor/submissions/*" element={<OverviewPreviewRoute />} />
+      </Routes></MemoryRouter> : tab === 'dashboard' ? <MemoryRouter initialEntries={['/instructor/dashboard']}><Routes>
+        <Route path="/instructor/dashboard" element={<DashboardPreviewRoute />} />
         <Route path="/instructor/submissions/*" element={<OverviewPreviewRoute />} />
       </Routes></MemoryRouter> : <>
       <div className="submission-video-preview__layout">

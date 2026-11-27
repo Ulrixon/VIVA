@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { examSettingsFromSnapshot } from './examSettings'
 import { ExamSettingsApiError } from './examSettingsApi'
 import { createInstructorExamSetupController, settingsAreDirty, setupBusy } from './instructorExamSetupState'
 import type { SavedExamSettings } from './examSettingsApi'
@@ -103,34 +104,70 @@ describe('saved-exam setup owner', () => {
     pending.resolve({ ...saved(), isPublished: true }); await writing
     expect(setupBusy(controller.getSnapshot())).toBe(false)
   })
-  it.each(['unknown', 'conflict'] as const)('keeps failed edits and blocks %s retries until an explicit successful reload', async (mode) => {
+  it.each(['unknown', 'conflict'] as const)('reads back a %s write and offers the unsaved draft without resending it', async (mode) => {
     const { controller, api } = fixture()
     controller.open(exam()); await settle()
-    api.saveSettings.mockRejectedValueOnce(new ExamSettingsApiError(mode === 'unknown' ? 503 : 409, 'Fixed safe message', mode === 'unknown' ? 'unknown' : 'rejected'))
+    const latest = { ...saved(), dueAt: '2026-11-01T10:00:00Z', updatedAt: '2026-10-24T14:00:00Z' }
+    api.loadSettings.mockResolvedValueOnce(latest)
+    api.saveSettings.mockRejectedValueOnce(new ExamSettingsApiError(mode === 'unknown' ? 503 : 409, 'Unavailable', mode === 'unknown' ? 'unknown' : 'rejected'))
     controller.editSettings({ ...controller.getSnapshot().settings.value, isPublished: true })
     await controller.saveSettings()
-    expect(controller.getSnapshot().settings.value.isPublished).toBe(true)
-    expect(controller.getSnapshot().settings.saved?.isPublished).toBe(false)
-    expect(controller.getSnapshot().settings.requiresReload).toBe(true)
-    await controller.saveSettings(); expect(api.saveSettings).toHaveBeenCalledTimes(1)
-    controller.open(exam('2')); await settle(); controller.open(exam()); await settle()
-    expect(controller.getSnapshot().settings.requiresReload).toBe(true)
-    api.loadSettings.mockRejectedValueOnce(new Error('PRIVATE details'))
-    await controller.loadSettings(true)
-    expect(controller.getSnapshot().settings.requiresReload).toBe(true)
-    expect(controller.getSnapshot().settings.error).not.toContain('PRIVATE')
-    await controller.loadSettings(true)
-    expect(controller.getSnapshot().settings.requiresReload).toBe(false)
+    expect(controller.getSnapshot().settings.saved).toEqual(latest)
     expect(controller.getSnapshot().settings.value.isPublished).toBe(false)
+    expect(controller.getSnapshot().settings.previousEdits?.isPublished).toBe(true)
+    await controller.saveSettings()
+    expect(api.saveSettings).toHaveBeenCalledTimes(1)
+    controller.restoreEdits()
+    expect(controller.getSnapshot().settings.value.dueAtLocal).toBe(examSettingsFromSnapshot(latest).dueAtLocal)
+    await controller.saveSettings()
+    expect(api.saveSettings).toHaveBeenLastCalledWith('1', expect.objectContaining({ isPublished: true }),
+      [grader], latest, expect.any(AbortSignal))
   })
-  it('never applies a success for a different exam and treats the result as uncertain', async () => {
+
+  it('confirms a lost write response from a matching GET without a second PUT', async () => {
+    const onSettingsRevision = vi.fn()
+    const { controller, api } = fixture({ onSettingsRevision })
+    controller.open(exam()); await settle()
+    api.saveSettings.mockRejectedValueOnce(new ExamSettingsApiError(503, 'Lost response', 'unknown'))
+    api.loadSettings.mockResolvedValueOnce({ ...saved(), isPublished: true, updatedAt: '2026-10-24T14:00:00Z' })
+    controller.editSettings({ ...controller.getSnapshot().settings.value, isPublished: true })
+    await controller.saveSettings()
+    expect(controller.getSnapshot().settings.message).toBe('The server confirms your requested settings are saved.')
+    expect(settingsAreDirty(controller.getSnapshot().settings)).toBe(false)
+    expect(controller.getSnapshot().settings.previousEdits).toBeNull()
+    expect(api.saveSettings).toHaveBeenCalledTimes(1)
+    expect(onSettingsRevision).toHaveBeenCalledExactlyOnceWith({ examId: '1', updatedAt: '2026-10-24T14:00:00Z', isPublished: true })
+  })
+
+  it.each([401, 403, 422])('retains the draft after a confirmed HTTP %i rejection without reporting a save', async (status) => {
+    const { controller, api } = fixture()
+    controller.open(exam()); await settle()
+    api.saveSettings.mockRejectedValueOnce(new ExamSettingsApiError(status, 'Settings rejected'))
+    controller.editSettings({ ...controller.getSnapshot().settings.value, isPublished: true })
+    await controller.saveSettings()
+    expect(api.loadSettings).toHaveBeenCalledTimes(1)
+    expect(controller.getSnapshot().settings).toMatchObject({ message: null, error: 'Settings rejected', refresh: null })
+    expect(settingsAreDirty(controller.getSnapshot().settings)).toBe(true)
+  })
+
+  it('keeps edits if verification fails or returns the wrong exam; Retry checks only the read', async () => {
     const { controller, api } = fixture()
     controller.open(exam()); await settle()
     api.saveSettings.mockResolvedValueOnce(saved('2'))
+    api.loadSettings.mockRejectedValueOnce(new Error('PRIVATE details'))
     controller.editSettings({ ...controller.getSnapshot().settings.value, isPublished: true })
     await controller.saveSettings()
-    expect(controller.getSnapshot().settings.saved?.examId).toBe('1')
-    expect(controller.getSnapshot().settings.requiresReload).toBe(true)
+    expect(controller.getSnapshot().settings.status).toBe('error')
+    expect(controller.getSnapshot().settings.value.isPublished).toBe(true)
+    expect(controller.getSnapshot().settings.error).not.toContain('PRIVATE')
+    await controller.saveSettings()
+    api.loadSettings.mockResolvedValueOnce(saved('2'))
+    await controller.loadSettings()
+    expect(controller.getSnapshot().settings.saved).toEqual(saved())
+    await controller.loadSettings()
+    expect(controller.getSnapshot().settings.previousEdits?.isPublished).toBe(true)
+    expect(controller.getSnapshot().settings.refresh).toBeNull()
+    expect(api.saveSettings).toHaveBeenCalledTimes(1)
   })
   it('retains selected graders and dirty dates when eligible graders fail and recover', async () => {
     const { controller, api } = fixture()
@@ -202,7 +239,8 @@ describe('saved-exam setup owner', () => {
     await controller.loadSettings(true)
     expect(api.loadSettings).toHaveBeenCalledTimes(1)
     pending.resolve({ ...saved(), isPublished: true }); await writing
-    expect(controller.getSnapshot().settings.requiresReload).toBe(true)
+    await settle()
+    expect(controller.getSnapshot().settings.previousEdits?.isPublished).toBe(true)
     expect(controller.getSnapshot().settings.saved?.isPublished).toBe(false)
     await controller.saveSettings(); expect(api.saveSettings).toHaveBeenCalledTimes(1)
   })
@@ -289,33 +327,33 @@ describe('saved-exam setup owner', () => {
   })
 
   it('notifies the parent of the exact verified prior/new revision without parsing away precision', async () => {
-    const onSettingsSaved = vi.fn()
-    const { controller, api } = fixture({ onSettingsSaved })
+    const onSettingsRevision = vi.fn()
+    const { controller, api } = fixture({ onSettingsRevision })
     controller.open(exam()); await settle()
     const next = { ...saved(), isPublished: true, updatedAt: '2026-10-24T12:00:00.123457Z' }
     api.saveSettings.mockResolvedValueOnce(next)
     controller.editSettings({ ...controller.getSnapshot().settings.value, isPublished: true })
     await controller.saveSettings()
-    expect(onSettingsSaved).toHaveBeenCalledExactlyOnceWith({ examId: '1', expectedRevision: saved().updatedAt,
+    expect(onSettingsRevision).toHaveBeenCalledExactlyOnceWith({ examId: '1', expectedRevision: saved().updatedAt,
       updatedAt: next.updatedAt, isPublished: true })
-    expect(Object.isFrozen(onSettingsSaved.mock.calls[0][0])).toBe(true)
+    expect(Object.isFrozen(onSettingsRevision.mock.calls[0][0])).toBe(true)
   })
 
   it('never announces failed/unverified settings writes as saved', async () => {
-    const onSettingsSaved = vi.fn()
-    const { controller, api } = fixture({ onSettingsSaved })
+    const onSettingsRevision = vi.fn()
+    const { controller, api } = fixture({ onSettingsRevision })
     controller.open(exam()); await settle()
     controller.editSettings({ ...controller.getSnapshot().settings.value, isPublished: true })
     api.saveSettings.mockResolvedValueOnce(saved('2'))
     await controller.saveSettings()
-    expect(onSettingsSaved).not.toHaveBeenCalled()
-    expect(controller.getSnapshot().settings.requiresReload).toBe(true)
+    expect(onSettingsRevision).not.toHaveBeenCalled()
+    expect(controller.getSnapshot().settings.previousEdits?.isPublished).toBe(true)
   })
 
   it('callback/release failures do not mislabel a verified committed settings write as failed', async () => {
     const { controller } = fixture({
       onBusyChange: (busy) => { if (!busy) throw new Error('PRIVATE release failure') },
-      onSettingsSaved: () => { throw new Error('PRIVATE editor notification failure') },
+      onSettingsRevision: () => { throw new Error('PRIVATE editor notification failure') },
     })
     controller.open(exam()); await settle()
     controller.editSettings({ ...controller.getSnapshot().settings.value, isPublished: true })
@@ -327,61 +365,48 @@ describe('saved-exam setup owner', () => {
     expect(setupBusy(controller.getSnapshot())).toBe(false)
   })
 
-  it('content save retains dirty settings and their old baseline until an explicit full reload', async () => {
+  it('refreshes settings after content is saved, keeping local edits and other graders newly assigned on the server', async () => {
     const { controller, api, rosterApi } = fixture()
     controller.open(exam()); await settle()
-    controller.editSettings({ ...controller.getSnapshot().settings.value, dueAtLocal: '2026-11-03T12:00', isPublished: true })
-    const before = controller.getSnapshot()
-    controller.contentSaved({ ...exam(), title: 'Verified updated content title' })
-    expect(controller.getSnapshot().exam?.title).toBe('Verified updated content title')
-    expect(controller.getSnapshot().settings.value).toBe(before.settings.value)
-    expect(controller.getSnapshot().settings.saved).toBe(before.settings.saved)
-    expect(controller.getSnapshot().settings.requiresReload).toBe(true)
-    expect(controller.getSnapshot().settings.message).toContain('Your settings draft is retained')
-    expect(controller.getSnapshot().roster).toBe(before.roster)
-    expect(api.loadSettings).toHaveBeenCalledTimes(1)
+    controller.editSettings({ ...controller.getSnapshot().settings.value, isPublished: true, graderIds: [] })
+    const latest = { ...saved(), graderIds: [grader.id, '22222222-2222-4222-8222-222222222222'], updatedAt: '2026-10-24T12:00:00.123457Z' }
+    api.loadSettings.mockResolvedValueOnce(latest)
+    await controller.contentSaved({ ...exam(), updatedAt: latest.updatedAt, title: 'New exam title' })
+    expect(controller.getSnapshot().exam?.title).toBe('New exam title')
+    expect(controller.getSnapshot().settings.saved).toBe(latest)
+    expect(controller.getSnapshot().settings.value).toEqual({ dueAtLocal: '', isPublished: true, graderIds: [latest.graderIds[1]] })
+    expect(controller.getSnapshot().settings.refresh).toBeNull()
     expect(rosterApi.load).toHaveBeenCalledTimes(1)
-    await controller.saveSettings(); await controller.loadSettings()
     expect(api.saveSettings).not.toHaveBeenCalled()
-    expect(api.loadSettings).toHaveBeenCalledTimes(1)
-    await controller.loadSettings(true)
-    expect(controller.getSnapshot().settings.requiresReload).toBe(false)
-    expect(controller.getSnapshot().settings.value.isPublished).toBe(false)
   })
 
-  it('invalidates only the matching exam and preserves its blocked draft across A→B→A', async () => {
+  it('rejects a read one microsecond older than the confirmed content receipt and retries in place', async () => {
     const { controller, api } = fixture()
     controller.open(exam()); await settle()
-    controller.editSettings({ ...controller.getSnapshot().settings.value, dueAtLocal: '2026-11-03T12:00', isPublished: true })
-    const retained = controller.getSnapshot().settings.value
-    controller.contentSaved(exam())
-    controller.open(exam('2')); await settle()
-    expect(controller.getSnapshot().settings.requiresReload).toBe(false)
-    controller.contentSaved(exam())
-    expect(controller.getSnapshot().exam?.examId).toBe('2')
-    expect(controller.getSnapshot().settings.requiresReload).toBe(false)
-    const calls = api.loadSettings.mock.calls.length
-    controller.open(exam()); await settle()
-    expect(controller.getSnapshot().settings.value).toBe(retained)
-    expect(controller.getSnapshot().settings.saved?.updatedAt).toBe(saved().updatedAt)
-    expect(controller.getSnapshot().settings.requiresReload).toBe(true)
-    expect(api.loadSettings).toHaveBeenCalledTimes(calls)
+    const revision = '2026-10-24T12:00:00.123457Z'
+    await controller.contentSaved({ ...exam(), updatedAt: revision })
+    expect(controller.getSnapshot().settings.status).toBe('error')
+    api.loadSettings.mockResolvedValueOnce({ ...saved(), updatedAt: revision })
+    await controller.loadSettings()
+    expect(controller.getSnapshot().settings.saved?.updatedAt).toBe(revision)
+    expect(controller.getSnapshot().settings.refresh).toBeNull()
   })
 
-  it('retires old settings/grader GETs when content is saved, without resurrecting their baseline', async () => {
+  it('ignores a late same-exam read before the content update and a late read after switching exams', async () => {
     const { controller, api } = fixture()
-    const settingsRead = deferred<SavedExamSettings>()
-    const graderRead = deferred<typeof grader[]>()
-    api.loadSettings.mockImplementationOnce(() => settingsRead.promise)
-    api.loadGraders.mockImplementationOnce(() => graderRead.promise)
+    const stale = deferred<SavedExamSettings>(), verification = deferred<SavedExamSettings>()
+    api.loadSettings.mockImplementationOnce(() => stale.promise).mockImplementationOnce(() => verification.promise)
     controller.open(exam())
-    controller.contentSaved(exam())
-    settingsRead.resolve(saved()); graderRead.resolve([grader]); await settle()
+    const fresh = { ...saved(), isPublished: true, updatedAt: '2026-10-24T12:00:01Z' }
+    const reading = controller.contentSaved({ ...exam(), updatedAt: fresh.updatedAt })
+    stale.resolve(saved()); await settle()
     expect(controller.getSnapshot().settings.saved).toBeNull()
-    expect(controller.getSnapshot().settings.requiresReload).toBe(true)
-    expect(controller.getSnapshot().settings.graderStatus).toBe('error')
-    await controller.loadSettings(true); await controller.loadGraders()
-    expect(controller.getSnapshot().settings.requiresReload).toBe(false)
+    controller.open(exam('2'))
+    verification.resolve(fresh); await reading; await settle()
+    expect(controller.getSnapshot().settings.saved?.examId).toBe('2')
+    api.loadSettings.mockResolvedValueOnce(fresh)
+    controller.open(exam()); await settle()
+    expect(controller.getSnapshot().settings.saved).toBe(fresh)
     expect(controller.getSnapshot().settings.graderStatus).toBe('ready')
   })
 })

@@ -28,6 +28,25 @@ describe('explicit instructor mock review backend', () => {
     await expect(api.approval!.approve('504')).rejects.toMatchObject({ status: 409 })
     expect((await api.approval!.read('502')).submissions).toEqual([])
   })
+  it('demo TA drift: one TA with an alert, one without enough scores; none on the exam without a rubric', async () => {
+    const { api } = create()
+    const drift = await api.taDrift!.read('504')
+    expect(drift.tas.map((ta) => [ta.fullName, ta.alerts, ta.criteria.map((row) => row.status)])).toEqual([
+      ['Demo TA', 1, ['alert', 'ok']], ['Second Demo TA', 0, ['not_enough_scores', 'not_enough_scores']]])
+    expect((await api.taDrift!.read('503')).tas).toEqual([])
+    await expect(api.taDrift!.read('999')).rejects.toMatchObject({ status: 404 })
+  })
+  it('demo export: refused before approval, then both CSV layouts', async () => {
+    const { api } = create()
+    await expect(api.gradeExport!.download('504', 'canvas')).rejects.toMatchObject({ status: 409 })
+    await api.approval!.approve('504')
+    expect(await (await api.gradeExport!.download('504', 'canvas')).text()).toBe([
+      'Student,ID,SIS User ID,SIS Login ID,Section,Graded oral exam', 'Points Possible,,,,,15',
+      'Synthetic Student 01,,,student01,,14', 'Synthetic Student 02,,,student02,,11.5',
+      'Synthetic Student 03,,,student03,,9', 'Synthetic Student 04,,,student04,,15', ''].join('\r\n'))
+    const comments = new Uint8Array(await (await api.gradeExport!.download('504', 'comments')).arrayBuffer())
+    expect([...comments.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
+  })
   it('lists every roster member and derives missing work only from complete successful reads', async () => {
     const { api, fetcher } = create()
     expect((await api.listExams()).map((exam) => exam.examId)).toEqual(['501', '502', '503', '504'])

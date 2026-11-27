@@ -239,12 +239,8 @@ export default function GradingScoreControls({ submitScore, evidence, now = Date
           }} /></label>
       {commentPoints !== undefined && draft.comment.trim() && <button type="button" className="grading-score__secondary" disabled={disabled}
         onClick={() => { void save('annotate', criterion) }}>Save comment with {displayPoints(commentPoints)} points</button>}
-      {suggestion ? <div className="grading-score__suggestion">
-        <strong>AI suggestion · {displayPoints(suggestion.suggestedPoints)} / {max}</strong>
-        {suggestion.rationale && <p>{suggestion.rationale}</p>}
-        <button type="button" aria-keyshortcuts="A" disabled={disabled} onClick={() => { void save('accept', criterion) }}>
-          Save suggested score</button>
-      </div> : <p className="grading-score__hint">No AI suggestion is available for this criterion.</p>}
+      {suggestion && <button type="button" className="grading-score__secondary" aria-keyshortcuts="A" disabled={disabled}
+        onClick={() => { void save('accept', criterion) }}>Save suggested score</button>}
       <details className="grading-score__tools"><summary>Voice commands and keyboard shortcuts</summary>
         <p className="grading-score__keys" aria-label="Keyboard shortcuts">
           {SCORE_SHORTCUTS.map(([key, label]) => <span key={key}><kbd>{key}</kbd> {label}</span>)}
@@ -261,6 +257,6 @@ export default function GradingScoreControls({ submitScore, evidence, now = Date
     </div>
   }
 
-  return <GradingRubricPanel rubric={rubric} selectedCriterionId={selectedCriterionId} onSelect={selectCriterion}
+  return <GradingRubricPanel suggestions={data} rubric={rubric} selectedCriterionId={selectedCriterionId} onSelect={selectCriterion}
     summary={summary} renderScore={renderScore} evidence={evidence} />
 }

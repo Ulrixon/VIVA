@@ -51,8 +51,6 @@
 .grading-score__status:empty { margin-block: -5px; }
 .grading-score__error { color: #991b1b; }
 .grading-score .grading-score__next, .grading-score__secondary { justify-self: start; }
-.grading-score__suggestion { display: grid; gap: 6px; padding: 10px; border: 1px solid #d9e3ef; border-radius: 6px; color: #334155; background: #f8fafc; font-size: 13px; }
-.grading-score__suggestion button { justify-self: start; }
 .grading-score__tools { border-top: 1px solid #d9e3ef; padding-top: 6px; }
 .grading-score__keys { display: flex; flex-wrap: wrap; gap: 4px 10px; padding-block: 6px; color: #475569; font-size: 12px; }
 .grading-workspace kbd { padding: 0 4px; border: 1px solid #cbd5e1; border-radius: 4px; color: #334155; background: #fff; font: 600 11px/1.5 ui-monospace, monospace; }

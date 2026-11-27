@@ -3,7 +3,7 @@ import AppShell from '../components/AppShell'
 import ExamBuilderForm from '../components/ExamBuilderForm'
 import InstructorExamList from '../components/InstructorExamList'
 import InstructorExamSetup from '../components/InstructorExamSetup'
-import type { InstructorExamReference } from '../lib/instructorExamSetupApi'
+import type { InstructorExamReference, SavedExamReference } from '../lib/instructorExamSetupApi'
 import type { ExamSetupRevision } from '../lib/examBuilderSetupRevision'
 import type { CoursesState } from '../components/ExamBuilderForm'
 import { ApiClientError, createAuthenticatedApiClient } from '../lib/authenticatedApiClient'
@@ -117,7 +117,7 @@ export default function ExamBuilderPreview() {
   const [listRevision, setListRevision] = useState(0)
   const [settingsEpoch, setSettingsEpoch] = useState(0)
   const [boundExam, setBoundExam] = useState<InstructorExamReference | null>(null)
-  const [recentlySaved, setRecentlySaved] = useState<InstructorExamReference | null>(null)
+  const [recentlySaved, setRecentlySaved] = useState<SavedExamReference | null>(null)
   const [saveOutcome, setSaveOutcome] = useState<SetupSaveOutcome>('success')
   const [importOutcome, setImportOutcome] = useState<SetupImportOutcome>('success')
   const [contentPending, setContentPending] = useState(false)
@@ -159,13 +159,13 @@ export default function ExamBuilderPreview() {
     setupLock.current = pending; setSetupPending(pending)
   }
   function contentSaved(exam: Pick<SavedExam, 'exam_id' | 'course_id' | 'title' | 'updated_at'>) {
-    const reference = { examId: exam.exam_id, courseId: exam.course_id, title: exam.title }
+    const reference = { examId: exam.exam_id, courseId: exam.course_id, title: exam.title, updatedAt: exam.updated_at }
     services.setup.addCreated(reference, exam.updated_at, services.exams.get(exam.exam_id)?.exam.is_published)
     setBoundExam(reference); setRecentlySaved(reference); setListRevision((value) => value + 1)
   }
-  function settingsSaved(event: ExamSetupRevision) {
+  function settingsChanged(event: ExamSetupRevision) {
     const previous = services.exams.get(event.examId)
-    if (previous?.exam.updated_at === event.expectedRevision) {
+    if (previous && previous.exam.updated_at === event.expectedRevision) {
       services.exams.set(event.examId, { ...previous, exam: { ...previous.exam, updated_at: event.updatedAt,
         ...(event.isPublished === undefined ? {} : { is_published: event.isPublished }) } })
     }
@@ -201,7 +201,7 @@ export default function ExamBuilderPreview() {
   </ul>
   const settings = <InstructorExamSetup key={'settings-' + reset + '-' + settingsEpoch} mode="settings" targetExam={boundExam}
     courses={courses} api={services.setup.setupApi} rosterApi={null} recentlySaved={recentlySaved}
-    externalBusy={contentPending} onBusyChange={setupSaving} onSettingsSaved={settingsSaved} />
+    externalBusy={contentPending} onBusyChange={setupSaving} onSettingsRevision={settingsChanged} />
 
   return <AppShell navigation={navigation}><div className="exam-builder-preview">
     <header className="exam-builder-preview__header">
@@ -242,7 +242,7 @@ export default function ExamBuilderPreview() {
       <p>Choose a saved exam, preview a CSV and confirm its eligible students. Imports keep existing students.</p>
       <InstructorExamSetup key={'roster-' + reset} mode="roster" courses={courses} api={services.setup.setupApi}
         rosterApi={services.setup.rosterApi} externalBusy={contentPending || opening !== null}
-        onBusyChange={setupSaving} onSettingsSaved={settingsSaved} />
+        onBusyChange={setupSaving} onSettingsRevision={settingsChanged} />
     </div>
     <aside className="exam-builder-preview__notes">
       <h2>Intercepted mock request</h2>
