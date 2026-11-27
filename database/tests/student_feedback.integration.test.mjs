@@ -216,6 +216,16 @@ describe('student feedback: after approval', () => {
     })
   })
 
+  it('treats an approved attempt replaced by a newer one as pending', async () => {
+    // The export counts only active submissions, so feedback must not show these grades.
+    await db.query('UPDATE public.submissions SET is_active = false WHERE id = $1::bigint', [ids.a])
+    try {
+      assert.equal((await feedback(ids.a)).approved, false)
+    } finally {
+      await db.query('UPDATE public.submissions SET is_active = true WHERE id = $1::bigint', [ids.a])
+    }
+  })
+
   it('refuses another student, the TA and the instructor', async () => {
     for (const caller of [actor.studentB, actor.ta, actor.instructor]) {
       await expectSqlState('PT403', feedback(ids.a, caller), 'Feedback access is not permitted')

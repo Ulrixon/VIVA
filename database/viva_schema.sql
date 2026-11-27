@@ -5938,8 +5938,8 @@ NOTIFY pgrst, 'reload schema';
 -- (PT403).
 --
 -- Before approval (no grade_approvals row for the exam, or the submission
--- is not 'approved', which covers earlier inactive attempts) the reply is
--- only the IDs and approved = false. After approval it adds, per rubric
+-- is not active or not 'approved': the export counts only active ones) the
+-- reply is only the IDs and approved = false. After approval it adds, per rubric
 -- criterion in position order, the main grader's score and comment (the
 -- same scores the export in section 20 totals) and the start of that
 -- grader's earliest marked interval for the criterion. A missing main
@@ -5991,7 +5991,7 @@ BEGIN
         'exam_id', v_submission.exam_id::text,
         'submission_id', v_submission.id::text
     );
-    IF v_submission.status <> 'approved'
+    IF NOT v_submission.is_active OR v_submission.status <> 'approved'
        OR NOT EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = v_submission.exam_id) THEN
         RETURN v_reply || jsonb_build_object('approved', false);
     END IF;

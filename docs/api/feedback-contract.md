@@ -22,7 +22,7 @@ roster gets 403.
 Every reply has `Cache-Control: no-store`.
 
 **Not approved yet** (the exam has no grade approval, or this attempt is not
-the approved one, e.g. an earlier inactive attempt): `200`
+active and approved, e.g. an earlier or replaced attempt): `200`
 
 ```json
 {"student_id": "uuid", "exam_id": "501", "submission_id": "21", "approved": false}

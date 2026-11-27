@@ -79,7 +79,8 @@ Checks, stopping at the first failure (same order as section 18):
 Then:
 
 - **Not approved** (no `grade_approvals` row for the exam, or the submission
-  status is not `approved`, which also covers earlier inactive attempts):
+  is not active or not `approved`; the export counts only active
+  submissions):
   return `{student_id, exam_id, submission_id, approved: false}` only.
 - **Approved:** return the fields below. `storage.video_key` is included for
   the Python layer to sign and is stripped before the reply.
