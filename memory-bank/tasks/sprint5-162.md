@@ -16,4 +16,6 @@ The hosted Pages example returned the complete sample MP4 for byte-range request
 
 Merged main at `0b20885`. Student feedback reuses the signed-link parser exported by main for whole videos, individual question clips and reports. A student’s feedback still reads through its own authenticated contract. Chromium verified keyboard seeks at zero and two seconds, no movement without evidence, unapproved results and account switching with synthetic responses.
 
-2554 frontend tests and a production build passed.
+2555 frontend tests and a production build passed.
+
+A trial merge with the student walkthrough (#93) exposed competing My Exams navigation props. The feedback entry now uses a router link on submitted exam cards. A focused test covers the authenticated link, unsubmitted exams and status-only lists. Signed-in Chromium verified the link, both evidence timestamps and account changes.

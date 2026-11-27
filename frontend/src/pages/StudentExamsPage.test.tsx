@@ -1,5 +1,6 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import StudentExamsPage, { StudentExamsContent } from './StudentExamsPage'
 import type { StudentExamsViewState } from './StudentExamsPage'
@@ -13,6 +14,15 @@ const render = (state: StudentExamsViewState, retry: (() => void) | null = vi.fn
   state, onRetry: retry, now: Date.parse('2026-10-14T00:00:00Z'),
 }))
 describe('student My Exams state rendering', () => {
+  it('links a submitted exam to its authenticated feedback without adding navigation to a status-only list', () => {
+    const submitted: StudentExam = { ...exam, submission: { submission_id: '21', status: 'approved' } }
+    const content = (item: StudentExam, onRecordExam?: (id: string) => void) =>
+      <MemoryRouter><StudentExamsContent state={{ status: 'ready', exams: [item] }} onRetry={null} onRecordExam={onRecordExam} /></MemoryRouter>
+    const href = `href="/student/exams/${exam.exam_id}/feedback"`
+    expect(renderToStaticMarkup(content(submitted, vi.fn()))).toContain(href)
+    expect(renderToStaticMarkup(content(exam, vi.fn()))).not.toContain(href)
+    expect(renderToStaticMarkup(content(submitted))).not.toContain(href)
+  })
   it('shows an accessible loading state rather than claiming the list is empty', () => {
     const html = render({ status: 'loading' })
     expect(html).toContain('My Exams')

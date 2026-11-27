@@ -1,8 +1,16 @@
 import { useEffect, useState } from 'react'
+import { Link, useInRouterContext } from 'react-router'
 import { ApiClientError } from '../lib/authenticatedApiClient'
 import { studentExamDeadline, studentExamTimeZone, studentSubmissionLabel } from '../lib/studentExamPresentation'
 import type { StudentExam, StudentExamsApi } from '../lib/studentExamsTypes'
 import './StudentExamsPage.css'
+
+function StudentFeedbackLink({ exam }: { exam: StudentExam }) {
+  const inRouter = useInRouterContext()
+  if (!inRouter) return null
+  return <Link className="student-exams__secondary student-exams__feedback" to={`/student/exams/${exam.exam_id}/feedback`}
+    aria-label={`View feedback for ${exam.title}`}>View feedback</Link>
+}
 
 export type StudentExamsViewState =
   | { status: 'loading' }
@@ -14,18 +22,17 @@ export interface StudentExamsPageProps {
   api: StudentExamsApi | null
   /** Supplied by the real student route; sample previews need no router. */
   onRecordExam?: (examId: string) => void
-  onFeedback?: (examId: string) => void
 }
 
 /** Real UI; network/auth boundary injected so previews never need a real student session. */
-export default function StudentExamsPage({ studentId, api, onRecordExam, onFeedback }: StudentExamsPageProps) {
+export default function StudentExamsPage({ studentId, api, onRecordExam }: StudentExamsPageProps) {
   if (!studentId) return <StudentExamsContent state={{ status: 'error', message: 'Sign in with a student account to view My Exams.' }} onRetry={null} />
   if (!api) return <StudentExamsContent state={{ status: 'error', message: 'The exam service is not configured. Ask the project maintainer to configure VITE_API_BASE_URL.' }} onRetry={null} />
   // Account changes must remove the previous student's list immediately, before effects run.
-  return <StudentExamsSession key={studentId} studentId={studentId} api={api} onRecordExam={onRecordExam} onFeedback={onFeedback} />
+  return <StudentExamsSession key={studentId} studentId={studentId} api={api} onRecordExam={onRecordExam} />
 }
 
-function StudentExamsSession({ studentId, api, onRecordExam, onFeedback }: { studentId: string; api: StudentExamsApi; onFeedback?: (examId: string) => void; onRecordExam?: (examId: string) => void }) {
+function StudentExamsSession({ studentId, api, onRecordExam }: { studentId: string; api: StudentExamsApi; onRecordExam?: (examId: string) => void }) {
   const [attempt, setAttempt] = useState(0)
   const [response, setResponse] = useState<{ api: StudentExamsApi; attempt: number; state: StudentExamsViewState; loadedAt: number } | null>(null)
 
@@ -50,12 +57,12 @@ function StudentExamsSession({ studentId, api, onRecordExam, onFeedback }: { stu
   // No stale list is displayed during retry/API-context changes or a failed refresh.
   const state: StudentExamsViewState = response?.api === api && response.attempt === attempt
     ? response.state : { status: 'loading' }
-  return <StudentExamsContent state={state} now={response?.loadedAt} onRetry={() => setAttempt((value) => value + 1)} onRecordExam={onRecordExam} onFeedback={onFeedback} />
+  return <StudentExamsContent state={state} now={response?.loadedAt} onRetry={() => setAttempt((value) => value + 1)} onRecordExam={onRecordExam} />
 }
 
 /** Pure view for state tests; it does not make requests or infer eligibility on the client. */
-export function StudentExamsContent({ state, onRetry, now, onRecordExam, onFeedback }: {
-  state: StudentExamsViewState; onRetry: (() => void) | null; now?: number; onFeedback?: (examId: string) => void; onRecordExam?: (examId: string) => void;
+export function StudentExamsContent({ state, onRetry, now, onRecordExam }: {
+  state: StudentExamsViewState; onRetry: (() => void) | null; now?: number; onRecordExam?: (examId: string) => void;
 }) {
   return (
     <section className="student-exams" aria-labelledby="student-exams-heading" aria-busy={state.status === 'loading'}>
@@ -85,8 +92,7 @@ export function StudentExamsContent({ state, onRetry, now, onRecordExam, onFeedb
               </>}
               {onRecordExam && exam.submission !== null && <button type="button" className="student-exams__secondary"
                 aria-label={'Review submission for ' + exam.title} onClick={() => onRecordExam(exam.exam_id)}>Review submission</button>}
-              {exam.submission && onFeedback && <button type="button" className="student-exams__secondary"
-                onClick={() => onFeedback(exam.exam_id)} aria-label={'View feedback for ' + exam.title}>View feedback</button>}
+              {onRecordExam && exam.submission && <StudentFeedbackLink exam={exam} />}
             </li>
           })}
         </ul>
