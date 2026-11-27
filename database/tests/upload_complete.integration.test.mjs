@@ -146,6 +146,14 @@ describe('upload completion', () => {
     await expectSqlError('PT409', 'resubmission_not_allowed', () => complete(actor.student, exam.open, key(actor.student, 2)))
   })
 
+  it('refuses a new video after the exam grades are approved, but still replays', async () => {
+    await complete()
+    await db.query('INSERT INTO public.grade_approvals (exam_id, approved_by) VALUES ($1::bigint, $2::uuid)', [exam.open, actor.instructor])
+    assert.equal((await complete()).replay, true)
+    await expectSqlError('PT409', 'grades_locked', () => complete(actor.student, exam.open, key(actor.student, 2)))
+    assert.deepEqual((await submissions()).map(s => s.is_active), [true])
+  })
+
   it('refuses a key that belongs to another student', async () => {
     await complete(actor.other, exam.open, key(actor.other))
     await expectSqlError('PT403', 'not_owner', () => complete(actor.student, exam.open, key(actor.other)))

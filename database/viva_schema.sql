@@ -233,6 +233,13 @@
 --               main-grader scores, comments and first evidence times
 --               (section 36). Read-only. No new columns, indexes or
 --               browser RLS grants; can be applied on its own.
+--   2026-11-26  Grade lock on new attempts: viva_upload_complete (sections
+--               19 and 27) and viva_submit_exam (section 27, also used by
+--               section 33) now refuse a new attempt with PT409
+--               grades_locked once the exam's grades are approved, as
+--               section 28 already documented; replays still return the
+--               stored result. Reapply sections 19 and 27 (or
+--               migrations/2026-11-11-submit-exam.sql) on hosted.
 -- =====================================================================
 
 
@@ -2599,6 +2606,9 @@ BEGIN
     ) THEN
         RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'resubmission_not_allowed';
     END IF;
+    IF EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = p_exam_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'grades_locked';
+    END IF;
 
     UPDATE public.submissions AS s
     SET is_active = FALSE
@@ -3821,6 +3831,9 @@ BEGIN
     ) THEN
         RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'resubmission_not_allowed';
     END IF;
+    IF EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = p_exam_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'grades_locked';
+    END IF;
     UPDATE public.submissions AS s SET is_active = false
     WHERE s.exam_id = p_exam_id AND s.student_id = p_actor_id AND s.is_active;
     INSERT INTO public.submissions (exam_id, student_id, video_r2_key, report_r2_key, video_upload_key, report_upload_key, report_uploaded_at)
@@ -3905,6 +3918,9 @@ BEGIN
         WHERE s.exam_id = p_exam_id AND s.student_id = p_actor_id
     ) THEN
         RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'resubmission_not_allowed';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = p_exam_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'grades_locked';
     END IF;
 
     UPDATE public.submissions AS s
