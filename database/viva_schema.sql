@@ -50,6 +50,9 @@
 --  30. Server-only grader agreement (score pairs for GET /GraderAgreement)
 --  31. Server-only double grading read (blind until both graders finish)
 --  32. Server-only administration (accounts, courses, course staff)
+--  33. Question videos for an atomic exam submission
+--  34. Server-only exam statistics (dashboard numbers, task 17.1)
+--  35. Server-only TA drift read (score totals for GET /TaDrift)
 --
 -- Change history
 --   2026-10-03  Initial schema: users, courses, exams, rubrics, rosters,
@@ -212,6 +215,19 @@
 --               course instructor, co-instructors by an admin), each
 --               change with an audit row (section 32). No new columns,
 --               indexes or browser RLS grants; can be applied on its own.
+--   2026-11-26  Exam statistics (task 17.1): viva_exam_statistics for the
+--               dashboard API (task 17.2): summary, score distribution,
+--               per-criterion averages, review time, AI-assist use and the
+--               student table in one read-only reply (section 34). Adds
+--               index idx_audit_submission; no new columns or browser RLS
+--               grants; can be applied on its own.
+--   2026-11-26  TA drift (task 20.6): viva_ta_drift_read for GET /TaDrift
+--               returns, per rubric criterion, the count and total of the
+--               course instructors' scores and of each TA's scores on the
+--               exam's current submissions. A course instructor sees every
+--               TA; a TA sees only themselves (section 35). Read-only. No
+--               new columns, indexes or browser RLS grants; can be applied
+--               on its own.
 -- =====================================================================
 
 
@@ -5518,5 +5534,444 @@ GRANT EXECUTE ON FUNCTION public.viva_course_staff_json(bigint) TO service_role;
 GRANT EXECUTE ON FUNCTION public.viva_admin_courses_list(uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION public.viva_course_staff_read(uuid, bigint) TO service_role;
 GRANT EXECUTE ON FUNCTION public.viva_course_staff_update(uuid, bigint, text, text, text) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+
+-- 33. Question videos for an atomic exam submission. Apply after section 27.
+-- Store a snapshot so editing an exam later cannot relabel a submitted recording.
+CREATE TABLE IF NOT EXISTS public.submission_question_recordings (
+    submission_id bigint PRIMARY KEY REFERENCES public.submissions(id) ON DELETE CASCADE,
+    clips jsonb NOT NULL CHECK (jsonb_typeof(clips) = 'array' AND jsonb_array_length(clips) BETWEEN 1 AND 1000)
+);
+ALTER TABLE public.submission_question_recordings ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.submission_question_recordings FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT ON public.submission_question_recordings TO service_role;
+
+CREATE OR REPLACE FUNCTION public.viva_submission_clips(p_submission_id bigint)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
+    SELECT coalesce((SELECT clips FROM public.submission_question_recordings WHERE submission_id = p_submission_id), '[]'::jsonb);
+$$;
+
+CREATE OR REPLACE FUNCTION public.viva_submit_question_exam(
+    p_actor_id uuid, p_exam_id bigint, p_video_upload_key text, p_report_upload_key text,
+    p_video_final_key text, p_report_final_key text, p_clips jsonb
+) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+    receipt jsonb;
+    expected jsonb;
+    provided jsonb;
+    clip jsonb;
+    prefix text := 'question-videos/' || p_exam_id::text || '/' || p_actor_id::text || '/';
+BEGIN
+    -- The exam save RPC locks this row before replacing question IDs.
+    PERFORM 1 FROM public.exams WHERE id = p_exam_id FOR SHARE;
+    receipt := public.viva_submit_exam(p_actor_id, p_exam_id, p_video_upload_key, p_report_upload_key, NULL, NULL);
+    IF (receipt->>'replay')::boolean IS TRUE THEN
+        IF public.viva_submission_clips((receipt->>'submission_id')::bigint) IS DISTINCT FROM p_clips THEN
+            RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'submission_upload_conflict';
+        END IF;
+        RETURN receipt;
+    END IF;
+    IF jsonb_typeof(p_clips) IS DISTINCT FROM 'array' OR jsonb_array_length(p_clips) NOT BETWEEN 1 AND 1000 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'question_set_changed';
+    END IF;
+    SELECT jsonb_agg(q.id::text ORDER BY q.question_number, q.id) INTO expected
+        FROM public.questions q WHERE q.exam_id = p_exam_id;
+    SELECT jsonb_agg(c->>'question_id' ORDER BY n) INTO provided
+        FROM jsonb_array_elements(p_clips) WITH ORDINALITY AS items(c,n);
+    IF provided IS DISTINCT FROM expected THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'question_set_changed';
+    END IF;
+    FOR clip IN SELECT value FROM jsonb_array_elements(p_clips) LOOP
+        IF NOT coalesce((clip->>'key') ~ ('^' || prefix || (clip->>'question_id') || '/[a-f0-9-]{36}\.(mp4|webm)$'), false) THEN
+            RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'not_owner';
+        END IF;
+    END LOOP;
+    IF p_video_final_key IS NOT NULL OR p_report_final_key IS NOT NULL THEN
+        receipt := public.viva_submit_exam(p_actor_id, p_exam_id, p_video_upload_key, p_report_upload_key,
+                                           p_video_final_key, p_report_final_key);
+        INSERT INTO public.submission_question_recordings(submission_id, clips)
+            VALUES ((receipt->>'submission_id')::bigint, p_clips);
+    END IF;
+    RETURN receipt;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_submission_clips(bigint),
+    public.viva_submit_question_exam(uuid,bigint,text,text,text,text,jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_submission_clips(bigint),
+    public.viva_submit_question_exam(uuid,bigint,text,text,text,text,jsonb) TO service_role;
+NOTIFY pgrst, 'reload schema';
+
+-- =====================================================================
+-- 34. SERVER-ONLY EXAM STATISTICS
+-- =====================================================================
+-- viva_exam_statistics(p_actor_id, p_exam_id): the dashboard numbers for
+-- one exam (task 17.1), in one call for the dashboard API (task 17.2).
+--
+-- Same checks and codes as viva_grader_agreement: PT401 inactive or
+-- missing account, PT422 bad exam ID, PT404 no exam, PT403 no instructor
+-- enrollment in the exam's course (so a TA gets PT403).
+--
+-- Which grades count, the same rules as the export (section 20) without
+-- requiring approval:
+--   * current submissions: active submissions of actively assigned
+--     students;
+--   * graded: a current submission whose main grader (submission_graders
+--     with is_second_grader = FALSE) has scored every criterion of the
+--     exam's rubric. Only the main grader's scores count; second graders
+--     and graders before a take-over are left out. An exam with no rubric
+--     has no graded submissions.
+--
+-- Parts of the reply:
+--   summary       rostered, submitted and graded counts, whether grades
+--                 are approved, and the mean, median, minimum, maximum
+--                 and population standard deviation of graded totals.
+--   distribution  graded totals in ten bands of percent of points
+--                 possible (0-10, ..., 90-100; 100% is in the last band).
+--   criteria      per rubric criterion: graded count, mean, minimum and
+--                 maximum, and the mean as a percent of max_points.
+--   review_time   the main grader's time_spent_ms on score saves (audit
+--                 rows score.*, section 21) per graded submission:
+--                 submissions with any time recorded, total, mean and
+--                 median. Saves with no time recorded are left out.
+--   ai_assist     main-grader scores on graded submissions: how many had
+--                 a supported AI suggestion for that criterion, how many
+--                 started from one (ai_suggestion_id), and of those how
+--                 many were accepted, overridden or annotated, and the
+--                 mean absolute gap between suggested and final points.
+--   students      every actively assigned student with their current
+--                 submission (if any), whether it is graded, and the
+--                 graded total.
+--
+-- Nothing graded is not an error: counts are 0, statistics are null and
+-- distribution is empty. Points are decimal text without trailing zeros;
+-- means, medians and standard deviations are rounded to 2 places and
+-- percents to 1. Read-only: no audit row.
+-- ---------------------------------------------------------------------
+
+-- Review time reads audit rows by submission.
+CREATE INDEX IF NOT EXISTS idx_audit_submission
+    ON public.audit_logs (submission_id) WHERE submission_id IS NOT NULL;
+
+CREATE OR REPLACE FUNCTION public.viva_exam_statistics(
+    p_actor_id uuid,
+    p_exam_id bigint
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_exam public.exams%ROWTYPE;
+    v_criteria integer;
+    v_points numeric;
+    v_approved boolean;
+    v_result jsonb;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_exam_id IS NULL OR p_exam_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive exam ID is required';
+    END IF;
+
+    SELECT * INTO v_exam FROM public.exams AS e WHERE e.id = p_exam_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Exam not found';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.enrollments AS en
+        WHERE en.course_id = v_exam.course_id
+          AND en.user_id = p_actor_id
+          AND en.course_role = 'instructor'
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Exam statistics are not permitted';
+    END IF;
+
+    SELECT count(*), coalesce(sum(rc.max_points), 0) INTO v_criteria, v_points
+    FROM public.rubric_criteria AS rc
+    WHERE rc.exam_id = p_exam_id;
+    v_approved := EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = p_exam_id);
+
+    WITH roster AS (
+        SELECT a.student_id
+        FROM public.exam_assignments AS a
+        WHERE a.exam_id = p_exam_id AND a.status = 'active'
+    ), current_submissions AS (
+        SELECT s.id, s.student_id, s.status,
+               (SELECT sg.grader_id FROM public.submission_graders AS sg
+                WHERE sg.submission_id = s.id AND NOT sg.is_second_grader) AS main_grader
+        FROM public.submissions AS s
+        JOIN roster AS r ON r.student_id = s.student_id
+        WHERE s.exam_id = p_exam_id AND s.is_active
+    ), main_scores AS (
+        SELECT cs.submission_id, cs.criterion_id, cs.points, cs.decision, cs.ai_suggestion_id
+        FROM current_submissions AS c
+        JOIN public.criterion_scores AS cs
+          ON cs.submission_id = c.id AND cs.grader_id = c.main_grader
+        JOIN public.rubric_criteria AS rc
+          ON rc.id = cs.criterion_id AND rc.exam_id = p_exam_id
+    ), graded AS (
+        SELECT ms.submission_id, sum(ms.points) AS total
+        FROM main_scores AS ms
+        GROUP BY ms.submission_id
+        HAVING v_criteria > 0 AND count(DISTINCT ms.criterion_id) = v_criteria
+    ), graded_scores AS (
+        SELECT ms.*
+        FROM main_scores AS ms
+        WHERE ms.submission_id IN (SELECT g.submission_id FROM graded AS g)
+    ), timed AS (
+        SELECT al.submission_id, sum(al.time_spent_ms) AS spent_ms
+        FROM public.audit_logs AS al
+        JOIN current_submissions AS c ON c.id = al.submission_id
+        WHERE al.submission_id IN (SELECT g.submission_id FROM graded AS g)
+          AND al.actor_user_id = c.main_grader
+          AND al.action LIKE 'score.%'
+          AND al.time_spent_ms IS NOT NULL
+        GROUP BY al.submission_id
+    ), bands AS (
+        SELECT least(floor(g.total * 10 / v_points), 9)::integer AS band, count(*) AS students
+        FROM graded AS g
+        GROUP BY 1
+    )
+    SELECT jsonb_build_object(
+        'exam_id', p_exam_id::text,
+        'course_id', v_exam.course_id::text,
+        'title', v_exam.title,
+        'points_possible', trim_scale(v_points)::text,
+        'summary', (
+            SELECT jsonb_build_object(
+                'rostered', (SELECT count(*) FROM roster),
+                'submitted', (SELECT count(*) FROM current_submissions),
+                'graded', count(*),
+                'approved', v_approved,
+                'mean', trim_scale(round(avg(g.total), 2))::text,
+                'median', trim_scale(round((percentile_cont(0.5) WITHIN GROUP (ORDER BY g.total))::numeric, 2))::text,
+                'min', trim_scale(min(g.total))::text,
+                'max', trim_scale(max(g.total))::text,
+                'std_dev', trim_scale(round(stddev_pop(g.total), 2))::text)
+            FROM graded AS g),
+        'distribution', coalesce((
+            SELECT jsonb_agg(jsonb_build_object(
+                       'from_percent', n * 10,
+                       'to_percent', n * 10 + 10,
+                       'students', coalesce(b.students, 0)) ORDER BY n)
+            FROM generate_series(0, 9) AS n
+            LEFT JOIN bands AS b ON b.band = n
+            WHERE EXISTS (SELECT 1 FROM graded)), '[]'::jsonb),
+        'criteria', coalesce((
+            SELECT jsonb_agg(jsonb_build_object(
+                       'id', rc.id::text,
+                       'position', rc.position,
+                       'name', rc.name,
+                       'max_points', trim_scale(rc.max_points)::text,
+                       'graded', st.graded,
+                       'mean', trim_scale(round(st.mean, 2))::text,
+                       'mean_percent', trim_scale(round(st.mean * 100 / rc.max_points, 1))::text,
+                       'min', trim_scale(st.min)::text,
+                       'max', trim_scale(st.max)::text) ORDER BY rc.position, rc.id)
+            FROM public.rubric_criteria AS rc
+            CROSS JOIN LATERAL (
+                SELECT count(gs.points) AS graded, avg(gs.points) AS mean, min(gs.points) AS min, max(gs.points) AS max
+                FROM graded_scores AS gs
+                WHERE gs.criterion_id = rc.id) AS st
+            WHERE rc.exam_id = p_exam_id), '[]'::jsonb),
+        'review_time', (
+            SELECT jsonb_build_object(
+                'submissions', count(*),
+                'total_ms', coalesce(sum(t.spent_ms), 0),
+                'mean_ms', round(avg(t.spent_ms)),
+                'median_ms', round((percentile_cont(0.5) WITHIN GROUP (ORDER BY t.spent_ms))::numeric))
+            FROM timed AS t),
+        'ai_assist', (
+            SELECT jsonb_build_object(
+                'scores', count(*),
+                'with_suggestion_available', count(*) FILTER (WHERE EXISTS (
+                    SELECT 1 FROM public.ai_suggestions AS ai
+                    WHERE ai.submission_id = gs.submission_id
+                      AND ai.criterion_id = gs.criterion_id
+                      AND ai.status = 'supported')),
+                'started_from_suggestion', count(gs.ai_suggestion_id),
+                'accepted', count(gs.ai_suggestion_id) FILTER (WHERE gs.decision = 'accepted'),
+                'overridden', count(gs.ai_suggestion_id) FILTER (WHERE gs.decision = 'overridden'),
+                'annotated', count(gs.ai_suggestion_id) FILTER (WHERE gs.decision = 'annotated'),
+                'mean_abs_difference', trim_scale(round(avg(abs(gs.points - ai.suggested_points)), 2))::text)
+            FROM graded_scores AS gs
+            LEFT JOIN public.ai_suggestions AS ai ON ai.id = gs.ai_suggestion_id),
+        'students', coalesce((
+            SELECT jsonb_agg(jsonb_build_object(
+                       'student_id', u.id,
+                       'full_name', u.full_name,
+                       'email', u.email,
+                       'submission_id', c.id::text,
+                       'status', c.status,
+                       'graded', g.submission_id IS NOT NULL,
+                       'score', trim_scale(g.total)::text) ORDER BY u.email COLLATE "C")
+            FROM roster AS r
+            JOIN public.users AS u ON u.id = r.student_id
+            LEFT JOIN current_submissions AS c ON c.student_id = r.student_id
+            LEFT JOIN graded AS g ON g.submission_id = c.id), '[]'::jsonb)
+    ) INTO v_result;
+
+    RETURN v_result;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_exam_statistics(uuid, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_exam_statistics(uuid, bigint) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+
+-- =====================================================================
+-- 35. SERVER-ONLY TA DRIFT READ
+-- GET /TaDrift (task 20.6, contract: docs/api/ta-drift-contract.md).
+--
+-- A TA's average on a criterion is compared with the course instructors'
+-- average over the submissions each of them scored. This function returns
+-- the counts and totals; the backend computes the averages and decides
+-- whether the gap is an alert, so the threshold lives in one place.
+--
+-- Which scores count: every saved criterion score (finished or not, so a
+-- TA can correct early) on active submissions of actively rostered
+-- students, as in section 30. Instructor scores are those of graders
+-- enrolled as 'instructor' in the exam's course; TA scores those of
+-- graders enrolled as 'ta'.
+--
+-- Access: a course instructor sees every TA who scored the exam or is one
+-- of its graders; a TA of the course sees only themselves (even with no
+-- scores yet). Anyone else gets PT403.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION public.viva_ta_drift_read(
+    p_actor_id uuid,
+    p_exam_id bigint
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_exam public.exams%ROWTYPE;
+    v_role text;
+    v_criteria jsonb;
+    v_instructors jsonb;
+    v_tas jsonb;
+BEGIN
+    SELECT u.is_active INTO v_active
+    FROM public.users AS u
+    WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_exam_id IS NULL OR p_exam_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive exam ID is required';
+    END IF;
+    SELECT * INTO v_exam FROM public.exams AS e WHERE e.id = p_exam_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Exam not found';
+    END IF;
+    SELECT en.course_role INTO v_role
+    FROM public.enrollments AS en
+    WHERE en.course_id = v_exam.course_id
+      AND en.user_id = p_actor_id
+      AND en.course_role IN ('instructor', 'ta');
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'TA drift is not permitted';
+    END IF;
+
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+               'id', rc.id::text,
+               'name', rc.name,
+               'max_points', trim_scale(rc.max_points)::text
+           ) ORDER BY rc.position, rc.id), '[]'::jsonb)
+    INTO v_criteria
+    FROM public.rubric_criteria AS rc
+    WHERE rc.exam_id = p_exam_id;
+
+    WITH current_submissions AS (
+        SELECT s.id
+        FROM public.submissions AS s
+        JOIN public.exam_assignments AS a
+          ON a.exam_id = s.exam_id AND a.student_id = s.student_id AND a.status = 'active'
+        WHERE s.exam_id = p_exam_id
+          AND s.is_active
+    ), scores AS (
+        SELECT cs.grader_id, en.course_role, cs.criterion_id, rc.position, cs.points
+        FROM public.criterion_scores AS cs
+        JOIN public.rubric_criteria AS rc
+          ON rc.id = cs.criterion_id AND rc.exam_id = p_exam_id
+        JOIN public.enrollments AS en
+          ON en.course_id = v_exam.course_id AND en.user_id = cs.grader_id
+         AND en.course_role IN ('instructor', 'ta')
+        WHERE cs.submission_id IN (SELECT c.id FROM current_submissions AS c)
+    ), totals AS (
+        SELECT sc.grader_id, sc.course_role, sc.criterion_id, min(sc.position) AS position,
+               count(*) AS scores, sum(sc.points) AS total
+        FROM scores AS sc
+        GROUP BY sc.grader_id, sc.course_role, sc.criterion_id
+    ), shown_tas AS (
+        -- An instructor sees every TA who scored or grades the exam; a TA sees only themselves.
+        SELECT en.user_id
+        FROM public.enrollments AS en
+        WHERE en.course_id = v_exam.course_id
+          AND en.course_role = 'ta'
+          AND CASE WHEN v_role = 'ta' THEN en.user_id = p_actor_id
+                   ELSE en.user_id IN (SELECT t.grader_id FROM totals AS t WHERE t.course_role = 'ta')
+                        OR EXISTS (SELECT 1 FROM public.exam_graders AS g
+                                   WHERE g.exam_id = p_exam_id AND g.grader_id = en.user_id)
+              END
+    )
+    SELECT
+        coalesce((
+            SELECT jsonb_agg(jsonb_build_object(
+                       'criterion_id', i.criterion_id::text,
+                       'scores', i.scores,
+                       'total', trim_scale(i.total)::text
+                   ) ORDER BY i.position, i.criterion_id)
+            FROM (
+                SELECT t.criterion_id, min(t.position) AS position, sum(t.scores) AS scores, sum(t.total) AS total
+                FROM totals AS t
+                WHERE t.course_role = 'instructor'
+                GROUP BY t.criterion_id
+            ) AS i
+        ), '[]'::jsonb),
+        coalesce((
+            SELECT jsonb_agg(jsonb_build_object(
+                       'id', u.id,
+                       'full_name', u.full_name,
+                       'email', u.email,
+                       'criteria', coalesce((
+                           SELECT jsonb_agg(jsonb_build_object(
+                                      'criterion_id', t.criterion_id::text,
+                                      'scores', t.scores,
+                                      'total', trim_scale(t.total)::text
+                                  ) ORDER BY t.position, t.criterion_id)
+                           FROM totals AS t
+                           WHERE t.grader_id = u.id AND t.course_role = 'ta'
+                       ), '[]'::jsonb)
+                   ) ORDER BY lower(coalesce(u.full_name, u.email)), u.email COLLATE "C", u.id)
+            FROM public.users AS u
+            WHERE u.id IN (SELECT st.user_id FROM shown_tas AS st)
+        ), '[]'::jsonb)
+    INTO v_instructors, v_tas;
+
+    RETURN jsonb_build_object(
+        'exam_id', p_exam_id::text,
+        'viewer_role', v_role,
+        'criteria', v_criteria,
+        'instructors', v_instructors,
+        'tas', v_tas
+    );
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_ta_drift_read(uuid, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_ta_drift_read(uuid, bigint) TO service_role;
 
 NOTIFY pgrst, 'reload schema';

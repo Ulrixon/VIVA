@@ -38,7 +38,7 @@ async def list_class_submissions(
     return await service.list_class(user, bigint(exam_id, "Exam ID"), limit, cursor)
 
 
-@router.get("/IndividualSubmission", response_model=IndividualSubmission)
+@router.get("/IndividualSubmission", response_model=IndividualSubmission, response_model_exclude_unset=True)
 async def read_submission(
     submission_id: Annotated[str, Query(pattern=ID_PATTERN)],
     user: User,

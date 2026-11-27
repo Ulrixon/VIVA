@@ -1,8 +1,11 @@
 import { useId } from 'react'
 import type { ReactNode } from 'react'
+import type { SubmissionWorkspaceDetail } from '../lib/submissionWorkspaceApi'
+import { displayPoints } from '../lib/gradingScores'
 import type { SavedCriterion } from '../lib/examBuilder'
 
 interface GradingRubricPanelProps {
+  suggestions?: Pick<SubmissionWorkspaceDetail, 'aiSuggestions' | 'suggestionVerdicts'>
   rubric: readonly SavedCriterion[]
   selectedCriterionId: string | null
   onSelect: (criterionId: string) => void
@@ -21,7 +24,7 @@ function points(value: string): string { return value.replace(/\.00$/, '').repla
 
 /** Saved rubric definitions stay visible while selection is shared by the workspace. */
 export default function GradingRubricPanel({ rubric, selectedCriterionId, onSelect, loading = false,
-  error = null, onRetry, summary, renderScore, evidence }: GradingRubricPanelProps) {
+  error = null, onRetry, summary, renderScore, evidence, suggestions }: GradingRubricPanelProps) {
   const id = useId()
   return <section className="grading-workspace__rubric-panel" aria-labelledby={`${id}-rubric-heading`}>
     <header className="grading-workspace__panel-heading"><div><h2 id={`${id}-rubric-heading`}>Rubric</h2>
@@ -36,6 +39,8 @@ export default function GradingRubricPanel({ rubric, selectedCriterionId, onSele
       {!loading && !error && rubric.length === 0 && <p className="grading-workspace__panel-status">No rubric definitions are available for this exam.</p>}
       {rubric.map((criterion) => {
         const selected = criterion.criterion_id === selectedCriterionId
+        const offered = suggestions?.aiSuggestions.find(item => item.criterionId === criterion.criterion_id)
+        const verdict = suggestions?.suggestionVerdicts?.find(item => item.criterionId === criterion.criterion_id)
         return <article key={criterion.criterion_id} className={`grading-workspace__criterion${selected ? ' grading-workspace__criterion--selected' : ''}`}
           aria-labelledby={`${id}-criterion-${criterion.criterion_id}`}>
           <h3 className="grading-workspace__criterion-heading"><button type="button" className="grading-workspace__criterion-select"
@@ -47,6 +52,13 @@ export default function GradingRubricPanel({ rubric, selectedCriterionId, onSele
             <span className="grading-workspace__criterion-points">{points(criterion.max_points)} points</span>
           </button></h3>
           <p className="grading-workspace__criterion-definition">{criterion.description ?? 'No criterion description provided.'}</p>
+          {suggestions && <div className="grading-workspace__suggestion" aria-label="AI suggestion">
+            {offered ? <><p>AI suggests <strong>{displayPoints(offered.suggestedPoints)} / {points(criterion.max_points)}</strong></p>
+              {offered.rationale && <p>{offered.rationale}</p>}</>
+              : verdict ? <><strong className="grading-workspace__verdict">{verdict.status === 'unsupported' ? 'Unsupported' : 'Generation failed'}</strong>
+                <p>Suggested score <span aria-label="No suggested score">—</span></p></>
+              : <p>No AI suggestion for this criterion yet.</p>}
+          </div>}
           <dl className="grading-workspace__levels">
             {criterion.levels.map((level) => <div key={level.level_id} className="grading-workspace__level">
               <dt className="grading-workspace__level-heading"><span>{level.label}</span>

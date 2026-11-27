@@ -121,6 +121,19 @@ describe('createSubmissionReviewApi', () => {
     expect(post200).toHaveBeenCalledWith('/SwapSpeakers', { submission_id: '21', speakers_swapped: true }, undefined)
   })
 
+  it('offers the grade export only with a client that can download CSV', () => {
+    expect(createSubmissionReviewApi({ client: pagedClient(0).client, setup, courses }).gradeExport).toBeUndefined()
+    expect(createSubmissionReviewApi({ client: { get: vi.fn(), getCsv: vi.fn() }, setup, courses }).gradeExport).toBeDefined()
+  })
+
+  it('offers the TA drift check to instructors and TAs alike (task 20.6)', async () => {
+    const get = vi.fn().mockResolvedValue({ exam_id: '7', viewer_role: 'ta', threshold_ratio: '0.1', min_scores: 3, criteria: [],
+      tas: [{ id: '00000000-0000-4000-8000-000000000003', full_name: null, email: 'ta@vt.edu', alerts: 0, criteria: [] }] })
+    const api = createSubmissionReviewApi({ client: { get }, setup, courses, approval: false })
+    expect((await api.taDrift!.read('7')).viewerRole).toBe('ta')
+    expect(get).toHaveBeenCalledWith('/TaDrift', undefined, { exam_id: '7' })
+  })
+
   it('offers grade approval only with a client that can post', () => {
     expect(createSubmissionReviewApi({ client: pagedClient(0).client, setup, courses }).approval).toBeUndefined()
     expect(createSubmissionReviewApi({ client: { get: vi.fn(), post200: vi.fn() }, setup, courses }).approval).toBeDefined()

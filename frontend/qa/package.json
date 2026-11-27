@@ -1,0 +1,1 @@
+{"name":"viva-grading-browser-check","private":true,"type":"module","scripts":{"test":"node approved-grading.mjs"},"devDependencies":{"playwright-core":"1.61.1"}}

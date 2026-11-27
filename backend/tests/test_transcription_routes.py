@@ -88,6 +88,31 @@ def test_next_no_job_204(repo, signer):
     assert signer == []
 
 
+def test_question_job_signs_each_clip_in_order_and_only_the_combined_destination(repo, signer, monkeypatch):
+    owner = "00000000-0000-4000-8000-000000000003"
+    attempt = "00000000-0000-4000-8000-000000000004"
+    key = f"submissions/7/{owner}/{attempt}/answers.mp4"
+    repo.job = {"submission_id": "42", "video_r2_key": key}
+    clips = [{"question_id": n, "key": f"question-videos/7/{owner}/{n}/{attempt}.mp4"} for n in ["72", "71"]]
+    async def saved(submission_id):
+        assert submission_id == "42"
+        return clips
+    repo.clips = saved
+    puts = []
+    def put(env, target, lifetime):
+        puts.append((target, lifetime))
+        return "signed-write"
+    monkeypatch.setattr(module, "signed_assembly_put", put)
+    response = post(NEXT)
+    assert response.status_code == 200, response.text
+    assert [k for k, _ in signer] == [c["key"] for c in clips] + [key]
+    assert puts == [(key, 7200)] and response.json()["assembly_put_url"] == "signed-write"
+    assert len(response.json()["question_urls"]) == 2 and response.headers["cache-control"] == "no-store"
+    signer.clear()
+    clips[0]["key"] = clips[1]["key"]
+    assert post(NEXT).status_code == 503 and signer == []
+
+
 def test_next_returns_job(repo, signer):
     repo.job = {"submission_id": "42", "video_r2_key": "recordings/42.webm"}
     response = post(NEXT)

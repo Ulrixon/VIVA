@@ -80,6 +80,13 @@ describe('exam recording controls', () => {
     expect(html).not.toContain('response.webm')
     expect(renderToStaticMarkup(createElement(RecordingHandoff, { take: null }))).toContain('No recording selected')
   })
+  it('summarizes the selected question file even when an alternative recorded take exists', () => {
+    const file = new File(['video'], 'selected-answer.mp4', { type: 'video/mp4' })
+    const html = renderToStaticMarkup(createElement(RecordingHandoff, { take: take(), selectedFile: file, questionNumber: 2 }))
+    expect(html).toContain('Your video for question 2')
+    expect(html).toContain('selected-answer.mp4')
+    expect(html).not.toContain('Latest take selected')
+  })
   it('labels default source choices without requesting permission or losing an existing take', () => {
     const saved = take(), recorder = controls({ status: 'ready', take: saved })
     const html = renderToStaticMarkup(createElement(ExamRecorder, { recorder }))

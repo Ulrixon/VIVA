@@ -114,7 +114,7 @@ export function parseStudentRecordingExam(raw: unknown, studentId: string, examI
   })
   return Object.freeze({ examId: row.exam_id, courseId: row.course_id, title: row.title, dueAt: row.due_at,
     instructions: raw.instructions, questions: Object.freeze(prompts), contentSource: 'api',
-    notice: 'Your saved exam content. Upload and submit one whole-exam video and your PDF report.',
+    notice: 'Submit one video for the whole exam or one per question, together with your PDF report.',
     allowMultipleAttempts: raw.allow_multiple_attempts, canSubmit: raw.can_submit, submission: saved ? Object.freeze(saved) : null })
 }
 

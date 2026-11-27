@@ -1,7 +1,9 @@
 import { disagreementReader } from './disagreements'
-import type { AuthenticatedApiClient, AuthenticatedUploadClient } from './authenticatedApiClient'
+import type { AuthenticatedApiClient, AuthenticatedFileClient, AuthenticatedUploadClient } from './authenticatedApiClient'
 import type { CourseOption } from './examBuilder'
 import { createGradeApprovalApi } from './gradeApproval'
+import { createGradeExportApi } from './gradeExport'
+import { createTaDriftApi } from './taDrift'
 import type { InstructorExamSetupApi } from './instructorExamSetupApi'
 import { isSubmissionId } from './submissionPlaybackApi'
 import { createSubmissionPlaybackApi } from './submissionPlaybackApi'
@@ -15,8 +17,8 @@ export const CLASS_SUBMISSIONS_PAGE = 100
 const MAX_PAGES = 10
 
 export interface SubmissionReviewServices {
-  /** post200 enables saved transcript speaker corrections. */
-  readonly client: Pick<AuthenticatedApiClient, 'get'> & Partial<Pick<AuthenticatedUploadClient, 'post200'>>
+  /** post200 enables saved transcript speaker corrections; getCsv enables the grade export download (task 15.3). */
+  readonly client: Pick<AuthenticatedApiClient, 'get'> & Partial<Pick<AuthenticatedUploadClient, 'post200'>> & Partial<AuthenticatedFileClient>
   readonly setup: Pick<InstructorExamSetupApi, 'listExams'>
   readonly courses: readonly CourseOption[]
   /** False for TAs: grade approval is instructor-only. Defaults to true. */
@@ -139,5 +141,7 @@ export function createSubmissionReviewApi({ client, setup, courses, approval = t
       transcript: createSubmissionTranscriptApi(client as Pick<AuthenticatedUploadClient, 'get' | 'post200'>),
       ...(approval ? { approval: createGradeApprovalApi(client as Pick<AuthenticatedUploadClient, 'get' | 'post200'>) } : {}),
     } : {}),
+    ...(client.getCsv ? { gradeExport: createGradeExportApi(client as AuthenticatedFileClient) } : {}),
+    taDrift: createTaDriftApi(client),
   }
 }

@@ -168,9 +168,6 @@ export default function GradingScoreControls({ submitScore, evidence, now = Date
     return <div id={elementId('score', criterionId)} className="grading-score" role="group" aria-label={`Score criterion ${criterion.position}: ${criterion.name}`}>
       <p className={`grading-score__line${score ? ' grading-score__line--saved' : ''}`}>{status}{score && savedTime(score.updatedAt)}{score?.comment && <span className="grading-score__comment"> “{score.comment}”</span>}</p>
       <div className="grading-score__row">
-        <p className="grading-score__suggestion">{suggestion
-          ? <>AI suggests <strong>{displayPoints(suggestion.suggestedPoints)} / {max}</strong>{suggestion.rationale && <span>. {suggestion.rationale}</span>}</>
-          : 'No AI suggestion for this criterion yet.'}</p>
         <button type="button" className="grading-score__primary" aria-keyshortcuts="A" disabled={disabled || !suggestion}
           onClick={() => { void save('accept', criterion) }}>Accept <kbd>A</kbd></button>
       </div>
@@ -213,6 +210,6 @@ export default function GradingScoreControls({ submitScore, evidence, now = Date
     </div>
   }
 
-  return <GradingRubricPanel rubric={rubric} selectedCriterionId={selectedCriterionId} onSelect={selectCriterion}
+  return <GradingRubricPanel suggestions={data} rubric={rubric} selectedCriterionId={selectedCriterionId} onSelect={selectCriterion}
     summary={summary} renderScore={renderScore} evidence={evidence} />
 }

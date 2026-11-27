@@ -1,6 +1,6 @@
 import { ApiClientError } from './authenticatedApiClient'
 import type { AuthenticatedApiClient } from './authenticatedApiClient'
-import { isSubmissionId, parseSubmissionPlayback, PlaybackApiError } from './submissionPlaybackApi'
+import { isSubmissionId, parseSubmissionPlayback, PlaybackApiError, viewLink } from './submissionPlaybackApi'
 import type { SubmissionPlayback } from './submissionPlaybackApi'
 
 export interface SubmissionReportLink {
@@ -9,6 +9,7 @@ export interface SubmissionReportLink {
   readonly filename?: string
 }
 export interface SubmissionWorkDetail {
+  readonly questionVideos?: readonly { readonly questionId: string; readonly url: string; readonly expiresAt: string }[]
   readonly playback: SubmissionPlayback
   readonly report: SubmissionReportLink | null
   readonly uploadedAt: string | null
@@ -20,8 +21,17 @@ export interface SubmissionWorkApi { loadWork: SubmissionWorkLoader }
 export function parseSubmissionWorkDetail(value: unknown, submissionId: string): SubmissionWorkDetail {
   const playback = parseSubmissionPlayback(value, submissionId)
   // parseSubmissionPlayback has already verified every report URL/timestamp.
-  const response = value as { uploaded_at: string; report: { url: string; expires_at: string } | null }
+  const response = value as { uploaded_at: string; report: { url: string; expires_at: string } | null; question_videos?: unknown }
+  const clips = response.question_videos ?? []
+  if (!Array.isArray(clips) || clips.length > 1000) throw new PlaybackApiError(503, 'invalid', 'The question videos could not be verified.')
+  const ids = new Set<string>()
+  const questionVideos = clips.map(clip => {
+    if (!clip || !isSubmissionId(clip.question_id) || ids.has(clip.question_id)) throw new PlaybackApiError(503, 'invalid', 'The question videos could not be verified.')
+    ids.add(clip.question_id)
+    return { questionId: clip.question_id as string, ...viewLink(clip) }
+  })
   return Object.freeze({ playback, uploadedAt: response.uploaded_at,
+    ...(questionVideos.length ? { questionVideos } : {}),
     report: response.report === null ? null : Object.freeze({ url: response.report.url, expiresAt: response.report.expires_at, filename: 'written-report.pdf' }) })
 }
 

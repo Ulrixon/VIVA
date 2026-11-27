@@ -1,7 +1,8 @@
 """Grade export: check the database reply and write it as CSV.
 
 The SQL function (schema section 20) decides who may export and which
-grades count. This layer writes two layouts (docs/api/canvas-gradebook-csv.md):
+grades count. This layer writes two layouts (docs/api/canvas-gradebook-csv.md,
+which follows Instructure's "How do I import grades in the Gradebook?"):
 
   canvas    Canvas gradebook import: identity columns, a Points Possible
             row and one score column named after the exam. Canvas cannot
@@ -27,6 +28,11 @@ CANVAS_IDENTITY = ["Student", "ID", "SIS User ID", "SIS Login ID", "Section"]
 COMMENTS_HEADER = ["Student", "Email", "SIS User ID", "SIS Login ID", "Score", "Points Possible", "Comment"]
 # Canvas reads "Title (123)" as the column of existing assignment 123.
 ASSIGNMENT_ID_SUFFIX = re.compile(r"\((\d+)\)(\s*)$")
+# Instructure: an upload "will not recognize assignments names containing" these, and it
+# ignores the reserved column names. Matched without case, to be safe.
+UNRECOGNIZED_PHRASES = ("current score", "current points", "current grade", "final score", "final points",
+                        "final grade", "override score", "override grade", "override status")
+RESERVED_COLUMNS = {name.lower() for name in [*CANVAS_IDENTITY, "Integration ID", "Root Account"]}
 
 
 def cell(text: str | None) -> str:
@@ -45,8 +51,17 @@ def student_name(student: ExportStudent) -> str:
     return cell(student.full_name or student.email)
 
 
-def canvas_csv(export: GradeExport) -> str:
+def assignment_column(export: GradeExport) -> str:
+    """The score column's name: the exam title, unless Canvas would skip a column with that name."""
     title = ASSIGNMENT_ID_SUFFIX.sub(r"[\1]\2", export.title)
+    folded = " ".join(title.lower().split())
+    if folded in RESERVED_COLUMNS or any(phrase in folded for phrase in UNRECOGNIZED_PHRASES):
+        return f"VIVA exam {export.exam_id}"
+    return title
+
+
+def canvas_csv(export: GradeExport) -> str:
+    title = assignment_column(export)
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow([*CANVAS_IDENTITY, cell(title)])

@@ -120,7 +120,7 @@ export default function SubmissionWorkDetails({ submissionId, reviewApi, onWorkL
     return () => clearTimeout(timer)
   }, [report, current.blocked])
 
-  async function refreshReport() {
+  async function refreshReport(forQuestions = false) {
     if (scope.refresh || scope.blocked || !scope.active) return
     const abort = new AbortController(), operation = scope.sequence + 1
     scope.patch({ refresh: abort, sequence: operation }); update({ refreshing: true, error: null, message: '' })
@@ -139,7 +139,7 @@ export default function SubmissionWorkDetails({ submissionId, reviewApi, onWorkL
       if (!scope.active || abort.signal.aborted || scope.blocked || operation !== scope.sequence) return
       if (result.playback.submissionId !== submissionId || (examId && result.playback.examId !== examId)) throw new Error('Mismatched submission')
       scope.patch({ work: result })
-      update({ work: result, error: null, message: result.report ? 'Report viewing link refreshed.' : 'No written report attached.', refreshRequired: false })
+      update({ work: result, error: null, message: forQuestions ? 'Question video links refreshed.' : result.report ? 'Report viewing link refreshed.' : 'No written report attached.', refreshRequired: false })
       try { callback.current?.(result) } catch { /* Navigation metadata never changes playback authorization. */ }
     } catch (error) {
       if (!scope.active || abort.signal.aborted) return
@@ -202,6 +202,14 @@ export default function SubmissionWorkDetails({ submissionId, reviewApi, onWorkL
         onSeek={(seconds) => player.current?.seekTo(seconds)} onAccessFailure={onAccessFailure} submissionStatus={work?.playback.status} />}
     </>)}
     {current.blocked && current.error && <p className="submission-work__error" role="alert">{current.error}</p>}
+    {!current.blocked && !!work?.questionVideos?.length && <section className="submission-work__report" aria-label="Submitted question videos">
+      <header><h2>Question videos</h2><button type="button" disabled={current.refreshing} onClick={() => void refreshReport(true)}>Refresh question video links</button></header>
+      <ol className="submission-work__clip-list">{work.questionVideos.map((clip, index) => <li key={clip.questionId}>
+        <a href={clip.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
+          onClick={event => { if (reportLinkExpired(clip) || scope.blocked) { event.preventDefault(); update({ error: 'The question video link expired. Refresh question video links and open it again.' }) } }}>
+          Play question {index + 1} video</a>
+      </li>)}</ol>
+    </section>}
     {!current.blocked && <section className="submission-work__report" aria-labelledby={reportHeadingId}>
       <header><div><p className="submission-work__eyebrow">Report attachment</p><h2 id={reportHeadingId}>Written report</h2></div>
         <button type="button" disabled={!work || current.refreshing || current.downloading} onClick={() => void refreshReport()}>{current.refreshing ? 'Refreshing report link…' : 'Refresh report link'}</button></header>

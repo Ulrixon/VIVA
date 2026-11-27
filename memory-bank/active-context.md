@@ -4,6 +4,8 @@ Current task context is recorded in separate [task notes](tasks/) to avoid concu
 
 For the transcript model shared by the grader UI, transcription and citation checking, see [grader speaker corrections](tasks/grader-speaker-corrections.md).
 
+For how a student's answer videos reach submission review and the grading transcript, see [assigned exam question videos](tasks/assigned-exam-question-videos.md).
+
 ## Handoff 2026-11-11 — Two student-side frontend items for Cheng-Shun Chuang (not started)
 
 Recorded by Anil Kommineni. Both are frontend work on top of routes that already exist; nothing below is implemented.
@@ -339,6 +341,8 @@ Mobile follow-up: two final compiled375/320groups pass actualpointer/keyboardsee
 
 
 ## Update 2026-10-24 — Settings belong to New/Edit; roster belongs to sidebar
+
+The current content/settings revision handoff is documented in [exam update confirmation](tasks/exam-update-confirmation.md).
 
 - Published `dd80a58` on existing PR #33. Backend `40147931839`, Frontend `40147931824`, Pages `40147931829` all SUCCESS. Hosted `https://pr-33.viva-dev.pages.dev/previews/exam-builder/` passes the new5 comprehensive flows (inline New binding, revision/draft through receipt, separate roster partial response, unknown-outcome sidebar recovery, fresh New/mobile retention); zero external requests/errors. GitHub MERGEABLE against current main, Anil requested, review still required. Updated PR title/body include exact sidebar and New/Edit navigation, mock/real/local links and explicit two-save/hosted-write limits. Final docs follow-up must have its own CI read-back.
 - User corrections: integrate exam setup with New Exam; expose student-list upload through the left sidebar; show navigation in PR #33. Continue the existing branch/PR, no new main merge. Prior head `77e4e32` was green/conflict-free; verify the new pushed head independently.

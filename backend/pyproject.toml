@@ -3,9 +3,11 @@ name = "viva-api"
 version = "0.1.0"
 description = "VIVA API on Cloudflare Python Workers"
 requires-python = ">=3.13"
+# Exact pins: pywrangler deploy installs these from PyPI and ignores uv.lock.
+# httpx 0.29.0 (2026-11-26) made every request exceed the Worker CPU limit.
 dependencies = [
-    "fastapi",
-    "httpx>=0.28.1",
+    "fastapi==0.165.0",
+    "httpx==0.28.1",
     "pypdf>=6.20.1,<7",
 ]
 

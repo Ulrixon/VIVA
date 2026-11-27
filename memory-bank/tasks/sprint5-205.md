@@ -13,3 +13,9 @@ The review-only browser entry is /previews/sprint5/grading-disagreements/. Produ
 The hosted Pages example returned the complete sample MP4 for byte-range requests. Chromium could read the duration but reported a seekable range of 0–0. The review page now buffers its small synthetic clip in a revocable object URL for evidence seeking. The authenticated player continues to read the signed recording directly. Chromium then verified both evidence jumps on a static server reproducing the complete-file HTTP 200 response.
 
 Chromium also sought to both evidence marks on the deployed PR preview. Running only the disagreement SQL test initially revealed a dependency on a preceding test's scores. Its own transaction now sets both example totals. The strict standalone run passed with gaps of 9 and 0 and the incomplete-pair access denial.
+
+## 2026-11-26 — PR #99 merge with main
+
+Merged main at `0b20885`. The live instructor client now exposes disagreement review alongside Canvas downloads and TA drift. Both review panels retain their own reader and user/exam scope. The database and API suites exercise ranked completed pairs, incomplete-pair denial and authorization.
+
+2550 frontend tests and a production build passed. The full backend and database suites passed 1877 and 337 tests respectively.
