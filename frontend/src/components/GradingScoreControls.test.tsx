@@ -62,3 +62,13 @@ describe('score controls (task 12.3)', () => {
     expect(html).toMatch(/disabled="">Override/); expect(html).toMatch(/<textarea[^>]*disabled=""/)
   })
 })
+
+it('keeps a supported zero, a rejected suggestion and a saved human grade independent', () => {
+  const { html } = render({ aiSuggestions: [{ suggestionId: '41', criterionId: '7', suggestedPoints: '0.00', rationale: 'No correct examples.', segmentIds: [] }],
+    suggestionVerdicts: [{ criterionId: '8', status: 'unsupported' }],
+    myScores: [{ criterionId: '8', points: '3.00', decision: 'overridden', comment: null, aiSuggestionId: null, updatedAt: '2026-11-25T12:00:00Z' }] })
+  expect(html).toContain('AI suggests <strong>0 / 10</strong>')
+  expect(html).toContain('Unsupported')
+  expect(html).toContain('No suggested score')
+  expect(html).toContain('Your score: 3 / 5')
+})

@@ -48,3 +48,17 @@ Source-pair identity is durable. Replaying the same pair returns the same submis
 Deployment requires [schema section 27's additive migration](../../database/migrations/2026-11-11-submit-exam.sql). `anon` and `authenticated` cannot execute the new database function; backend `service_role` is its caller. No browser table-write grants are added.
 
 The November 16 integration also preserves main's legacy report attachment function while preventing it from replacing the PDF in an atomic submission. For an older atomic pair without a report timestamp, replay uses its original commit timestamp without modifying the saved row. Reapply the updated additive migration even if the November 11 version was installed; deploy the updated backend before the frontend. The earlier hosted acceptance report covers the November 11 revision, not this integration.
+
+## Per-question videos
+
+For each saved question, send its decimal-string `questionId` with `kind: "video"` and `finalization: "atomic"` to `POST /UploadUrl`. Send the returned headers with the PUT, including `If-None-Match: *`. R2 creates each clip once. A retry that receives 412 can proceed to verification of the object at the same key. [Cloudflare R2 conditional writes](https://developers.cloudflare.com/r2/api/s3/conditional-operations/)
+
+`POST /VerifyUpload` checks the actual file and returns an additional opaque `questionReceipt` bound to that student, exam, question, immutable object, size and expiry. After verifying all clips and the PDF, call `POST /SubmitQuestionExam` in exam question order.
+
+```json
+{"questionReceipts":["<verified question 1>","<verified question 2>"],"reportUploadId":"<report upload token>"}
+```
+
+The response includes `questionIds` in the saved order, `submissionId`, `examId`, `studentId`, `submittedAt`, `status`, `reportUploadId` and `replay`. Section 33 validates complete question coverage inside the submission transaction. Stale question IDs return 409. Missing verification, repeated IDs, mixed exams, another account’s uploads or more than 500 MiB of video cannot create a submission. An identical retry retrieves the first receipt, including after the exam closes while the tokens are valid.
+
+The authorized `GET /IndividualSubmission` adds a `question_videos` array of `{question_id, url, expires_at}` for these attempts. Each original is playable immediately. The combined `video` is null while processing or after transcription failure. The Discovery worker uses ordered signed reads and a create-only signed PUT to produce one MP4 for the grader and WhisperX. Ordinary whole-exam submissions keep their existing request and response shapes.

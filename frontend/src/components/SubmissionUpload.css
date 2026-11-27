@@ -14,6 +14,10 @@
 .submission-upload__selection p { color: #475569; font-size: 13px; font-weight: 400; }
 .submission-upload__selection .submission-upload__file-help { color: #334155; }
 .submission-upload input[type=file] { width: 100%; min-width: 0; max-width: 100%; font: inherit; font-size: 12px; }
+.submission-upload__question-file p { overflow-wrap: anywhere; }
+.submission-upload__question-picker { position: relative; justify-self: start; padding: 8px 12px; border: 1px solid #0069eb; border-radius: 7px; background: #edf5ff; color: #07539e; font-weight: 600; cursor: pointer; }
+.submission-upload__question-picker:focus-within { outline: 2px solid #07539e; outline-offset: 2px; }
+.submission-upload__question-file:disabled .submission-upload__question-picker { opacity: .6; cursor: default; }
 .submission-upload__chosen { display: grid; gap: 8px; min-width: 0; }
 .submission-upload__chosen { padding: 12px; border: 1px solid #b8ded2; border-radius: 7px; background: #f0fdf8; }
 .submission-upload__chosen span:first-child { color: #145c47; font-weight: 600; }

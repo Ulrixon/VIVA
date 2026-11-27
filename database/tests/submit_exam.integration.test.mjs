@@ -110,6 +110,49 @@ before(async () => {
 })
 
 beforeEach(async () => { await db.exec('BEGIN; SET LOCAL ROLE service_role') })
+
+describe('question videos are linked to one authorized submission', () => {
+  const questions = ['71', '72']
+  const clips = questions.map(id => ({ question_id: id,
+    key: `question-videos/${exam.open}/${actor.student}/${id}/00000000-0000-4000-8000-000000000001.mp4` }))
+  const identity = `uploads/${exam.open}/${actor.student}/questions-hash`
+  async function commit(manifest = clips, { who = actor.student, lookup = false, source = identity } = {}) {
+    const args = [who, exam.open, source, report(), lookup ? null : finalVideo().replace('video.webm','answers.mp4'),
+      lookup ? null : finalReport(), JSON.stringify(manifest)]
+    const { rows } = await db.query('SELECT public.viva_submit_question_exam($1,$2,$3,$4,$5,$6,$7::jsonb) AS receipt', args)
+    return rows[0].receipt
+  }
+  beforeEach(async () => {
+    await db.query(`INSERT INTO public.questions (id, exam_id, question_number, prompt) OVERRIDING SYSTEM VALUE
+      VALUES (72,$1,2,'Second'), (71,$1,1,'First')`, [exam.open])
+  })
+  it('stores every clip in exam order, preserves an earlier snapshot and replays the same submission', async () => {
+    assert.deepEqual(await commit(clips, { lookup: true }), { found:false })
+    const first = await commit()
+    const { rows } = await db.query('SELECT public.viva_submission_clips($1) AS clips', [first.submission_id])
+    assert.deepEqual(rows[0].clips, clips)
+    await db.query('DELETE FROM public.questions WHERE id=71')
+    assert.equal((await commit()).submission_id, first.submission_id)
+    assert.equal((await submissions()).length, 1)
+  })
+  it('rejects missing, duplicate, reversed, foreign and stale IDs without changing the active attempt', async () => {
+    await setExam({allow_multiple_attempts:true})
+    await submit()
+    for (const malformed of [[clips[0]], [clips[0],clips[0]], clips.toReversed(), [clips[0], {...clips[1],question_id:'73'}]]) {
+      await expectSqlError('PT409','question_set_changed', () => commit(malformed))
+    }
+    await expectSqlError('PT403','not_owner', () => commit([clips[0], {...clips[1], key:clips[0].key}]))
+    assert.deepEqual(await submissions(), [{video_r2_key:finalVideo(), is_active:true}])
+  })
+  it('checks assignment and single-attempt rules and keeps student roles out of the manifest table', async () => {
+    await expectSqlError('PT403','not_rostered', () => commit(clips, {who:actor.removed}))
+    await commit()
+    await setExam({allow_multiple_attempts:false})
+    await expectSqlError('PT409','resubmission_not_allowed', () => commit(clips, {source:identity+'2'}))
+    const { rows } = await db.query("SELECT has_table_privilege('authenticated','public.submission_question_recordings','SELECT') AS readable, has_function_privilege('anon','public.viva_submission_clips(bigint)','EXECUTE') AS callable")
+    assert.deepEqual(rows[0], {readable:false, callable:false})
+  })
+})
 afterEach(async () => { await db.exec('ROLLBACK') })
 
 describe('atomic video and required PDF submission', () => {

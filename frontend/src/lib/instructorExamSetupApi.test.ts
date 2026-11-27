@@ -177,7 +177,9 @@ describe('instructor saved-exam setup API', () => {
   it('captures submitted values/options/revision before authentication awaits', async () => {
     let completeToken!: (value: string) => void
     const token = vi.fn(() => new Promise<string>((resolve) => { completeToken = resolve }))
-    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => Response.json(wire))
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => Response.json({
+      ...wire, is_published: true, updated_at: '2026-12-01T12:00:00Z',
+    }))
     const api = createInstructorExamSetupApi('https://api.example', token, fetcher)
     const input = { ...examSettingsFromSnapshot(saved), isPublished: true }
     const savedInput = { ...saved, graderIds: [...saved.graderIds] }

@@ -9,6 +9,7 @@ export interface SubmissionPlayback {
   readonly studentName: string
   readonly status: string
   readonly durationMs: number | null
+  readonly hasQuestionVideos?: boolean
   readonly video: { readonly url: string; readonly expiresAt: string; readonly mimeType?: string } | null
 }
 
@@ -54,7 +55,7 @@ function invalidResponse(): never {
   throw new PlaybackApiError(503, 'invalid', 'The submission response could not be verified. Try again or contact the project maintainer.')
 }
 
-export function parseSignedViewingLink(value: unknown, report = false): NonNullable<SubmissionPlayback['video']> {
+export function viewLink(value: unknown, report = false): NonNullable<SubmissionPlayback['video']> {
   if (!record(value) || typeof value.url !== 'string' || value.url.length > 8192 ||
       !/^https:\/\/[^/?#\\\s]+\//i.test(value.url) || /[\p{Cc}\s\\]/u.test(value.url) || !timestamp(value.expires_at)) return invalidResponse()
   let url: URL
@@ -77,11 +78,12 @@ export function parseSubmissionPlayback(value: unknown, submissionId: string): S
       (value.duration_ms !== null && (typeof value.duration_ms !== 'number' || !Number.isSafeInteger(value.duration_ms) || value.duration_ms < 0)) ||
       !timestamp(value.uploaded_at) || typeof value.is_active !== 'boolean' || typeof value.has_report !== 'boolean' ||
       (value.error_message !== null && !safeText(value.error_message, 2000))) return invalidResponse()
-  const video = value.video === null ? null : parseSignedViewingLink(value.video)
+  const video = value.video === null ? null : viewLink(value.video)
   if (value.has_report !== (value.report !== null)) return invalidResponse()
-  if (value.report !== null) parseSignedViewingLink(value.report, true)
+  if (value.report !== null) viewLink(value.report, true)
   return Object.freeze({ submissionId, examId: value.exam_id, studentName: (value.student.full_name ?? value.student.email) as string,
-    status: value.status, durationMs: value.duration_ms as number | null, video })
+    status: value.status, durationMs: value.duration_ms as number | null, video,
+    ...(Array.isArray(value.question_videos) && value.question_videos.length ? { hasQuestionVideos: true } : {}) })
 }
 
 function apiError(failure: unknown): PlaybackApiError {

@@ -18,6 +18,7 @@ COMPLETE_ERRORS = {
           "exam_closed": "The deadline for this exam has passed"},
     404: {"exam_not_found": "Exam not found"},
     409: {"resubmission_not_allowed": "This exam allows one attempt",
+          "question_set_changed": "The saved questions changed. Reopen the exam and review your answers.",
           "submission_upload_conflict": "This video is already submitted with a different report. Start a new attempt.",
           "submission_required": "Upload your video before your report",
           "grades_locked": "Grades for this exam are approved"},
@@ -65,6 +66,23 @@ class UploadsRepository:
         code = data.get("code") if isinstance(data, dict) else None
         if code == "PT401" and response.status_code == 401:
             raise HTTPException(401, "Account is inactive or unavailable", {"WWW-Authenticate": "Bearer"})
+        raise unavailable
+
+    async def question_exists(self, exam_id: int, question_id: str) -> bool:
+        unavailable = HTTPException(503, "Exam questions are unavailable")
+        try:
+            async with AsyncClient(timeout=10) as client:
+                reply = await client.get(f"{self.url.rstrip('/')}/rest/v1/questions",
+                                         headers={"apikey": self.key},
+                                         params={"select": "id", "exam_id": f"eq.{exam_id}", "id": f"eq.{question_id}", "limit": "1"})
+            if reply.status_code == 200:
+                rows = reply.json()
+                if rows == []:
+                    return False
+                if isinstance(rows, list) and len(rows) == 1 and isinstance(rows[0], dict) and str(rows[0].get("id")) == question_id:
+                    return True
+        except (HTTPError, ValueError):
+            pass
         raise unavailable
 
     async def complete_video(self, actor_id: str, exam_id: int, key: str) -> dict[str, Any]:
@@ -155,15 +173,20 @@ class UploadsRepository:
                 pass  # Retain data and the original failure; operator cleanup is a fallback.
 
     async def finalize_submission(self, actor_id: str, exam_id: int, video_upload_key: str, report_upload_key: str,
-                                  video_final_key: str | None = None, report_final_key: str | None = None) -> dict[str, Any] | None:
+                                  video_final_key: str | None = None, report_final_key: str | None = None,
+                                  *, question_videos: list[dict] | None = None) -> dict[str, Any] | None:
         """No final keys means authorized replay lookup only; both final keys atomically link a new pair."""
         unavailable = HTTPException(503, "Submission confirmation is unavailable")
         payload = {"p_actor_id": actor_id, "p_exam_id": exam_id,
                    "p_video_upload_key": video_upload_key, "p_report_upload_key": report_upload_key,
                    "p_video_final_key": video_final_key, "p_report_final_key": report_final_key}
+        rpc = "viva_submit_exam"
+        if question_videos is not None:
+            rpc = "viva_submit_question_exam"
+            payload["p_clips"] = question_videos
         try:
             async with AsyncClient(timeout=15) as client:
-                response = await client.post(f"{self.url.rstrip('/')}/rest/v1/rpc/viva_submit_exam",
+                response = await client.post(f"{self.url.rstrip('/')}/rest/v1/rpc/{rpc}",
                                              headers={"apikey": self.key, "Content-Type": "application/json"}, json=payload)
         except HTTPError:
             raise unavailable from None

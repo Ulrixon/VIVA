@@ -4,6 +4,8 @@ New task-specific decisions and open questions belong in separate [task notes](t
 
 On 2026-11-21, grader corrections retained the effective speaker on each segment so the transcript UI and grading worker consume the same label. [Speaker data contract decision](tasks/grader-speaker-corrections.md)
 
+On 2026-11-22, the question-video design kept originals linked to their questions and used one combined video for both grading and transcription so timestamps agree across services. [Submission media contract](tasks/assigned-exam-question-videos.md)
+
 ## 2026-11-11 — Reports linked to the active submission (upload contract C2), decided by Anil Kommineni
 
 Decision (schema owner): PDF reports are stored in `viva-dev-reports` (already the bucket `/UploadUrl` signs for `kind: report`) and linked to the student's active submission through `submissions.report_r2_key`, with new column `submissions.report_uploaded_at`. Schema section 25 `viva_report_attach`. Rules: video first (`409 submission_required` at `/UploadUrl` and `/CompleteUpload`); one report per submission, a newer one replaces the key (old object stays in R2, retention R1 still open); a newer video starts without a report (frontend already re-uploads it); refused after grade approval (`409 grades_locked`); status unchanged. Reasons: every `submissions` row needs a `video_r2_key`, and the frontend uploads videos before the report, so no separate report table is needed. Resolves C2.
@@ -224,6 +226,8 @@ Keep both sidebar screens mounted to preserve drafts/recovery, but reset setting
 The supplied instructor credential authorizes sign-in/read-only UI verification, not hosted exam/roster writes or password resets. Temporary harness blocks application-data writes. Never persist supplied credentials in Git, PR text, logs or AI memory. Local dev stale UI must be rechecked after a server restart rather than inferred from source/compiled results.
 
 ## 2026-10-24 — Coordinate content/settings revisions and preserve current main
+
+The 2026-11-22 revision uses a verified settings read after a content save because the two editors share a PostgreSQL revision. [Current synchronization decision](tasks/exam-update-confirmation.md)
 
 Confirmed implementation: preserve merged PR #32 through a normal main-to-feature merge, including the new instructor list and rubric editor. Use one synchronous page lock for content/settings/import operations. A verified settings handoff may advance only an exactly matching content revision without replacing dirty fields; a fresh full content GET before PUT also detects submission-lock changes that do not advance `updated_at`. Mismatch means retain the draft, no PUT, explicit reopen. After content writes, retain settings drafts but require explicit reload before settings writes; do not silently overwrite drafts with automatic GETs. Reason: content/settings share an exam timestamp, while first submissions and roster revisions have independent behavior.
 

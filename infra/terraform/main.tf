@@ -54,7 +54,7 @@ resource "cloudflare_r2_bucket_cors" "upload" {
     allowed = {
       methods = ["PUT"]
       origins = local.upload_cors_origins
-      headers = ["Content-Type"]
+      headers = each.key == "recordings" ? ["Content-Type", "If-None-Match"] : ["Content-Type"]
     }
     expose_headers  = ["ETag"]
     max_age_seconds = 3600

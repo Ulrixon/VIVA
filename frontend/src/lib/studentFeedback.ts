@@ -1,7 +1,7 @@
 import type { AuthenticatedApiClient } from './authenticatedApiClient'
 import { ApiClientError } from './authenticatedApiClient'
 import type { StudentExamsApi } from './studentExamsTypes'
-import { isSubmissionId, parseSignedViewingLink } from './submissionPlaybackApi'
+import { isSubmissionId, viewLink } from './submissionPlaybackApi'
 import type { SubmissionPlayback } from './submissionPlaybackApi'
 
 export interface FeedbackCriterion {
@@ -37,7 +37,7 @@ export function readFeedback(raw: unknown, studentId: string, examId: string, su
       comment: item.comment, startMs: typeof ms === 'number' ? ms : null }
   })
   return { state: 'approved', title, criteria, playback: { submissionId, examId, status: 'approved', durationMs: null,
-    studentName: 'Your response', video: raw.video === null ? null : parseSignedViewingLink(raw.video) } }
+    studentName: 'Your response', video: raw.video === null ? null : viewLink(raw.video) } }
 }
 
 export function createFeedbackReader(studentId: string, exams: StudentExamsApi, client: Pick<AuthenticatedApiClient, 'get'>): FeedbackReader {

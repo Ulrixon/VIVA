@@ -37,6 +37,11 @@ class AiSuggestion(Strict):
     segment_ids: list[Id] = Field(max_length=200)
 
 
+class SuggestionVerdict(Strict):
+    criterion_id: Id
+    status: Literal["unsupported", "failed"]
+
+
 class SubmissionWorkspace(Strict):
     submission_id: Id
     exam_id: Id
@@ -46,3 +51,4 @@ class SubmissionWorkspace(Strict):
     rubric: WorkspaceRubric
     my_scores: list[MyScore] = Field(max_length=20)
     ai_suggestions: list[AiSuggestion] = Field(max_length=20)
+    suggestion_verdicts: list[SuggestionVerdict] = Field(max_length=20)
