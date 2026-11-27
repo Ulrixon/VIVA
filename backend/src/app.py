@@ -6,6 +6,7 @@ from controllers.administration import router as administration_router
 from controllers.double_grading import router as double_grading_router
 from controllers.exam_documents import router as exam_documents_router
 from controllers.exam_settings import router as exam_settings_router
+from controllers.exam_statistics import router as exam_statistics_router
 from controllers.exams import router as exams_router
 from controllers.grade_approval import router as grade_approval_router
 from controllers.grade_export import router as grade_export_router
@@ -53,6 +54,7 @@ app.include_router(scores_router)
 app.include_router(grading_jobs_router)
 app.include_router(grading_worker_router)
 app.include_router(ta_drift_router)
+app.include_router(exam_statistics_router)
 
 
 @app.exception_handler(CodedHTTPException)
