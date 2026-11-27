@@ -18,8 +18,9 @@ from core.auth import CurrentUser
 from core.errors import CodedHTTPException
 from repositories.submissions import SubmissionsRepository, submissions_repository
 from schemas.submissions import (
-    UUID_PATTERN, ClassPage, ClassSubmissions, IndividualSubmission, SubmissionRecord, ViewLink,
+    UUID_PATTERN, ClassPage, ClassSubmissions, IndividualSubmission, QuestionVideoLink, SubmissionRecord, ViewLink,
 )
+from storage.question_recordings import question_clips
 from storage.view_links import ViewLinkSigner, view_link_signer
 
 MAX_CURSOR_LENGTH = 1024
@@ -93,14 +94,26 @@ class SubmissionsService:
         if self.signer is None:
             raise CodedHTTPException(503, "Submission view links are not available", "view_links_unavailable")
         try:
-            video = self.signer.sign("video", record.storage.video_key)
+            extra = {}
+            preparing = False
+            if record.storage.video_key.endswith("/answers.mp4"):
+                if not record.storage.video_key.startswith(f"submissions/{record.exam_id}/{record.student.student_id}/"):
+                    raise ValueError("Question recordings belong to a different submission")
+                clips = question_clips(await self.repository.clips(submission_id), record.storage.video_key)
+                links = []
+                for clip in clips:
+                    link = self.signer.sign("video", clip.key)
+                    links.append(QuestionVideoLink(question_id=clip.question_id, url=link.url, expires_at=link.expires_at))
+                extra["question_videos"] = links
+                preparing = record.status in {"uploaded", "transcribing", "error"}
+            video = None if preparing else self.signer.sign("video", record.storage.video_key)
             report = self.signer.sign("report", record.storage.report_key) if record.storage.report_key else None
         except ValueError:
             raise CodedHTTPException(503, "Submission view links are not available", "view_links_unavailable") from None
         fields = record.model_dump(exclude={"storage"})
         return IndividualSubmission(
             **fields,
-            video=ViewLink(url=video.url, expires_at=video.expires_at),
+            video=ViewLink(url=video.url, expires_at=video.expires_at) if video else None, **extra,
             report=ViewLink(url=report.url, expires_at=report.expires_at) if report else None,
         )
 

@@ -12,6 +12,7 @@ export interface SubmissionUploadSelection {
   report: File | null
   externalVideo: File | null
   videoSource: 'recording' | 'file'
+  questionFiles?: Readonly<Record<string, File>>
 }
 export interface SubmissionUploadProps {
   context: SubmissionUploadContext
@@ -75,10 +76,14 @@ function SubmissionUploadSession({ context, mode, recordings, api, disabled = fa
     mounted.current = true
     return () => { mounted.current = false; request.current?.abort(); controller.cancel() }
   }, [controller])
-  const videos: SubmissionVideo[] = mode === 'whole-exam' && selection.videoSource === 'file'
+  const recorded = recordings.map((answer) => ({ id: answer.questionId ?? 'whole', questionId: answer.questionId,
+    file: answer.take.file, transcript: answer.transcript, durationMs: answer.take.durationMs }))
+  const videos: SubmissionVideo[] = mode === 'per-question' ? bound.questionIds.flatMap<SubmissionVideo>((id) => {
+    const file = selection.questionFiles?.[id]
+    return file ? [{ id, questionId: id, file, transcript: '', durationMs: null }] : recorded.filter(answer => answer.questionId === id)
+  }) : selection.videoSource === 'file'
     ? selection.externalVideo ? [{ id: 'whole', questionId: null, file: selection.externalVideo, transcript: '', durationMs: null }] : []
-    : recordings.map((answer) => ({ id: answer.questionId ?? 'whole', questionId: answer.questionId,
-      file: answer.take.file, transcript: answer.transcript, durationMs: answer.take.durationMs }))
+    : recorded
   const input: SubmissionUploadInput = { ...bound, mode, videos, report: selection.report }
   const busy = localBusy || ['validating', 'uploading', 'finalizing'].includes(snapshot.status)
   const isCurrent = sameInput(lastInput, input)
@@ -130,7 +135,7 @@ function SubmissionUploadSession({ context, mode, recordings, api, disabled = fa
     }
     setSelection(next); setReviewedInput(null); setLocalError(''); setNotice('')
   }
-  function chooseFile(kind: 'video' | 'report', event: ChangeEvent<HTMLInputElement>) {
+  function chooseFile(kind: 'video' | 'report', event: ChangeEvent<HTMLInputElement>, questionId?: string) {
     const file = event.currentTarget.files?.[0]
     event.currentTarget.value = ''
     if (!file || disabled || operation.current || busy) return
@@ -140,7 +145,8 @@ function SubmissionUploadSession({ context, mode, recordings, api, disabled = fa
       try {
         await validateSubmissionFile(file, kind, validation.signal)
         if (!mounted.current || validation.signal.aborted) return
-        const next = kind === 'report' ? { ...selection, report: file } : { ...selection, externalVideo: file, videoSource: 'file' as const }
+        const next = questionId ? { ...selection, questionFiles: { ...selection.questionFiles, [questionId]: file } }
+          : kind === 'report' ? { ...selection, report: file } : { ...selection, externalVideo: file, videoSource: 'file' as const }
         try { callbacks.current.onSelectionChange?.({ ...next }) } catch {
           setLocalError('The draft selection could not be updated. Your previous files are retained. Try selecting the file again.'); return
         }
@@ -184,6 +190,12 @@ function SubmissionUploadSession({ context, mode, recordings, api, disabled = fa
     canReview={isCurrent && allVerified && !busy && !disabled && receipt === null}
     canCancel={['validating', 'uploading'].includes(snapshot.status)}
     onVideoFile={(event) => chooseFile('video', event)} onReportFile={(event) => chooseFile('report', event)}
+    questionIds={bound.questionIds} onQuestionFile={(id, event) => chooseFile('video', event, id)}
+    onRemoveQuestionFile={(id) => {
+      const questionFiles = { ...selection.questionFiles }
+      delete questionFiles[id]
+      replaceSelection({ ...selection, questionFiles })
+    }}
     onSource={(videoSource) => replaceSelection({ ...selection, videoSource })}
     onRemoveVideo={() => replaceSelection({ ...selection, externalVideo: null, videoSource: 'recording' })}
     onRemoveReport={() => replaceSelection({ ...selection, report: null })}
@@ -211,6 +223,9 @@ export interface SubmissionUploadViewProps {
   canReview: boolean
   canCancel: boolean
   onVideoFile(event: ChangeEvent<HTMLInputElement>): void
+  questionIds?: readonly string[]
+  onQuestionFile?(id: string, event: ChangeEvent<HTMLInputElement>): void
+  onRemoveQuestionFile?(id: string): void
   onReportFile(event: ChangeEvent<HTMLInputElement>): void
   onSource(source: 'recording' | 'file'): void
   onRemoveVideo(): void
@@ -229,7 +244,7 @@ function nextSubmissionStep(props: SubmissionUploadViewProps, videoCount: number
   if (props.busy) return 'Please wait for the current step to finish. Keep this page open.'
   if (props.disabled) return props.disabledReason ?? 'Stop recording and finish the live transcript, or wait for draft saving to finish, before uploading.'
   if (videoCount !== props.expectedVideos) return props.mode === 'per-question'
-    ? `Return to Prepare response to record your question videos (${videoCount} of ${props.expectedVideos} ready).`
+    ? `Choose a file for each unanswered question below, or record it in Prepare response (${videoCount} of ${props.expectedVideos} ready).`
     : 'Choose a video file below, or record in Prepare response.'
   if (!hasReport) return 'Choose your required PDF report in step 2 to continue.'
   if (props.canRetry) return 'Choose Retry failed files in step 3. Files already verified will be kept.'
@@ -261,9 +276,7 @@ export function SubmissionUploadView(props: SubmissionUploadViewProps) {
     <header><h2 id={id + '-heading'} tabIndex={-1}>Upload and submit answers</h2>
       <p>You need {props.mode === 'per-question' ? 'a video for every question' : 'one video'} and a PDF report. You can review both before submitting.</p>
     </header>
-    {props.demo && <p className="submission-upload__demo" role="note">Practice upload is simulated. Your receipt stays in this browser.
-      {props.mode === 'per-question' && ' Per-question uploads are a demo extension; the current hosted workflow accepts one exam video.'}</p>
-    }
+    {props.demo && <p className="submission-upload__demo" role="note">Practice upload is simulated. Your receipt stays in this browser.</p>}
     <p id={id + '-next-step'} className="submission-upload__next-step" role="status"><strong>Next step </strong>{nextSubmissionStep(props, videos.length, !!report)}</p>
     {props.error && !verified && <p className="submission-upload__error" role="alert">{props.error}</p>}
     {props.notice && <p role="status">{props.notice}</p>}
@@ -285,7 +298,16 @@ export function SubmissionUploadView(props: SubmissionUploadViewProps) {
       </fieldset>}
       {props.mode === 'per-question' && <section className="submission-upload__question-help" aria-labelledby={id + '-video-step'}>
         <h3 id={id + '-video-step'}>1. Finish your question videos</h3>
-        <p>Use the question controls to record and stop an answer for every question. {videos.length} of {props.expectedVideos} videos are ready.</p>
+        <p>Record in Prepare response or choose an MP4 or WebM for each question here. The videos together can total up to 500 MiB. {videos.length} of {props.expectedVideos} videos are ready.</p>
+        {props.questionIds?.map((questionId, i) => <fieldset className="submission-upload__selection submission-upload__question-file" key={questionId} disabled={locked}>
+          <legend>Question {i + 1}</legend>
+          <label className="submission-upload__question-picker">{props.selection.questionFiles?.[questionId] ? 'Replace video file' : 'Choose video file'}
+            <input type="file" className="sr-only" aria-label={`Choose video for question ${i + 1}`} accept="video/mp4,video/webm,.mp4,.webm" onChange={(event) => props.onQuestionFile?.(questionId, event)} />
+          </label>
+          <p>{props.selection.questionFiles?.[questionId] ? <>Selected file · <strong>{props.selection.questionFiles[questionId].name}</strong></>
+            : videos.some(video => video.id === questionId) ? 'Using your recording' : 'Awaiting a video'}</p>
+          {props.selection.questionFiles?.[questionId] && <button type="button" onClick={() => props.onRemoveQuestionFile?.(questionId)}>Remove selected file for question {i + 1}</button>}
+        </fieldset>)}
       </section>}
       <fieldset className="submission-upload__selection" disabled={locked}>
         <legend>2. Add your written report</legend>
@@ -328,7 +350,7 @@ export function SubmissionUploadView(props: SubmissionUploadViewProps) {
     </section>
     <section className="submission-upload__step" aria-labelledby={id + '-submit-step'}>
     <h3 ref={reviewHeading} tabIndex={-1} id={id + '-submit-step'}>4. Review and submit</h3>
-    <p>Preview the final selected video and PDF below. After every file is verified, tick the box to confirm that these are the answers you want to submit.</p>
+    <p>Preview {props.mode === 'per-question' ? 'each question video' : 'the final selected video'} and PDF below. After every file is verified, tick the box to confirm that these are the answers you want to submit.</p>
     {props.assets.length > 0 ? <div className="submission-upload__previews" aria-label="Final selected files">
       {props.assets.map((asset) => <SelectedSubmissionFilePreview key={asset.id} file={asset.file} kind={asset.kind}
         label={asset.kind === 'report' ? 'Final PDF report preview' : props.mode === 'per-question'

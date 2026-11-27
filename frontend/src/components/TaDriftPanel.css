@@ -1,0 +1,38 @@
+/* Task 20.6: TA drift alert on the submissions page (instructors and TAs). */
+.ta-drift { margin: 20px 0; padding: 18px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; color: #0f172a; font-size: .875rem; line-height: 1.55; min-width: 0; }
+.ta-drift p { margin: 8px 0 0; }
+.ta-drift__head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ta-drift h3 { margin: 0; font-size: 1.05rem; font-weight: 650; }
+.ta-drift__badge { display: inline-block; border-radius: 20px; padding: 3px 10px; background: #ecfdf5; color: #047857; font-size: .75rem; font-weight: 600; }
+.ta-drift__badge--alert { background: #fef2f2; color: #b91c1c; }
+.ta-drift__refresh { margin-left: auto; }
+.ta-drift button { min-height: 40px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; padding: 8px 13px; color: #0369a1; font-size: .825rem; font-weight: 600; cursor: pointer; }
+.ta-drift button:hover:not(:disabled) { background: #f0f9ff; }
+.ta-drift button:disabled { opacity: .55; cursor: not-allowed; }
+.ta-drift__hint { color: #64748b; }
+.ta-drift__ok { color: #047857; }
+.ta-drift__error { color: #991b1b; }
+.ta-drift__alerts { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.ta-drift__alerts li { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid #fecaca; border-left: 4px solid #dc2626; border-radius: 8px; background: #fef2f2; overflow-wrap: anywhere; }
+.ta-drift__ta { margin-top: 12px; }
+.ta-drift__ta summary { cursor: pointer; color: #0f172a; font-weight: 600; overflow-wrap: anywhere; }
+.ta-drift__ta summary small { color: #64748b; font-weight: 400; }
+.ta-drift__ta summary span { margin-left: 6px; color: #64748b; font-weight: 400; }
+.ta-drift__table-wrap { margin-top: 8px; overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 8px; }
+.ta-drift table { width: 100%; border-collapse: collapse; text-align: left; font-size: .8rem; }
+.ta-drift th, .ta-drift td { padding: 9px 12px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+.ta-drift thead { background: #f8fafc; color: #475569; font-size: .75rem; }
+.ta-drift tbody tr:last-child > * { border-bottom: 0; }
+.ta-drift tbody th { font-weight: 600; min-width: 9rem; }
+.ta-drift th small, .ta-drift td small { display: block; font-weight: 400; color: #64748b; }
+.ta-drift__row--alert { background: #fef2f2; }
+.ta-drift__status { display: inline-block; border-radius: 20px; padding: 2px 8px; font-size: .72rem; font-weight: 600; white-space: nowrap; }
+.ta-drift__status--alert { background: #fee2e2; color: #b91c1c; }
+.ta-drift__status--ok { background: #ecfdf5; color: #047857; }
+.ta-drift__status--not_enough_scores { background: #f1f5f9; color: #475569; white-space: normal; }
+.ta-drift__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ta-drift :focus-visible { outline: 2px solid #0369a1; outline-offset: 2px; }
+@media (max-width: 640px) {
+  .ta-drift { padding: 12px; }
+  .ta-drift__refresh { margin-left: 0; }
+}

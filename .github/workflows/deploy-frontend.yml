@@ -88,11 +88,16 @@ jobs:
           # Include isolated review demos in PR previews, not main releases.
           VIVA_EXAM_SETTINGS_PREVIEW: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
           VIVA_STUDENT_EXAMS_PREVIEW: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
+          VIVA_SPRINT5_PREVIEW: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
           VIVA_STUDENT_LIST_PREVIEW: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
           VIVA_SPEECH_CAPTURE_PREVIEW: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
           VIVA_EXAM_BUILDER_PREVIEW: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
           VIVA_SUBMISSION_VIDEO_PREVIEW: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
         run: npm run build
+
+      - name: Check Sprint 5 review pages
+        working-directory: frontend
+        run: node scripts/check-sprint5-review-build.mjs ${{ github.event_name == 'pull_request' && 'preview' || 'production' }}
 
       - name: Check preview entry is restricted to PR artifacts
         working-directory: frontend

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { rebaseExamAfterSettings, sameExamContentBaseline } from './examBuilderSetupRevision'
+import { rebaseExamAfterSettings, sameEditableContent, sameExamContentBaseline } from './examBuilderSetupRevision'
+import type { SavedExam } from './examBuilder'
 
 const before = '2026-10-24T12:00:00.123456Z'
 const after = '2026-10-24T12:00:01.123456Z'
@@ -29,6 +30,15 @@ describe('settings/content revision handoff', () => {
     const applied = rebaseExamAfterSettings(exam, handoff).exam
     expect(rebaseExamAfterSettings(applied, handoff)).toEqual({ status: 'unchanged', exam: applied })
   })
+  it('requires a content read for a revision observed after a conflict', () => {
+    const observed = { examId: '42', updatedAt: after, isPublished: true }
+    expect(rebaseExamAfterSettings(exam, observed)).toEqual({ status: 'stale', exam })
+    expect(rebaseExamAfterSettings({ ...exam, updated_at: after }, observed).status).toBe('unchanged')
+  })
+  it('compares the same instant across offsets and keeps distinct PostgreSQL microseconds', () => {
+    expect(rebaseExamAfterSettings(exam, { ...handoff, expectedRevision: '2026-10-24T08:00:00.123456-04:00' }).status).toBe('applied')
+    expect(rebaseExamAfterSettings(exam, { ...handoff, expectedRevision: '2026-10-24T12:00:00.123455Z' }).status).toBe('stale')
+  })
   it('supports successive independently verified settings saves', () => {
     const applied = rebaseExamAfterSettings(exam, handoff).exam
     const next = rebaseExamAfterSettings(applied, { ...handoff, expectedRevision: after, updatedAt: '2026-10-24T12:00:02Z' })
@@ -49,6 +59,14 @@ describe('settings/content revision handoff', () => {
 })
 
 describe('fresh content preflight', () => {
+  it('can retain a content draft across settings-only changes but detects a changed prompt, title or submission lock', () => {
+    const content: SavedExam = { ...exam, instructions: null, total_points: '0.00', rubric: [],
+      questions: [{ question_id: '51', question_number: 1, prompt: 'Original prompt', sample_answer: null }] }
+    expect(sameEditableContent(content, { ...content, updated_at: after, is_published: true })).toBe(true)
+    expect(sameEditableContent(content, { ...content, title: 'Other editor' })).toBe(false)
+    expect(sameEditableContent(content, { ...content, content_locked: true })).toBe(false)
+    expect(sameEditableContent(content, { ...content, questions: [{ ...content.questions[0], prompt: 'New prompt' }] })).toBe(false)
+  })
   it('accepts exactly the revision and content lock the editor loaded', () => {
     expect(sameExamContentBaseline(exam, { ...exam })).toBe(true)
   })

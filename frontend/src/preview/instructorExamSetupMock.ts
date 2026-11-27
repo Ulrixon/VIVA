@@ -23,7 +23,8 @@ export function createInstructorExamSetupMock() {
   let saveOutcome: SetupSaveOutcome = 'success'
   let importOutcome: SetupImportOutcome = 'success'
   let revision = 0
-  const nextRevision = () => new Date(Date.UTC(2026, 9, 24, 12, 0, ++revision)).toISOString()
+  const nextRevision = (after?: string) => new Date(Math.max(Date.UTC(2026, 9, 24, 12, 0, ++revision),
+    after ? Date.parse(after) + 1 : 0)).toISOString()
   function add(exam: InstructorExamReference, updatedAt?: string, isPublished?: boolean) {
     const existing = exams.get(exam.examId)
     if (existing) {
@@ -66,7 +67,7 @@ export function createInstructorExamSetupMock() {
             return Response.json({ detail: 'Synthetic revision conflict' }, { status: 409 })
           }
           stored.settings = { due_at: body.due_at, is_published: body.is_published,
-            grader_ids: [...body.grader_ids], updated_at: nextRevision() }
+            grader_ids: [...body.grader_ids], updated_at: nextRevision(stored.settings.updated_at) }
           // Deliberately commit in memory then lose the reply: unknown is not rollback.
           if (saveOutcome === 'network') throw new TypeError('Synthetic lost settings response')
         }

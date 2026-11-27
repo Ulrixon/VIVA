@@ -33,6 +33,9 @@ PAIR = {"videoUploadId": token(), "reportUploadId": token("report")}
 
 
 class FinalizingRepository(FakeRepository):
+    async def question_exists(self, exam_id, question_id):
+        return exam_id == 42 and question_id in {"71", "72"}
+
     def __init__(self, video=VIDEO, report=REPORT, replay=None, copy_failure=None, final_problem=None, result=STORED, **settings):
         super().__init__(**settings)
         self.video, self.report, self.stored = video, report, replay
@@ -51,7 +54,8 @@ class FinalizingRepository(FakeRepository):
             raise CodedHTTPException(503, "Upload storage is unavailable", "storage_unavailable")
         self.final_objects[target] = info
 
-    async def finalize_submission(self, actor, exam, video, report, video_final=None, report_final=None):
+    async def finalize_submission(self, actor, exam, video, report, video_final=None, report_final=None, *, question_videos=None):
+        self.question_videos = question_videos
         self.links.append((actor, exam, video, report, video_final, report_final))
         if video_final is None:
             return self.stored
@@ -62,6 +66,70 @@ class FinalizingRepository(FakeRepository):
 
     async def cleanup_submission_objects(self, targets):
         self.cleanups.append(targets)
+
+
+def question_grant(client, question):
+    issued = client.post("/UploadUrl", json={"examId": 42, "kind": "video", "finalization": "atomic",
+                         "questionId": question, "sizeBytes": VIDEO.size, "contentType": VIDEO.content_type})
+    assert issued.status_code == 200, issued.text
+    grant = issued.json()
+    assert grant["requiredHeaders"]["If-None-Match"] == "*"
+    assert "if-none-match" in grant["uploadUrl"] and f"/question-videos/42/{STUDENT}/{question}/" in grant["uploadUrl"]
+    checked = client.post("/VerifyUpload", json={"uploadId": grant["uploadId"]})
+    assert checked.status_code == 200, checked.text
+    return grant["uploadId"], checked.json()["questionReceipt"]
+
+
+def test_question_videos_verify_then_commit_one_report_and_return_all_question_ids(api):
+    client, _ = api
+    repo = use(FinalizingRepository())
+    first, proof1 = question_grant(client, "71")
+    second, proof2 = question_grant(client, "72")
+    assert first != second and proof1 != proof2 and not repo.links
+    body = {"questionReceipts": [proof1, proof2], "reportUploadId": PAIR["reportUploadId"]}
+    response = client.post("/SubmitQuestionExam", json=body)
+    assert response.status_code == 200, response.text
+    assert response.json()["questionIds"] == ["71", "72"]
+    assert [c["question_id"] for c in repo.question_videos] == ["71", "72"]
+    assert repo.links[-1][-2].endswith("/answers.mp4")
+    assert len(repo.copies) == 1 and repo.copies[0][1].endswith(".pdf")
+    repo.stored = STORED | {"replay": True}
+    assert client.post("/SubmitQuestionExam", json=body).json()["replay"] is True
+    assert len(repo.copies) == 1
+
+
+def test_question_raw_tokens_duplicates_and_cross_account_proofs_cannot_finalize(api):
+    client, _ = api
+    repo = use(FinalizingRepository())
+    raw, proof = question_grant(client, "71")
+    body = {"questionReceipts": [raw], "reportUploadId": PAIR["reportUploadId"]}
+    assert client.post("/SubmitQuestionExam", json=body).status_code == 422
+    assert client.post("/SubmitQuestionExam", json=body | {"questionReceipts": [proof, proof]}).status_code == 400
+    assert client.post("/SubmitQuestionExam", json=body | {"reportUploadId": token("report", sub=OTHER)}).status_code == 403
+    assert client.post("/CompleteUpload", json={"uploadId": raw}).status_code == 400
+    assert client.post("/SubmitExam", json=PAIR | {"videoUploadId": raw}).status_code == 400
+    assert not repo.links and not repo.copies
+
+
+def test_unknown_question_is_rejected_before_a_storage_grant(api):
+    client, _ = api
+    use(FinalizingRepository())
+    reply = client.post("/UploadUrl", json={"examId": 42, "kind": "video", "finalization": "atomic", "questionId": "99",
+                                         "contentType": "video/webm", "sizeBytes": 99})
+    assert reply.status_code == 409 and reply.json()["code"] == "question_set_changed"
+
+
+def test_question_set_rejects_wrong_exam_and_total_size_before_copying(api):
+    client, _ = api
+    repo = use(FinalizingRepository())
+    def proof(q, exam=42):
+        return token(exam=exam, question=q, verified=True, size=400*1024*1024,
+                     key=f"question-videos/{exam}/{STUDENT}/{q}/{KEY_ID}.webm")
+    def submit(proofs):
+        return client.post("/SubmitQuestionExam", json={"questionReceipts": proofs, "reportUploadId": PAIR["reportUploadId"]})
+    assert submit([proof("71", 41)]).status_code == 400
+    assert submit([proof("71"), proof("72")]).status_code == 413
+    assert not repo.links and not repo.copies
 
 
 def test_verify_video_and_report_never_create_a_submission(api):

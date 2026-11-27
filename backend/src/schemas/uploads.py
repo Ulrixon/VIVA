@@ -1,6 +1,6 @@
 """Request and response bodies for POST /UploadUrl (upload contract section 6)."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr
 from pydantic.alias_generators import to_camel
@@ -15,6 +15,7 @@ class UploadUrlRequest(BaseModel):
     kind: Literal["video", "report"]
     # Legacy callers complete their video first; atomic callers stage both files.
     finalization: Literal["legacy", "atomic"] = "legacy"
+    question_id: StrictStr | None = Field(default=None, pattern=r"^[1-9][0-9]{0,18}$")
     content_type: StrictStr
     size_bytes: StrictInt = Field(ge=1)
 
@@ -62,6 +63,7 @@ class VerifyUploadResponse(BaseModel):
     size_bytes: int
     content_type: str
     verified_at: str
+    question_receipt: str | None = None
 
 
 class SubmitExamRequest(BaseModel):
@@ -71,7 +73,7 @@ class SubmitExamRequest(BaseModel):
     report_upload_id: StrictStr = Field(min_length=1, max_length=4096)
 
 
-class SubmitExamResponse(BaseModel):
+class SubmissionConfirmation(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
     submission_id: str
@@ -79,6 +81,19 @@ class SubmitExamResponse(BaseModel):
     student_id: str
     status: Literal["uploaded", "transcribing", "ready_for_grading", "graded", "approved", "error"]
     submitted_at: str
-    video_upload_id: str
     report_upload_id: str
     replay: bool
+
+
+class SubmitExamResponse(SubmissionConfirmation):
+    video_upload_id: str
+
+
+class SubmitQuestionExamRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, extra="forbid")
+    question_receipts: list[Annotated[StrictStr, Field(min_length=1, max_length=4096)]] = Field(min_length=1, max_length=1000)
+    report_upload_id: StrictStr = Field(min_length=1, max_length=4096)
+
+
+class SubmitQuestionExamResponse(SubmissionConfirmation):
+    question_ids: list[str]

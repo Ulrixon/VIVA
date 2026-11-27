@@ -1,6 +1,6 @@
 # Student recording and submission — tasks 9.5 and 9.6
 
-For current instructions, open the [student submission walkthrough](student-cloud-submission.md).
+Students can record or choose one whole-exam video or a clip for each question, then review and submit the videos with a PDF. [Current student submission walkthrough](student-cloud-submission.md)
 
 ## Clearer submission controls — 2026-11-09
 
@@ -11,7 +11,7 @@ The submission panel now has prominent **Choose video file** and **Choose PDF re
 3. **Upload your files.** Choose **Upload files**, keep the page open, and wait until every file says **Uploaded and verified**. If a file fails, **Retry failed files** keeps successful files.
 4. **Review and submit.** Tick **I reviewed the uploaded videos and report**, then choose **Submit answers** and wait for a confirmation receipt. Choosing files or saving a draft alone does not submit an answer.
 
-The existing demo/backend boundary is unchanged: the current application uses simulated uploads and creates a local **Submitted (demo)** receipt. This visibility fix does not activate hosted submission. See the [before/after screenshots and browser evidence](../previews/student-submission-guidance/README.md).
+At the November 9 checkpoint the application used simulated uploads and a local **Submitted (demo)** receipt. See the [before/after screenshots and browser evidence](../previews/student-submission-guidance/README.md).
 
 [PR #39](https://github.com/Ulrixon/VIVA/pull/39) combines browser recording, draft recovery and the submission UI. Open the [HTTPS practice page](https://pr-39.viva-dev.pages.dev/student/recording-demo) and sign in with a student account. The PR remains separate from production until reviewed and merged.
 
@@ -49,13 +49,9 @@ The existing demo/backend boundary is unchanged: the current application uses si
 - `lib/recordingDraft.ts`: actual IndexedDB File storage, incomplete/both-mode drafts, atomic replacement and actor/exam/question-list validation. Preview URLs and credentials are not stored.
 - `lib/submissionReceiptStore.ts`: separate metadata-only, actor/exam-scoped demo receipts restored after refresh. Signed URLs and raw responses are stripped.
 
-## Gates for real cloud submission
+## Original integration dependencies (October 2026)
 
-The [existing upload contract](../api/upload-contract.md) uses POST, not the backlog's older GET `/UploadUrl`. It covers verified uploads and stores one exam video plus an optional report. It does **not** define final submission/queuing. The current upload/completion branches are separate from main and still have pending-state/storage dependencies.
-
-Before activating the real adapter, Rahil/Anil must provide working hosted URL/completion endpoints, R2 CORS and pending-upload storage, an agreed finalization handler, and a student-safe API for actual exam prompts. Do not reuse instructor-only content/sample-answer routes. Inject the approved finalizer; this change invents no finalization endpoint. Verify fresh-account authorization, deadline checks, idempotency, report linkage and hosted reload with approved synthetic fixtures.
-
-Per-question videos currently work through the clearly labelled mock extension. The real adapter refuses them until the backend/schema agree question-to-video mapping. It also refuses practice sessions. No SQL migration, backend deployment, secret/resource change, real hosted upload or final submission is performed by this frontend PR. Task 11.4 Video.js remains separate.
+The original recorder used synthetic exam content and upload receipts while the student-safe content, private upload and finalization APIs were in development. The authenticated flow now uses the saved exam questions and submits whole-exam or per-question videos. [Current API and deployment contract](../api/student-cloud-submission.md)
 
 ## Design and evidence
 

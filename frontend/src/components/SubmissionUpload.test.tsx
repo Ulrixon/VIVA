@@ -96,10 +96,11 @@ describe('explicit upload and finalization UI', () => {
     expect(html).not.toMatch(/<button[^>]*>Retry failed files/)
     expect(html).toMatch(/disabled=""[^>]*>Submit answers/)
   })
-  it('clearly labels multi-video per-question uploads as a demo extension', () => {
-    const html = render({ mode: 'per-question', expectedVideos: 2 })
-    expect(html).toContain('Per-question uploads are a demo extension')
-    expect(html).toContain('current hosted workflow accepts one exam video')
+  it('provides a separate file picker for each assigned question and retains the PDF', () => {
+    const html = render({ demo: false, mode: 'per-question', questionIds: ['71', '72'], expectedVideos: 2 })
+    expect(html).toContain('Choose video for question 1')
+    expect(html).toContain('Choose video for question 2')
+    expect(html).not.toContain('uploads are simulated')
     expect(html).not.toContain('Existing video file')
     expect(html).not.toContain('Use selected video file')
     expect(html).toContain('PDF report')
@@ -267,9 +268,9 @@ describe('beginner submission guidance', () => {
     expect(html).toContain('Practice upload is simulated. Your receipt stays in this browser.')
   })
 
-  it('explains the exact per-question requirement without offering an unsupported existing-file picker', () => {
+  it('shows how many recorded or selected question videos are still required', () => {
     const html = render({ mode: 'per-question', expectedVideos: 3, canUpload: false })
-    expect(html).toContain('Return to Prepare response to record your question videos (1 of 3 ready).')
+    expect(html).toContain('Choose a file for each unanswered question below, or record it in Prepare response (1 of 3 ready).')
     expect(html).toContain('1 of 3 videos are ready.')
     expect(html).toContain('Replace PDF report')
     expect(html).not.toContain('Choose video file</button>')

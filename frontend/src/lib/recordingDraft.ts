@@ -10,6 +10,7 @@ export interface RecordingDraftUploadSelection {
   readonly report: File | null
   readonly externalVideo: File | null
   readonly videoSource: 'recording' | 'file'
+  readonly questionFiles?: Readonly<Record<string, File>>
 }
 export interface RecordingDraft extends RecordingSubmissionContext {
   readonly mode: RecordingMode
@@ -84,8 +85,16 @@ export function validateRecordingDraft(value: unknown, context: RecordingSubmiss
       file.size <= (kind === 'video' ? 524_288_000 : 26_214_400) && (kind === 'video' ? /^video\/(webm|mp4)(;|$)/.test(file.type)
         : file.type === 'application/pdf' || (file.type === '' && /\.pdf$/i.test(file.name))))
     if (!valid(selection.report, 'report') || !valid(selection.externalVideo, 'video')) return invalid()
+    const questionFiles: Record<string, File> = {}
+    if (selection.questionFiles !== undefined) {
+      if (!record(selection.questionFiles)) return invalid()
+      for (const [id, file] of Object.entries(selection.questionFiles)) {
+        if (!bound.questionIds.includes(id) || !file || !valid(file, 'video')) return invalid()
+        questionFiles[id] = file as File
+      }
+    }
     uploadSelection = Object.freeze({ report: selection.report as File | null, externalVideo: selection.externalVideo as File | null,
-      videoSource: selection.videoSource })
+      videoSource: selection.videoSource, ...(selection.questionFiles ? { questionFiles: Object.freeze(questionFiles) } : {}) })
   }
   return Object.freeze({ ...bound, mode: value.mode, answers: Object.freeze(answers), savedAt: value.savedAt,
     ...(uploadSelection ? { uploadSelection } : {}) })

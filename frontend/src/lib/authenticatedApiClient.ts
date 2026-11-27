@@ -41,6 +41,12 @@ export interface AuthenticatedUploadClient extends AuthenticatedApiClient {
   putCoded(path: string, body: unknown, signal?: AbortSignal): Promise<unknown>
 }
 
+/** A file download, such as the grade export CSV (task 15.3). */
+export interface AuthenticatedFileClient {
+  /** GET that must answer 200 with Content-Type text/csv; returns the exact bytes. */
+  getCsv(path: string, signal?: AbortSignal, query?: ApiQuery): Promise<Blob>
+}
+
 const UNAVAILABLE = 'The API service is unavailable. Try loading again later.'
 // A write that may have reached the server must not be presented as failed.
 const WRITE_UNKNOWN = 'The save result is unknown. Your form is kept; check whether it was saved before submitting again.'
@@ -106,11 +112,11 @@ export function createAuthenticatedApiClient(
   baseUrl: string,
   getAccessToken: () => Promise<string | null>,
   fetcher: typeof fetch = fetch,
-): AuthenticatedUploadClient {
+): AuthenticatedUploadClient & AuthenticatedFileClient {
   const origin = apiOrigin(baseUrl)
 
   async function send(method: 'GET' | 'POST' | 'PUT', path: string, body: unknown, signal?: AbortSignal, query?: ApiQuery,
-    successStatus = method === 'POST' ? 201 : 200, readErrorCode = false): Promise<unknown> {
+    successStatus = method === 'POST' ? 201 : 200, readErrorCode = false, csv = false): Promise<unknown> {
     const write = method !== 'GET'
     const endpoint = endpointPath(path) + queryString(query)
     // Serialize before any token lookup so an unserializable body sends nothing.
@@ -136,7 +142,7 @@ export function createAuthenticatedApiClient(
         method, headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'Content-Type': 'application/json' },
         body: payload, credentials: 'omit', cache: 'no-store', redirect: 'error', signal,
       } : {
-        method, headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        method, headers: { Authorization: `Bearer ${token}`, Accept: csv ? 'text/csv' : 'application/json' },
         credentials: 'omit', cache: 'no-store', redirect: 'error', signal,
       })
     } catch {
@@ -152,6 +158,20 @@ export function createAuthenticatedApiClient(
       checkCancellation(signal)
       throw new ApiClientError(response.status, responseMessage(response.status, write), code)
     }
+    if (csv) {
+      // Read the bytes as sent: a text decode would drop the comments file's byte order mark.
+      const type = response.headers.get('Content-Type') ?? ''
+      let file: Blob
+      try {
+        if (!/^text\/csv\b/i.test(type)) throw new Error('Not CSV')
+        file = await response.blob()
+      } catch {
+        checkCancellation(signal)
+        throw new ApiClientError(503, 'The downloaded file could not be verified. Try again later.')
+      }
+      checkCancellation(signal)
+      return new Blob([file], { type: 'text/csv;charset=utf-8' })
+    }
     let result: unknown
     try {
       result = await response.json()
@@ -165,6 +185,7 @@ export function createAuthenticatedApiClient(
 
   return {
     get: (path, signal, query) => send('GET', path, undefined, signal, query),
+    getCsv: (path, signal, query) => send('GET', path, undefined, signal, query, 200, false, true) as Promise<Blob>,
     post: (path, body, signal) => send('POST', path, body, signal),
     post200: (path, body, signal) => send('POST', path, body, signal, undefined, 200),
     put: (path, body, signal) => send('PUT', path, body, signal),

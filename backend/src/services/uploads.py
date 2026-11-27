@@ -4,6 +4,8 @@ The order follows upload contract sections 5 and 6: exam and roster checks,
 then content type and size, then the single-attempt rule.
 """
 
+import hashlib
+import json
 import re
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -17,6 +19,7 @@ from repositories.uploads import UploadsRepository, uploads_repository
 from schemas.uploads import (
     CompleteUploadRequest, CompleteUploadResponse, SubmitExamRequest, SubmitExamResponse,
     UploadUrlRequest, UploadUrlResponse, VerifyUploadRequest, VerifyUploadResponse,
+    SubmitQuestionExamRequest, SubmitQuestionExamResponse, SubmissionConfirmation,
 )
 from storage.presign import presign_url, r2_object_url
 from storage.submission_objects import SubmissionObject
@@ -78,25 +81,37 @@ class UploadsService:
                 and repo.upload_token_secret):
             raise storage_unavailable()
 
-        key = f"uploads/{body.exam_id}/{user.id}/{uuid.uuid4()}.{extension}"
+        key_prefix = f"uploads/{body.exam_id}/{user.id}"
+        extra_claims = {}
+        headers = {"Content-Type": body.content_type}
+        if body.question_id is not None:
+            if body.kind != "video" or body.finalization != "atomic" or int(body.question_id) > 2**63 - 1:
+                raise CodedHTTPException(400, "Choose a question for an exam video", "invalid_request")
+            if not await repo.question_exists(body.exam_id, body.question_id):
+                raise CodedHTTPException(409, "The saved questions changed. Reopen the exam and review your answers.", "question_set_changed")
+            key_prefix = f"question-videos/{body.exam_id}/{user.id}/{body.question_id}"
+            extra_claims["question"] = body.question_id
+            # This grant can create the clip once. Even an unexpired browser URL cannot replace it.
+            headers["If-None-Match"] = "*"
+        key = f"{key_prefix}/{uuid.uuid4()}.{extension}"
         signed_at = now.replace(microsecond=0)
         expires_at = signed_at + timedelta(seconds=URL_LIFETIME)
         # The signed token is the pending-upload record: /CompleteUpload trusts only what it carries.
         try:
             upload_id = sign_upload_token({
                 "sub": user.id, "exam": body.exam_id, "kind": body.kind, "type": body.content_type,
-                "size": body.size_bytes, "key": key, "exp": int(expires_at.timestamp()) + COMPLETION_GRACE,
+                "size": body.size_bytes, "key": key, "exp": int(expires_at.timestamp()) + COMPLETION_GRACE, **extra_claims,
             }, repo.upload_token_secret)
             url = presign_url(
                 "PUT", r2_object_url(repo.account_id, bucket, key),
                 access_key_id=repo.access_key_id, secret_access_key=repo.secret_access_key,
                 expires_in=URL_LIFETIME, now=signed_at,
-                signed_headers={"Content-Type": body.content_type, "Content-Length": str(body.size_bytes)},
+                signed_headers={**headers, "Content-Length": str(body.size_bytes)},
             )
         except ValueError:
             raise storage_unavailable() from None
         return UploadUrlResponse(
-            upload_id=upload_id, upload_url=url, required_headers={"Content-Type": body.content_type},
+            upload_id=upload_id, upload_url=url, required_headers=headers,
             max_size_bytes=limit, expires_at=expires_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
         )
 
@@ -118,6 +133,8 @@ class UploadsService:
             raise storage_unavailable() from None
         if claims["sub"] != user.id:
             raise CodedHTTPException(403, "This upload belongs to another user", "not_owner")
+        if "question" in claims:
+            raise CodedHTTPException(400, "Submit all question videos together", "invalid_upload_pair")
         kind = claims["kind"]
         bucket = repo.recordings_bucket if kind == "video" else repo.reports_bucket
         if kind not in TYPES or not bucket:
@@ -149,7 +166,7 @@ class UploadsService:
         if content_type != expected_type:
             raise CodedHTTPException(422, "Uploaded file type does not match", "object_type_mismatch")
 
-    def owned_upload(self, user: CurrentUser, upload_id: str, now: datetime) -> dict:
+    def owned_upload(self, user: CurrentUser, upload_id: str, now: datetime, *, verified_question: bool = False) -> dict:
         try:
             claims = read_upload_token(upload_id, self.repository.upload_token_secret, int(now.timestamp()))
         except InvalidUploadToken:
@@ -169,6 +186,13 @@ class UploadsService:
                 or not isinstance(key, str)):
             raise CodedHTTPException(404, "Upload not found", "upload_not_found")
         prefix = f"uploads/{exam}/{user.id}/"
+        if (claims.get("verified") is True) != verified_question:
+            raise CodedHTTPException(422, "Verify each question video before submitting", "unverified_question")
+        if "question" in claims:
+            question = claims["question"]
+            if kind != "video" or not isinstance(question, str) or not re.fullmatch(r"[1-9][0-9]{0,18}", question):
+                raise CodedHTTPException(404, "Upload not found", "upload_not_found")
+            prefix = f"question-videos/{exam}/{user.id}/{question}/"
         extension = TYPES[kind][content_type]
         if not key.startswith(prefix) or not re.fullmatch(r"[a-fA-F0-9-]{36}\." + extension, key[len(prefix):]):
             raise CodedHTTPException(404, "Upload not found", "upload_not_found")
@@ -207,10 +231,11 @@ class UploadsService:
         if not bucket:
             raise storage_unavailable()
         self.check_submission_object(await self.repository.inspect_submission_object(bucket, claims["key"], now), claims)
+        proof = sign_upload_token({**claims, "verified": True}, self.repository.upload_token_secret) if "question" in claims else None
         return VerifyUploadResponse(upload_id=body.upload_id, kind=claims["kind"], size_bytes=claims["size"],
-                                    content_type=claims["type"], verified_at=now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+                                    content_type=claims["type"], verified_at=now.strftime("%Y-%m-%dT%H:%M:%SZ"), question_receipt=proof)
 
-    def submission_receipt(self, user: CurrentUser, body: SubmitExamRequest, exam_id: int, linked: dict) -> SubmitExamResponse:
+    def submission_receipt(self, user: CurrentUser, report_id: str, exam_id: int, linked: dict) -> SubmissionConfirmation:
         try:
             submission_id = str(linked["submission_id"])
             if (not re.fullmatch(r"[1-9][0-9]{0,18}", submission_id) or linked["student_id"] != user.id
@@ -219,9 +244,9 @@ class UploadsService:
             stamp = datetime.fromisoformat(linked["uploaded_at"])
             if stamp.tzinfo is None:
                 raise ValueError
-            return SubmitExamResponse(submission_id=submission_id, exam_id=str(exam_id), student_id=user.id,
+            return SubmissionConfirmation(submission_id=submission_id, exam_id=str(exam_id), student_id=user.id,
                                       status=linked["status"], submitted_at=stamp.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
-                                      video_upload_id=body.video_upload_id, report_upload_id=body.report_upload_id,
+                                      report_upload_id=report_id,
                                       replay=linked["replay"])
         except (KeyError, TypeError, ValueError):
             raise HTTPException(503, "Submission confirmation could not be verified") from None
@@ -229,41 +254,64 @@ class UploadsService:
     async def submit_exam(self, user: CurrentUser, body: SubmitExamRequest, now: datetime) -> SubmitExamResponse:
         video = self.owned_upload(user, body.video_upload_id, now)
         report = self.owned_upload(user, body.report_upload_id, now)
-        if video["kind"] != "video" or report["kind"] != "report" or video["exam"] != report["exam"]:
+        if "question" in video or video["kind"] != "video" or report["kind"] != "report" or video["exam"] != report["exam"]:
             raise CodedHTTPException(400, "Choose the video and PDF for the same exam", "invalid_upload_pair")
+        receipt = await self.commit_files(user, report, body.report_upload_id, video["key"], now, video=video)
+        return SubmitExamResponse(**receipt.model_dump(), video_upload_id=body.video_upload_id)
+
+    async def submit_question_exam(self, user: CurrentUser, body: SubmitQuestionExamRequest, now: datetime) -> SubmitQuestionExamResponse:
+        report = self.owned_upload(user, body.report_upload_id, now)
+        clips = [self.owned_upload(user, token, now, verified_question=True) for token in body.question_receipts]
+        if report["kind"] != "report" or any("question" not in c or c["exam"] != report["exam"] for c in clips):
+            raise CodedHTTPException(400, "Choose verified question videos and a PDF for the same exam", "invalid_upload_pair")
+        ids = [c["question"] for c in clips]
+        if len(set(ids)) != len(ids):
+            raise CodedHTTPException(400, "Choose one video per question", "invalid_request")
+        if sum(c["size"] for c in clips) > LIMITS["video"]:
+            raise CodedHTTPException(413, "The question videos together exceed 500 MiB", "file_too_large")
+        manifest = [{"question_id": c["question"], "key": c["key"]} for c in clips]
+        digest = hashlib.sha256(json.dumps(manifest, separators=(",", ":")).encode()).hexdigest()
+        identity = f"uploads/{report['exam']}/{user.id}/questions-{digest}"
+        receipt = await self.commit_files(user, report, body.report_upload_id, identity, now, clips=manifest)
+        return SubmitQuestionExamResponse(**receipt.model_dump(), question_ids=ids)
+
+    async def commit_files(self, user: CurrentUser, report: dict, report_id: str, video_identity: str, now: datetime,
+                           *, video: dict | None = None, clips: list[dict] | None = None) -> SubmissionConfirmation:
         repo = self.repository
+        exam = report["exam"]
+        rpc_args = {"question_videos": clips} if clips is not None else {}
         if not repo.recordings_bucket or not repo.reports_bucket:
             raise storage_unavailable()
         # An authorized replay is resolved before storage access and before the
         # deadline check. The RPC rechecks account, enrollment and roster.
-        linked = await repo.finalize_submission(user.id, video["exam"], video["key"], report["key"])
+        linked = await repo.finalize_submission(user.id, exam, video_identity, report["key"], **rpc_args)
         if linked is not None:
-            return self.submission_receipt(user, body, video["exam"], linked)
-        await self.require_submission_eligibility(user, video["exam"])
-        video_info = self.check_submission_object(await repo.inspect_submission_object(repo.recordings_bucket, video["key"], now), video)
-        report_info = self.check_submission_object(await repo.inspect_submission_object(repo.reports_bucket, report["key"], now), report)
-        prefix = f"submissions/{video['exam']}/{user.id}/{uuid.uuid4()}/"
-        video_final = prefix + "video." + TYPES["video"][video["type"]]
+            return self.submission_receipt(user, report_id, exam, linked)
+        await self.require_submission_eligibility(user, exam)
+        prefix = f"submissions/{exam}/{user.id}/{uuid.uuid4()}/"
+        video_final = prefix + ("video." + TYPES["video"][video["type"]] if video else "answers.mp4")
         report_final = prefix + "report.pdf"
-        targets = [(repo.recordings_bucket, video_final), (repo.reports_bucket, report_final)]
+        files = ([(video, repo.recordings_bucket, video_final)] if video else []) + [(report, repo.reports_bucket, report_final)]
+        verified = [(c, bucket, key, self.check_submission_object(await repo.inspect_submission_object(bucket, c["key"], now), c))
+                    for c, bucket, key in files]
+        targets = [(bucket, key) for _, bucket, key in files]
         async def discard_unlinked():
             try:
                 await repo.cleanup_submission_objects(targets)
             except Exception:
                 pass
         try:
-            for claims, bucket, final, info in ((video, repo.recordings_bucket, video_final, video_info),
-                                                (report, repo.reports_bucket, report_final, report_info)):
+            for claims, bucket, final, info in verified:
                 await repo.copy_submission_object(bucket, claims["key"], final, info, now)
                 self.check_submission_object(await repo.inspect_submission_object(bucket, final, now), claims)
         except Exception:
             # No mutating RPC has run, so these unique targets cannot be linked.
             await discard_unlinked()
             raise
-        # Both private copies exist. Only this database transaction can replace
-        # the active submission; a failed report/copy/verification creates none.
+        # The report and all submitted media are immutable before this transaction
+        # links the files and replaces the active attempt.
         try:
-            linked = await repo.finalize_submission(user.id, video["exam"], video["key"], report["key"], video_final, report_final)
+            linked = await repo.finalize_submission(user.id, exam, video_identity, report["key"], video_final, report_final, **rpc_args)
         except CodedHTTPException:
             # Fixed SQL contract errors are confirmed transaction rollbacks.
             await discard_unlinked()
@@ -272,7 +320,7 @@ class UploadsService:
         # copies. Retry the same pair to recover the canonical receipt instead.
         if linked is None:
             raise HTTPException(503, "Submission confirmation could not be verified")
-        receipt = self.submission_receipt(user, body, video["exam"], linked)
+        receipt = self.submission_receipt(user, report_id, exam, linked)
         if receipt.replay:
             await discard_unlinked()  # another unique attempt committed first
         return receipt
