@@ -6188,3 +6188,390 @@ REVOKE EXECUTE ON FUNCTION public.viva_student_feedback(uuid, bigint) FROM PUBLI
 GRANT EXECUTE ON FUNCTION public.viva_student_feedback(uuid, bigint) TO service_role;
 
 NOTIFY pgrst, 'reload schema';
+
+-- =====================================================================
+-- 37. SERVER-ONLY DRAFT SUMMARY JOBS
+-- Task 19.2 (Rahil Desai); contract: docs/api/draft-summary-contract.md.
+-- Apply after the task 19.3 block above (grading_summary_drafts).
+--
+-- A grader asks for a draft feedback summary (viva_summary_start). The CS
+-- Launch grading worker claims the job through the API
+-- (viva_summary_claim); the API builds the ARC request from the grader's
+-- scores, comments and cited student segments, adds the draft total, and
+-- saves the checked text as a new grading_summary_drafts row
+-- (viva_summary_complete). Task 19.3 reviews the newest draft.
+--
+-- summary_jobs: one row per submission, with the states of section 29's
+-- grading_jobs. Starting again returns a queued or running job unchanged;
+-- a done or failed job is queued again (the newest draft wins in 19.3).
+--
+-- Who may start or read a job: the rule of viva_summary_review (a course
+-- instructor, or the submission's primary TA; never a second grader), on
+-- an active submission by an actively rostered student. Start also needs
+-- a score for every rubric criterion and an exam whose grades are not
+-- approved.
+--
+-- Scores: for each criterion the newest score by anyone who is not a
+-- second grader on the submission.
+--
+-- Audit rows: summary.requested (the grader), summary.drafted (draft ID),
+-- summary.failed (reason) and summary.gave_up. Worker steps have no actor.
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS public.summary_jobs (
+    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    submission_id BIGINT NOT NULL UNIQUE REFERENCES public.submissions(id) ON DELETE CASCADE,
+    requested_by  UUID REFERENCES public.users(id) ON DELETE SET NULL,
+    state         VARCHAR(20) NOT NULL DEFAULT 'queued'
+                  CHECK (state IN ('queued', 'running', 'done', 'failed')),
+    reason        VARCHAR(40),
+    attempts      INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    claimed_at    TIMESTAMPTZ,
+    requested_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    finished_at   TIMESTAMPTZ,
+    CHECK ((state = 'failed') = (reason IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS idx_summary_jobs_waiting
+    ON public.summary_jobs (requested_at, id) WHERE state IN ('queued', 'running');
+ALTER TABLE public.summary_jobs ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.summary_jobs FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE ON public.summary_jobs TO service_role;
+COMMENT ON TABLE public.summary_jobs IS 'Draft feedback summary requests, one per submission (section 36)';
+
+-- PT401 or PT403 unless the caller may draft a summary (see above).
+CREATE OR REPLACE FUNCTION public.viva_summary_access(p_actor_id uuid, p_submission public.submissions)
+RETURNS void
+LANGUAGE plpgsql
+STABLE
+SET search_path = ''
+AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM public.users AS u WHERE u.id = p_actor_id AND u.is_active) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF NOT p_submission.is_active OR EXISTS (
+        SELECT 1 FROM public.submission_graders AS sg
+        WHERE sg.submission_id = p_submission.id AND sg.grader_id = p_actor_id AND sg.is_second_grader
+    ) OR NOT EXISTS (
+        SELECT 1 FROM public.exam_assignments AS a
+        JOIN public.exams AS e ON e.id = a.exam_id
+        JOIN public.enrollments AS en ON en.course_id = e.course_id AND en.user_id = p_actor_id
+        WHERE a.exam_id = p_submission.exam_id AND a.student_id = p_submission.student_id AND a.status = 'active'
+          AND (en.course_role = 'instructor' OR (en.course_role = 'ta' AND EXISTS (
+              SELECT 1 FROM public.submission_graders AS g
+              WHERE g.submission_id = p_submission.id AND g.grader_id = p_actor_id AND NOT g.is_second_grader)))
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Draft summary is not permitted';
+    END IF;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_summary_access(uuid, public.submissions) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_summary_access(uuid, public.submissions) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.viva_summary_job_json(p_job public.summary_jobs)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SET search_path = ''
+AS $$
+    SELECT CASE WHEN p_job.id IS NULL THEN 'null'::jsonb ELSE jsonb_build_object(
+        'job_id', p_job.id::text,
+        'submission_id', p_job.submission_id::text,
+        'state', p_job.state,
+        'reason', p_job.reason,
+        'requested_at', to_char(p_job.requested_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+        'finished_at', to_char(p_job.finished_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+    ) END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_summary_job_json(public.summary_jobs) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_summary_job_json(public.summary_jobs) TO service_role;
+
+-- POST /StartDraftSummary: {job, started}.
+CREATE OR REPLACE FUNCTION public.viva_summary_start(p_actor_id uuid, p_submission_id bigint)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_submission public.submissions%ROWTYPE;
+    v_job public.summary_jobs%ROWTYPE;
+    v_was varchar(20);
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM public.users AS u WHERE u.id = p_actor_id AND u.is_active) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_submission_id IS NULL OR p_submission_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive submission ID is required';
+    END IF;
+    SELECT * INTO v_submission FROM public.submissions AS s WHERE s.id = p_submission_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Submission not found';
+    END IF;
+    PERFORM public.viva_summary_access(p_actor_id, v_submission);
+    IF v_submission.status = 'approved'
+       OR EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = v_submission.exam_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Grades for this exam are approved';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.rubric_criteria AS rc WHERE rc.exam_id = v_submission.exam_id)
+       OR EXISTS (
+        SELECT 1 FROM public.rubric_criteria AS rc
+        WHERE rc.exam_id = v_submission.exam_id AND NOT EXISTS (
+            SELECT 1 FROM public.criterion_scores AS cs
+            WHERE cs.submission_id = v_submission.id AND cs.criterion_id = rc.id
+              AND NOT EXISTS (SELECT 1 FROM public.submission_graders AS sg
+                              WHERE sg.submission_id = cs.submission_id AND sg.grader_id = cs.grader_id AND sg.is_second_grader))) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Score every criterion first';
+    END IF;
+
+    SELECT * INTO v_job FROM public.summary_jobs AS j WHERE j.submission_id = p_submission_id FOR UPDATE;
+    v_was := v_job.state;
+    IF FOUND AND v_job.state IN ('queued', 'running') THEN
+        RETURN jsonb_build_object('job', public.viva_summary_job_json(v_job), 'started', false);
+    END IF;
+    IF FOUND THEN
+        UPDATE public.summary_jobs AS j
+        SET state = 'queued', reason = NULL, attempts = 0, claimed_at = NULL,
+            requested_by = p_actor_id, requested_at = now(), finished_at = NULL
+        WHERE j.id = v_job.id
+        RETURNING * INTO v_job;
+    ELSE
+        INSERT INTO public.summary_jobs (submission_id, requested_by)
+        VALUES (p_submission_id, p_actor_id)
+        RETURNING * INTO v_job;
+    END IF;
+    INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, submission_id, old_value, new_value)
+    VALUES (p_actor_id, 'summary.requested', 'summary_job', v_job.id::text, p_submission_id,
+            CASE WHEN v_was IS NOT NULL THEN jsonb_build_object('state', v_was) END, jsonb_build_object('state', 'queued'));
+    RETURN jsonb_build_object('job', public.viva_summary_job_json(v_job), 'started', true);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_summary_start(uuid, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_summary_start(uuid, bigint) TO service_role;
+
+-- GET /DraftSummary: {job}, job null before the first start. Not audited.
+CREATE OR REPLACE FUNCTION public.viva_summary_status(p_actor_id uuid, p_submission_id bigint)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_submission public.submissions%ROWTYPE;
+    v_job public.summary_jobs%ROWTYPE;
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM public.users AS u WHERE u.id = p_actor_id AND u.is_active) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_submission_id IS NULL OR p_submission_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive submission ID is required';
+    END IF;
+    SELECT * INTO v_submission FROM public.submissions AS s WHERE s.id = p_submission_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Submission not found';
+    END IF;
+    PERFORM public.viva_summary_access(p_actor_id, v_submission);
+    SELECT * INTO v_job FROM public.summary_jobs AS j WHERE j.submission_id = p_submission_id;
+    RETURN jsonb_build_object('job', public.viva_summary_job_json(v_job));
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_summary_status(uuid, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_summary_status(uuid, bigint) TO service_role;
+
+-- The job with what the summary prompt needs, or JSON null: each rubric
+-- criterion in order with the newest primary score (points null if none),
+-- its comment, and the student segments its accepted AI suggestion cited.
+CREATE OR REPLACE FUNCTION public.viva_summary_payload(p_job_id bigint)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_job public.summary_jobs%ROWTYPE;
+    v_exam_id bigint;
+BEGIN
+    SELECT * INTO v_job FROM public.summary_jobs AS j WHERE j.id = p_job_id;
+    IF NOT FOUND THEN
+        RETURN 'null'::jsonb;
+    END IF;
+    SELECT s.exam_id INTO v_exam_id FROM public.submissions AS s WHERE s.id = v_job.submission_id;
+    RETURN jsonb_build_object(
+        'job_id', v_job.id::text,
+        'submission_id', v_job.submission_id::text,
+        'state', v_job.state,
+        'attempt', v_job.attempts,
+        'criteria', coalesce((
+            SELECT jsonb_agg(jsonb_build_object(
+                'name', rc.name, 'description', rc.description, 'max_points', trim_scale(rc.max_points)::text,
+                'points', trim_scale(sc.points)::text, 'decision', sc.decision, 'comment', sc.comment,
+                'evidence', coalesce((
+                    SELECT jsonb_agg(ts.text ORDER BY ts.segment_no)
+                    FROM public.ai_suggestion_citations AS c
+                    JOIN public.transcript_segments AS ts ON ts.id = c.segment_id AND ts.submission_id = c.submission_id
+                    WHERE c.suggestion_id = sc.ai_suggestion_id AND c.submission_id = v_job.submission_id
+                      AND ts.speaker = 'student'), '[]'::jsonb))
+                ORDER BY rc.position)
+            FROM public.rubric_criteria AS rc
+            LEFT JOIN LATERAL (
+                SELECT cs.points, cs.decision, cs.comment, cs.ai_suggestion_id
+                FROM public.criterion_scores AS cs
+                WHERE cs.submission_id = v_job.submission_id AND cs.criterion_id = rc.id
+                  AND NOT EXISTS (SELECT 1 FROM public.submission_graders AS sg
+                                  WHERE sg.submission_id = cs.submission_id AND sg.grader_id = cs.grader_id AND sg.is_second_grader)
+                ORDER BY cs.updated_at DESC, cs.id DESC
+                LIMIT 1
+            ) AS sc ON true
+            WHERE rc.exam_id = v_exam_id), '[]'::jsonb)
+    );
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_summary_payload(bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_summary_payload(bigint) TO service_role;
+
+-- POST /internal/summary/next: the oldest waiting job as
+-- viva_summary_payload returns it, or JSON null. Same lease, not_gradable
+-- and gave_up rules as viva_grading_claim.
+CREATE OR REPLACE FUNCTION public.viva_summary_claim(p_lease_seconds integer DEFAULT 600)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_stale timestamptz := now() - make_interval(secs => greatest(coalesce(p_lease_seconds, 600), 60));
+    v_job public.summary_jobs%ROWTYPE;
+BEGIN
+    WITH closed AS (
+        UPDATE public.summary_jobs AS j
+        SET state = 'failed', reason = 'not_gradable', finished_at = now()
+        FROM public.submissions AS s
+        WHERE s.id = j.submission_id
+          AND j.state IN ('queued', 'running')
+          AND (NOT s.is_active OR s.status = 'approved'
+               OR EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = s.exam_id)
+               OR NOT EXISTS (SELECT 1 FROM public.exam_assignments AS a
+                              WHERE a.exam_id = s.exam_id AND a.student_id = s.student_id AND a.status = 'active'))
+        RETURNING j.id, j.submission_id
+    )
+    INSERT INTO public.audit_logs (action, target_type, target_id, submission_id, new_value)
+    SELECT 'summary.failed', 'summary_job', c.id::text, c.submission_id, jsonb_build_object('reason', 'not_gradable')
+    FROM closed AS c;
+
+    WITH gave_up AS (
+        UPDATE public.summary_jobs AS j
+        SET state = 'failed', reason = 'gave_up', finished_at = now()
+        WHERE j.state = 'running' AND j.claimed_at < v_stale AND j.attempts >= 3
+        RETURNING j.id, j.submission_id
+    )
+    INSERT INTO public.audit_logs (action, target_type, target_id, submission_id)
+    SELECT 'summary.gave_up', 'summary_job', g.id::text, g.submission_id FROM gave_up AS g;
+
+    SELECT * INTO v_job
+    FROM public.summary_jobs AS j
+    WHERE j.state = 'queued' OR (j.state = 'running' AND j.claimed_at < v_stale)
+    ORDER BY j.requested_at, j.id
+    LIMIT 1
+    FOR UPDATE SKIP LOCKED;
+    IF v_job.id IS NULL THEN
+        RETURN 'null'::jsonb;
+    END IF;
+    UPDATE public.summary_jobs AS j
+    SET state = 'running', attempts = j.attempts + 1, claimed_at = now()
+    WHERE j.id = v_job.id;
+    RETURN public.viva_summary_payload(v_job.id);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_summary_claim(integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_summary_claim(integer) TO service_role;
+
+-- POST /internal/summary/result with checked text: a new draft for 19.3,
+-- and the job becomes done. A done job is a replay (saved false). If the
+-- submission was replaced or its exam approved while ARC ran, the job
+-- fails with not_gradable and nothing is saved. Locks exam, submission,
+-- then job, as viva_summary_review and viva_summary_start do.
+CREATE OR REPLACE FUNCTION public.viva_summary_complete(p_job_id bigint, p_text text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_job public.summary_jobs%ROWTYPE;
+    v_submission public.submissions%ROWTYPE;
+    v_draft_id bigint;
+BEGIN
+    SELECT * INTO v_job FROM public.summary_jobs AS j WHERE j.id = p_job_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Summary job not found';
+    END IF;
+    PERFORM 1 FROM public.exams AS e
+    WHERE e.id = (SELECT s.exam_id FROM public.submissions AS s WHERE s.id = v_job.submission_id) FOR UPDATE;
+    SELECT * INTO v_submission FROM public.submissions AS s WHERE s.id = v_job.submission_id FOR UPDATE;
+    SELECT * INTO v_job FROM public.summary_jobs AS j WHERE j.id = p_job_id FOR UPDATE;
+    IF v_job.state = 'done' THEN
+        RETURN jsonb_build_object('saved', false, 'job', public.viva_summary_job_json(v_job));
+    END IF;
+    IF v_job.state <> 'running' THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Summary job is not running';
+    END IF;
+    IF p_text IS NULL OR btrim(p_text) = '' OR length(p_text) > 4000 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'Draft text is invalid';
+    END IF;
+    IF NOT v_submission.is_active OR v_submission.status = 'approved'
+       OR EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = v_submission.exam_id) THEN
+        UPDATE public.summary_jobs AS j SET state = 'failed', reason = 'not_gradable', finished_at = now()
+        WHERE j.id = p_job_id RETURNING * INTO v_job;
+        INSERT INTO public.audit_logs (action, target_type, target_id, submission_id, new_value)
+        VALUES ('summary.failed', 'summary_job', p_job_id::text, v_job.submission_id, jsonb_build_object('reason', 'not_gradable'));
+        RETURN jsonb_build_object('saved', false, 'job', public.viva_summary_job_json(v_job));
+    END IF;
+    INSERT INTO public.grading_summary_drafts (submission_id, original_text)
+    VALUES (v_job.submission_id, p_text)
+    RETURNING id INTO v_draft_id;
+    UPDATE public.summary_jobs AS j SET state = 'done', finished_at = now()
+    WHERE j.id = p_job_id RETURNING * INTO v_job;
+    INSERT INTO public.audit_logs (action, target_type, target_id, submission_id, new_value)
+    VALUES ('summary.drafted', 'summary_job', p_job_id::text, v_job.submission_id,
+            jsonb_build_object('draft_id', v_draft_id::text, 'attempt', v_job.attempts));
+    RETURN jsonb_build_object('saved', true, 'job', public.viva_summary_job_json(v_job));
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_summary_complete(bigint, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_summary_complete(bigint, text) TO service_role;
+
+-- POST /internal/summary/result with a reason code.
+CREATE OR REPLACE FUNCTION public.viva_summary_fail(p_job_id bigint, p_reason text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_job public.summary_jobs%ROWTYPE;
+BEGIN
+    IF p_reason IS NULL OR p_reason !~ '^[a-z][a-z0-9_]{0,39}$' THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A reason code is required';
+    END IF;
+    SELECT * INTO v_job FROM public.summary_jobs AS j WHERE j.id = p_job_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Summary job not found';
+    END IF;
+    IF v_job.state IN ('done', 'failed') THEN
+        RETURN jsonb_build_object('saved', false, 'job', public.viva_summary_job_json(v_job));
+    END IF;
+    IF v_job.state <> 'running' THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Summary job is not running';
+    END IF;
+    UPDATE public.summary_jobs AS j SET state = 'failed', reason = p_reason, finished_at = now()
+    WHERE j.id = p_job_id RETURNING * INTO v_job;
+    INSERT INTO public.audit_logs (action, target_type, target_id, submission_id, new_value)
+    VALUES ('summary.failed', 'summary_job', p_job_id::text, v_job.submission_id,
+            jsonb_build_object('reason', p_reason, 'attempt', v_job.attempts));
+    RETURN jsonb_build_object('saved', true, 'job', public.viva_summary_job_json(v_job));
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_summary_fail(bigint, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_summary_fail(bigint, text) TO service_role;
+NOTIFY pgrst, 'reload schema';

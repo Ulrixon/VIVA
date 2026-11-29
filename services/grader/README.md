@@ -10,6 +10,7 @@ All calls send `Authorization: Bearer <GRADING_WORKER_SECRET>`.
 
 - `POST /internal/grading/next`: `204` (no job) or `200 {"job_id": "<digits>", "request": {...}}`.
 - `POST /internal/grading/result`: `{"job_id", "response": <ARC reply>}` or `{"job_id", "error": <reason>}`. Reasons: `bad_job`, `arc_timeout`, `arc_unreachable`, `arc_http_<status>`, `arc_bad_json`.
+- `/internal/summary/next` and `/internal/summary/result`: the same steps for draft feedback summaries (task 19.2, `docs/api/draft-summary-contract.md`). Each loop polls grading, then summaries, and sleeps only when neither had work.
 
 ARC is called once per job with a 180 s wait; retries are the API's decision. The one exception is a 429 (ARC's per-user concurrency limit): the worker waits 60 s and tries once more, then reports `arc_http_429`. One replica calling ARC one job at a time keeps a whole class within that limit (task 19.1). The API's job lease must be longer than 180 s. A result is re-posted up to 3 times on network or 5xx errors, never on a 4xx.
 

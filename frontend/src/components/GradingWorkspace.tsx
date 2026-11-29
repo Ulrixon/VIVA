@@ -1,4 +1,5 @@
 import SummaryReviewPanel from './SummaryReviewPanel'
+import DraftSummary from './DraftSummary'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ApiClientError } from '../lib/authenticatedApiClient'
@@ -142,6 +143,9 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
   }, [scope])
   // The AI scores live in the workspace data, the citations in the evidence: reload both. Drafts stay (the score controls keep them).
   const gradingDone = useCallback(() => { retry(); refreshCriterionEvidence() }, [retry, refreshCriterionEvidence])
+  // Task 19.2: a finished draft summary remounts the 19.3 review panel so it reads the new draft.
+  const [summaryDrafts, setSummaryDrafts] = useState(0)
+  const summaryDone = useCallback(() => setSummaryDrafts((count) => count + 1), [])
   useEffect(() => {
     // Access comes from the existing workspace before any private evidence read.
     if (!ready || scope.denied || !evidenceApi || !['backend', 'development-fixture'].includes(evidenceApi.kind)) return
@@ -313,7 +317,10 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
       <SubmissionWorkDetails submissionId={submissionId} reviewApi={reviewApi} examId={data.examId} examTitle={data.examTitle}
         onWorkLoaded={onWorkLoaded} onAccessFailure={onAccessFailure} onPlaybackTimeChange={onPlaybackTimeChange}
         playerRef={player} panels={{ rubric, transcript }} />
-      {workspaceApi.summaries && <SummaryReviewPanel key={JSON.stringify([actorId,submissionId])} submissionId={submissionId} api={workspaceApi.summaries} />}
+      {workspaceApi.summaries && data.status !== 'approved' && workspaceApi.startSummary && workspaceApi.summaryStatus &&
+        <DraftSummary key={submissionId} submissionId={submissionId} onDone={summaryDone}
+          api={{ startSummary: workspaceApi.startSummary, summaryStatus: workspaceApi.summaryStatus }} />}
+      {workspaceApi.summaries && <SummaryReviewPanel key={JSON.stringify([actorId,submissionId,summaryDrafts])} submissionId={submissionId} api={workspaceApi.summaries} />}
       {children}
     </GradingWorkspaceContext.Provider>}
   </div>
