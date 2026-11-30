@@ -14,6 +14,7 @@ from controllers.grader_agreement import router as grader_agreement_router
 from controllers.grading_jobs import router as grading_jobs_router
 from controllers.grading_jobs import worker_router as grading_worker_router
 from controllers.health import router as health_router
+from controllers.summary_review import router as summary_review_router
 from controllers.scores import router as scores_router
 from controllers.speakers import router as speakers_router
 from controllers.student_list import router as student_list_router
@@ -51,6 +52,7 @@ app.include_router(double_grading_router)
 app.include_router(grader_agreement_router)
 app.include_router(administration_router)
 app.include_router(speakers_router)
+app.include_router(summary_review_router)
 app.include_router(scores_router)
 app.include_router(grading_jobs_router)
 app.include_router(grading_worker_router)

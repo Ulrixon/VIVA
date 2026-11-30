@@ -25,6 +25,7 @@ import repositories.grade_approval
 import repositories.grade_export
 import repositories.grader_agreement
 import repositories.grading_jobs
+import repositories.summary_review
 import repositories.scores
 import repositories.speakers
 import repositories.ta_drift
@@ -73,6 +74,8 @@ ROUTES = {
     ("GET", "/Feedback"): ANY,
     ("GET", "/SubmissionWorkspace"): ANY,
     ("GET", "/ExportGrades"): {"instructor"},
+    ("GET", "/SummaryReview"): ANY,
+    ("POST", "/SummaryReview"): ANY,
     ("GET", "/GradeApproval"): {"instructor"},
     ("POST", "/ApproveGrades"): {"instructor"},
     ("GET", "/DoubleGrading"): ANY,
@@ -126,6 +129,8 @@ REQUESTS = {
     ("GET", "/Feedback"): ("/Feedback?submission_id=21", {}),
     ("GET", "/SubmissionWorkspace"): ("/SubmissionWorkspace?submission_id=21", {}),
     ("GET", "/ExportGrades"): ("/ExportGrades?exam_id=7", {}),
+    ("GET", "/SummaryReview"): ("/SummaryReview?submission_id=21", {}),
+    ("POST", "/SummaryReview"): ("/SummaryReview", {"json": {"submission_id":"21","draft_id":"1","action":"discard","text":None,"expected_comment":None}}),
     ("GET", "/GradeApproval"): ("/GradeApproval?exam_id=7", {}),
     ("POST", "/ApproveGrades"): ("/ApproveGrades", {"json": {"exam_id": "7"}}),
     ("GET", "/DoubleGrading"): ("/DoubleGrading?submission_id=21", {}),
@@ -157,8 +162,8 @@ REPOSITORIES = (
     repositories.exam_documents, repositories.exam_settings, repositories.exams, repositories.student_exams,
     repositories.uploads,
     repositories.submissions, repositories.submission_workspace, repositories.grade_export, repositories.grade_approval, repositories.double_grading,
-    repositories.grader_agreement, repositories.grading_jobs, repositories.speakers, repositories.scores, repositories.ta_drift,
-    repositories.administration, repositories.feedback,
+    repositories.grader_agreement, repositories.grading_jobs, repositories.speakers, repositories.scores,
+    repositories.summary_review, repositories.ta_drift, repositories.administration, repositories.feedback,
 )
 USER_ID = "11111111-1111-4111-8111-111111111111"
 FUTURE = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
