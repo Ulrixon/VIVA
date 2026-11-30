@@ -86,6 +86,18 @@ describe('grader-only rubric workspace read contract', () => {
     const api = createSubmissionWorkspaceApi({ get: vi.fn().mockResolvedValue(reply), post200: vi.fn() })
     await expect(api.gradingStatus!('21')).rejects.toMatchObject({ status: 503 })
   })
+  it('starts and reads draft summaries with /StartDraftSummary and /DraftSummary (task 19.2)', async () => {
+    const post200 = vi.fn().mockResolvedValue({ job: job(), started: true })
+    const get = vi.fn().mockResolvedValueOnce({ job: job({ state: 'done', finished_at: '2026-11-21T15:03:00Z' }) }).mockResolvedValueOnce({})
+    const api = createSubmissionWorkspaceApi({ get, post200 })
+    await expect(api.startSummary!('21')).resolves.toEqual({ jobId: '12', state: 'queued', reason: null, requestedAt: '2026-11-21T15:00:00Z' })
+    expect(post200).toHaveBeenCalledWith('/StartDraftSummary', { submission_id: '21' }, undefined)
+    await expect(api.summaryStatus!('21')).resolves.toMatchObject({ state: 'done' })
+    expect(get).toHaveBeenCalledWith('/DraftSummary', undefined, { submission_id: '21' })
+    await expect(api.summaryStatus!('21')).rejects.toMatchObject({ status: 503 })
+    await expect(api.startSummary!('x')).rejects.toMatchObject({ status: 400 })
+    expect(createSubmissionWorkspaceApi({ get: vi.fn() }).startSummary).toBeUndefined()
+  })
   it('has no preliminary grading methods without a write client', () => {
     const api = createSubmissionWorkspaceApi({ get: vi.fn() })
     expect(api.startGrading).toBeUndefined()

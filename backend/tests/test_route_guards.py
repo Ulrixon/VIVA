@@ -44,7 +44,8 @@ PUBLIC = {("GET", "/health")}
 # test_grading_jobs.py).
 WORKER = {("POST", "/internal/transcription/next"), ("POST", "/internal/transcription/result"),
           ("POST", "/internal/transcription/failure"),
-          ("POST", "/internal/grading/next"), ("POST", "/internal/grading/result")}
+          ("POST", "/internal/grading/next"), ("POST", "/internal/grading/result"),
+          ("POST", "/internal/summary/next"), ("POST", "/internal/summary/result")}
 # (method, path) -> account roles the backend allows, or ANY when access is
 # decided only by course role inside the database function.
 ROUTES = {
@@ -74,6 +75,8 @@ ROUTES = {
     ("GET", "/ExportGrades"): {"instructor"},
     ("GET", "/SummaryReview"): ANY,
     ("POST", "/SummaryReview"): ANY,
+    ("POST", "/StartDraftSummary"): ANY,
+    ("GET", "/DraftSummary"): ANY,
     ("GET", "/GradeApproval"): {"instructor"},
     ("POST", "/ApproveGrades"): {"instructor"},
     ("GET", "/DoubleGrading"): ANY,
@@ -141,6 +144,8 @@ REQUESTS = {
     }}),
     ("POST", "/StartPreliminaryGrading"): ("/StartPreliminaryGrading", {"json": {"submission_id": "21"}}),
     ("GET", "/PreliminaryGrading"): ("/PreliminaryGrading?submission_id=21", {}),
+    ("POST", "/StartDraftSummary"): ("/StartDraftSummary", {"json": {"submission_id": "21"}}),
+    ("GET", "/DraftSummary"): ("/DraftSummary?submission_id=21", {}),
     ("GET", "/Users"): ("/Users", {}),
     ("PUT", "/UpdateUserRole"): ("/UpdateUserRole", {"json": {"user_id": "22222222-2222-4222-8222-222222222222", "role": "instructor"}}),
     ("PUT", "/DeactivateUser"): ("/DeactivateUser", {"json": {"user_id": "22222222-2222-4222-8222-222222222222"}}),
