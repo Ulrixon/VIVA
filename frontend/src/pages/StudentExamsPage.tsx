@@ -1,9 +1,17 @@
 import { useEffect, useState } from 'react'
+import { Link, useInRouterContext } from 'react-router'
 import { ApiClientError } from '../lib/authenticatedApiClient'
 import { studentExamDeadline, studentExamTimeZone, studentSubmissionLabel } from '../lib/studentExamPresentation'
 import type { StudentExam, StudentExamsApi } from '../lib/studentExamsTypes'
 import StudentSubmissionGuide from '../components/StudentSubmissionGuide'
 import './StudentExamsPage.css'
+
+function StudentFeedbackLink({ exam }: { exam: StudentExam }) {
+  const inRouter = useInRouterContext()
+  if (!inRouter) return null
+  return <Link className="student-exams__secondary student-exams__feedback" to={`/student/exams/${exam.exam_id}/feedback`}
+    aria-label={`View feedback for ${exam.title}`}>View feedback</Link>
+}
 
 export type StudentExamsViewState =
   | { status: 'loading' }
@@ -85,6 +93,7 @@ export function StudentExamsContent({ state, onRetry, now, onRecordExam, practic
                 aria-label={'Open exam for ' + exam.title} onClick={() => onRecordExam(exam.exam_id)}>Open exam</button>}
               {onRecordExam && exam.submission !== null && <button type="button" className="student-exams__secondary"
                 aria-label={'Review submission for ' + exam.title} onClick={() => onRecordExam(exam.exam_id)}>Review submission</button>}
+              {onRecordExam && exam.submission && <StudentFeedbackLink exam={exam} />}
             </li>
           })}
         </ul>
