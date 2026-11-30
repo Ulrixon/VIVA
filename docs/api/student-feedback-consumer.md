@@ -18,3 +18,9 @@ The permissions specification and the [submissions contract](submissions-contrac
 Send the submission ID as the query parameter and the session token as the bearer token. Identity comes from the session. The response must identify the student, exam and attempt. For pending grades, the UI drops all criterion, comment and video data; the API must also withhold those fields. `video: null` means no playable recording. Missing or null evidence timestamps have no jump control. A timestamp of zero seeks to the beginning. Link renewal uses the same student-authorized feedback endpoint.
 
 Rahil’s remaining integration checks are owner/roster and final-approval enforcement on the server, the signed recording and expiry response, and confirmation of field names and timestamp units. The PR demo uses synthetic records. Open `/previews/sprint5/student-feedback/` in the development server or PR preview.
+
+## Phone layout · 16.3
+
+Below 760 px the page is one column: criteria first, then the recording. The video card is not boxed a second time, so it gets the full width. The back link, the evidence jumps and Retry feedback are at least 44 px tall.
+
+An evidence jump seeks the video and, when the video is off screen, scrolls it to the middle of the screen (`frontend/src/lib/revealRecording.ts`). The scroll is smooth unless the student asked for reduced motion. A video that is already visible does not move, so the wide layout behaves as before.
