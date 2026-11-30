@@ -8,4 +8,16 @@
 .student-feedback article { padding: .8rem 0; border-top: 1px solid #d9e3ef; overflow-wrap: anywhere; }
 .student-feedback__score { display:flex; gap: .7rem; justify-content: space-between; font-weight: 600; }
 .student-feedback article p { margin: .4rem 0; }
-@media (max-width: 760px) { .student-feedback__layout { grid-template-columns: minmax(0,1fr); } }
+.student-feedback__score h4 { min-width: 0; overflow-wrap: anywhere; }
+.student-feedback__score strong { white-space: nowrap; }
+/* Task 16.3: phones. One column, larger tap targets, and the video card is not boxed twice. */
+@media (max-width: 760px) {
+  .student-feedback__layout { grid-template-columns: minmax(0,1fr); gap: 1rem; }
+  .student-feedback h1 { font-size: 1.6rem; }
+  .student-feedback__back, .student-feedback article button { display: inline-flex; align-items: center; min-height: 44px; }
+  .student-feedback__layout > .student-feedback__recording { padding: 0; border: 0; background: none; }
+  .student-feedback [role=alert] button { min-height: 44px; }
+}
+@media (max-width: 400px) {
+  .student-feedback__layout > div, .student-feedback [role=status] { padding: .85rem; }
+}
