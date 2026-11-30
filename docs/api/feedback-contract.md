@@ -51,8 +51,10 @@ No scores, comments or video are sent.
 - `evidence_start_ms`: milliseconds from the start of the video to the
   earliest interval the main grader marked for that criterion; `null` when
   none was marked.
-- `final_comment`: the submission's overall comment; `null` until something
-  writes it (task 19.3).
+- `final_comment`: the submission's overall comment, the one exported to
+  Canvas. It is the draft summary an instructor or the main grader accepted,
+  possibly edited, through `POST /SummaryReview` (task 19.3) before approval;
+  `null` when none was accepted.
 - `video`: a signed `GET` link, 15 minutes by default (`VIEW_LINK_SECONDS`).
   Treat it as a secret; call this endpoint again for a fresh one.
   `mime_type` is `video/webm` or `video/mp4`.
