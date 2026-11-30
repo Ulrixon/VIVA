@@ -1,3 +1,4 @@
+import DisagreementsPanel from '../components/DisagreementsPanel'
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import GradeApprovalPanel from '../components/GradeApprovalPanel'
@@ -161,6 +162,7 @@ export default function InstructorSubmissionsPage({ actorId, submissionId, baseP
               onApproved={() => setRosterAttempt((value) => value + 1)} onReview={open} />
           </details>}
           {api.taDrift && <TaDriftPanel key={`drift:${actorId}:${selectedExam}`} examId={selectedExam} api={api.taDrift} />}
+          {api.disagreements && <DisagreementsPanel key={`disagreements:${actorId}:${selectedExam}`} examId={selectedExam} read={api.disagreements} playback={api.loadPlayback} />}
           <InstructorSubmissionsList state={rows} filter={filter} search={search} disabled={disabled}
             onFilterChange={(value) => setListParam('status', value, 'all')} onSearchChange={(value) => setListParam('q', value, '')} onReview={(row) => { if (row.submission) open(row.submission.submissionId) }}
             onRetry={() => setRosterAttempt((value) => value + 1)} />
