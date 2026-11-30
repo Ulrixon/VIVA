@@ -1,4 +1,4 @@
-.student-recording { --sr-ink: #101a35; --sr-muted: #60728c; --sr-border: #d9e3ef; width: 100%; max-width: 1224px; margin: 22px auto; min-width: 0; color: var(--sr-ink); font: 14px/1.5 Inter, ui-sans-serif, system-ui, sans-serif; }
+.student-recording { --sr-ink: #101a35; --sr-muted: #485e77; --sr-border: #d9e3ef; width: 100%; max-width: 1050px; margin: 22px auto; min-width: 0; color: var(--sr-ink); font: 14px/1.5 Inter, ui-sans-serif, system-ui, sans-serif; }
 .student-recording h1, .student-recording h2, .student-recording p { margin: 0; }
 .student-recording > nav { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--sr-muted); }
 .student-recording a { color: #0069eb; }
@@ -40,3 +40,14 @@
 @media (max-width: 1000px) { .student-recording__columns { grid-template-columns: minmax(0, 1fr); } }
 
 .student-recording__submitted-pdf { width: 100%; height: min(65vh, 700px); min-height: 300px; border: 1px solid #d9e3ef; border-radius: 8px; }
+.student-recording__stages { display: flex; margin-bottom: 16px; border-bottom: 1px solid #b5c7da; }
+.student-recording__stages button { padding: 10px 16px; min-height: 44px; border-bottom: 3px solid transparent; color: #37516e; font-weight: 600; cursor: pointer; }
+.student-recording__stages [aria-current="step"] { border-color: #075bc7; color: #064c9b; background: #eaf3ff; }
+.student-recording__stages button:disabled, .student-recording__continue:disabled { opacity: .55; cursor: not-allowed; }
+.student-recording__instructions { margin: 18px 0; }
+.student-recording__instructions h2 { font-size: 20px; font-weight: 650; }
+.student-recording__instructions p { margin-top: 6px; max-width: 74ch; overflow-wrap: anywhere; white-space: pre-line; }
+.student-recording__instructions p:last-child { color: var(--sr-muted); }
+.student-recording__continue { margin: 16px 0; min-height: 44px; padding: 9px 18px; border-radius: 7px; background: #075bc7; color: white; font-weight: 600; cursor: pointer; }
+.student-recording__draft { margin-top: 18px; }
+.student-recording__draft h2 { margin-bottom: 0; }

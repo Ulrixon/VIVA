@@ -74,8 +74,9 @@ test('instructor and student complete one exam from creation to Canvas export', 
 
     await test.step('student records an answer, attaches a report and submits', async () => {
       await signIn(student, env.student, /\/student/)
-      await student.getByRole('button', { name: `Record response for ${TITLE}` }).click()
-      await expect(student.getByRole('heading', { name: 'Take Your Oral Exam' })).toBeVisible()
+      await student.getByRole('button', { name: `Open exam for ${TITLE}` }).click()
+      await expect(student.getByRole('heading', { name: TITLE, exact: true })).toBeVisible()
+      await expect(student.getByRole('heading', { name: 'Prepare response' })).toBeVisible()
 
       // The fake microphone plays e2e/fixtures/answer.wav (about 20 seconds of synthetic speech).
       await student.getByRole('button', { name: 'Record', exact: true }).click()
@@ -84,6 +85,8 @@ test('instructor and student complete one exam from creation to Canvas export', 
       await student.getByRole('button', { name: 'Stop', exact: true }).click()
       await expect(student.getByText('Latest take selected · not submitted')).toBeVisible()
 
+      await student.getByRole('button', { name: 'Continue to upload' }).click()
+      await expect(student.getByRole('region', { name: 'Upload and submit' })).toBeVisible()
       await student.getByLabel('PDF report', { exact: true }).setInputFiles(
         { name: 'e2e-report.pdf', mimeType: 'application/pdf', buffer: pdf(`E2E report for ${TITLE}`) })
       await student.getByRole('button', { name: 'Upload files' }).click()
