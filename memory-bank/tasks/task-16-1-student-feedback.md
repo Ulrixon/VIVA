@@ -8,7 +8,7 @@
 - Contract `docs/api/feedback-contract.md`; design `docs/superpowers/specs/2026-11-26-student-feedback-design.md`; plan `docs/superpowers/plans/2026-11-26-student-feedback.md`.
 - Implementation calls, not team-decided: pending feedback is 200 `approved:false` rather than 403 (matches the 16.2 consumer); the route accepts any signed-in account and the SQL decides; a 404 carries `submission_not_found`.
 - Same branch: `viva_upload_complete` (sections 19, 27) and `viva_submit_exam` (section 27, used by section 33) now refuse a new attempt with `grades_locked` after approval, as section 28's comment already said. Before this, a student could replace an approved submission, which the export then dropped. `/UploadUrl` still hands out an upload link after approval; completion refuses it.
-- Tests: database 347, backend 1894, passed locally on 2026-11-26. Not pushed; CI unverified; not deployed.
+- Tests: database 349, backend 1916, passed locally on 2026-11-30 after merging main (19.3). PR #107 open, reviewer Anil Kommineni requested. CI unverified at the time of writing; not deployed.
 - Open decision: may an admin read feedback? Interim: no (403), as the permission matrix says.
 - Dependency: review of sections 36, 19 and 27 changes — Anil Kommineni (schema owner).
 - Dependency: apply section 36 and reapply sections 19 and 27 (or `database/migrations/2026-11-11-submit-exam.sql`) to hosted Supabase; the backend deploy runs no SQL. Until then the live `/Feedback` returns 503.
