@@ -2,12 +2,12 @@
 .student-exams h1, .student-exams h2, .student-exams p, .student-exams dl, .student-exams dd { margin: 0; }
 .student-exams__header { display: flex; gap: 16px; justify-content: space-between; align-items: center; }
 .student-exams h1 { font-size: 30px; font-weight: 650; line-height: 1.3; }
-.student-exams__eyebrow { font-size: 12px; font-weight: 600; color: #60728c; text-transform: uppercase; letter-spacing: .06em; }
-.student-exams__description, .student-exams__summary, .student-exams__footnote { color: #60728c; margin-top: 12px !important; }
+.student-exams__summary, .student-exams__footnote { color: #4a6077; margin-top: 12px !important; }
 .student-exams__summary { margin-bottom: 16px !important; font-size: 13px; }
 .student-exams__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; list-style: none; gap: 20px; margin: 0; }
 .student-exams__card { min-width: 0; padding: 24px; background: white; border: 1px solid #d9e3ef; border-radius: 10px; }
 .student-exams__card h2 { font-size: 19px; font-weight: 600; overflow-wrap: anywhere; margin-bottom: 20px; }
+.student-exams__feedback { display: inline-block; margin-inline-start: 8px; }
 .student-exams__card dl { display: flex; flex-direction: column; gap: 14px; }
 .student-exams dt { color: #60728c; font-size: 12px; margin-bottom: 4px; }
 .student-exams dd { overflow-wrap: anywhere; }
@@ -25,7 +25,7 @@
 .student-exams__primary { color: white; background: #0069eb; border: 1px solid #0069eb; }
 .student-exams__secondary { color: #0069eb; background: white; border: 1px solid #d9e3ef; }
 .student-exams__record { margin-top: 18px; }
-.student-exams__record-notice { margin-top: 10px !important; font-size: 12px; color: #60728c; }
+.student-exams__card .student-exams__secondary { margin-top: 18px; }
 .student-exams :focus-visible { outline: 2px solid #0069eb; outline-offset: 3px; }
 .student-exams__spinner { width: 24px; height: 24px; border: 3px solid #d9e3ef; border-top-color: #0069eb; border-radius: 50%; animation: student-exams-spin .9s linear infinite; }
 @keyframes student-exams-spin { to { transform: rotate(360deg); } }

@@ -1,3 +1,4 @@
+import SummaryReviewPanel from './SummaryReviewPanel'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ApiClientError } from '../lib/authenticatedApiClient'
@@ -253,7 +254,7 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
   } : null, [submissionId, data, selectedCriterionId, selectCriterion, getCurrentTime, seekTo,
     transcriptSegments, activeTranscriptSegmentId, citedTranscriptSegmentIds, setCitedTranscriptSegmentIds, seekToTranscriptSegment, refreshCriterionEvidence])
   // Task 13.2 slice C: hidden until the workspace API offers both grading-job methods.
-  const grading = gradingApi(workspaceApi)
+  const grading = data && data.status !== 'approved' ? gradingApi(workspaceApi) : null
   const evidenceStatus = <div className="grading-workspace__citation-status">
     {evidenceApi?.kind === 'development-fixture' && <p className="grading-workspace__citation-demo">Development citation fixtures. Production citation API is not connected.</p>}
     <p role="status" aria-live="polite">{!evidenceApi ? 'Cited evidence is currently unavailable.'
@@ -265,10 +266,13 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
               : criterionEvidence.status === 'pending' ? 'Cited evidence is awaiting validation.'
                 : 'Validated cited evidence is unavailable for this criterion.'}</p>
     {criterionEvidence.ignoredCount > 0 && <p>Unavailable or unvalidated references were not used.</p>}
-    {evidenceApi && <button type="button" className="grading-workspace__reload" disabled={!evidence || !ready}
-      onClick={refreshCriterionEvidence}>Refresh cited evidence</button>}
-    {data?.status === 'approved' ? <p>Preliminary grading is closed for this approved submission.</p>
-      : data && grading && <PreliminaryGrading key={submissionId} submissionId={submissionId} api={grading} onDone={gradingDone} />}
+    {data?.status === 'approved' && <p>Preliminary grading is closed for this approved submission.</p>}
+    {(evidenceApi || grading) && <details className="grading-workspace__evidence-tools">
+      <summary>{grading ? 'Evidence and AI tools' : 'Evidence tools'}</summary>
+      {evidenceApi && <button type="button" className="grading-workspace__reload" disabled={!evidence || !ready}
+        onClick={refreshCriterionEvidence}>Refresh cited evidence</button>}
+      {grading && <PreliminaryGrading key={submissionId} submissionId={submissionId} api={grading} onDone={gradingDone} />}
+    </details>}
   </div>
   // Task 12.2: each score save also sends the grader's marked intervals (task 11.8 keeps them in this browser).
   const rubricIds = useMemo(() => data?.rubric.map((criterion) => criterion.criterion_id) ?? [], [data])
@@ -295,6 +299,12 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
     : transcriptPanel
 
   return <div ref={host} className="grading-workspace" aria-label="Grading workspace">
+    {data && submitScore && data.rubric.length > 0 && data.status !== 'approved' &&
+      <ol className="grading-workspace__steps" aria-label="How to grade a submission">
+        <li><strong>Review the response</strong><span>Watch the video or read the transcript.</span></li>
+        <li><strong>Choose a criterion</strong><span>Pick a rubric level or enter your own points.</span></li>
+        <li><strong>Save each score</strong><span><b>Save score</b> records your points and optional comment.</span></li>
+      </ol>}
     {current?.error && <div className="grading-workspace__error" role="alert"><p>{current.error}</p>
       {!current.terminal && <button type="button" onClick={retry} disabled={current.loading}>Retry workspace</button>}</div>}
     {!data ? !current?.error && <div className="grading-workspace__panels" aria-busy="true">
@@ -303,6 +313,7 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
       <SubmissionWorkDetails submissionId={submissionId} reviewApi={reviewApi} examId={data.examId} examTitle={data.examTitle}
         onWorkLoaded={onWorkLoaded} onAccessFailure={onAccessFailure} onPlaybackTimeChange={onPlaybackTimeChange}
         playerRef={player} panels={{ rubric, transcript }} />
+      {workspaceApi.summaries && <SummaryReviewPanel key={JSON.stringify([actorId,submissionId])} submissionId={submissionId} api={workspaceApi.summaries} />}
       {children}
     </GradingWorkspaceContext.Provider>}
   </div>

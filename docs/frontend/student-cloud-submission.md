@@ -1,15 +1,17 @@
 # Student video/PDF review and cloud submission
 
-Sign in as a student, open **My Exams → Record response**, and read the instructor's saved questions. Normal exams use real authenticated APIs. **Practice recording** is the separate simulated flow; it never substitutes for a denied or unavailable real exam.
+Sign in as a student and open **My Exams**. **How to submit an exam** shows the sequence and offers **Try a practice submission**. Practice uses sample questions and keeps its receipt in your browser. Choose **Open exam** on an assigned exam to submit to your instructor.
 
 ## Student walkthrough
 
-1. Choose **One video for the whole exam** or **Separate video for each question**. In either mode you can record in the browser or select an MP4/WebM. In question mode, use **Next question** to record the next answer, or choose a file beside its question number. A selected file takes precedence over that question’s recording. Remove it to use the recording again.
-2. Choose the required PDF report. The exam allows 500 MiB of video in total and a 25 MiB PDF.
+1. In **Prepare response**, read the questions. Choose **One video for the whole exam** or **Separate video for each question**. Record and stop your answers, or open **Upload and submit** to select existing files. You can return to the questions with your selections intact.
+2. Select your MP4/WebM files and one PDF report. In question mode each file belongs to its numbered question. Removing a selected file restores the recording for that question if one exists. Videos together can total up to 500 MiB and the PDF can be up to 25 MiB. **Save draft** keeps your work on this device.
 3. Select **Upload files**. The browser uploads directly to private R2 storage using temporary signed URLs. Video and report have independent progress/error states. A retry retains successful uploads and selected files; interrupted single PUTs restart that file, not a multipart offset.
-4. In **Review and submit**, play the exact selected video and inspect the selected PDF. The native video has playback/volume/seeking/fullscreen controls. PDF preview includes **Open selected PDF** and **Download selected PDF** for browsers with limited inline viewing or a larger view. Replacing a file updates its preview and resets review confirmation.
+4. After verification, focus moves to **Review and submit**. Play each selected video and inspect the PDF. The native video has playback/volume/seeking/fullscreen controls. PDF preview includes **Open selected PDF** and **Download selected PDF** for browsers with limited inline viewing or a larger view. Replacing a file updates its preview and resets review confirmation.
 5. After every file is verified, tick the review checkbox and choose **Submit answers**. Submitted appears when the backend has saved the PDF and the complete set of answers together.
 6. Return to **My Exams → Review submission**, or reload the exam page. The saved server submission is read again, with its cloud video, written-report actions and inline final PDF. Processing/transcription continues after submission confirmation.
+
+The screenshots follow a sample exam through the signed-in student screens. [My Exams guide](../previews/student-submission-walkthrough/home.png) · [Desktop upload](../previews/student-submission-walkthrough/after.png) · [Mobile upload](../previews/student-submission-walkthrough/mobile.png) · [Final review](../previews/student-submission-walkthrough/review.png)
 
 For separate answers, **Question videos** opens each saved clip as soon as submission is confirmed. Use **Refresh question video links** if a link expires. The grader can open the same clips. Once processing finishes, the main player and transcript use a continuous video in the saved question order.
 

@@ -20,6 +20,7 @@ export interface SubmissionUploadProps {
   recordings: readonly RecordingAnswer[]
   api?: SubmissionUploadApi
   disabled?: boolean
+  disabledReason?: string
   initialSelection?: Partial<SubmissionUploadSelection>
   onSelectionChange?: (selection: SubmissionUploadSelection) => void
   onBusyChange?: (busy: boolean) => void
@@ -48,7 +49,7 @@ export default function SubmissionUpload(props: SubmissionUploadProps) {
   return <SubmissionUploadSession key={JSON.stringify([props.context.studentId, props.context.examId, props.context.questionIds])} {...props} />
 }
 
-function SubmissionUploadSession({ context, mode, recordings, api, disabled = false, initialSelection,
+function SubmissionUploadSession({ context, mode, recordings, api, disabled = false, disabledReason, initialSelection,
   onSelectionChange, onBusyChange, onSubmitted }: SubmissionUploadProps) {
   const contextKey = JSON.stringify([context.studentId, context.examId, context.questionIds])
   const bound = useMemo<SubmissionUploadContext>(() => {
@@ -182,8 +183,8 @@ function SubmissionUploadSession({ context, mode, recordings, api, disabled = fa
   }
 
   return <SubmissionUploadView mode={mode} demo={(api ?? mockApi).demo} selection={selection} assets={assets} expectedVideos={expectedVideos}
-    busy={busy} disabled={disabled} error={localError || (isCurrent ? snapshot.error ?? '' : '')} notice={notice}
-    receipt={receipt} reviewed={reviewed} canUpload={complete && !busy && !disabled && receipt === null}
+    busy={busy} disabled={disabled} disabledReason={disabledReason} error={localError || (isCurrent ? snapshot.error ?? '' : '')} notice={notice}
+    hasRecording={recordings.length > 0} receipt={receipt} reviewed={reviewed} canUpload={complete && !allVerified && !busy && !disabled && receipt === null}
     canRetry={isCurrent && snapshot.errorStage === 'upload' && assets.some((asset) => asset.retryable) && !busy && !disabled}
     canFinalize={isCurrent && allVerified && reviewed && !busy && !disabled && receipt === null}
     canReview={isCurrent && allVerified && !busy && !disabled && receipt === null}
@@ -208,8 +209,10 @@ export interface SubmissionUploadViewProps {
   selection: SubmissionUploadSelection
   assets: readonly SelectedAsset[]
   expectedVideos: number
+  hasRecording?: boolean
   busy: boolean
   disabled: boolean
+  disabledReason?: string
   error: string
   notice: string
   receipt: SubmissionUploadReceipt | null
@@ -239,10 +242,10 @@ const phaseLabel = (phase: string) => phase === 'verified' ? 'Uploaded and verif
 function nextSubmissionStep(props: SubmissionUploadViewProps, videoCount: number, hasReport: boolean): string {
   if (props.receipt) return 'Your submission is confirmed. Keep the receipt below.'
   if (props.busy) return 'Please wait for the current step to finish. Keep this page open.'
-  if (props.disabled) return 'Stop recording and finish the live transcript, or wait for draft saving to finish, before uploading.'
+  if (props.disabled) return props.disabledReason ?? 'Stop recording and finish the live transcript, or wait for draft saving to finish, before uploading.'
   if (videoCount !== props.expectedVideos) return props.mode === 'per-question'
-    ? `Record or choose all ${props.expectedVideos} question videos in step 1 (${videoCount} ready).`
-    : 'Record and stop your answer, or choose a video file in step 1.'
+    ? `Choose a file for each unanswered question below, or record it in Prepare response (${videoCount} of ${props.expectedVideos} ready).`
+    : 'Choose a video file below, or record in Prepare response.'
   if (!hasReport) return 'Choose your required PDF report in step 2 to continue.'
   if (props.canRetry) return 'Choose Retry failed files in step 3. Files already verified will be kept.'
   if (!props.canReview && !props.canFinalize) return 'Choose Upload files in step 3 and wait until every file says Uploaded and verified.'
@@ -251,63 +254,76 @@ function nextSubmissionStep(props: SubmissionUploadViewProps, videoCount: number
   return 'You are ready. Choose Submit answers below, then wait for your confirmation receipt.'
 }
 
-/** Pure semantic view; all transfers/finalization require the explicit owning actions. */
+/** All transfers and finalization require an explicit student action. */
 export function SubmissionUploadView(props: SubmissionUploadViewProps) {
   const id = useId(), locked = props.busy || props.disabled
   const videoInput = useRef<HTMLInputElement>(null), reportInput = useRef<HTMLInputElement>(null)
   const videos = props.assets.filter((asset) => asset.kind === 'video')
   const report = props.assets.find((asset) => asset.kind === 'report')
+  const hasRecording = props.hasRecording ?? (props.selection.videoSource === 'recording' && videos.length > 0)
+  const reviewHeading = useRef<HTMLHeadingElement>(null)
+  const receiptHeading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { if (props.receipt) receiptHeading.current?.focus() }, [props.receipt])
+  const goToReview = useRef(false)
+  useEffect(() => {
+    if (goToReview.current && props.canReview) {
+      goToReview.current = false
+      reviewHeading.current?.focus()
+    }
+  }, [props.canReview])
+  const verified = props.canReview || props.canFinalize || !!props.receipt
   return <section className="submission-upload" aria-labelledby={id + '-heading'} aria-busy={props.busy}>
-    <header><h2 id={id + '-heading'}>Upload and submit answers</h2></header>
-    <section className="submission-upload__instructions" aria-labelledby={id + '-instructions'}>
-      <h3 id={id + '-instructions'}>How to submit your answers</h3>
-      <p>You need {props.mode === 'per-question' ? 'a video for every question' : 'one video'} and a PDF report. Follow <strong>steps 1–4</strong> below.</p>
-      <p>Selecting files or saving a draft does not submit your answers.</p>
-    </section>
-    <p className="submission-upload__demo" role="note">{props.demo
-      ? 'Practice demo: uploads are simulated. Submit answers creates a demo receipt and does not submit your actual exam.'
-      : 'Upload verifies each selected file before the separate Submit answers confirmation.'}
-    </p>
-    {props.mode === 'whole-exam' && <fieldset className="submission-upload__selection" disabled={locked}>
-      <legend>1. Choose your video</legend>
-      <label><input type="radio" name={id + '-source'} checked={props.selection.videoSource === 'recording'} onChange={() => props.onSource('recording')} /> Use current recording</label>
-      <label><input type="radio" name={id + '-source'} checked={props.selection.videoSource === 'file'} onChange={() => props.onSource('file')} /> Use selected video file</label>
-      <input ref={videoInput} id={id + '-video'} type="file" hidden aria-label="Existing video file" accept="video/mp4,video/webm,.mp4,.webm" onChange={props.onVideoFile} />
-      <button type="button" className="submission-upload__choose-file" aria-describedby={id + '-video-help ' + id + '-video-selection'}
-        onClick={() => videoInput.current?.click()}>{props.selection.externalVideo ? 'Replace video file' : 'Choose video file'}</button>
-      <p id={id + '-video-help'} className="submission-upload__file-help">MP4/WebM · up to 500 MiB. Choose a file from your device instead of recording on this page.</p>
-      {!props.selection.externalVideo && <p id={id + '-video-selection'} className="submission-upload__empty-selection">No video file selected. You can use your current recording instead.</p>}
-      {props.selection.externalVideo && <div className="submission-upload__chosen"><span>Selected video: {props.selection.externalVideo.name}</span>
-        <span id={id + '-video-selection'}>{props.selection.videoSource === 'file' ? 'This is the video selected for your submission.' : 'Current recording selected for upload. This file is kept as an alternative.'}</span>
-        <button type="button" onClick={props.onRemoveVideo}>Remove selected video file</button></div>}
-    </fieldset>}
-    {props.mode === 'per-question' && <section className="submission-upload__question-help" aria-labelledby={id + '-video-step'}>
-      <h3 id={id + '-video-step'}>1. Finish your question videos</h3>
-      <p>Record an answer or choose an MP4 or WebM for each question. The videos together can total up to 500 MiB. {videos.length} of {props.expectedVideos} videos are ready.</p>
-      {props.questionIds?.map((questionId, i) => <fieldset className="submission-upload__selection submission-upload__question-file" key={questionId} disabled={locked}>
-        <legend>Question {i + 1}</legend>
-        <label className="submission-upload__question-picker">{props.selection.questionFiles?.[questionId] ? 'Replace video file' : 'Choose video file'}
-          <input type="file" className="sr-only" aria-label={`Choose video for question ${i + 1}`} accept="video/mp4,video/webm,.mp4,.webm" onChange={(event) => props.onQuestionFile?.(questionId, event)} />
-        </label>
-        <p>{props.selection.questionFiles?.[questionId] ? <>Selected file · <strong>{props.selection.questionFiles[questionId].name}</strong></>
-          : videos.some(video => video.id === questionId) ? 'Using your recording' : 'Awaiting a video'}</p>
-        {props.selection.questionFiles?.[questionId] && <button type="button" onClick={() => props.onRemoveQuestionFile?.(questionId)}>Remove selected file for question {i + 1}</button>}
-      </fieldset>)}
-    </section>}
-    <fieldset className="submission-upload__selection" disabled={locked}>
-      <legend>2. Add your written report</legend>
-      <input ref={reportInput} id={id + '-report'} type="file" hidden aria-label="PDF report" accept="application/pdf,.pdf" onChange={props.onReportFile} />
-      <button type="button" className="submission-upload__choose-file" aria-describedby={id + '-report-help ' + id + '-report-selection'}
-        onClick={() => reportInput.current?.click()}>{props.selection.report ? 'Replace PDF report' : 'Choose PDF report'}</button>
-      <p id={id + '-report-help'} className="submission-upload__file-help">PDF report (required · up to 25 MiB). Save or export your written report as a PDF, then choose it here.</p>
-      {!props.selection.report && <p id={id + '-report-selection'} className="submission-upload__empty-selection">No PDF report selected yet.</p>}
-      {props.selection.report && <div className="submission-upload__chosen"><span>Selected report: {props.selection.report.name}</span>
-        <span id={id + '-report-selection'}>This PDF is selected for your submission.</span>
-        <button type="button" onClick={props.onRemoveReport}>Remove report</button></div>}
-    </fieldset>
+    <header><h2 id={id + '-heading'} tabIndex={-1}>Upload and submit answers</h2>
+      <p>You need {props.mode === 'per-question' ? 'a video for every question' : 'one video'} and a PDF report. You can review both before submitting.</p>
+    </header>
+    {props.demo && <p className="submission-upload__demo" role="note">Practice upload is simulated. Your receipt stays in this browser.</p>}
+    <p id={id + '-next-step'} className="submission-upload__next-step" role="status"><strong>Next step </strong>{nextSubmissionStep(props, videos.length, !!report)}</p>
+    {props.error && !verified && <p className="submission-upload__error" role="alert">{props.error}</p>}
+    {props.notice && <p role="status">{props.notice}</p>}
+    <div className="submission-upload__pickers">
+      {props.mode === 'whole-exam' && <fieldset className="submission-upload__selection" disabled={locked}>
+        <legend>1. Choose your video</legend>
+        {hasRecording && (props.selection.externalVideo || props.selection.videoSource === 'file') && <>
+          <label><input type="radio" name={id + '-source'} checked={props.selection.videoSource === 'recording'} onChange={() => props.onSource('recording')} /> Use current recording</label>
+          {props.selection.externalVideo && <label><input type="radio" name={id + '-source'} checked={props.selection.videoSource === 'file'} onChange={() => props.onSource('file')} /> Use selected video file</label>}
+        </>}
+        <input ref={videoInput} id={id + '-video'} type="file" hidden aria-label="Existing video file" accept="video/mp4,video/webm,.mp4,.webm" onChange={props.onVideoFile} />
+        <button type="button" className="submission-upload__choose-file" aria-describedby={id + '-video-help ' + id + '-video-selection'}
+          onClick={() => videoInput.current?.click()}>{props.selection.externalVideo ? 'Replace video file' : 'Choose video file'}</button>
+        <p id={id + '-video-help'} className="submission-upload__file-help">MP4/WebM · up to 500 MiB</p>
+        {!props.selection.externalVideo && <p id={id + '-video-selection'}>{videos[0] ? 'Using your recording · ' + videos[0].file.name : 'No video selected yet.'}</p>}
+        {props.selection.externalVideo && <div className="submission-upload__chosen"><span>Selected video: {props.selection.externalVideo.name}</span>
+          <span id={id + '-video-selection'}>{props.selection.videoSource === 'file' ? 'This is the video selected for your submission.' : 'Current recording selected for upload. This file is kept as an alternative.'}</span>
+          <button type="button" onClick={props.onRemoveVideo}>Remove selected video file</button></div>}
+      </fieldset>}
+      {props.mode === 'per-question' && <section className="submission-upload__question-help" aria-labelledby={id + '-video-step'}>
+        <h3 id={id + '-video-step'}>1. Finish your question videos</h3>
+        <p>Record in Prepare response or choose an MP4 or WebM for each question here. The videos together can total up to 500 MiB. {videos.length} of {props.expectedVideos} videos are ready.</p>
+        {props.questionIds?.map((questionId, i) => <fieldset className="submission-upload__selection submission-upload__question-file" key={questionId} disabled={locked}>
+          <legend>Question {i + 1}</legend>
+          <label className="submission-upload__question-picker">{props.selection.questionFiles?.[questionId] ? 'Replace video file' : 'Choose video file'}
+            <input type="file" className="sr-only" aria-label={`Choose video for question ${i + 1}`} accept="video/mp4,video/webm,.mp4,.webm" onChange={(event) => props.onQuestionFile?.(questionId, event)} />
+          </label>
+          <p>{props.selection.questionFiles?.[questionId] ? <>Selected file · <strong>{props.selection.questionFiles[questionId].name}</strong></>
+            : videos.some(video => video.id === questionId) ? 'Using your recording' : 'Awaiting a video'}</p>
+          {props.selection.questionFiles?.[questionId] && <button type="button" onClick={() => props.onRemoveQuestionFile?.(questionId)}>Remove selected file for question {i + 1}</button>}
+        </fieldset>)}
+      </section>}
+      <fieldset className="submission-upload__selection" disabled={locked}>
+        <legend>2. Add your written report</legend>
+        <input ref={reportInput} id={id + '-report'} type="file" hidden aria-label="PDF report" accept="application/pdf,.pdf" onChange={props.onReportFile} />
+        <button type="button" className="submission-upload__choose-file" aria-describedby={id + '-report-help ' + id + '-report-selection'}
+          onClick={() => reportInput.current?.click()}>{props.selection.report ? 'Replace PDF report' : 'Choose PDF report'}</button>
+        <p id={id + '-report-help'} className="submission-upload__file-help">PDF report (required · up to 25 MiB)</p>
+        {!props.selection.report && <p id={id + '-report-selection'} className="submission-upload__empty-selection">No PDF report selected yet.</p>}
+        {props.selection.report && <div className="submission-upload__chosen"><span>Selected report: {props.selection.report.name}</span>
+          <span id={id + '-report-selection'}>This PDF is selected for your submission.</span>
+          <button type="button" onClick={props.onRemoveReport}>Remove report</button></div>}
+      </fieldset>
+    </div>
     <section className="submission-upload__step" aria-labelledby={id + '-upload-step'}>
     <h3 id={id + '-upload-step'}>3. Upload your files</h3>
-    <p>Select <strong>Upload files</strong> below. Keep this page open until every file is uploaded and verified.</p>
+    <p>Keep this page open until every file is uploaded and verified.</p>
     <ul className="submission-upload__checklist" aria-label="Upload checklist">
       <li>{videos.length === props.expectedVideos ? '✓' : '○'} {videos.length} of {props.expectedVideos} required videos selected</li>
       <li>{report ? '✓ PDF report selected' : '○ Select a PDF report'}</li>
@@ -323,8 +339,9 @@ export function SubmissionUploadView(props: SubmissionUploadViewProps) {
         {asset.error && <p role="alert">{asset.error}</p>}
       </li>)}
     </ul>}
-    <div className="submission-upload__actions"><button type="button" disabled={!props.canUpload} aria-describedby={id + '-next-step'} onClick={props.onUpload}>{props.busy ? 'Working…' : 'Upload files'}</button>
-      {props.canRetry && <button type="button" onClick={props.onRetry}>Retry failed files</button>}
+    <div className="submission-upload__actions"><button type="button" disabled={verified || (!props.canUpload && !props.canRetry)} aria-describedby={id + '-next-step'}
+      onClick={() => { goToReview.current = true; if (props.canRetry) props.onRetry(); else props.onUpload() }}>
+      {verified ? 'Files verified' : props.busy ? 'Working…' : props.canRetry ? 'Retry failed files' : 'Upload files'}</button>
       {props.canCancel && <button type="button" onClick={props.onCancel}>Cancel upload</button>}
     </div>
     <details className="submission-upload__recovery"><summary>What if an upload fails?</summary>
@@ -332,7 +349,7 @@ export function SubmissionUploadView(props: SubmissionUploadViewProps) {
     </details>
     </section>
     <section className="submission-upload__step" aria-labelledby={id + '-submit-step'}>
-    <h3 id={id + '-submit-step'}>4. Review and submit</h3>
+    <h3 ref={reviewHeading} tabIndex={-1} id={id + '-submit-step'}>4. Review and submit</h3>
     <p>Preview {props.mode === 'per-question' ? 'each question video' : 'the final selected video'} and PDF below. After every file is verified, tick the box to confirm that these are the answers you want to submit.</p>
     {props.assets.length > 0 ? <div className="submission-upload__previews" aria-label="Final selected files">
       {props.assets.map((asset) => <SelectedSubmissionFilePreview key={asset.id} file={asset.file} kind={asset.kind}
@@ -341,11 +358,9 @@ export function SubmissionUploadView(props: SubmissionUploadViewProps) {
           : 'Final video preview'} />)}
     </div> : <p className="submission-upload__preview-help">Choose your video and PDF report to preview the final files here.</p>}
     <label className="submission-upload__review"><input type="checkbox" checked={props.reviewed} disabled={!props.canReview} onChange={(event) => props.onReview(event.currentTarget.checked)} /> I reviewed the uploaded videos and report.</label>
-    <p id={id + '-next-step'} className="submission-upload__next-step" role="status"><strong>Next step: </strong>{nextSubmissionStep(props, videos.length, !!report)}</p>
     <button type="button" className="submission-upload__submit" disabled={!props.canFinalize} aria-describedby={id + '-next-step'} onClick={props.onSubmit}>Submit answers</button>
-    {props.error && <p className="submission-upload__error" role="alert">{props.error}</p>}
-    {props.notice && <p role="status">{props.notice}</p>}
-    {props.receipt && <section className="submission-upload__receipt" aria-label="Submission receipt"><h3>{props.receipt.demo ? 'Demo submission confirmed' : 'Submission confirmed'}</h3>
+    {props.error && verified && <p className="submission-upload__error" role="alert">{props.error}</p>}
+    {props.receipt && <section className="submission-upload__receipt" aria-label="Submission receipt"><h3 tabIndex={-1} ref={receiptHeading}>{props.receipt.demo ? 'Demo submission confirmed' : 'Submission confirmed'}</h3>
       <p>{props.receipt.submissionId}</p><p>{props.receipt.demo ? 'No files were uploaded to hosted storage and the hosted exam status is unchanged.' : 'The upload service confirmed the selected files.'}</p>
     </section>}
     </section>

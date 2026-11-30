@@ -228,6 +228,18 @@
 --               TA; a TA sees only themselves (section 35). Read-only. No
 --               new columns, indexes or browser RLS grants; can be applied
 --               on its own.
+--   2026-11-26  Student feedback (task 16.1): viva_student_feedback for
+--               GET /Feedback returns the owning student's approved
+--               main-grader scores, comments and first evidence times
+--               (section 36). Read-only. No new columns, indexes or
+--               browser RLS grants; can be applied on its own.
+--   2026-11-26  Grade lock on new attempts: viva_upload_complete (sections
+--               19 and 27) and viva_submit_exam (section 27, also used by
+--               section 33) now refuse a new attempt with PT409
+--               grades_locked once the exam's grades are approved, as
+--               section 28 already documented; replays still return the
+--               stored result. Reapply sections 19 and 27 (or
+--               migrations/2026-11-11-submit-exam.sql) on hosted.
 -- =====================================================================
 
 
@@ -2594,6 +2606,9 @@ BEGIN
     ) THEN
         RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'resubmission_not_allowed';
     END IF;
+    IF EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = p_exam_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'grades_locked';
+    END IF;
 
     UPDATE public.submissions AS s
     SET is_active = FALSE
@@ -3816,6 +3831,9 @@ BEGIN
     ) THEN
         RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'resubmission_not_allowed';
     END IF;
+    IF EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = p_exam_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'grades_locked';
+    END IF;
     UPDATE public.submissions AS s SET is_active = false
     WHERE s.exam_id = p_exam_id AND s.student_id = p_actor_id AND s.is_active;
     INSERT INTO public.submissions (exam_id, student_id, video_r2_key, report_r2_key, video_upload_key, report_upload_key, report_uploaded_at)
@@ -3900,6 +3918,9 @@ BEGIN
         WHERE s.exam_id = p_exam_id AND s.student_id = p_actor_id
     ) THEN
         RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'resubmission_not_allowed';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = p_exam_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'grades_locked';
     END IF;
 
     UPDATE public.submissions AS s
@@ -5038,6 +5059,62 @@ GRANT EXECUTE ON FUNCTION public.viva_double_grading_read(uuid, bigint) TO servi
 NOTIFY pgrst, 'reload schema';
 
 
+-- Task 20.5: completed pairs only. The metric is the single-submission term of 20.3 mean_total_gap.
+CREATE OR REPLACE FUNCTION public.viva_disagreement_review(p_actor_id uuid, p_exam_id bigint, p_submission_id bigint DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+    agreed jsonb;
+    ranked jsonb;
+    detail jsonb;
+    citations jsonb := '[]';
+BEGIN
+    -- Reuse the authorized course-instructor scope, active roster, rubric and finished-pair rules.
+    agreed := public.viva_grader_agreement(p_actor_id,p_exam_id);
+    WITH totals AS (
+        SELECT p.submission_id, p.grader_a, p.grader_b, abs(sum(p.points_a) - sum(p.points_b)) AS gap
+        FROM jsonb_to_recordset(agreed->'pairs') p(submission_id bigint, grader_a uuid, grader_b uuid,
+            points_a numeric, points_b numeric)
+        JOIN public.submission_graders ga ON ga.submission_id=p.submission_id AND ga.grader_id=p.grader_a
+        JOIN public.submission_graders gb ON gb.submission_id=p.submission_id AND gb.grader_id=p.grader_b
+        WHERE ga.is_second_grader <> gb.is_second_grader AND NOT EXISTS (
+            SELECT 1 FROM public.submission_graders unfinished WHERE unfinished.submission_id=p.submission_id
+            AND NOT public.viva_grader_finished(p.submission_id, unfinished.grader_id))
+        GROUP BY p.submission_id,p.grader_a,p.grader_b
+        HAVING count(*)=jsonb_array_length(agreed->'criteria')
+    )
+    SELECT coalesce(jsonb_agg(jsonb_build_object('submission_id', t.submission_id::text,
+        'student', coalesce(u.full_name,u.email), 'grader_a',t.grader_a,'grader_b',t.grader_b,
+        'gap',trim_scale(t.gap)::text) ORDER BY t.gap DESC,t.submission_id,t.grader_a,t.grader_b),'[]'::jsonb)
+    INTO ranked FROM totals t JOIN public.submissions s ON s.id=t.submission_id JOIN public.users u ON u.id=s.student_id;
+    IF p_submission_id IS NOT NULL THEN
+        IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(ranked) r WHERE r->>'submission_id'=p_submission_id::text) THEN
+            RAISE EXCEPTION USING ERRCODE='PT404', MESSAGE='Completed pair unavailable';
+        END IF;
+        detail := public.viva_double_grading_read(p_actor_id,p_submission_id);
+        IF detail->>'complete' IS DISTINCT FROM 'true' THEN
+            RAISE EXCEPTION USING ERRCODE='PT404', MESSAGE='Completed pair unavailable';
+        END IF;
+        SELECT coalesce(jsonb_agg(jsonb_build_object('suggestion_id', a.id::text,'criterion_id',a.criterion_id::text,
+            'segment_id',t.id::text,'start_ms',t.start_ms,'text',t.text) ORDER BY t.start_ms,t.id,a.id),'[]'::jsonb)
+        INTO citations FROM public.ai_suggestions a
+        JOIN public.ai_suggestion_citations c ON c.suggestion_id=a.id AND c.submission_id=a.submission_id
+        JOIN public.transcript_segments t ON t.id=c.segment_id AND t.submission_id=c.submission_id
+        WHERE a.submission_id=p_submission_id AND a.status='supported' AND EXISTS (
+            SELECT 1 FROM public.criterion_scores cs JOIN public.submission_graders sg
+            ON sg.submission_id=cs.submission_id AND sg.grader_id=cs.grader_id
+            WHERE cs.submission_id=a.submission_id AND cs.criterion_id=a.criterion_id AND cs.ai_suggestion_id=a.id)
+        AND NOT EXISTS (SELECT 1 FROM public.ai_suggestion_citations other JOIN public.transcript_segments seg
+            ON seg.id=other.segment_id AND seg.submission_id=other.submission_id
+            WHERE other.suggestion_id=a.id AND seg.speaker<>'student');
+    END IF;
+    RETURN jsonb_build_object('exam_id',p_exam_id::text,'pairs',ranked,'detail',detail,'citations',citations);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_disagreement_review(uuid,bigint,bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_disagreement_review(uuid,bigint,bigint) TO service_role;
+NOTIFY pgrst, 'reload schema';
+
+
 -- =====================================================================
 -- 32. SERVER-ONLY ADMINISTRATION
 -- Accounts, courses and course staff (docs/Roles and Permissions.pdf
@@ -5917,5 +5994,197 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.viva_ta_drift_read(uuid, bigint) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.viva_ta_drift_read(uuid, bigint) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+
+-- Draft-summary review and submission comments (task 19.3)
+-- Drafts are produced by 19.2. A review operates on one immutable draft ID.
+CREATE TABLE IF NOT EXISTS public.grading_summary_drafts (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    submission_id bigint NOT NULL REFERENCES public.submissions(id) ON DELETE CASCADE,
+    original_text text NOT NULL CHECK (length(btrim(original_text)) > 0 AND length(original_text) <= 4000),
+    decision text CHECK (decision IN ('Accepted', 'Accepted with edits', 'Discarded'))
+);
+CREATE INDEX IF NOT EXISTS grading_summary_drafts_latest ON public.grading_summary_drafts(submission_id, id DESC);
+ALTER TABLE public.grading_summary_drafts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.grading_summary_drafts FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE ON public.grading_summary_drafts TO service_role;
+GRANT USAGE, SELECT ON SEQUENCE public.grading_summary_drafts_id_seq TO service_role;
+
+CREATE OR REPLACE FUNCTION public.viva_summary_review(
+    p_actor_id uuid, p_submission_id bigint, p_action text DEFAULT 'read',
+    p_draft_id bigint DEFAULT NULL, p_text text DEFAULT NULL, p_expected_comment text DEFAULT NULL
+) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+    work public.submissions%ROWTYPE;
+    draft public.grading_summary_drafts%ROWTYPE;
+    outcome text;
+    locked boolean;
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM public.users WHERE id = p_actor_id AND is_active) THEN
+        RAISE EXCEPTION USING ERRCODE='PT401', MESSAGE='Inactive account';
+    END IF;
+    SELECT * INTO work FROM public.submissions WHERE id = p_submission_id;
+    IF NOT FOUND THEN RAISE EXCEPTION USING ERRCODE='PT404', MESSAGE='Submission unavailable'; END IF;
+    -- Approval locks the exam before its submissions; use the same order.
+    IF p_action <> 'read' THEN
+        PERFORM id FROM public.exams WHERE id = work.exam_id FOR UPDATE;
+        SELECT * INTO work FROM public.submissions WHERE id = p_submission_id FOR UPDATE;
+    END IF;
+    IF NOT work.is_active OR EXISTS (
+        SELECT 1 FROM public.submission_graders second WHERE second.submission_id=work.id
+        AND second.grader_id=p_actor_id AND second.is_second_grader
+    ) OR NOT EXISTS (
+        SELECT 1 FROM public.exam_assignments a JOIN public.exams e ON e.id = a.exam_id
+        JOIN public.enrollments en ON en.course_id = e.course_id AND en.user_id = p_actor_id
+        WHERE a.exam_id = work.exam_id AND a.student_id = work.student_id AND a.status = 'active'
+        AND (en.course_role = 'instructor' OR (en.course_role = 'ta' AND EXISTS (
+            SELECT 1 FROM public.submission_graders g WHERE g.submission_id = work.id AND g.grader_id = p_actor_id AND NOT g.is_second_grader)))
+    ) THEN RAISE EXCEPTION USING ERRCODE='PT403', MESSAGE='Summary review is not permitted'; END IF;
+    locked := work.status = 'approved' OR EXISTS (SELECT 1 FROM public.grade_approvals WHERE exam_id = work.exam_id);
+    SELECT * INTO draft FROM public.grading_summary_drafts WHERE submission_id = work.id ORDER BY id DESC LIMIT 1;
+    IF p_action IS DISTINCT FROM 'read' THEN
+        IF p_action IS NULL OR p_action NOT IN ('accept','discard') THEN
+            RAISE EXCEPTION USING ERRCODE='PT422', MESSAGE='Invalid decision';
+        END IF;
+        IF locked OR draft.id IS NULL OR draft.id IS DISTINCT FROM p_draft_id OR draft.decision IS NOT NULL THEN
+            RAISE EXCEPTION USING ERRCODE='PT409', MESSAGE='Draft unavailable for review';
+        END IF;
+        IF p_action = 'accept' THEN
+            IF work.final_comment IS DISTINCT FROM p_expected_comment THEN
+                RAISE EXCEPTION USING ERRCODE='PT409', MESSAGE='Saved comment changed';
+            END IF;
+            IF p_text IS NULL OR btrim(p_text) = '' OR length(p_text) > 4000 THEN
+                RAISE EXCEPTION USING ERRCODE='PT422', MESSAGE='Invalid comment';
+            END IF;
+            outcome := CASE WHEN p_text = draft.original_text THEN 'Accepted' ELSE 'Accepted with edits' END;
+            UPDATE public.submissions SET final_comment = p_text WHERE id = work.id;
+            work.final_comment := p_text;
+        ELSE
+            outcome := 'Discarded';
+        END IF;
+        UPDATE public.grading_summary_drafts SET decision = outcome WHERE id = draft.id;
+        draft.decision := outcome;
+        INSERT INTO public.audit_logs (actor_user_id, action, target_type, target_id, submission_id, new_value)
+        VALUES (p_actor_id, 'summary.reviewed', 'grading_summary_draft', draft.id::text, work.id,
+            jsonb_build_object('decision', outcome));
+    END IF;
+    RETURN jsonb_build_object('submission_id', work.id::text, 'saved_comment', work.final_comment, 'locked', locked,
+        'decision', draft.decision, 'draft', CASE WHEN draft.id IS NOT NULL AND draft.decision IS NULL AND NOT locked THEN
+            jsonb_build_object('id', draft.id::text, 'text', draft.original_text) END);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_summary_review(uuid,bigint,text,bigint,text,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_summary_review(uuid,bigint,text,bigint,text,text) TO service_role;
+NOTIFY pgrst, 'reload schema';
+
+-- =====================================================================
+-- 36. SERVER-ONLY STUDENT FEEDBACK
+-- GET /Feedback (task 16.1, contract: docs/api/feedback-contract.md).
+--
+-- Only the submission's own student may read it: an active account with
+-- course role 'student' in the exam's course and an active roster entry
+-- (docs/Roles and Permissions.pdf §4.4, "Own, after approval"). Staff are
+-- refused like everyone else. Checks stop at the first failure: caller
+-- active (PT401), valid ID (PT422), submission exists (PT404), owner
+-- (PT403).
+--
+-- Before approval (no grade_approvals row for the exam, or the submission
+-- is not active or not 'approved': the export counts only active ones) the
+-- reply is only the IDs and approved = false. After approval it adds, per rubric
+-- criterion in position order, the main grader's score and comment (the
+-- same scores the export in section 20 totals) and the start of that
+-- grader's earliest marked interval for the criterion. A missing main
+-- grader or score fails with PT409 rather than show a partial grade.
+-- storage.video_key is for the backend to sign; it never reaches the client.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION public.viva_student_feedback(
+    p_actor_id uuid,
+    p_submission_id bigint
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_submission public.submissions%ROWTYPE;
+    v_course_id bigint;
+    v_main uuid;
+    v_reply jsonb;
+    v_criteria jsonb;
+    v_incomplete boolean;
+BEGIN
+    SELECT u.is_active INTO v_active FROM public.users AS u WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_submission_id IS NULL OR p_submission_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive submission ID is required';
+    END IF;
+    SELECT * INTO v_submission FROM public.submissions AS s WHERE s.id = p_submission_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Submission not found';
+    END IF;
+    SELECT e.course_id INTO v_course_id FROM public.exams AS e WHERE e.id = v_submission.exam_id;
+    IF v_submission.student_id <> p_actor_id
+       OR NOT EXISTS (
+           SELECT 1 FROM public.enrollments AS en
+           WHERE en.course_id = v_course_id AND en.user_id = p_actor_id AND en.course_role = 'student')
+       OR NOT EXISTS (
+           SELECT 1 FROM public.exam_assignments AS a
+           WHERE a.exam_id = v_submission.exam_id AND a.student_id = p_actor_id AND a.status = 'active') THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Feedback access is not permitted';
+    END IF;
+
+    v_reply := jsonb_build_object(
+        'student_id', v_submission.student_id::text,
+        'exam_id', v_submission.exam_id::text,
+        'submission_id', v_submission.id::text
+    );
+    IF NOT v_submission.is_active OR v_submission.status <> 'approved'
+       OR NOT EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = v_submission.exam_id) THEN
+        RETURN v_reply || jsonb_build_object('approved', false);
+    END IF;
+
+    SELECT sg.grader_id INTO v_main
+    FROM public.submission_graders AS sg
+    WHERE sg.submission_id = v_submission.id AND NOT sg.is_second_grader;
+
+    SELECT bool_or(cs.id IS NULL),
+           jsonb_agg(jsonb_build_object(
+               'criterion_id', rc.id::text,
+               'name', rc.name,
+               'score', trim_scale(cs.points)::text,
+               'max_points', trim_scale(rc.max_points)::text,
+               'comment', cs.comment,
+               'evidence_start_ms', (
+                   SELECT min(gi.start_ms) FROM public.grader_intervals AS gi
+                   WHERE gi.submission_id = v_submission.id
+                     AND gi.grader_id = v_main
+                     AND gi.criterion_id = rc.id)
+           ) ORDER BY rc.position)
+    INTO v_incomplete, v_criteria
+    FROM public.rubric_criteria AS rc
+    LEFT JOIN public.criterion_scores AS cs
+      ON cs.submission_id = v_submission.id AND cs.criterion_id = rc.id AND cs.grader_id = v_main
+    WHERE rc.exam_id = v_submission.exam_id;
+
+    -- No main grader leaves every score NULL; no criteria leaves v_incomplete NULL.
+    IF v_incomplete IS NOT FALSE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Approved grades are incomplete';
+    END IF;
+
+    RETURN v_reply || jsonb_build_object(
+        'approved', true,
+        'final_comment', v_submission.final_comment,
+        'criteria', v_criteria,
+        'storage', jsonb_build_object('video_key', v_submission.video_r2_key)
+    );
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_student_feedback(uuid, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_student_feedback(uuid, bigint) TO service_role;
 
 NOTIFY pgrst, 'reload schema';

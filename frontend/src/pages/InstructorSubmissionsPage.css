@@ -49,6 +49,10 @@
 .instructor-submissions__error { border-color: #fecaca; color: #991b1b; }
 .instructor-submissions__advanced { margin-top: 25px; padding-top: 18px; border-top: 1px solid #e2e8f0; color: #64748b; font-size: .8rem; }
 .instructor-submissions__advanced summary { cursor: pointer; }
+.instructor-submissions__approval { padding: 10px 14px; border: 1px solid #d9e3ef; border-radius: 8px; background: #fff; }
+.instructor-submissions__approval summary { width: fit-content; min-height: 32px; align-content: center; color: #075985; font-weight: 600; cursor: pointer; }
+.instructor-submissions__approval summary:hover { text-decoration: underline; }
+.instructor-submissions__approval > p { margin: 6px 0; color: #475569; font-size: .875rem; }
 .instructor-submissions__advanced .submission-details__open { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; margin: 15px 0; }
 .instructor-submissions__advanced .submission-details__open > div { flex: 1 1 180px; min-width: 0; }
 @media(max-width: 640px) {

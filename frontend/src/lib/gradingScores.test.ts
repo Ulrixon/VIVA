@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { ApiClientError } from './authenticatedApiClient'
 import type { SavedCriterion } from './examBuilder'
 import type { AiSuggestion, SavedScore } from './gradingScores'
-import { buildScoreRequest, displayPoints, normalizePoints, parseScoreResponse, parseWorkspaceScores, scoreErrorMessage, scoreFailure } from './gradingScores'
+import { buildScoreRequest, displayPoints, draftAfterScoreSave, draftFromScore, hasScoreEdits,
+  normalizePoints, parseScoreResponse, parseWorkspaceScores, scoreErrorMessage, scoreFailure } from './gradingScores'
 
 const criterion: SavedCriterion = { criterion_id: '7', position: 1, name: 'Explains stacks', description: null, max_points: '10.00',
   levels: [{ level_id: '71', label: 'Complete', points: '10.00', description: null }] }
@@ -10,6 +11,23 @@ const suggestion: AiSuggestion = { suggestionId: '301', criterionId: '7', sugges
 const saved: SavedScore = { criterionId: '7', points: '6.50', decision: 'overridden', comment: null, aiSuggestionId: '301', updatedAt: '2026-11-13T15:00:00Z' }
 const input = { submissionId: '42', criterion, suggestion: null, saved: null, pointsText: '', comment: '' }
 const invalid = (): never => { throw new ApiClientError(503, 'bad') }
+
+describe('score drafts and confirmed progress', () => {
+  it('distinguishes zero from an empty field and accepts equivalent saved decimal values', () => {
+    expect(hasScoreEdits(draftFromScore(), undefined, '10.00')).toBe(false)
+    expect(hasScoreEdits({ points: '0', comment: '' }, undefined, '10.00')).toBe(true)
+    expect(hasScoreEdits({ points: '6.50', comment: '  ' }, saved, '10.00')).toBe(false)
+    expect(hasScoreEdits({ points: '', comment: '' }, saved, '10.00')).toBe(true)
+  })
+  it('preserves separately edited points when only the comment is saved', () => {
+    const draft = { points: '8', comment: '  Added context  ' }
+    const confirmed = { ...saved, comment: 'Added context' }
+    expect(draftAfterScoreSave('annotate', draft, saved, confirmed)).toEqual({ points: '8', comment: 'Added context' })
+    expect(draftAfterScoreSave('annotate', { ...draft, points: '' }, undefined, confirmed)).toEqual({ points: '6.5', comment: 'Added context' })
+    expect(draftAfterScoreSave('accept', draft, saved, confirmed)).toEqual(draftFromScore(confirmed))
+    expect(draftAfterScoreSave('override', draft, saved, confirmed)).toEqual(draftFromScore(confirmed))
+  })
+})
 
 describe('score requests (task 12.3)', () => {
   it('accepts the AI suggestion with its points and id', () => {
@@ -32,7 +50,7 @@ describe('score requests (task 12.3)', () => {
       body: { points: '6.50', decision: 'annotated', ai_suggestion_id: '301', comment: 'Missed the base case.' } })
     expect(buildScoreRequest('annotate', { ...input, suggestion, comment: 'Fine.' })).toMatchObject({ ok: true, body: { points: '8.00', ai_suggestion_id: '301' } })
     expect(buildScoreRequest('annotate', { ...input, saved, comment: '   ' })).toMatchObject({ ok: false, error: expect.stringContaining('Write a comment') })
-    expect(buildScoreRequest('annotate', { ...input, comment: 'x' })).toMatchObject({ ok: false, error: expect.stringContaining('no score to annotate') })
+    expect(buildScoreRequest('annotate', { ...input, comment: 'x' })).toMatchObject({ ok: false, error: expect.stringContaining('choose Save score') })
   })
   it('normalizes and displays points', () => {
     expect(normalizePoints(' 7.5 ', '10.00')).toBe('7.50'); expect(normalizePoints('.5', '10.00')).toBe('0.50')
@@ -77,6 +95,6 @@ describe('saved scores and suggestions in the workspace reply', () => {
   it('explains save errors', () => {
     expect(scoreErrorMessage(new ApiClientError(409, ''))).toContain('approved, or another grader')
     expect(scoreErrorMessage(new ApiClientError(403, ''))).toContain('may not score')
-    expect(scoreErrorMessage(new Error('x'))).toContain('not saved')
+    expect(scoreErrorMessage(new Error('x'))).toContain('Reopen the submission to check your saved score')
   })
 })

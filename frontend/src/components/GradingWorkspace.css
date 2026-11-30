@@ -1,4 +1,17 @@
 .grading-workspace { margin-top: 18px; min-width: 0; color: #0f172a; font-size: 14px; }
+.grading-workspace__steps {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; margin: 0 0 14px;
+  padding: 12px 16px; border: 1px solid #cbdcea; border-radius: 9px; background: #f3f8fc; list-style: decimal;
+}
+.grading-workspace__steps li { margin-inline-start: 1.35em; padding-inline-start: 2px; }
+.grading-workspace__steps li::marker { color: #075985; font-weight: 700; }
+.grading-workspace__steps strong, .grading-workspace__steps span { display: block; }
+.grading-workspace__steps span { color: #475569; font-size: 13px; line-height: 1.5; }
+.grading-workspace__level-guide summary, .grading-score__tools summary, .grading-workspace__evidence-tools summary {
+  width: fit-content; padding-block: 4px; cursor: pointer; color: #075985; font-size: 13px; font-weight: 600;
+}
+.grading-workspace__level-guide summary:hover, .grading-score__tools summary:hover, .grading-workspace__evidence-tools summary:hover { text-decoration: underline; }
+.grading-workspace__level-guide[open] .grading-workspace__levels { margin-block: 8px; }
 .grading-workspace__panels { display: grid; grid-template-columns: minmax(275px, 1fr) minmax(0, 2fr); gap: 20px; align-items: start; min-width: 0; height: var(--workspace-height, max(420px, calc(100dvh - 300px))); }
 .grading-workspace__evidence { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 16px; min-width: 0; height: 100%; min-height: 0; }
 .grading-workspace__rubric-panel, .grading-workspace__transcript-panel, .grading-workspace__loading { min-width: 0; border: 1px solid #d9e3ef; border-radius: 10px; background: #fff; }
@@ -25,6 +38,8 @@
 .grading-workspace__criterion { border: 1px solid #d9e3ef; border-radius: 8px; padding: 14px; margin-bottom: 12px; overflow-wrap: anywhere; }
 .grading-workspace__criterion:last-child { margin-bottom: 0; }
 .grading-workspace__criterion--selected { background: #e9f3ff; border-color: #93c5fd; }
+.grading-workspace__criterion--selected:has(.grading-score) { background: #fff; border-color: #90b6d3; border-inline-start: 3px solid #0369a1; }
+.grading-workspace__criterion-select:hover .grading-workspace__criterion-name { text-decoration: underline; }
 .grading-workspace__criterion-select { display: flex; align-items: start; justify-content: space-between; gap: 10px; width: 100%; text-align: left; color: #101a35; font-size: 15px; font-weight: 650; background: transparent; border: 0; border-radius: 3px; cursor: pointer; padding: 0; min-height: 32px; }
 .grading-workspace__criterion-select > span:last-child { white-space: nowrap; font-size: 12px; }
 .grading-workspace__criterion-number { color: #60728c; font-size: 12px; padding-top: 3px; }
@@ -76,9 +91,18 @@
   .grading-workspace__evidence { height: auto; grid-template-rows: auto auto; }
   .grading-workspace__rubric-panel { position: static; height: auto; }
   .grading-workspace__rubric-scroll { flex: initial; max-height: 320px; }
+  .grading-workspace__rubric-panel:has(.grading-score__summary) .grading-workspace__rubric-scroll { max-height: min(70dvh, 620px); }
   .grading-workspace__transcript-panel { height: auto; }
   .grading-workspace__transcript-panel .submission-transcript__segments { flex: initial; max-height: 360px; }
   .grading-workspace__transcript-scroll { flex: initial; max-height: 360px; }
+}
+@media (min-width: 901px) {
+  .grading-workspace__panels:has(.grading-score__summary) { grid-template-columns: minmax(310px, .9fr) minmax(0, 1.25fr); }
+}
+@media (max-width: 640px) {
+  .grading-workspace__steps { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .grading-workspace__steps strong, .grading-workspace__steps span { display: inline; }
+  .grading-workspace__steps span { margin-inline-start: .4em; }
 }
 @media (min-width: 901px) and (max-height: 850px) {
   /* Leave a complete cited sentence visible below the native player controls. */

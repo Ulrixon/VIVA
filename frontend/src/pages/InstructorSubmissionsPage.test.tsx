@@ -46,8 +46,8 @@ describe('instructor submission overview states', () => {
     expect(html).toContain('Ready for review')
     expect(html).toContain('Not submitted')
     expect(html).toContain('PDF attached')
-    expect(html).toContain('Review submission for Synthetic Amber')
-    expect(html).not.toContain('Review submission for Synthetic Blake')
+    expect(html).toContain('Grade submission<span class="sr-only"> for Synthetic Amber')
+    expect(html).not.toContain('for Synthetic Blake</span>')
     expect(html).toContain('Awaiting submission')
     expect(html).toContain('Showing 2 of 2 students')
     expect(html).toMatch(/datetime="2026-11-02T12:00:00Z"/i)
@@ -56,7 +56,7 @@ describe('instructor submission overview states', () => {
     const html = render({ status: 'ready', rows }, 'not-submitted')
     expect(html).toContain('Synthetic Blake')
     expect(html).not.toContain('Synthetic Amber')
-    expect(html).not.toContain('Review work')
+    expect(html).not.toContain('Grade submission')
     expect(html).toContain('Showing 1 of 2 students')
   })
   it('shows a clear no-match result without claiming the roster is empty', () => {
@@ -74,7 +74,12 @@ describe('instructor submission overview states', () => {
     const html = render({ status: 'ready', rows: [{ ...rows[0], submission: { ...rows[0].submission!, status: 'error', hasReport: false } }] })
     expect(html).toContain('Processing failed')
     expect(html).toContain('No report attached')
-    expect(html).toContain('Review work')
+    expect(html).toContain('Grade submission')
+  })
+  it('labels approved submissions as view-only in the roster', () => {
+    const html = render({ status: 'ready', rows: [{ ...rows[0], submission: { ...rows[0].submission!, status: 'approved' } }] })
+    expect(html).toContain('View approved work<span class="sr-only"> for Synthetic Amber')
+    expect(html).not.toContain('Grade submission')
   })
   it('shows the processing failure reason when the API supplies one', () => {
     const html = render({ status: 'ready', rows: [{ ...rows[0], submission: { ...rows[0].submission!, status: 'error', errorMessage: 'Transcription failed' } }] })
@@ -97,7 +102,7 @@ describe('instructor submission overview states', () => {
   })
   it('respects the existing instructor operation lock', () => {
     const html = render({ status: 'ready', rows }, 'all', '', true)
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-label="Review submission for Synthetic Amber"/)
+    expect(html).toMatch(/<button[^>]*disabled="">Grade submission<span class="sr-only"> for Synthetic Amber/)
   })
   it('escapes student labels rather than executing their content', () => {
     const html = render({ status: 'ready', rows: [{ ...rows[1], fullName: '<script>synthetic()</script>' }] })

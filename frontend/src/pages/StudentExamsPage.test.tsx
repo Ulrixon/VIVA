@@ -1,5 +1,6 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import StudentExamsPage, { StudentExamsContent } from './StudentExamsPage'
 import type { StudentExamsViewState } from './StudentExamsPage'
@@ -13,6 +14,15 @@ const render = (state: StudentExamsViewState, retry: (() => void) | null = vi.fn
   state, onRetry: retry, now: Date.parse('2026-10-14T00:00:00Z'),
 }))
 describe('student My Exams state rendering', () => {
+  it('links a submitted exam to its authenticated feedback without adding navigation to a status-only list', () => {
+    const submitted: StudentExam = { ...exam, submission: { submission_id: '21', status: 'approved' } }
+    const content = (item: StudentExam, onRecordExam?: (id: string) => void) =>
+      <MemoryRouter><StudentExamsContent state={{ status: 'ready', exams: [item] }} onRetry={null} onRecordExam={onRecordExam} /></MemoryRouter>
+    const href = `href="/student/exams/${exam.exam_id}/feedback"`
+    expect(renderToStaticMarkup(content(submitted, vi.fn()))).toContain(href)
+    expect(renderToStaticMarkup(content(exam, vi.fn()))).not.toContain(href)
+    expect(renderToStaticMarkup(content(submitted))).not.toContain(href)
+  })
   it('shows an accessible loading state rather than claiming the list is empty', () => {
     const html = render({ status: 'loading' })
     expect(html).toContain('My Exams')
@@ -89,25 +99,33 @@ describe('student My Exams state rendering', () => {
     expect(html).toContain('Sign in with a student account')
     expect(list).not.toHaveBeenCalled()
   })
-  it('offers real recording and upload instructions only when the route supplies it and no active submission exists', () => {
+  it.each([
+    { status: 'loading' }, { status: 'ready', exams: [] }, { status: 'error', message: 'Try again.' },
+  ] as const)('keeps one practice guide available when the exam list is $status', (state) => {
+    const html = renderToStaticMarkup(<StudentExamsContent state={state} onRetry={null} practiceHref="/student/recording-demo" />)
+    expect(html.match(/How to submit an exam/g)).toHaveLength(1)
+    expect(html).toContain('href="/student/recording-demo"')
+    expect(html.indexOf('Open your exam')).toBeLessThan(html.indexOf('Upload your files'))
+    expect(html.indexOf('Upload your files')).toBeLessThan(html.indexOf('Confirm your answers'))
+    expect(html).toContain('<b>Submitted</b>')
+  })
+  it('opens the assigned exam for either recording or an existing file', () => {
     const onRecordExam = vi.fn()
     const html = renderToStaticMarkup(createElement(StudentExamsContent, {
       state: { status: 'ready', exams: [exam] }, onRetry: null, onRecordExam,
     }))
-    expect(html).toContain('aria-label="Record response for Synthetic oral exam"')
-    expect(html).toContain('Record response</button>')
-    expect(html).toContain('video for each question')
-    expect(html).toContain('Add your PDF report, review your files, then submit')
+    expect(html).toContain('aria-label="Open exam for Synthetic oral exam"')
+    expect(html).toContain('Open exam</button>')
     expect(html).not.toContain('mock exam content')
     expect(onRecordExam).not.toHaveBeenCalled()
-    expect(render({ status: 'ready', exams: [exam] })).not.toContain('Record response</button>')
+    expect(render({ status: 'ready', exams: [exam] })).not.toContain('Open exam</button>')
   })
   it.each(STUDENT_SUBMISSION_STATES)('does not offer another recording for an existing %s response', (status) => {
     const html = renderToStaticMarkup(createElement(StudentExamsContent, {
       state: { status: 'ready', exams: [{ ...exam, submission: { submission_id: '20', status } }] },
       onRetry: null, onRecordExam: vi.fn(),
     }))
-    expect(html).not.toContain('Record response</button>')
+    expect(html).not.toContain('Open exam</button>')
     expect(html).toContain('Review submission</button>')
   })
   it('does not remove the local recorder entry based on a client-side deadline calculation', () => {
@@ -116,6 +134,6 @@ describe('student My Exams state rendering', () => {
       onRetry: null, onRecordExam: vi.fn(), now: Date.parse('2026-10-26T00:00:00Z'),
     }))
     expect(html).toContain('Deadline has passed')
-    expect(html).toContain('Record response</button>')
+    expect(html).toContain('Open exam</button>')
   })
 })

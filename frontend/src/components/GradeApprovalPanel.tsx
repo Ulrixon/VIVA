@@ -130,7 +130,7 @@ export function GradeApprovalSummary({ state, prefix, disabled, confirming, busy
             <span><strong>{name(item)}</strong> · {REVIEW_STATUS_LABELS[item.status]} · {item.score === null ? 'not scored yet'
               : `${item.scored} of ${plural(state.criteriaCount, 'criterion', 'criteria')} scored`}</span>
             {onReview && <button type="button" disabled={disabled} onClick={() => onReview(item.submissionId)}
-              aria-label={`Review work for ${name(item)}`}>Review work</button>}
+              aria-label={`Grade submission for ${name(item)}`}>Grade submission</button>}
           </li>)}</ul></>}
     {counts.submitted > 0 && <ScoreTable state={state} prefix={prefix} />}
     {exportControls && <p className="grade-approval__hint">Export to Canvas becomes available after you approve the final grades.</p>}

@@ -340,3 +340,35 @@ describe('double grading: permissions (task 20.4)', () => {
     assert.deepEqual(rows[0], { anon: false, rls: true })
   })
 })
+
+describe('instructor disagreement view', () => {
+  const review = async (sub=null, who=actor.instructor) => (await db.query(
+    'SELECT public.viva_disagreement_review($1,$2,$3) AS r',[who,exam.main,sub])).rows[0].r
+  it('ranks completed current pairs by the absolute total gap and protects unfinished pairs', async () => {
+    await expectSqlState('PT404',()=>review(submission.b))
+    await expectSqlState('PT403',()=>review(null,actor.foreignInstructor))
+    await expectSqlState('PT403',()=>review(null,actor.taMain))
+    await db.exec('BEGIN')
+    try {
+      // Set up the scored pairs even when this suite runs on its own.
+      await submit(actor.taSecond, submission.a, criterion.content, 7)
+      await submit(actor.taSecond, submission.a, criterion.delivery, 5)
+      await submit(actor.instructor, submission.b, criterion.content, 9)
+      await submit(actor.instructor, submission.b, criterion.delivery, 5)
+      assert.deepEqual((await review()).pairs.map(p => [p.submission_id, p.gap]), [[submission.a, '0']])
+      await submit(actor.taSecond,submission.b,criterion.content,2)
+      await submit(actor.taSecond,submission.b,criterion.delivery,3)
+      const result=await review()
+      assert.deepEqual(result.pairs.map(p=>[p.submission_id,p.gap]),[[submission.b,'9'],[submission.a,'0']])
+      const {rows:[seg]}=await db.query("INSERT INTO public.transcript_segments(submission_id,segment_no,start_ms,end_ms,raw_speaker,speaker,text) VALUES($1,1,0,1000,'A','student','Links the observation') RETURNING id",[submission.b])
+      const {rows:[suggestion]}=await db.query("INSERT INTO public.ai_suggestions(submission_id,criterion_id,suggested_points,status,model_name,prompt_version) VALUES($1,$2,2,'supported','test','1') RETURNING id",[submission.b,criterion.content])
+      await db.query('INSERT INTO public.ai_suggestion_citations(submission_id,suggestion_id,segment_id) VALUES($1,$2,$3)',[submission.b,suggestion.id,seg.id])
+      await db.query('UPDATE public.criterion_scores SET ai_suggestion_id=$1 WHERE submission_id=$2 AND criterion_id=$3 AND grader_id=$4',[suggestion.id,submission.b,criterion.content,actor.taSecond])
+      const opened=await review(submission.b)
+      assert.equal(opened.detail.complete,true)
+      assert.deepEqual(opened.citations,[{suggestion_id:String(suggestion.id),criterion_id:criterion.content,segment_id:String(seg.id),start_ms:0,text:'Links the observation'}])
+      await db.query("UPDATE public.transcript_segments SET speaker='examiner' WHERE id=$1",[seg.id])
+      assert.deepEqual((await review(submission.b)).citations,[])
+    } finally {await db.exec('ROLLBACK')}
+  })
+})

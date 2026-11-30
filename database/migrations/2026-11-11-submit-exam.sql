@@ -104,6 +104,9 @@ BEGIN
     ) THEN
         RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'resubmission_not_allowed';
     END IF;
+    IF EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = p_exam_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'grades_locked';
+    END IF;
     UPDATE public.submissions AS s SET is_active = false
     WHERE s.exam_id = p_exam_id AND s.student_id = p_actor_id AND s.is_active;
     INSERT INTO public.submissions (exam_id, student_id, video_r2_key, report_r2_key, video_upload_key, report_upload_key, report_uploaded_at)
@@ -188,6 +191,9 @@ BEGIN
         WHERE s.exam_id = p_exam_id AND s.student_id = p_actor_id
     ) THEN
         RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'resubmission_not_allowed';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = p_exam_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'grades_locked';
     END IF;
 
     UPDATE public.submissions AS s

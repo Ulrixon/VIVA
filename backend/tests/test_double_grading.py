@@ -207,3 +207,18 @@ def test_passed_on_messages_match_the_schema():
     section = schema[schema.index("-- 31. SERVER-ONLY DOUBLE GRADING READ"):schema.index("-- 32. SERVER-ONLY ADMINISTRATION")]
     for code in ("PT403", "PT404", "PT422"):
         assert set(re.findall(rf"ERRCODE = '{code}', MESSAGE = '([^']*)'", section)) == {module.CODES[code][2]}
+
+
+def test_disagreement_endpoint_returns_only_completed_pairs_to_the_course_instructor(client, monkeypatch):
+    app.dependency_overrides[current_user] = lambda: CurrentUser(USER, None, "instructor")
+    pair = {"submission_id": SUBMISSION, "student": "Demo learner", "grader_a": SECOND, "grader_b": USER, "gap": "1"}
+    data = {"exam_id": "9", "pairs": [pair], "detail": REVEALED, "citations": []}
+    calls = install_database(monkeypatch, lambda request: httpx.Response(200, json=data))
+    response = client.get("/GradingDisagreements?exam_id=9&submission_id=21")
+    assert response.status_code == 200 and response.json() == data
+    assert response.headers["cache-control"] == "no-store"
+    assert json.loads(calls[0].content) == {"p_actor_id": USER, "p_exam_id": "9", "p_submission_id": "21"}
+    for detail in (BLIND, {**REVEALED, "exam_id": "10"}):
+        data["detail"] = detail
+        denied = client.get("/GradingDisagreements?exam_id=9&submission_id=21")
+        assert denied.status_code == 503 and "Second grader comment" not in denied.text
