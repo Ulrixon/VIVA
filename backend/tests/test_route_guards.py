@@ -20,6 +20,7 @@ import repositories.administration
 import repositories.double_grading
 import repositories.exam_documents
 import repositories.exam_settings
+import repositories.feedback
 import repositories.grade_approval
 import repositories.grade_export
 import repositories.grader_agreement
@@ -70,6 +71,7 @@ ROUTES = {
     ("GET", "/exams/{exam_id}/content"): {"instructor"},
     ("GET", "/ClassSubmissions"): ANY,
     ("GET", "/IndividualSubmission"): ANY,
+    ("GET", "/Feedback"): ANY,
     ("GET", "/SubmissionWorkspace"): ANY,
     ("GET", "/ExportGrades"): {"instructor"},
     ("GET", "/SummaryReview"): ANY,
@@ -125,6 +127,7 @@ REQUESTS = {
     ("GET", "/exams/{exam_id}/content"): ("/exams/7/content", {}),
     ("GET", "/ClassSubmissions"): ("/ClassSubmissions?exam_id=7", {}),
     ("GET", "/IndividualSubmission"): ("/IndividualSubmission?submission_id=21", {}),
+    ("GET", "/Feedback"): ("/Feedback?submission_id=21", {}),
     ("GET", "/SubmissionWorkspace"): ("/SubmissionWorkspace?submission_id=21", {}),
     ("GET", "/ExportGrades"): ("/ExportGrades?exam_id=7", {}),
     ("GET", "/SummaryReview"): ("/SummaryReview?submission_id=21", {}),
@@ -162,7 +165,7 @@ REPOSITORIES = (
     repositories.uploads,
     repositories.submissions, repositories.submission_workspace, repositories.grade_export, repositories.grade_approval, repositories.double_grading,
     repositories.grader_agreement, repositories.grading_jobs, repositories.speakers, repositories.scores,
-    repositories.summary_review, repositories.ta_drift, repositories.administration,
+    repositories.summary_review, repositories.ta_drift, repositories.administration, repositories.feedback,
 )
 USER_ID = "11111111-1111-4111-8111-111111111111"
 FUTURE = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()

@@ -228,6 +228,18 @@
 --               TA; a TA sees only themselves (section 35). Read-only. No
 --               new columns, indexes or browser RLS grants; can be applied
 --               on its own.
+--   2026-11-26  Student feedback (task 16.1): viva_student_feedback for
+--               GET /Feedback returns the owning student's approved
+--               main-grader scores, comments and first evidence times
+--               (section 36). Read-only. No new columns, indexes or
+--               browser RLS grants; can be applied on its own.
+--   2026-11-26  Grade lock on new attempts: viva_upload_complete (sections
+--               19 and 27) and viva_submit_exam (section 27, also used by
+--               section 33) now refuse a new attempt with PT409
+--               grades_locked once the exam's grades are approved, as
+--               section 28 already documented; replays still return the
+--               stored result. Reapply sections 19 and 27 (or
+--               migrations/2026-11-11-submit-exam.sql) on hosted.
 -- =====================================================================
 
 
@@ -2594,6 +2606,9 @@ BEGIN
     ) THEN
         RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'resubmission_not_allowed';
     END IF;
+    IF EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = p_exam_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'grades_locked';
+    END IF;
 
     UPDATE public.submissions AS s
     SET is_active = FALSE
@@ -3816,6 +3831,9 @@ BEGIN
     ) THEN
         RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'resubmission_not_allowed';
     END IF;
+    IF EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = p_exam_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'grades_locked';
+    END IF;
     UPDATE public.submissions AS s SET is_active = false
     WHERE s.exam_id = p_exam_id AND s.student_id = p_actor_id AND s.is_active;
     INSERT INTO public.submissions (exam_id, student_id, video_r2_key, report_r2_key, video_upload_key, report_upload_key, report_uploaded_at)
@@ -3900,6 +3918,9 @@ BEGIN
         WHERE s.exam_id = p_exam_id AND s.student_id = p_actor_id
     ) THEN
         RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'resubmission_not_allowed';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = p_exam_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'grades_locked';
     END IF;
 
     UPDATE public.submissions AS s
@@ -6055,4 +6076,115 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.viva_summary_review(uuid,bigint,text,bigint,text,text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.viva_summary_review(uuid,bigint,text,bigint,text,text) TO service_role;
+NOTIFY pgrst, 'reload schema';
+
+-- =====================================================================
+-- 36. SERVER-ONLY STUDENT FEEDBACK
+-- GET /Feedback (task 16.1, contract: docs/api/feedback-contract.md).
+--
+-- Only the submission's own student may read it: an active account with
+-- course role 'student' in the exam's course and an active roster entry
+-- (docs/Roles and Permissions.pdf §4.4, "Own, after approval"). Staff are
+-- refused like everyone else. Checks stop at the first failure: caller
+-- active (PT401), valid ID (PT422), submission exists (PT404), owner
+-- (PT403).
+--
+-- Before approval (no grade_approvals row for the exam, or the submission
+-- is not active or not 'approved': the export counts only active ones) the
+-- reply is only the IDs and approved = false. After approval it adds, per rubric
+-- criterion in position order, the main grader's score and comment (the
+-- same scores the export in section 20 totals) and the start of that
+-- grader's earliest marked interval for the criterion. A missing main
+-- grader or score fails with PT409 rather than show a partial grade.
+-- storage.video_key is for the backend to sign; it never reaches the client.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION public.viva_student_feedback(
+    p_actor_id uuid,
+    p_submission_id bigint
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_active boolean;
+    v_submission public.submissions%ROWTYPE;
+    v_course_id bigint;
+    v_main uuid;
+    v_reply jsonb;
+    v_criteria jsonb;
+    v_incomplete boolean;
+BEGIN
+    SELECT u.is_active INTO v_active FROM public.users AS u WHERE u.id = p_actor_id;
+    IF NOT FOUND OR v_active IS NOT TRUE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT401', MESSAGE = 'Account is inactive or missing';
+    END IF;
+    IF p_submission_id IS NULL OR p_submission_id <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT422', MESSAGE = 'A positive submission ID is required';
+    END IF;
+    SELECT * INTO v_submission FROM public.submissions AS s WHERE s.id = p_submission_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT404', MESSAGE = 'Submission not found';
+    END IF;
+    SELECT e.course_id INTO v_course_id FROM public.exams AS e WHERE e.id = v_submission.exam_id;
+    IF v_submission.student_id <> p_actor_id
+       OR NOT EXISTS (
+           SELECT 1 FROM public.enrollments AS en
+           WHERE en.course_id = v_course_id AND en.user_id = p_actor_id AND en.course_role = 'student')
+       OR NOT EXISTS (
+           SELECT 1 FROM public.exam_assignments AS a
+           WHERE a.exam_id = v_submission.exam_id AND a.student_id = p_actor_id AND a.status = 'active') THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT403', MESSAGE = 'Feedback access is not permitted';
+    END IF;
+
+    v_reply := jsonb_build_object(
+        'student_id', v_submission.student_id::text,
+        'exam_id', v_submission.exam_id::text,
+        'submission_id', v_submission.id::text
+    );
+    IF NOT v_submission.is_active OR v_submission.status <> 'approved'
+       OR NOT EXISTS (SELECT 1 FROM public.grade_approvals AS ga WHERE ga.exam_id = v_submission.exam_id) THEN
+        RETURN v_reply || jsonb_build_object('approved', false);
+    END IF;
+
+    SELECT sg.grader_id INTO v_main
+    FROM public.submission_graders AS sg
+    WHERE sg.submission_id = v_submission.id AND NOT sg.is_second_grader;
+
+    SELECT bool_or(cs.id IS NULL),
+           jsonb_agg(jsonb_build_object(
+               'criterion_id', rc.id::text,
+               'name', rc.name,
+               'score', trim_scale(cs.points)::text,
+               'max_points', trim_scale(rc.max_points)::text,
+               'comment', cs.comment,
+               'evidence_start_ms', (
+                   SELECT min(gi.start_ms) FROM public.grader_intervals AS gi
+                   WHERE gi.submission_id = v_submission.id
+                     AND gi.grader_id = v_main
+                     AND gi.criterion_id = rc.id)
+           ) ORDER BY rc.position)
+    INTO v_incomplete, v_criteria
+    FROM public.rubric_criteria AS rc
+    LEFT JOIN public.criterion_scores AS cs
+      ON cs.submission_id = v_submission.id AND cs.criterion_id = rc.id AND cs.grader_id = v_main
+    WHERE rc.exam_id = v_submission.exam_id;
+
+    -- No main grader leaves every score NULL; no criteria leaves v_incomplete NULL.
+    IF v_incomplete IS NOT FALSE THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Approved grades are incomplete';
+    END IF;
+
+    RETURN v_reply || jsonb_build_object(
+        'approved', true,
+        'final_comment', v_submission.final_comment,
+        'criteria', v_criteria,
+        'storage', jsonb_build_object('video_key', v_submission.video_r2_key)
+    );
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.viva_student_feedback(uuid, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.viva_student_feedback(uuid, bigint) TO service_role;
+
 NOTIFY pgrst, 'reload schema';

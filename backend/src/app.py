@@ -8,6 +8,7 @@ from controllers.double_grading import router as double_grading_router
 from controllers.exam_documents import router as exam_documents_router
 from controllers.exam_settings import router as exam_settings_router
 from controllers.exams import router as exams_router
+from controllers.feedback import router as feedback_router
 from controllers.grade_approval import router as grade_approval_router
 from controllers.grade_export import router as grade_export_router
 from controllers.grader_agreement import router as grader_agreement_router
@@ -45,6 +46,7 @@ app.include_router(transcription_router)
 app.include_router(uploads_router)
 app.include_router(submissions_router)
 app.include_router(submission_workspace_router)
+app.include_router(feedback_router)
 app.include_router(grade_export_router)
 app.include_router(grade_approval_router)
 app.include_router(double_grading_router)
