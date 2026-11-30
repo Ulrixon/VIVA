@@ -1,3 +1,4 @@
+import SummaryReviewPanel from './SummaryReviewPanel'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ApiClientError } from '../lib/authenticatedApiClient'
@@ -303,6 +304,7 @@ export default function GradingWorkspace({ submissionId, workspaceApi, reviewApi
       <SubmissionWorkDetails submissionId={submissionId} reviewApi={reviewApi} examId={data.examId} examTitle={data.examTitle}
         onWorkLoaded={onWorkLoaded} onAccessFailure={onAccessFailure} onPlaybackTimeChange={onPlaybackTimeChange}
         playerRef={player} panels={{ rubric, transcript }} />
+      {workspaceApi.summaries && <SummaryReviewPanel key={JSON.stringify([actorId,submissionId])} submissionId={submissionId} api={workspaceApi.summaries} />}
       {children}
     </GradingWorkspaceContext.Provider>}
   </div>

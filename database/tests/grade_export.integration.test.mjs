@@ -325,3 +325,53 @@ describe('grade export: refusals', () => {
     assert.equal(rows[0].n, 0)
   })
 })
+
+describe('reviewed summary drafts and the exported comment', () => {
+  async function setupReview() {
+    const e = exam.notApproved
+    const { rows: [row] } = await db.query("UPDATE public.submissions SET status = 'graded' WHERE exam_id = $1 RETURNING id::text", [e])
+    const createDraft = async (id, text) => (await db.query(
+      'INSERT INTO public.grading_summary_drafts(submission_id,original_text) VALUES ($1,$2) RETURNING id::text',[id,text])).rows[0].id
+    const call = async (id, action='read', draft=null, text=null, original=null, who=actor.instructor) =>
+      (await db.query('SELECT public.viva_summary_review($1,$2,$3,$4,$5,$6) AS r',[who,id,action,draft,text,original])).rows[0].r
+    return {e,id:row.id,createDraft,call}
+  }
+  it('keeps accepted edits verbatim through approval/export, with an edit audit, and exports an empty discarded comment', async () => {
+    const {e,id,createDraft,call} = await setupReview()
+    const d = await createDraft(id,'Original summary')
+    const exact = 'Strong reasoning, "clear evidence".\nRevisit criterion 2. '
+    assert.equal((await call(id)).saved_comment,null)
+    assert.equal((await call(id,'accept',d,exact)).decision,'Accepted with edits')
+    assert.equal((await call(id)).saved_comment,exact)
+    await roster(e,actor.studentB)
+    const second = await addSubmission(e,actor.studentB,'graded')
+    await mainGrader(second)
+    const {rows:[criterion]} = await db.query('SELECT id FROM public.rubric_criteria WHERE exam_id=$1',[e])
+    await score(second,criterion.id,6)
+    await call(second,'discard',await createDraft(second,'Never export this'))
+    assert.equal((await call(second)).saved_comment,null)
+    const audit = await db.query("SELECT new_value->>'decision' AS decision FROM public.audit_logs WHERE action='summary.reviewed' ORDER BY id")
+    assert.deepEqual(audit.rows.map(r=>r.decision),['Accepted with edits','Discarded'])
+    await db.query('SELECT public.viva_grade_approve($1,$2)',[actor.instructor,e])
+    const exported = await exportGrades(e)
+    assert.deepEqual(exported.students.map(s=>s.comment),[exact,null])
+  })
+  it('protects prior comments, superseded drafts, approved grades and foreign users', async () => {
+    const {id,createDraft,call} = await setupReview()
+    const old = await createDraft(id,'First')
+    const current = await createDraft(id,'Second')
+    await expectSqlState('PT409',()=>call(id,'accept',old,'Overwrite'))
+    await expectSqlState('PT403',()=>call(id,'accept',current,'Unauthorized',null,actor.foreignInstructor))
+    await expectSqlState('PT403',()=>call(id,'read',null,null,null,actor.studentA))
+    await db.query('INSERT INTO public.submission_graders(submission_id,grader_id,is_second_grader) VALUES($1,$2,true)',[id,actor.secondGrader])
+    await expectSqlState('PT403',()=>call(id,'read',null,null,null,actor.secondGrader))
+    await db.query("UPDATE public.submissions SET final_comment='Earlier comment' WHERE id=$1",[id])
+    await expectSqlState('PT409',()=>call(id,'accept',current,'Replace',null))
+    assert.equal((await call(id,'discard',current)).saved_comment,'Earlier comment')
+    const latest=await createDraft(id,'Original')
+    assert.equal((await call(id,'accept',latest,'Original','Earlier comment')).decision,'Accepted')
+    const locked=await createDraft(id,'Too late')
+    await db.query("UPDATE public.submissions SET status='approved' WHERE id=$1",[id])
+    await expectSqlState('PT409',()=>call(id,'accept',locked,'Too late','Original'))
+  })
+})
