@@ -102,17 +102,17 @@ test('instructor and student complete one exam from creation to Canvas export', 
     })
 
     await test.step('instructor scores the submission', async () => {
-      await instructor.getByRole('button', { name: /^Review submission for / }).click()
+      await instructor.getByRole('button', { name: /^Grade submission for / }).click()
       const criterion = instructor.getByRole('group', { name: `Score criterion 1: ${CRITERION}` })
-      // The score label includes the maximum ("Score / 10"), so match the start only.
-      await criterion.getByRole('textbox', { name: /^Score\b/ }).fill(SCORE)
+      await criterion.getByRole('textbox', { name: 'Your points', exact: true }).fill(SCORE)
       await criterion.getByRole('textbox', { name: /^Comment\b/ }).fill('E2E: clear definition; mention in-order traversal.')
-      await criterion.getByRole('button', { name: /^Override/ }).click()
-      await expect(instructor.getByText(/Scored 1 of 1/)).toBeVisible()
+      await criterion.getByRole('button', { name: 'Save score', exact: true }).click()
+      await expect(instructor.getByText('1 of 1 criterion scored', { exact: true })).toBeVisible()
     })
 
     await test.step('instructor approves final grades', async () => {
       await instructor.goto(`/instructor/submissions?exam=${examId}`)
+      await instructor.getByText('Final grade approval for this exam', { exact: true }).click()
       await instructor.getByRole('button', { name: 'Approve final grades…' }).click()
       await instructor.getByRole('button', { name: 'Approve final grades', exact: true }).click()
       await expect(instructor.getByText(/scores can no longer change/)).toBeVisible()

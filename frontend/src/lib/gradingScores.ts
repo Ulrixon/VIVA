@@ -40,7 +40,7 @@ export interface ScoreRequest {
 export const MAX_COMMENT_LENGTH = 4000
 /** Keys that work anywhere in the grading workspace except while typing (task 12.3). */
 export const SCORE_SHORTCUTS = Object.freeze([
-  ['A', 'Accept'], ['O', 'Override'], ['C', 'Comment'], ['J', 'Next'], ['K', 'Previous'],
+  ['A', 'Save suggested score'], ['O', 'Focus points'], ['C', 'Focus comment'], ['J', 'Next criterion'], ['K', 'Previous criterion'],
 ] as const)
 const ID = /^[1-9][0-9]{0,18}$/
 const POINTS = /^[0-9]{1,3}\.[0-9]{2}$/
@@ -63,8 +63,26 @@ export function normalizePoints(text: string, maxPoints: string): string | null 
 /** "8.50" → "8.5", "10.00" → "10", matching the rubric panel. */
 export function displayPoints(points: string): string { return points.replace(/\.00$/, '').replace(/(\.\d)0$/, '$1') }
 
+export interface ScoreDraft { readonly points: string; readonly comment: string }
+
+export function draftFromScore(score?: SavedScore): ScoreDraft {
+  return { points: score ? displayPoints(score.points) : '', comment: score?.comment ?? '' }
+}
+
+export function hasScoreEdits(draft: ScoreDraft | undefined, score: SavedScore | undefined, maximum: string): boolean {
+  if (!draft) return false
+  const pointsChanged = score ? normalizePoints(draft.points, maximum) !== score.points : draft.points !== ''
+  return pointsChanged || draft.comment.trim() !== (score?.comment ?? '').trim()
+}
+
+export function draftAfterScoreSave(action: ScoreAction, draft: ScoreDraft, previous: SavedScore | undefined, stored: SavedScore): ScoreDraft {
+  const confirmed = draftFromScore(stored)
+  // A comment-only save keeps the stored points. Keep a different, unsaved points entry in the form.
+  return action === 'annotate' && draft.points !== draftFromScore(previous).points ? { ...confirmed, points: draft.points } : confirmed
+}
+
 export function decisionLabel(decision: ScoreDecision): string {
-  return decision === 'accepted' ? 'Accepted' : decision === 'overridden' ? 'Overridden' : 'Annotated'
+  return decision === 'accepted' ? 'AI score accepted' : decision === 'overridden' ? 'Manually scored' : 'Comment saved'
 }
 
 export type ScoreBuild = { readonly ok: true; readonly body: ScoreRequest } | { readonly ok: false; readonly error: string }
@@ -91,7 +109,7 @@ export function buildScoreRequest(action: ScoreAction, input: {
     ? { time_spent_ms: Math.min(input.timeSpentMs, 2147483647) } : {}
   const base = { submission_id: submissionId, criterion_id: criterion.criterion_id, comment, ...time }
   if (action === 'accept') {
-    if (!suggestion) return { ok: false, error: 'There is no AI suggestion to accept for this criterion yet. Enter a score and use Override.' }
+    if (!suggestion) return { ok: false, error: 'There is no AI suggestion for this criterion. Enter your points and choose Save score.' }
     return { ok: true, body: { ...base, points: suggestion.suggestedPoints, decision: 'accepted', ai_suggestion_id: suggestion.suggestionId } }
   }
   if (action === 'override') {
@@ -99,10 +117,10 @@ export function buildScoreRequest(action: ScoreAction, input: {
     if (points === null) return { ok: false, error: `Enter a score from 0 to ${displayPoints(criterion.max_points)}, with at most 2 decimals.` }
     return { ok: true, body: { ...base, points, decision: 'overridden', ai_suggestion_id: suggestion?.suggestionId ?? null } }
   }
-  if (!comment) return { ok: false, error: 'Write a comment to annotate the score.' }
+  if (!comment) return { ok: false, error: 'Write a comment before saving it with the score.' }
   if (saved) return { ok: true, body: { ...base, points: saved.points, decision: 'annotated', ai_suggestion_id: saved.aiSuggestionId } }
   if (suggestion) return { ok: true, body: { ...base, points: suggestion.suggestedPoints, decision: 'annotated', ai_suggestion_id: suggestion.suggestionId } }
-  return { ok: false, error: 'There is no score to annotate yet. Accept a suggestion or enter a score first.' }
+  return { ok: false, error: 'Enter your points and choose Save score to save this comment with your first score.' }
 }
 
 function savedScore(value: unknown, invalid: () => never): SavedScore {
@@ -168,5 +186,5 @@ export function scoreErrorMessage(error: unknown): string {
   if (status === 409) return 'Not saved: this exam’s grades are approved, or another grader is grading this submission.'
   if (status === 422) return 'Not saved: the server rejected this score. Reload the workspace and check the rubric.'
   if (error instanceof ApiClientError && error.message) return error.message
-  return 'The score was not saved. Check your connection and try again.'
+  return 'We could not confirm this save. Reopen the submission to check your saved score before trying again.'
 }

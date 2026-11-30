@@ -27,12 +27,12 @@ export default function GradingRubricPanel({ rubric, selectedCriterionId, onSele
   error = null, onRetry, summary, renderScore, evidence, suggestions }: GradingRubricPanelProps) {
   const id = useId()
   return <section className="grading-workspace__rubric-panel" aria-labelledby={`${id}-rubric-heading`}>
-    <header className="grading-workspace__panel-heading"><div><h2 id={`${id}-rubric-heading`}>Rubric</h2>
+    <header className="grading-workspace__panel-heading"><div><h2 id={`${id}-rubric-heading`}>{renderScore ? 'Rubric & scoring' : 'Rubric'}</h2>
       <p className="grading-workspace__panel-count">{rubric.length} {rubric.length === 1 ? 'criterion' : 'criteria'}</p></div>
       {onRetry && <button type="button" className="grading-workspace__reload" disabled={loading} onClick={onRetry}>Refresh rubric</button>}
     </header>
-    {evidence}
     {summary}
+    {evidence}
     <div className="grading-workspace__rubric-scroll" role="region" aria-label="Rubric definitions" tabIndex={0} aria-busy={loading || undefined}>
       {loading && <p className="grading-workspace__panel-status" role="status">Loading rubric definitions…</p>}
       {error && <p className="grading-workspace__panel-error" role="alert">{error}</p>}
@@ -41,12 +41,19 @@ export default function GradingRubricPanel({ rubric, selectedCriterionId, onSele
         const selected = criterion.criterion_id === selectedCriterionId
         const offered = suggestions?.aiSuggestions.find(item => item.criterionId === criterion.criterion_id)
         const verdict = suggestions?.suggestionVerdicts?.find(item => item.criterionId === criterion.criterion_id)
+        const levels = <dl className="grading-workspace__levels">
+          {criterion.levels.map((level) => <div key={level.level_id} className="grading-workspace__level">
+            <dt className="grading-workspace__level-heading"><span>{level.label}</span>
+              <span className="grading-workspace__level-points">{points(level.points)} points</span></dt>
+            <dd className="grading-workspace__level-definition">{level.description ?? 'No level description provided.'}</dd>
+          </div>)}
+        </dl>
         return <article key={criterion.criterion_id} className={`grading-workspace__criterion${selected ? ' grading-workspace__criterion--selected' : ''}`}
           aria-labelledby={`${id}-criterion-${criterion.criterion_id}`}>
           <h3 className="grading-workspace__criterion-heading"><button type="button" className="grading-workspace__criterion-select"
             id={`${id}-criterion-${criterion.criterion_id}`} aria-pressed={selected} disabled={loading}
-            aria-label={`Select criterion ${criterion.position}: ${criterion.name}`}
             onClick={() => onSelect(criterion.criterion_id)}>
+            <span className="sr-only">Select criterion </span>
             <span className="grading-workspace__criterion-number">{criterion.position}</span>
             <span className="grading-workspace__criterion-name">{criterion.name}</span>
             <span className="grading-workspace__criterion-points">{points(criterion.max_points)} points</span>
@@ -59,13 +66,9 @@ export default function GradingRubricPanel({ rubric, selectedCriterionId, onSele
                 <p>Suggested score <span aria-label="No suggested score">—</span></p></>
               : <p>No AI suggestion for this criterion yet.</p>}
           </div>}
-          <dl className="grading-workspace__levels">
-            {criterion.levels.map((level) => <div key={level.level_id} className="grading-workspace__level">
-              <dt className="grading-workspace__level-heading"><span>{level.label}</span>
-                <span className="grading-workspace__level-points">{points(level.points)} points</span></dt>
-              <dd className="grading-workspace__level-definition">{level.description ?? 'No level description provided.'}</dd>
-            </div>)}
-          </dl>
+          {renderScore && criterion.levels.length > 0
+            ? <details className="grading-workspace__level-guide"><summary>Rubric level descriptions</summary>{levels}</details>
+            : levels}
           {renderScore?.(criterion, selected)}
         </article>
       })}

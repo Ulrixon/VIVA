@@ -50,7 +50,7 @@ try {
   await page.getByLabel('Email', { exact: true }).fill(user.email)
   await page.getByLabel('Password', { exact: true }).fill('test-only')
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await page.getByText('Grades for this exam are approved. Scores are read-only.').waitFor()
+  await page.getByText('Final grades are approved. Scores are read-only.').waitFor()
   const start = page.getByRole('button', { name: /start preliminary grading/i })
   await mkdir(output, { recursive: true })
   if (await start.count()) {

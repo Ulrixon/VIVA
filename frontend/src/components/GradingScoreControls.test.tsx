@@ -23,52 +23,79 @@ function render(changes: Partial<SubmissionWorkspaceDetail> = {}, selected = '7'
   return { html, submitScore }
 }
 
-describe('score controls (task 12.3)', () => {
-  it('keeps the task 11.7 cited-evidence status in the rubric panel', () => {
+describe('grading an individual submission', () => {
+  const firstScore = { criterionId: '7', points: '6.50', decision: 'overridden' as const, comment: 'Missed why', aiSuggestionId: null, updatedAt: 'bad-date' }
+  const secondScore = { criterionId: '8', points: '5.00', decision: 'accepted' as const, comment: null, aiSuggestionId: '302', updatedAt: '2026-11-13T15:00:00Z' }
+
+  it('keeps the progress summary and evidence status available outside the scrollable rubric', () => {
     const { html } = render({}, '7', <p role="status">2 cited segments.</p>)
-    expect(html).toContain('<p role="status">2 cited segments.</p>')
-    expect(html.indexOf('2 cited segments.')).toBeLessThan(html.indexOf('Scored 0 of 2'))
+    const evidenceAt = html.indexOf('<p role="status">2 cited segments.</p>')
+    expect(evidenceAt).toBeGreaterThan(html.indexOf('0 of 2 criteria scored'))
+    expect(evidenceAt).toBeLessThan(html.indexOf('aria-label="Rubric definitions"'))
   })
-  it('shows Accept, Override and Annotate with shortcuts on the selected criterion only', () => {
+  it('offers manual scoring first, also when no AI suggestion exists', () => {
     const { html, submitScore } = render()
     expect(html.match(/role="group" aria-label="Score criterion/g)).toHaveLength(1)
     expect(html).toContain('aria-label="Score criterion 1: Explains stacks"')
-    expect(html).toMatch(/aria-keyshortcuts="A" disabled="">Accept <kbd>A<\/kbd>/)
-    expect(html).toContain('Override <kbd>O</kbd>'); expect(html).toContain('Annotate <kbd>C</kbd>')
+    expect(html).toContain('>Your points</label>')
+    expect(html).toContain('>Save score</button>')
+    expect(html).toContain('Full · 10'); expect(html).toContain('None · 0')
     expect(html).toContain('No AI suggestion for this criterion yet.')
-    expect(html).toContain('Scored 0 of 2 · 0 / 15 points'); expect(html).toContain('Not scored yet')
-    expect(html).toContain('aria-label="Keyboard shortcuts"'); expect(html).toContain('<kbd>J</kbd> Next')
-    expect(html).toContain('Full 10'); expect(html).toContain('None 0')
+    expect(html).not.toContain('aria-keyshortcuts="A"')
+    expect(html).not.toContain('Save comment with')
+    expect(html).not.toContain('All criteria have a saved score')
+    expect(html).toContain('Voice commands and keyboard shortcuts')
+    expect(html).toContain('<kbd>O</kbd> Focus points')
+    expect(html).toContain('<kbd>J</kbd> Next criterion')
     expect(submitScore).not.toHaveBeenCalled()
-    expect(html.match(/aria-label="Command for criterion/g)).toHaveLength(1)
   })
-  it('enables Accept when a suggestion exists and shows its points and rationale', () => {
+  it('offers the supported AI score separately and explains the suggested points', () => {
     const { html } = render({ aiSuggestions: [{ suggestionId: '301', criterionId: '7', suggestedPoints: '8.00', rationale: 'Says LIFO', segmentIds: [] }] })
-    expect(html).toContain('AI suggests <strong>8 / 10</strong>'); expect(html).toContain('Says LIFO')
-    expect(html).toMatch(/aria-keyshortcuts="A">Accept/)
+    expect(html).toContain('AI suggests <strong>8 / 10</strong>')
+    expect(html.match(/Says LIFO/g)).toHaveLength(1)
+    expect(html).toMatch(/aria-keyshortcuts="A">Save suggested score/)
+    expect(html.indexOf('>Save score</button>')).toBeLessThan(html.indexOf('>Save suggested score</button>'))
   })
-  it('shows saved scores after a reload, on the selected and the other criteria', () => {
-    const { html } = render({ myScores: [
-      { criterionId: '7', points: '6.50', decision: 'overridden', comment: 'Missed why', aiSuggestionId: null, updatedAt: 'bad-date' },
-      { criterionId: '8', points: '5.00', decision: 'accepted', comment: null, aiSuggestionId: '302', updatedAt: '2026-11-13T15:00:00Z' }] })
-    expect(html).toContain('Scored 2 of 2 · 11.5 / 15 points')
-    expect(html).toContain('Your score: 6.5 / 10 · Overridden'); expect(html).toContain('“Missed why”')
-    expect(html).toContain('Your score: 5 / 5 · Accepted')
-    expect(html).toContain('value="6.5"'); expect(html).toContain('>Missed why</textarea>')
+  it('uses confirmed scores to count progress and direct the grader to a remaining criterion', () => {
+    const { html } = render({ myScores: [firstScore] })
+    expect(html).toContain('1 of 2 criteria scored')
+    expect(html).toContain('6.5 / 15 points')
+    expect(html).toContain('Go to unscored criterion 2')
+    expect(html).toContain('Save comment with 6.5 points')
+    expect(html).toContain('>Missed why</textarea>')
+    expect(html).not.toContain('Unsaved changes')
   })
-  it('makes approved grades read-only', () => {
-    const { html } = render({ status: 'approved' })
-    expect(html).toContain('Scores are read-only')
-    expect(html).toMatch(/disabled="">Override/); expect(html).toMatch(/<textarea[^>]*disabled=""/)
+  it('shows confirmed completion and saved points for every criterion after reopening', () => {
+    const { html } = render({ myScores: [firstScore, secondScore] })
+    expect(html).toContain('2 of 2 criteria scored')
+    expect(html).toContain('11.5 / 15 points')
+    expect(html).toContain('Saved score · 6.5 / 10'); expect(html).toContain('Manually scored')
+    expect(html).toContain('Saved score · 5 / 5'); expect(html).toContain('AI score accepted')
+    expect(html).toContain('All criteria have a saved score')
+    expect(html).not.toContain('Go to unscored criterion')
+  })
+  it('keeps approved scores and comments readable without offering writes', () => {
+    const { html } = render({ status: 'approved', myScores: [firstScore] })
+    expect(html).toContain('Scores are read-only'); expect(html).toContain('Missed why')
+    expect(html).toContain('Saved score · 6.5 / 10')
+    expect(html).not.toContain('>Save score</button>'); expect(html).not.toContain('<textarea')
+    expect(html).not.toContain('Voice commands and keyboard shortcuts')
+  })
+  it('shows an empty rubric without suggesting grading is complete', () => {
+    const { html } = render({ rubric: [], totalPoints: '0.00' })
+    expect(html).toContain('No rubric definitions are available')
+    expect(html).not.toContain('<progress'); expect(html).not.toContain('All criteria have a saved score')
+    expect(html).not.toContain('>Save score</button>')
   })
 })
 
 it('keeps a supported zero, a rejected suggestion and a saved human grade independent', () => {
-  const { html } = render({ aiSuggestions: [{ suggestionId: '41', criterionId: '7', suggestedPoints: '0.00', rationale: 'No correct examples.', segmentIds: [] }],
+  const { html, submitScore } = render({ aiSuggestions: [{ suggestionId: '41', criterionId: '7', suggestedPoints: '0.00', rationale: 'No correct examples.', segmentIds: [] }],
     suggestionVerdicts: [{ criterionId: '8', status: 'unsupported' }],
     myScores: [{ criterionId: '8', points: '3.00', decision: 'overridden', comment: null, aiSuggestionId: null, updatedAt: '2026-11-25T12:00:00Z' }] })
   expect(html).toContain('AI suggests <strong>0 / 10</strong>')
   expect(html).toContain('Unsupported')
   expect(html).toContain('No suggested score')
-  expect(html).toContain('Your score: 3 / 5')
+  expect(html).toContain('Saved score · 3 / 5')
+  expect(submitScore).not.toHaveBeenCalled()
 })
