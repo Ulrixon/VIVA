@@ -57,7 +57,7 @@ export default function ExamRecorder({ recorder, disabled = false, description, 
   function reRecord() { if (disabled) return; setPlaybackError(null); recorder.reRecord(selection) }
   const canStart = !disabled && (status === 'idle' || status === 'error')
   return <section className="exam-recorder" aria-labelledby={deviceId + '-heading'} data-node-id="10:219">
-    <header><span className="exam-recorder__pill">Video response</span><h2 id={deviceId + '-heading'}>Record your response</h2>
+    <header><span className="exam-recorder__pill">Video response</span><h2 id={deviceId + '-heading'} tabIndex={-1}>Record your response</h2>
       <p>{description ?? 'One video covers the whole exam. Speak clearly, then stop and review the sound and picture.'}</p></header>
     <fieldset className="exam-recorder__devices" disabled={devicesLocked}>
       <legend>Camera and microphone sources</legend>
