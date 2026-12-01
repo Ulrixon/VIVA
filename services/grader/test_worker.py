@@ -83,11 +83,24 @@ def test_grade_unreachable():
     assert service.grade(client, ARC, KEY, "7", REQUEST)["error"] == "arc_unreachable"
 
 
-@pytest.mark.parametrize("status", [429, 500, 401])
-def test_grade_http_error_is_not_retried(status):
+@pytest.mark.parametrize("status", [500, 401])
+def test_grade_http_error_is_not_retried(status, sleeps):
     client, calls = arc(lambda request: httpx.Response(status, json={"error": "synthetic"}))
     assert service.grade(client, ARC, KEY, "7", REQUEST) == {"job_id": "7", "error": f"arc_http_{status}"}
-    assert len(calls) == 1
+    assert len(calls) == 1 and sleeps == []
+
+
+def test_grade_waits_and_retries_once_after_429(sleeps):
+    replies = iter([httpx.Response(429, json={"error": "busy"}), httpx.Response(200, json=REPLY)])
+    client, calls = arc(lambda request: next(replies))
+    assert service.grade(client, ARC, KEY, "7", REQUEST) == {"job_id": "7", "response": REPLY}
+    assert len(calls) == 2 and sleeps == [60]
+
+
+def test_grade_fails_after_a_second_429(sleeps):
+    client, calls = arc(lambda request: httpx.Response(429, json={"error": "busy"}))
+    assert service.grade(client, ARC, KEY, "7", REQUEST) == {"job_id": "7", "error": "arc_http_429"}
+    assert len(calls) == 2 and sleeps == [60]
 
 
 @pytest.mark.parametrize("response", [

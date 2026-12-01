@@ -145,6 +145,15 @@ describe('createSubmissionReviewApi', () => {
     expect(api.transcript).toBeDefined()
   })
 
+  it('offers Pre-grade class to instructors only, with a client that can post (task 19.1)', async () => {
+    const post200 = vi.fn(async () => ({ job: { job_id: '9', submission_id: '4', state: 'queued', reason: null, requested_at: '2026-12-09T15:00:00Z' } }))
+    const instructor = createSubmissionReviewApi({ client: { get: vi.fn(), post200 }, setup, courses })
+    expect((await instructor.preGrade!.startGrading('4')).state).toBe('queued')
+    expect(post200).toHaveBeenCalledWith('/StartPreliminaryGrading', { submission_id: '4' }, undefined)
+    expect(createSubmissionReviewApi({ client: { get: vi.fn(), post200 }, setup, courses, approval: false }).preGrade).toBeUndefined()
+    expect(createSubmissionReviewApi({ client: pagedClient(0).client, setup, courses }).preGrade).toBeUndefined()
+  })
+
   it('refuses an invalid exam ID without a request', async () => {
     const { client } = pagedClient(1)
     await expect(createSubmissionReviewApi({ client, setup, courses }).list('0')).rejects.toThrow('could not be verified')

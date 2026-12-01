@@ -20,6 +20,9 @@ ARC_MODEL = "gpt-oss-120b"  # the only model the API's prompt targets (backend/s
 MAX_BODY_CHARS = 300_000  # the API caps the prompt at 200,000 characters; this bounds the whole body
 ARC_TIMEOUT = httpx.Timeout(180, connect=10)  # a live call took ~52 s; the API's lease must be longer
 
+# ARC refuses calls past its per-user concurrency limit with 429. One wait-and-retry fits the API's
+# 600 s lease (180 + 60 + 180 s, plus posting); a second 429 fails the job as arc_http_429.
+RATE_LIMIT_WAIT = 60
 RESULT_TRIES = 3  # the API ignores a replayed result, so re-posting is safe
 
 log = logging.getLogger("grading-worker")
@@ -42,16 +45,21 @@ def valid_request(request: object) -> bool:
 
 
 def grade(client: httpx.Client, arc_url: str, arc_key: str, job_id: str, request: object) -> dict:
-    """Call ARC once and return the /result body: ARC's reply, or a reason code. Never retries:
-    a timeout already took 180 s, and retries are the API's decision (attempts and lease)."""
+    """Call ARC and return the /result body: ARC's reply, or a reason code. Retries only a 429, once
+    (ARC is busy, not broken). Other failures are not retried: a timeout already took 180 s, and
+    retries are the API's decision (attempts and lease)."""
     if not valid_request(request):
         return {"job_id": job_id, "error": "bad_job"}
-    try:
-        reply = client.post(arc_url, headers={"Authorization": f"Bearer {arc_key}"}, json=request, timeout=ARC_TIMEOUT)
-    except httpx.TimeoutException:
-        return {"job_id": job_id, "error": "arc_timeout"}
-    except httpx.HTTPError:
-        return {"job_id": job_id, "error": "arc_unreachable"}
+    for attempt in range(2):
+        try:
+            reply = client.post(arc_url, headers={"Authorization": f"Bearer {arc_key}"}, json=request, timeout=ARC_TIMEOUT)
+        except httpx.TimeoutException:
+            return {"job_id": job_id, "error": "arc_timeout"}
+        except httpx.HTTPError:
+            return {"job_id": job_id, "error": "arc_unreachable"}
+        if reply.status_code != 429 or attempt:
+            break
+        time.sleep(RATE_LIMIT_WAIT)
     if reply.status_code != 200:
         return {"job_id": job_id, "error": f"arc_http_{reply.status_code}"}
     try:

@@ -34,6 +34,10 @@ Built by Anil Kommineni in `backend/src/controllers/grading_jobs.py` (plus `serv
 - **Secrets:** `GRADING_WORKER_SECRET` must differ from `TRANSCRIPTION_WORKER_SECRET`. A missing secret returns 503 `worker_auth_unavailable`.
 - **Frontend:** `createSubmissionWorkspaceApi` now has `startGrading` and `gradingStatus` whenever the client can post, so the Start button shows on the real instructor and TA pages.
 
+## Pre-grade class (task 19.1, 2026-11-30)
+
+On the instructor's submissions page, **Pre-grade class** (`frontend/src/components/PreGradeClassPanel.tsx`) goes through the exam's submissions one at a time: `GET /PreliminaryGrading`, then `POST /StartPreliminaryGrading` only when there is no job or the job failed. Done jobs are skipped, because starting them again re-grades. A 409 counts as not ready. No new route or SQL. Only instructors see the button; a TA still starts one submission at a time. The worker grades the queue one job at a time.
+
 ## Job states
 
 One `grading_jobs` row per submission.

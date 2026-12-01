@@ -4,6 +4,8 @@ import type { CourseOption } from './examBuilder'
 import { createGradeApprovalApi } from './gradeApproval'
 import { createGradeExportApi } from './gradeExport'
 import { createTaDriftApi } from './taDrift'
+import type { PreGradeApi } from './preGradeClass'
+import { createSubmissionWorkspaceApi } from './submissionWorkspaceApi'
 import type { InstructorExamSetupApi } from './instructorExamSetupApi'
 import { isSubmissionId } from './submissionPlaybackApi'
 import { createSubmissionPlaybackApi } from './submissionPlaybackApi'
@@ -139,7 +141,8 @@ export function createSubmissionReviewApi({ client, setup, courses, approval = t
     loadWork: work.loadWork,
     ...(client.post200 ? {
       transcript: createSubmissionTranscriptApi(client as Pick<AuthenticatedUploadClient, 'get' | 'post200'>),
-      ...(approval ? { approval: createGradeApprovalApi(client as Pick<AuthenticatedUploadClient, 'get' | 'post200'>) } : {}),
+      ...(approval ? { approval: createGradeApprovalApi(client as Pick<AuthenticatedUploadClient, 'get' | 'post200'>),
+        preGrade: createSubmissionWorkspaceApi(client) as PreGradeApi } : {}),
     } : {}),
     ...(client.getCsv ? { gradeExport: createGradeExportApi(client as AuthenticatedFileClient) } : {}),
     taDrift: createTaDriftApi(client),
