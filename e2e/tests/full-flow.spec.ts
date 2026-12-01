@@ -86,7 +86,7 @@ test('instructor and student complete one exam from creation to Canvas export', 
       await expect(student.getByText('Latest take selected · not submitted')).toBeVisible()
 
       await student.getByRole('button', { name: 'Continue to upload' }).click()
-      await expect(student.getByRole('region', { name: 'Upload and submit' })).toBeVisible()
+      await expect(student.getByRole('region', { name: 'Upload and submit', exact: true })).toBeVisible()
       await student.getByLabel('PDF report', { exact: true }).setInputFiles(
         { name: 'e2e-report.pdf', mimeType: 'application/pdf', buffer: pdf(`E2E report for ${TITLE}`) })
       await student.getByRole('button', { name: 'Upload files' }).click()
