@@ -20,6 +20,7 @@ import repositories.administration
 import repositories.double_grading
 import repositories.exam_documents
 import repositories.exam_settings
+import repositories.exam_statistics
 import repositories.feedback
 import repositories.grade_approval
 import repositories.grade_export
@@ -81,6 +82,7 @@ ROUTES = {
     ("GET", "/DoubleGrading"): ANY,
     ("GET", "/GradingDisagreements"): {"instructor"},
     ("GET", "/GraderAgreement"): {"instructor"},
+    ("GET", "/ExamStatistics"): {"instructor", "admin"},
     ("GET", "/TaDrift"): ANY,
     ("POST", "/SwapSpeakers"): ANY,
     ("POST", "/Transcript/Speakers"): ANY,
@@ -137,6 +139,7 @@ REQUESTS = {
     ("GET", "/DoubleGrading"): ("/DoubleGrading?submission_id=21", {}),
     ("GET", "/GradingDisagreements"): ("/GradingDisagreements?exam_id=7", {}),
     ("GET", "/GraderAgreement"): ("/GraderAgreement?exam_id=7", {}),
+    ("GET", "/ExamStatistics"): ("/ExamStatistics?exam_id=7", {}),
     ("GET", "/TaDrift"): ("/TaDrift?exam_id=7", {}),
     ("POST", "/SwapSpeakers"): ("/SwapSpeakers", {"json": {"submission_id": "21", "speakers_swapped": True}}),
     ("POST", "/Transcript/Speakers"): ("/Transcript/Speakers", {"json": {"submission_id": "21", "scope": "all_student", "expected_revision": 0}}),
@@ -161,7 +164,7 @@ REQUESTS = {
 # UPLOAD_TOKEN_SECRET, so it stops at 503 storage_unavailable first.
 NO_DATABASE_YET = {("POST", "/CompleteUpload"), ("POST", "/VerifyUpload"), ("POST", "/SubmitExam"), ("POST", "/SubmitQuestionExam")}
 REPOSITORIES = (
-    repositories.exam_documents, repositories.exam_settings, repositories.exams, repositories.student_exams,
+    repositories.exam_documents, repositories.exam_settings, repositories.exam_statistics, repositories.exams, repositories.student_exams,
     repositories.uploads,
     repositories.submissions, repositories.submission_workspace, repositories.grade_export, repositories.grade_approval, repositories.double_grading,
     repositories.grader_agreement, repositories.grading_jobs, repositories.speakers, repositories.scores,
