@@ -440,3 +440,54 @@ describe('grading jobs: fail and restart', () => {
     assert.equal((await claim()).attempt, 1)
   })
 })
+
+// Task 19.4: Pre-grade class (19.1) calls start for every submission of an exam, and an
+// instructor may click it again or a TA may start the same submission meanwhile.
+describe('grading jobs: pre-grade class (task 19.4)', () => {
+  const jobs = async () => (await db.query(
+    'SELECT submission_id::text, count(*)::int AS n FROM public.grading_jobs GROUP BY submission_id ORDER BY submission_id')).rows
+
+  it('a second run over the class creates no duplicate jobs, audit rows or claims', async () => {
+    await db.query('INSERT INTO public.transcripts (submission_id, attempts, completed_at) VALUES ($1::bigint, 1, now())', [submission.b])
+    const first = [await start(actor.instructor, submission.a), await start(actor.instructor, submission.b)]
+    assert.deepEqual(first.map(r => r.started), [true, true])
+    const second = [await start(actor.instructor, submission.a), await start(actor.taBySubmission, submission.b)]
+    assert.deepEqual(second.map(r => [r.started, r.job.state]), [[false, 'queued'], [false, 'queued']])
+    assert.deepEqual(second.map(r => r.job.job_id), first.map(r => r.job.job_id))
+    assert.deepEqual(await jobs(), [{ submission_id: submission.a, n: 1 }, { submission_id: submission.b, n: 1 }])
+    assert.equal((await audit('ai_grading.started')).length, 2)
+    // The worker takes each job once, oldest first, then finds nothing.
+    assert.deepEqual([(await claim()).submission_id, (await claim()).submission_id, await claim()], [submission.a, submission.b, null])
+  })
+
+  it('a run while the worker is grading leaves the running job alone', async () => {
+    const jobId = await running()
+    const again = await start()
+    assert.deepEqual([again.started, again.job.job_id, again.job.state], [false, jobId, 'running'])
+    assert.equal(await claim(), null)
+    assert.equal((await complete(jobId, reply())).saved, true)
+    assert.equal((await db.query('SELECT count(*)::int AS n FROM public.ai_suggestions')).rows[0].n, 2)
+  })
+
+  it('a reply that leaves a criterion unscored saves nothing and the job keeps running', async () => {
+    const jobId = await running()
+    for (const partial of [reply().slice(0, 1), reply().slice(1)]) {
+      await expectSqlState('PT422', () => complete(jobId, partial), 'Suggestions are invalid for this submission')
+    }
+    assert.equal((await db.query('SELECT count(*)::int AS n FROM public.ai_suggestions')).rows[0].n, 0)
+    assert.equal((await audit('ai_grading.completed')).length, 0)
+    assert.equal((await status()).job.state, 'running')
+    assert.equal((await complete(jobId, reply())).saved, true)
+  })
+
+  it('a reply the API could not check is saved as failed suggestions with no score', async () => {
+    const jobId = await running()
+    const failed = [criterion.content, criterion.delivery].map(id => ({ criterion_id: id, status: 'failed', points: null, rationale: null, segment_ids: [] }))
+    const result = await complete(jobId, failed)
+    assert.deepEqual([result.saved, result.job.state], [true, 'done'])
+    const { rows } = await db.query('SELECT status, suggested_points FROM public.ai_suggestions ORDER BY id')
+    assert.deepEqual(rows, [{ status: 'failed', suggested_points: null }, { status: 'failed', suggested_points: null }])
+    assert.equal((await db.query('SELECT count(*)::int AS n FROM public.ai_suggestion_citations')).rows[0].n, 0)
+    assert.deepEqual((await audit('ai_grading.completed'))[0].new_value.failed, 2)
+  })
+})
