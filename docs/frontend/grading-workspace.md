@@ -24,7 +24,7 @@ The rubric uses section 18 authorization and saved rubric tables. Speaker editin
 
 At desktop widths above 900 px, the workspace uses a split grid with a wider scoring panel when score entry is available. The rubric and transcript scroll independently. The regions can be reached with Tab and scrolled with the keyboard. Narrower screens stack the panels and retain bounded scrolling, visible focus and player seeking controls.
 
-`GradingWorkspace` owns the single selected-criterion state. Every criterion keeps its description. Open **Rubric level descriptions** to read the performance levels while reviewing evidence. The existing player receives a stable loader and is keyed only by submission identity; selection does not change its lifetime.
+`GradingWorkspace` owns the single selected-criterion state. Every criterion keeps its description. Open **Rubric level descriptions** to read the performance levels while reviewing evidence. The existing player receives a stable loader and is keyed only by submission identity; selection does not change its lifetime. Click anywhere on a criterion card to select it, not only its heading. Clicks on controls inside the card (score buttons, inputs, **Rubric level descriptions**) and the end of a text selection do not select; the heading button stays the keyboard and screen reader control (`frontend/src/lib/cardClick.ts`).
 
 Future controls can be passed as `GradingWorkspace` children and call `useGradingWorkspace()` from `frontend/src/hooks/useGradingWorkspace.ts`. The context exposes:
 
