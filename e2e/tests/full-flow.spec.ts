@@ -78,6 +78,15 @@ test('instructor and student complete one exam from creation to Canvas export', 
       await expect(student.getByRole('heading', { name: TITLE, exact: true })).toBeVisible()
       await expect(student.getByRole('heading', { name: 'Prepare response' })).toBeVisible()
 
+      // Question 1 is already selected. Activating its prompt must still take the student to the recorder.
+      await student.getByRole('radio', { name: 'Separate video for each question' }).check()
+      await student.getByRole('button', { name: 'Answer question 1', exact: true }).click()
+      const recorderHeading = student.getByRole('heading', { name: 'Record your response', exact: true })
+      await expect(recorderHeading).toBeFocused()
+      await expect(recorderHeading).toBeInViewport({ ratio: 1 })
+      await expect(student.getByRole('button', { name: 'Stop', exact: true })).toBeDisabled()
+      await student.getByRole('radio', { name: 'One video for the whole exam' }).check()
+
       // The fake microphone plays e2e/fixtures/answer.wav (about 20 seconds of synthetic speech).
       await student.getByRole('button', { name: 'Record', exact: true }).click()
       await expect(student.getByRole('button', { name: 'Stop', exact: true })).toBeEnabled()

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Link } from 'react-router'
 import SubmissionWorkDetails from '../components/SubmissionWorkDetails'
 import type { SubmissionWorkApi, SubmissionWorkDetail } from '../lib/submissionWorkApi'
@@ -116,6 +117,7 @@ export function RecordingAnswers({ studentId, exam, cloudUploadApi = null, onClo
   const [mode, setMode] = useState<RecordingMode>('whole-exam')
   const [stage, setStage] = useState<'prepare' | 'upload'>('prepare')
   const preparePanel = useRef<HTMLElement>(null)
+  const activeAnswerPanel = useRef<HTMLDivElement>(null)
   const uploadPanel = useRef<HTMLElement>(null)
   const movedStage = useRef(false)
   useLayoutEffect(() => {
@@ -189,7 +191,16 @@ export function RecordingAnswers({ studentId, exam, cloudUploadApi = null, onClo
     : useWholeFile ? uploadSelection.externalVideo : null
   const supportsQuestions = practice || !!uploadApi?.supportsPerQuestion
   function selectMode(next: RecordingMode) { if (!busy && !captureOwner.current && !lock.current && !uploadLock.current) { setMode(next); setError('') } }
-  function selectQuestion(index: number) { if (!busy && !captureOwner.current && !lock.current && !uploadLock.current) setQuestionIndex(index) }
+  function selectQuestion(index: number, revealRecorder = false) {
+    if (busy || captureOwner.current || lock.current || uploadLock.current) return
+    if (!revealRecorder) { setQuestionIndex(index); return }
+
+    // Reveal the selected card before focusing it, including when this question is already current.
+    flushSync(() => setQuestionIndex(index))
+    const heading = activeAnswerPanel.current?.querySelector('h2')
+    heading?.focus({ preventScroll: true })
+    heading?.scrollIntoView({ block: 'start' })
+  }
 
   const recordings = useMemo<RecordingAnswer[]>(() => {
     const keys = mode === 'whole-exam' ? ['whole'] : questionIds
@@ -270,7 +281,7 @@ export function RecordingAnswers({ studentId, exam, cloudUploadApi = null, onClo
           <section className="student-recording__card" aria-label={practice ? "Sample exam questions" : "Exam questions"}><h2>Exam prompts</h2><ol>{exam.questions.map((question, index) =>
             <li key={question.id}><span className="student-recording__question-label">Question {index + 1}</span><p>{question.prompt}</p>
               {mode === 'per-question' && <button type="button" disabled={busy} aria-current={questionIndex === index ? 'step' : undefined}
-                onClick={() => selectQuestion(index)}>{answers[question.id]?.take || uploadSelection.questionFiles?.[question.id] ? 'Review' : 'Answer'} question {index + 1}</button>}</li>)}</ol></section>
+                onClick={() => selectQuestion(index, true)}>{answers[question.id]?.take || uploadSelection.questionFiles?.[question.id] ? 'Review' : 'Answer'} question {index + 1}</button>}</li>)}</ol></section>
           {supportsQuestions && <fieldset className="student-recording__mode" disabled={busy}>
             <legend>How would you like to answer?</legend>
             <label><input type="radio" name="recording-mode" value="whole-exam" checked={mode === 'whole-exam'} onChange={() => selectMode('whole-exam')} /> One video for the whole exam</label>
@@ -285,7 +296,7 @@ export function RecordingAnswers({ studentId, exam, cloudUploadApi = null, onClo
             <strong>Question {questionIndex + 1} of {questionIds.length}</strong>
             <button type="button" disabled={busy || questionIndex === questionIds.length - 1} onClick={() => selectQuestion(questionIndex + 1)}>Next question</button>
           </nav>}
-          {['whole', ...questionIds].map((key) => <div key={key + ':' + epoch} hidden={activeKey !== key} className="student-recording__answer">
+          {['whole', ...questionIds].map((key) => <div key={key + ':' + epoch} ref={activeKey === key ? activeAnswerPanel : undefined} hidden={activeKey !== key} className="student-recording__answer">
             <RecordingAnswerCard answerKey={key} contextKey={studentId + ':' + exam.examId + ':' + epoch}
               description={key === 'whole' ? 'One video answers every question. Stop and review the sound and picture.'
                 : `Record only question ${questionIds.indexOf(key) + 1}: ${exam.questions.find((question) => question.id === key)?.prompt}`}

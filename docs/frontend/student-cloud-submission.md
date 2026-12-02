@@ -4,7 +4,7 @@ Sign in as a student and open **My Exams**. **How to submit an exam** shows the 
 
 ## Student walkthrough
 
-1. In **Prepare response**, read the questions. Choose **One video for the whole exam** or **Separate video for each question**. Record and stop your answers, or open **Upload and submit** to select existing files. You can return to the questions with your selections intact.
+1. In **Prepare response**, read the questions. Choose **One video for the whole exam** or **Separate video for each question**. In separate-video mode, choose **Answer question 1** (or another question) to jump to its recording controls, then choose **Record** when ready. You can also open **Upload and submit** to select existing files. You can return to the questions with your selections intact.
 2. Select your MP4/WebM files and one PDF report. In question mode each file belongs to its numbered question. Removing a selected file restores the recording for that question if one exists. Videos together can total up to 500 MiB and the PDF can be up to 25 MiB. **Save draft** keeps your work on this device.
 3. Select **Upload files**. The browser uploads directly to private R2 storage using temporary signed URLs. Video and report have independent progress/error states. A retry retains successful uploads and selected files; interrupted single PUTs restart that file, not a multipart offset.
 4. After verification, focus moves to **Review and submit**. Play each selected video and inspect the PDF. The native video has playback/volume/seeking/fullscreen controls. PDF preview includes **Open selected PDF** and **Download selected PDF** for browsers with limited inline viewing or a larger view. Replacing a file updates its preview and resets review confirmation.
