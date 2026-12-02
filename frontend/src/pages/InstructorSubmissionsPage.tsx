@@ -3,6 +3,7 @@ import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import GradeApprovalPanel from '../components/GradeApprovalPanel'
 import TaDriftPanel from '../components/TaDriftPanel'
+import PreGradeClassPanel from '../components/PreGradeClassPanel'
 import GradingWorkspace from '../components/GradingWorkspace'
 import SubmissionOpenForm from '../components/SubmissionOpenForm'
 import { isSubmissionId } from '../lib/submissionPlaybackApi'
@@ -161,6 +162,8 @@ export default function InstructorSubmissionsPage({ actorId, submissionId, baseP
             <GradeApprovalPanel examId={selectedExam} api={api.approval} exportApi={api.gradeExport} disabled={disabled}
               onApproved={() => setRosterAttempt((value) => value + 1)} onReview={open} />
           </details>}
+          {api.preGrade && rows.status === 'ready' && <PreGradeClassPanel key={`pregrade:${actorId}:${selectedExam}`} api={api.preGrade}
+            submissionIds={rows.rows.flatMap((row) => row.submission ? [row.submission.submissionId] : [])} />}
           {api.taDrift && <TaDriftPanel key={`drift:${actorId}:${selectedExam}`} examId={selectedExam} api={api.taDrift} />}
           {api.disagreements && <DisagreementsPanel key={`disagreements:${actorId}:${selectedExam}`} examId={selectedExam} read={api.disagreements} playback={api.loadPlayback} />}
           <InstructorSubmissionsList state={rows} filter={filter} search={search} disabled={disabled}

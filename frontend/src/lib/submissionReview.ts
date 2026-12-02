@@ -2,6 +2,7 @@ import type { DisagreementsReader } from './disagreements'
 import type { GradeApprovalApi } from './gradeApproval'
 import type { GradeExportApi } from './gradeExport'
 import type { TaDriftApi } from './taDrift'
+import type { PreGradeApi } from './preGradeClass'
 import type { SubmissionTranscriptApi } from './submissionTranscriptApi'
 import type { SubmissionPlaybackLoader } from './submissionPlaybackApi'
 import { isSubmissionId } from './submissionPlaybackApi'
@@ -42,6 +43,8 @@ export interface SubmissionReviewApi {
   approval?: GradeApprovalApi
   /** GET /ExportGrades as CSV files (task 15.3). */
   gradeExport?: GradeExportApi
+  /** Task 19.1: instructors only; status and start per submission, for Pre-grade class. */
+  preGrade?: PreGradeApi
   /** GET /TaDrift (task 20.6): instructors see every TA, a TA only themselves. */
   taDrift?: TaDriftApi
   dispose?(): void
