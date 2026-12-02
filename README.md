@@ -2,117 +2,139 @@
 
 **Voice-Interactive Vetting System**
 
-VIVA is a proposed web platform for creating, taking, and grading recorded oral examinations. It is designed to reduce the time instructors spend replaying recordings while keeping every rubric decision traceable to evidence from the student's response.
+VIVA is a web platform for creating, taking and grading recorded oral exams. Students record their answers in the browser. VIVA transcribes each recording, an AI assistant suggests rubric scores with cited evidence, and a human grader reviews, approves and exports the final grades to Canvas. Every score can be traced back to the moment in the recording that supports it.
 
-> **Grading workspace (tasks 11.4–11.6):** **Submissions → Review work** opens rubric definitions beside Video.js and the mapped transcript. Transcript rows support keyboard seeking, automatic playback highlighting and controllable following; video position and speed survive criterion selection and signed-link refresh. Normal instructor/assigned-TA routes consume authenticated APIs. See the [workspace guide](docs/frontend/grading-workspace.md) and [transcript synchronization demo](docs/frontend/transcript-synchronization.md). Hosted API/media prerequisites and a real-account walkthrough remain deployment checks.
+VIVA is the CS 5934 capstone project (Virginia Tech, Fall 2026).
 
-> **Student cloud submission:** assigned exams now use saved questions and authenticated R2 uploads. Students can preview the exact final video and PDF, verify both uploads, confirm submission, and reopen saved cloud work from My Exams. Practice recording retains explicit mocks. Backend deployment and the additive SubmitExam migration must precede frontend rollout. See the [student/cloud walkthrough](docs/frontend/student-cloud-submission.md).
-
-> **Instructor integration (2026-10-24):** **Exams → New Exam/Edit** includes task6.7 settings inside the Builder; task7.5 **Student List Upload** opens through the left sidebar at `/instructor/students`. The same navigation is available in the PR-only mock preview. Existing authenticated APIs, partial upload results, recovery and content/settings revision safeguards are retained alongside PR #32's rubric editor. See the [navigation guide](docs/frontend/instructor-exam-setup.md). No new backend/SQL/cloud resources, application-data writes or main merge are performed; PDF integration and hosted persistence acceptance remain separate.
-
-> **Navigation update (2026-10-27):** the instructor sidebar stays on the left at every screen width and while scrolling; mobile uses compact **Exams / Students** links. Account information is in the top-right header, with **Sign out** only inside its dropdown. See the [original/updated screenshots](docs/previews/sidebar/README.md).
-
-> **Task 14.3 update (2026-10-21):** [PR #29](https://github.com/Ulrixon/VIVA/pull/29) now also supplies a reusable voice-command confirmation panel on the task-14.1 branch. The [sample-command preview](https://pr-29.viva-dev.pages.dev/previews/speech-capture/#voice-command-confirmation) demonstrates Confirm-only dispatch, Cancel/Escape and failure recovery beside independent keyboard controls. Commands and grades are synthetic, in-memory examples; task 14.2 parsing, the real grader and backend persistence remain pending. See the [integration guide](docs/frontend/speech-capture.md); check the latest Pages deployment before relying on the new hosted section.
-
-> **Repository status (2026-10-19):** this task-14.1 branch integrates current `main` `23590a4`, including My Exams at `/student`, the Exam Builder frontend at `/instructor` ([PR #28](https://github.com/Ulrixon/VIVA/pull/28)), signup/login and role routes, PDF/settings controls, student-list mocks, backend layers, schema, infrastructure and test/deploy workflows. The Builder's create-exam endpoint remains a proposed dependency; see its [contract](docs/api/exam-builder-contract.md). This branch adds reusable held push-to-talk capture with visible words, error handling, typed-input fallback and a [grader-input preview with browser captures](docs/frontend/speech-capture.md). Pages includes all five review screens only in PR artifacts, never ordinary main releases. A production grader is still absent; real microphone/provider acceptance and grader integration remain pending. Existing sample previews do not prove hosted eligibility or persistence. See the [student exams](docs/api/student-exams.md), [current GET /Exams contract](docs/api/exams-contract.md), [student-list](docs/api/student-list-upload.md), [PDF](docs/api/exam-document-upload.md), [settings](docs/api/exam-settings-contract.md) and [infrastructure](infra/terraform/README.md) handoffs. Backend deployment does not install SQL; billing alerts do not cap charges.
+- **Development app:** https://viva-dev.pages.dev (vt.edu accounts; synthetic test data only)
+- **Development API:** https://viva-dev-api.cchengshun.workers.dev (`/health` shows the deployed version)
+- **How to use VIVA:** [User guide for instructors, TAs and students](docs/user-guide.md)
 
 ## Why VIVA?
 
-A recorded oral exam cannot be skimmed like an essay. Graders must repeatedly seek through each recording, keep rubric notes separately, calculate a final score, and then re-enter it into Canvas. This becomes slow and difficult to audit across a full class.
+A recorded oral exam cannot be skimmed like an essay. Graders seek back and forth through each recording, keep rubric notes somewhere else, add up a score and then type it into Canvas. That is slow and hard to audit across a whole class.
 
-VIVA brings that work into one evidence-centered workflow:
+VIVA puts that work in one place:
 
-1. An instructor creates an exam with questions, rubric criteria, score levels, and sample answers.
-2. A student records or uploads a response and attaches a written report when required.
-3. The recording is transcribed into timestamped, speaker-labeled segments.
-4. An AI assistant proposes criterion-level evidence, a score, and a short rationale.
-5. A human grader reviews the cited evidence and accepts, overrides, or annotates every score.
-6. Approved results feed student feedback, class analytics, and a Canvas-compatible CSV export.
+1. An instructor creates an exam with questions, sample answers and a rubric, and uploads the class roster.
+2. A student records one video for the whole exam or one per question, attaches a written PDF report and submits.
+3. The recording is transcribed into timestamped segments labelled Student or Examiner.
+4. An AI assistant suggests a score and a short rationale for each criterion, citing transcript segments. Suggestions that cite anything other than this student's own words are marked Unsupported and show no score.
+5. A grader (the instructor or an assigned TA) accepts, overrides or annotates every score, with the video, transcript and rubric side by side.
+6. The instructor approves the final grades. Students see their feedback, and the instructor exports a Canvas gradebook CSV.
 
 ## Design principles
 
-- **Evidence before automation:** AI suggestions must point to stored transcript segments and exact recording times.
-- **Human-in-the-loop grading:** AI output is advisory and never becomes a final grade without human review.
-- **Traceable feedback:** Students and graders can connect a rubric decision to the relevant moment in a recording.
-- **Accessible input:** Voice commands supplement, but never replace, complete keyboard controls.
-- **Consistent experience:** Exam creation, submission, grading, and analytics share one dashboard structure.
-- **Privacy-aware development:** Test data should use mock recordings and synthetic students rather than real education records.
+- **Evidence before automation:** an AI suggestion must point to stored transcript segments and recording times.
+- **Human in the loop:** AI output is advisory and never becomes a grade without a person saving it.
+- **Traceable feedback:** students and graders can jump from a rubric decision to the matching moment in the recording.
+- **Accessible input:** every grading action has a keyboard shortcut; voice input supplements but never replaces it.
+- **Auditable:** every score, approval, export and AI run is written to an append-only audit log.
+- **Privacy-aware development:** tests, demos and screenshots use synthetic students and mock recordings only.
 
-## Planned MVP
+## Features
 
-- Role-based access for instructors, teaching assistants, and students
-- Exam and rubric creation
-- Recorded-response and written-report submission
-- Direct media upload to object storage
-- Asynchronous transcription with timestamps and speaker labels
-- Evidence-linked AI grading suggestions with citation validation
-- Voice and keyboard grading controls
-- Human score approval, overrides, annotations, and an audit trail
-- Student feedback and class-level analytics
-- Canvas-compatible grade export
+| Area | What works today |
+| --- | --- |
+| Accounts | vt.edu sign-up with an emailed passcode; roles: admin, instructor, student; TA is a role per course |
+| Courses | Instructors create courses and add TAs; admins manage accounts and co-instructors |
+| Exams | Exam builder with questions, sample answers, rubric criteria and levels, due date, publishing and grader assignment; roster upload from CSV |
+| Submission | In-browser recording (whole exam or per question), PDF report, direct upload to private storage, review before submit |
+| Transcription | Self-hosted WhisperX with two-speaker labelling; graders can swap speaker labels |
+| AI grading | Preliminary grading on the VT ARC LLM, per submission or for the whole class (**Pre-grade class**); citation checker |
+| Grading | Split workspace (rubric, video, transcript), accept / override / annotate with shortcuts, marked video intervals, Jump to Evidence, draft summary review |
+| Double grading | Per-grader scores kept blind until both graders finish; grader agreement and disagreement review; TA drift alerts |
+| Results | Grade approval (locks the exam), Canvas gradebook CSV and comments CSV, student feedback page with evidence links |
+| Analytics | Exam statistics SQL (score distribution, per-criterion averages, review time, AI-assist use) and the dashboard page |
 
-## Proposed architecture
+### Not finished yet
 
-| Layer | Proposed technology | Purpose |
+- **Dashboard data:** the Dashboard page and its SQL exist, but the API endpoint that connects them (task 17.2) is not built, so the page shows an error on real data.
+- **Section comparison** for department chairs is a component and a preview only; there is no chair role or cross-section data yet.
+- **Draft summaries** can be reviewed, but nothing generates them yet (task 19.2).
+- **Automatic pre-grading** when a submission becomes ready is not built; use **Pre-grade class** instead.
+- **Second-grader assignment** (task 20.1) has no screen; double grading works only with graders assigned in the database.
+- **Canvas import** has not been checked against a real VT Canvas course yet (task 15.4).
+
+## Architecture
+
+| Layer | Technology | Purpose |
 | --- | --- | --- |
-| Frontend | React, TypeScript, Vite, Tailwind CSS, Video.js | Role-based application views, recording, playback, and grading interactions |
-| Backend | Python on Cloudflare Workers | Validation, authorization, business rules, and service orchestration |
-| Authentication | Supabase Auth | Accounts, sessions, and roles |
-| Database | Supabase PostgreSQL | Exams, rubrics, submissions, transcripts, scores, and audit records |
-| Media storage | Cloudflare R2 | Recorded responses and uploaded reports |
-| Background jobs | Cloudflare Queues | Retryable transcription processing |
-| Transcription | AssemblyAI | Word-level timestamps and speaker diarization |
-| AI assistance | VT ARC LLM API | Evidence retrieval, score suggestions, and rationales |
-| Delivery | Cloudflare Pages, Wrangler, GitHub Actions | Hosting, testing, and deployment |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, Video.js | Role-based screens, recording, playback and grading |
+| Hosting | Cloudflare Pages (GitHub Actions direct upload) | Production site and a preview site per pull request |
+| Backend | FastAPI on Cloudflare Python Workers | Validation, authorization and orchestration |
+| Auth | Supabase Auth | Accounts, sessions, account roles |
+| Database | Supabase PostgreSQL | Exams, rubrics, submissions, transcripts, scores, audit log. Business rules live in server-only SQL functions |
+| Media storage | Cloudflare R2 | Recordings and PDF reports, uploaded by the browser with signed URLs |
+| Transcription | WhisperX worker on CS Launch (Kubernetes, VT network) | Timestamps and speaker diarization; recordings never leave VT/Cloudflare |
+| AI grading | Grading worker on CS Launch calling the VT ARC LLM (`gpt-oss-120b`) | Suggested scores, rationales and citations |
+| Infrastructure | Terraform | Cloudflare and Supabase resources |
 
-Most feature-level technical choices are still provisional. Pages Direct Upload via GitHub Actions is selected, and the backend uses FastAPI on Cloudflare Python Workers. Older Flask references in the design need alignment. Feature APIs require their own reviewed database migrations, authorization, and hosted acceptance checks.
+Both workers poll the API for jobs; they have no inbound access. Design notes: `docs/superpowers/specs/`.
 
 ## Repository structure
 
 ```text
 VIVA/
-├── .github/
-│   ├── configure-main-protection.mjs
-│   ├── pull_request_template.md
-│   └── workflows/terraform-validation.yml # credential-free configuration checks
-├── backend/             # FastAPI Worker, auth/upload/settings API, tests and deployment
-├── database/            # schema, reviewed migration files, synthetic SQL tests
-├── docs/
-│   ├── Capstone Project Proposal.pdf
-│   └── VIVA_Design_doc.pdf
-├── infra/
-│   └── terraform/         # provisioned development infrastructure
-├── frontend/            # React auth/role routes, My Exams, PDF/settings/student-list controls
-├── memory-bank/         # AI-session context preservation only
-├── worker/              # transcription handler scaffold
-├── AGENTS.md            # AI assistant memory-handling instructions
-├── LICENSE
-└── README.md
+├── .github/workflows/  # tests, deploys (frontend, backend, worker images), Terraform checks, manual E2E
+├── backend/            # FastAPI Worker: controllers, services, repositories, schemas, tests
+├── database/           # viva_schema.sql, seed and setup scripts, PGlite integration tests
+├── deploy/k8s/         # CS Launch manifests for the transcription and grading workers
+├── docs/               # user guide, API contracts, frontend notes, design PDFs
+├── e2e/                # Playwright end-to-end test against the dev app
+├── eval/ai_grading/    # AI-versus-human score comparison on the mock exams
+├── frontend/           # React app and isolated preview pages
+├── infra/terraform/    # Cloudflare and Supabase infrastructure
+├── services/
+│   ├── grader/         # ARC grading worker
+│   └── transcriber/    # WhisperX transcription worker
+├── supabase/           # Supabase CLI config
+├── memory-bank/        # context for AI coding sessions only, not project documentation
+└── worker/             # early transcription scaffold (superseded by services/transcriber)
 ```
-
-## Documentation
-
-- [Capstone Project Proposal](docs/Capstone%20Project%20Proposal.pdf)
-- [VIVA Design Document](docs/VIVA_Design_doc.pdf)
-- [Criterion evidence navigation](docs/frontend/criterion-evidence-navigation.md) — task 11.7 accepted-citation highlighting and navigation; production suggestion/checker integration remains pending, with no sample fallback on normal routes
-- [Terraform infrastructure](infra/terraform/README.md) — Cloudflare and Supabase resources, prerequisites, security notes, and pre-CI task tracker
-- [Upload API contract](docs/api/upload-contract.md) — revised `/UploadUrl` and `/CompleteUpload` contract (Sprint 1 task 9.2, PR #10); student upload endpoints remain unimplemented
-- [Exam Builder contract](docs/api/exam-builder-contract.md) — task 6.5 form at `/instructor` and the proposed `POST /UploadAssignment` request/response for Anil's task 6.4; includes a mock preview at `/previews/exam-builder/`
-- [Exam settings contract](docs/api/exam-settings-contract.md) — task 6.7 controlled panel, proposed saved-exam API, permission rules, integration handoff, and pending release gates
-- [Instructor exam documents](docs/api/exam-document-upload.md) — task 6.3 control/API, private R2 binding, exam permissions, configuration, tests, and pending acceptance
-- [Student My Exams](docs/api/student-exams.md) — task 8.4 page, authenticated GET, provisional response/samples and pending real endpoint/account checks
-- [My Exams review guide](docs/previews/student-exams.md) — hosted/local mock preview and four synthetic screenshots for [draft PR #23](https://github.com/Ulrixon/VIVA/pull/23)
-- [Student-list upload](docs/api/student-list-upload.md) — task7.5 real instructor mount, reviewed partial roster responses and explicit reload/recovery; independent synthetic preview remains separate from hosted acceptance
-
-`memory-bank/` preserves context for future AI sessions only; it is not human-facing documentation or a source of truth for current service state. Infrastructure and deployment workflows are on `main`; workflow existence is not proof that a new feature is integrated or live. The transcription folder remains a scaffold without a handler.
 
 ## Getting started
 
-See [frontend/README.md](frontend/README.md), [backend/README.md](backend/README.md), and [database/README.md](database/README.md) for setup/tests. My Exams uses existing `GET /Exams`, without fallback samples. Settings and student-list controls are mounted on `/instructor` for saved exams; real operation requires configured existing RPCs/runtime keys and authorized sessions. PDF integration remains unmounted and requires the private R2 binding. `worker/` remains a scaffold. Review the API/role contracts, use a feature branch/PR, and document verification and hosted rollout limits; frontend/backend deployment does not install SQL.
+Each component has its own README with setup and test commands:
 
-The [Terraform configuration](infra/terraform/README.md) manages provisioned development services; Wrangler owns application releases and the API's endpoint/log settings. The infrastructure README documents manual Pages/API releases and the future CI/CD handoff. [Terraform validation CI](.github/workflows/terraform-validation.yml) checks formatting and configuration on relevant PRs and `main` pushes, without cloud credentials or state access. Terraform state is local and Git-ignored; do not plan or apply from a fresh clone until a shared state backend is configured or all resources are imported. Backend-disabled configuration validation is safe from a fresh clone.
+| Component | Setup | Tests |
+| --- | --- | --- |
+| [Frontend](frontend/README.md) | `cd frontend && npm ci && npm run dev` (needs `frontend/.env.local`) | `npm test` |
+| [Backend](backend/README.md) | `cd backend && uv sync` | `uv run pytest` |
+| [Database](database/README.md) | `cd database && npm ci` | `npm test` (in-memory PostgreSQL) |
+| [End-to-end](e2e/README.md) | `cd e2e && npm ci` (needs `e2e/.env`) | `npx playwright test` |
+| [Transcriber](services/transcriber/README.md) / [Grader](services/grader/README.md) | `uv sync` | `uv run pytest` |
 
-The PR template does not enforce review by itself. As verified on 2026-09-29, GitHub protection for `main` requires a PR and one approving review, applies to admins, and rejects direct pushes. The repository-admin helper at `.github/configure-main-protection.mjs` can create the rule and supports a read-only `--check` mode; it uses a `GITHUB_TOKEN` or `GH_TOKEN` supplied securely through the environment and never stores it. Recheck the live rule before relying on this dated verification.
+Things to know before changing anything hosted:
+
+- **Database changes** are applied by hand: run the new section of `database/viva_schema.sql` in the Supabase SQL Editor. Deploying the backend does not install SQL.
+- **Backend** deploys to the dev Worker automatically when a change to `backend/` reaches `main`. Python packages are pinned in `backend/pyproject.toml` because the deploy installs from it, not from `uv.lock`.
+- **Frontend** deploys to Pages from `main`; each pull request gets a preview at `https://pr-<number>.viva-dev.pages.dev`.
+- **Secrets** (Supabase secret key, R2 keys, worker secrets) are Worker or GitHub secrets. Never put them in `VITE_` variables, commits or screenshots.
+- `main` is protected: changes need a pull request and one approving review.
+
+## Documentation
+
+**Using VIVA**
+- [User guide](docs/user-guide.md): instructors, TAs and students
+- [Sign-up and passcode](docs/auth/signup-process.md)
+- [Canvas gradebook CSV](docs/api/canvas-gradebook-csv.md)
+
+**Design**
+- [Project proposal](docs/Capstone%20Project%20Proposal.pdf), [design document](docs/VIVA_Design_doc.pdf), [roles and permissions](docs/Roles%20and%20Permissions.pdf), [ER diagram](docs/db/viva_er_diagram.pdf)
+- [LLM provider comparison](docs/integrations/llm-provider-comparison.md)
+
+**API contracts** (`docs/api/`)
+- Exams: [builder](docs/api/exam-builder-contract.md), [exams](docs/api/exams-contract.md), [settings](docs/api/exam-settings-contract.md), [documents](docs/api/exam-document-upload.md), [student list](docs/api/student-list-contract.md)
+- Submission: [uploads](docs/api/upload-contract.md), [student exams](docs/api/student-exams.md), [cloud submission](docs/api/student-cloud-submission.md), [submissions](docs/api/submissions-contract.md)
+- Grading: [transcription jobs](docs/api/transcription-jobs-contract.md), [workspace](docs/api/submission-workspace-contract.md), [submit score](docs/api/submit-score-contract.md), [AI grading jobs](docs/api/grading-jobs-contract.md), [summary review](docs/api/summary-review.md)
+- Double grading: [double grading](docs/api/double-grading-contract.md), [grader agreement](docs/api/grader-agreement-contract.md), [disagreements](docs/api/disagreement-review.md), [TA drift](docs/api/ta-drift-contract.md)
+- Results: [grade approval](docs/api/grade-approval-contract.md), [grade export](docs/api/grade-export-contract.md), [feedback](docs/api/feedback-contract.md), [exam statistics](docs/api/exam-statistics-contract.md)
+- Accounts: [administration](docs/api/administration-contract.md)
+
+**Frontend notes** (`docs/frontend/`): [exam setup](docs/frontend/instructor-exam-setup.md), [recording](docs/frontend/exam-recording.md), [student submission](docs/frontend/student-cloud-submission.md), [grading workspace](docs/frontend/grading-workspace.md), [transcript sync](docs/frontend/transcript-synchronization.md), [evidence navigation](docs/frontend/criterion-evidence-navigation.md), [class dashboard](docs/frontend/class-dashboard.md), [section comparison](docs/frontend/chair-section-comparison.md)
+
+**Operations**: [Terraform](infra/terraform/README.md), [database rollout](database/README.md), [E2E test](e2e/README.md)
 
 ## Team
 

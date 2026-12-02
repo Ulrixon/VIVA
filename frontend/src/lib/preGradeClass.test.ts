@@ -48,6 +48,26 @@ describe('preGradeClass (task 19.1)', () => {
     expect(progress).toEqual([1, 2])
   })
 
+  // Task 19.4: duplicate jobs. The fake keeps state like viva_grading_start: a start queues the job.
+  it('a second run skips everything the first queued, and a listed duplicate is started once', async () => {
+    const jobs: Record<string, GradingJob> = { '3': job('done') }
+    const a = {
+      gradingStatus: vi.fn(async (id: string) => jobs[id] ?? null),
+      startGrading: vi.fn(async (id: string) => (jobs[id] = job('queued'))),
+    }
+    expect(await preGradeClass(['1', '2', '1', '3'], a, new AbortController().signal)).toEqual({ started: 2, skipped: 2, notReady: 0, failed: 0 })
+    expect(await preGradeClass(['1', '2', '3'], a, new AbortController().signal)).toEqual({ started: 0, skipped: 3, notReady: 0, failed: 0 })
+    expect(a.startGrading.mock.calls.map(([id]) => id)).toEqual(['1', '2'])
+  })
+
+  it('starts a job again only after it failed', async () => {
+    const { api: a } = api({ '1': job('failed') })
+    await preGradeClass(['1'], a, new AbortController().signal)
+    a.gradingStatus.mockResolvedValue(job('queued'))
+    expect(await preGradeClass(['1'], a, new AbortController().signal)).toEqual({ started: 0, skipped: 1, notReady: 0, failed: 0 })
+    expect(a.startGrading).toHaveBeenCalledTimes(1)
+  })
+
   it('stops when aborted', async () => {
     const controller = new AbortController()
     const { api: a } = api({})

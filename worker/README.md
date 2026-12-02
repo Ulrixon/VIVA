@@ -1,5 +1,5 @@
-# Background worker
+# Background worker (superseded)
 
-This folder is reserved for the asynchronous transcription handler. The planned flow is Cloudflare Queue delivery, transcription through AssemblyAI, and validated results stored through the backend/data layer.
+This early scaffold planned a Cloudflare Queue consumer that sent recordings to AssemblyAI. It was never deployed and has no handler.
 
-Status: scaffold only. No handler, queue binding, or transcription integration is deployed. The development Queue and Worker resource configuration remain on `feat/cloud-infra`; the consumer should stay disabled until a handler is implemented and tested.
+Transcription now runs in the self-hosted WhisperX worker in [`services/transcriber`](../services/transcriber/README.md), and AI grading in [`services/grader`](../services/grader/README.md). Both run on CS Launch and poll the API for jobs.
