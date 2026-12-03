@@ -17,6 +17,13 @@
 #     VITE_R2_UPLOAD_HOSTS    R2 S3 hostname for student uploads
 #                             (<account-id>.r2.cloudflarestorage.com); unset
 #                             keeps the demo uploader on Take Your Oral Exam
+#
+# Optional expo demo links (/demo/instructor, /demo/ta, /demo/student), main site only:
+#   Variable VITE_DEMO_LOGIN = true turns them on; unset or anything else turns them off.
+#   Variables VITE_DEMO_INSTRUCTOR_EMAIL, VITE_DEMO_TA_EMAIL, VITE_DEMO_STUDENT_EMAIL
+#   Secrets   VITE_DEMO_INSTRUCTOR_PASSWORD, VITE_DEMO_TA_PASSWORD, VITE_DEMO_STUDENT_PASSWORD
+#   While on, these end up in the public bundle: demo accounts with synthetic data only.
+#   Afterwards: set VITE_DEMO_LOGIN to false, redeploy, and change the passwords.
 
 
 name: Deploy frontend
@@ -85,6 +92,14 @@ jobs:
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
           VITE_R2_UPLOAD_HOSTS: ${{ vars.VITE_R2_UPLOAD_HOSTS }}
           VITE_BUILD_VERSION: ${{ env.COMMIT_SHA }}
+          # Expo demo sign-in links: the main site only, never PR previews.
+          VITE_DEMO_LOGIN: ${{ github.event_name != 'pull_request' && vars.VITE_DEMO_LOGIN || 'false' }}
+          VITE_DEMO_INSTRUCTOR_EMAIL: ${{ github.event_name != 'pull_request' && vars.VITE_DEMO_INSTRUCTOR_EMAIL || '' }}
+          VITE_DEMO_INSTRUCTOR_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.VITE_DEMO_INSTRUCTOR_PASSWORD || '' }}
+          VITE_DEMO_TA_EMAIL: ${{ github.event_name != 'pull_request' && vars.VITE_DEMO_TA_EMAIL || '' }}
+          VITE_DEMO_TA_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.VITE_DEMO_TA_PASSWORD || '' }}
+          VITE_DEMO_STUDENT_EMAIL: ${{ github.event_name != 'pull_request' && vars.VITE_DEMO_STUDENT_EMAIL || '' }}
+          VITE_DEMO_STUDENT_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.VITE_DEMO_STUDENT_PASSWORD || '' }}
           # Include isolated review demos in PR previews, not main releases.
           VIVA_EXAM_SETTINGS_PREVIEW: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
           VIVA_STUDENT_EXAMS_PREVIEW: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
