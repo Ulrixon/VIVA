@@ -40,6 +40,10 @@
 .grading-workspace__criterion--selected { background: #e9f3ff; border-color: #93c5fd; }
 .grading-workspace__criterion--selected:has(.grading-score) { background: #fff; border-color: #90b6d3; border-inline-start: 3px solid #0369a1; }
 .grading-workspace__criterion-select:hover .grading-workspace__criterion-name { text-decoration: underline; }
+/* The whole card selects the criterion; a selected card has nothing to select. */
+.grading-workspace__criterion:not(.grading-workspace__criterion--selected) { cursor: pointer; }
+.grading-workspace__criterion:not(.grading-workspace__criterion--selected):hover { border-color: #93c5fd; }
+.grading-workspace__criterion:not(.grading-workspace__criterion--selected):hover .grading-workspace__criterion-name { text-decoration: underline; }
 .grading-workspace__criterion-select { display: flex; align-items: start; justify-content: space-between; gap: 10px; width: 100%; text-align: left; color: #101a35; font-size: 15px; font-weight: 650; background: transparent; border: 0; border-radius: 3px; cursor: pointer; padding: 0; min-height: 32px; }
 .grading-workspace__criterion-select > span:last-child { white-space: nowrap; font-size: 12px; }
 .grading-workspace__criterion-number { color: #60728c; font-size: 12px; padding-top: 3px; }

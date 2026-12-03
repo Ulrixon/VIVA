@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { SubmissionWorkspaceDetail } from '../lib/submissionWorkspaceApi'
 import { displayPoints } from '../lib/gradingScores'
 import type { SavedCriterion } from '../lib/examBuilder'
+import { isCardClick } from '../lib/cardClick'
 
 interface GradingRubricPanelProps {
   suggestions?: Pick<SubmissionWorkspaceDetail, 'aiSuggestions' | 'suggestionVerdicts'>
@@ -49,7 +50,9 @@ export default function GradingRubricPanel({ rubric, selectedCriterionId, onSele
           </div>)}
         </dl>
         return <article key={criterion.criterion_id} className={`grading-workspace__criterion${selected ? ' grading-workspace__criterion--selected' : ''}`}
-          aria-labelledby={`${id}-criterion-${criterion.criterion_id}`}>
+          aria-labelledby={`${id}-criterion-${criterion.criterion_id}`}
+          // A pointer shortcut: the heading button stays the keyboard and screen reader control.
+          onClick={(event) => { if (!selected && !loading && isCardClick(event)) onSelect(criterion.criterion_id) }}>
           <h3 className="grading-workspace__criterion-heading"><button type="button" className="grading-workspace__criterion-select"
             id={`${id}-criterion-${criterion.criterion_id}`} aria-pressed={selected} disabled={loading}
             onClick={() => onSelect(criterion.criterion_id)}>
