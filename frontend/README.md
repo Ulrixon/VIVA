@@ -175,6 +175,16 @@ The panel is a task-scoped functional adaptation of [Figma node 10:149](https://
 - `src/lib/authErrors.ts` — maps Supabase Auth errors to user-facing messages
 - `src/index.css` — Tailwind entry (`@import "tailwindcss"`)
 
+## Expo demo links (poster QR codes)
+
+`/demo/instructor`, `/demo/ta` and `/demo/student` sign in to a shared demo account and open that account's start page, so visitors can scan a QR code instead of typing a password. A visitor who is already signed in is signed out first. An unknown role, or a role without an account, shows "This demo link is not available right now."
+
+The links are off unless the build sets `VITE_DEMO_LOGIN=true`. Each role needs `VITE_DEMO_<ROLE>_EMAIL` and `VITE_DEMO_<ROLE>_PASSWORD` (`INSTRUCTOR`, `TA`, `STUDENT`). On Pages, set them in GitHub (Settings → Secrets and variables → Actions): `VITE_DEMO_LOGIN` and the emails as **variables**, the passwords as **secrets**; the deploy workflow passes them to main-site builds only, never PR previews. A build without the flag carries no demo account.
+
+While the links are on, the emails and passwords are in the public JavaScript bundle. Use accounts that only belong to a demo course with synthetic data. After the event: set `VITE_DEMO_LOGIN` to `false` (or delete it), redeploy the frontend, and change the three passwords.
+
+To try it locally: `VITE_DEMO_LOGIN=true VITE_DEMO_STUDENT_EMAIL=... VITE_DEMO_STUDENT_PASSWORD=... npm run dev`, then open `http://localhost:5173/demo/student`.
+
 ## Role-based routes (task 4.6)
 
 Each account role has its own section, and only that role can open it:

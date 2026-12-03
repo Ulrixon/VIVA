@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { Navigate, Route, Routes } from 'react-router'
+import { Navigate, Route, Routes, useLocation } from 'react-router'
 import AppShell from './components/AppShell'
 import AccountMenu from './components/AccountMenu'
 import RequireRole from './components/RequireRole'
@@ -10,6 +10,9 @@ import InstructorNavigation from './components/InstructorNavigation'
 import AdminNavigation from './components/AdminNavigation'
 import LoginPage from './pages/LoginPage'
 import SignupPage from './pages/SignupPage'
+import DemoLoginPage from './pages/DemoLoginPage'
+import type { DemoAuth } from './pages/DemoLoginPage'
+import { demoRoleFromPath, readDemoAccounts } from './lib/demoLogin'
 import StudentHome from './pages/StudentHome'
 import StudentNavigation from './components/StudentNavigation'
 import { loadStudentCourses, loadTaCourses } from './lib/instructorCourses'
@@ -19,10 +22,26 @@ import { supabase } from './lib/supabase'
 const UNKNOWN_ROLE_NOTICE =
   'Your account role is not recognized. Contact your instructor or an administrator.'
 const GraderHome = lazy(() => import('./pages/GraderHome'))
+// Expo demo links (/demo/instructor, /demo/ta, /demo/student). Each value is read by name, and only when the
+// flag is on, so a build without the flag carries no demo account.
+const DEMO_ACCOUNTS = readDemoAccounts(import.meta.env.VITE_DEMO_LOGIN === 'true' ? {
+  VITE_DEMO_LOGIN: 'true',
+  VITE_DEMO_INSTRUCTOR_EMAIL: import.meta.env.VITE_DEMO_INSTRUCTOR_EMAIL,
+  VITE_DEMO_INSTRUCTOR_PASSWORD: import.meta.env.VITE_DEMO_INSTRUCTOR_PASSWORD,
+  VITE_DEMO_TA_EMAIL: import.meta.env.VITE_DEMO_TA_EMAIL,
+  VITE_DEMO_TA_PASSWORD: import.meta.env.VITE_DEMO_TA_PASSWORD,
+  VITE_DEMO_STUDENT_EMAIL: import.meta.env.VITE_DEMO_STUDENT_EMAIL,
+  VITE_DEMO_STUDENT_PASSWORD: import.meta.env.VITE_DEMO_STUDENT_PASSWORD,
+} : {})
+const demoAuth: DemoAuth = {
+  signOut: () => supabase.auth.signOut({ scope: 'local' }),
+  signIn: (account) => supabase.auth.signInWithPassword(account),
+}
 
 export default function App() {
   // undefined: still checking for a saved session. null: signed out.
   const [session, setSession] = useState<Session | null | undefined>(undefined)
+  const demoRole = demoRoleFromPath(useLocation().pathname)
   const [notice, setNotice] = useState<string | null>(null)
   const [showSignup, setShowSignup] = useState(false)
   const [instructorBusy, setInstructorBusy] = useState(false)
@@ -65,6 +84,9 @@ export default function App() {
     return () => data.subscription.unsubscribe()
   }, [])
 
+  if (demoRole) {
+    return <DemoLoginPage role={demoRole} account={demoRole === 'unknown' ? null : DEMO_ACCOUNTS[demoRole] ?? null} auth={demoAuth} />
+  }
   if (session === undefined) return null
   if (!session) {
     return showSignup ? (
