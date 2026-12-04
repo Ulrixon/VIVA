@@ -13,3 +13,10 @@
 - Dependency: review of sections 36, 19 and 27 changes — Anil Kommineni (schema owner).
 - Dependency: apply section 36 and reapply sections 19 and 27 (or `database/migrations/2026-11-11-submit-exam.sql`) to hosted Supabase; the backend deploy runs no SQL. Until then the live `/Feedback` returns 503.
 - Dependency: 16.2 confirms field names and millisecond times — Cheng-Shun Chuang.
+
+## 2026-12-03 — migration file
+- On 2026-12-03 `GET /Feedback` on viva-dev returned 503 for approved feedback because `viva_student_feedback` was missing from the dev Supabase project. Rahil applied section 36 by hand in the SQL editor (from main `b369279`); /Feedback then returned 200.
+- Added `database/migrations/2026-12-03-student-feedback.sql`: section 36 copied verbatim from `viva_schema.sql` (function, REVOKE/GRANT, `NOTIFY pgrst`), so other or rebuilt hosted databases have a file to apply. Branch `feat/student-feedback-migration`.
+- `database/tests/student_feedback.integration.test.mjs` now applies the migration file after the full schema (rerun safety) and asserts the schema contains its body verbatim, so the two cannot drift. `docs/api/feedback-contract.md` links it.
+- Verification: database tests 373 pass locally (PGlite), 2026-12-03. Test failed with ENOENT before the file existed. Not pushed, no PR, CI unverified. Nothing run against hosted Supabase from this branch.
+- Dependency: apply the migration to any other hosted project (no deploy step runs SQL) — whoever holds SQL-editor access.
