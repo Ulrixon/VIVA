@@ -102,10 +102,10 @@ before(async () => {
   `)
   const schema = await readFile(new URL('../viva_schema.sql', import.meta.url), 'utf8')
   await db.exec(schema)
-  // Section 36 is applied on its own to an existing database, so rerunning it must stay safe.
-  const section = schema.indexOf('-- 36. SERVER-ONLY STUDENT FEEDBACK')
-  assert.ok(section > 0)
-  await db.exec(schema.slice(section))
+  // Hosted databases get section 36 from this migration; it must match the schema and rerun safely.
+  const migration = await readFile(new URL('../migrations/2026-12-03-student-feedback.sql', import.meta.url), 'utf8')
+  assert.ok(schema.includes(migration.slice(migration.indexOf('CREATE OR REPLACE FUNCTION public.viva_student_feedback('))))
+  await db.exec(migration)
   await db.exec(`
     GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
     GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;

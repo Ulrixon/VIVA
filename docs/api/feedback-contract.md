@@ -75,6 +75,8 @@ No scores, comments or video are sent.
 
 - Open decision: may an admin read feedback? The permission matrix says No;
   the API refuses (403) until that changes.
-- Dependency: section 36 must be applied to the hosted database through an
-  authorized SQL editor (`database/README.md`). Until then the live endpoint
-  returns 503.
+- Dependency: apply
+  [the student-feedback migration](../../database/migrations/2026-12-03-student-feedback.sql)
+  (section 36) to each hosted database through an authorized SQL editor
+  (`database/README.md`). Until then the live endpoint returns 503. It was
+  applied to the dev project by hand on 2026-12-03.
