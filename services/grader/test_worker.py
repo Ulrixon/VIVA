@@ -126,7 +126,7 @@ def sleeps(monkeypatch):
     return seen
 
 
-def world(next_response, arc_respond=lambda request: httpx.Response(200, json=REPLY), results=(200,)):
+def world(next_response, arc_respond=lambda request: httpx.Response(200, json=REPLY), results=(200,), kind="grading"):
     """API and ARC behind one transport. results: status codes for successive /result posts."""
     calls = {"next": [], "result": [], "arc": []}
     statuses = iter(results)
@@ -135,10 +135,10 @@ def world(next_response, arc_respond=lambda request: httpx.Response(200, json=RE
         if request.url.host == "arc.example":
             calls["arc"].append(request)
             return arc_respond(request)
-        if request.url.path == "/internal/grading/next":
+        if request.url.path == f"/internal/{kind}/next":
             calls["next"].append(request)
             return next_response
-        assert request.url.path == "/internal/grading/result"
+        assert request.url.path == f"/internal/{kind}/result"
         calls["result"].append(request)
         return httpx.Response(next(statuses), json={})
 
@@ -296,16 +296,41 @@ def test_main_polls_with_fixed_arc_url(monkeypatch, sleeps):
     monkeypatch.setenv("ARC_API_BASE_URL", "https://arc.example/api/v1/")
     seen = []
 
-    def poll_once(client, api_url, secret, arc_url, arc_key):
-        seen.append((api_url, secret, arc_url, arc_key))
-        if len(seen) == 2:
+    def poll_once(client, api_url, secret, arc_url, arc_key, kind):
+        seen.append((api_url, secret, arc_url, arc_key, kind))
+        if len(seen) == 3:
             raise KeyboardInterrupt
         return False
 
     monkeypatch.setattr(service, "poll_once", poll_once)
     with pytest.raises(KeyboardInterrupt):
         service.main([])
-    assert seen[0] == (API, SECRET, ARC, KEY) and sleeps == [30.0]
+    # Grading, then draft summaries (task 19.2); one sleep only when neither had work.
+    assert [s[4] for s in seen] == ["grading", "summary", "grading"]
+    assert seen[0][:4] == (API, SECRET, ARC, KEY) and sleeps == [30.0]
+
+
+def test_main_keeps_going_while_either_queue_has_work(monkeypatch, sleeps):
+    for name, value in ENV.items():
+        monkeypatch.setenv(name, value)
+    results = iter([False, True, KeyboardInterrupt])
+
+    def poll_once(*args):
+        result = next(results)
+        if result is KeyboardInterrupt:
+            raise KeyboardInterrupt
+        return result
+
+    monkeypatch.setattr(service, "poll_once", poll_once)
+    with pytest.raises(KeyboardInterrupt):
+        service.main([])
+    assert sleeps == []
+
+
+def test_summary_jobs_use_the_summary_routes(sleeps):
+    client, calls = world(job(), kind="summary")
+    assert service.poll_once(client, API, SECRET, ARC, KEY, "summary") is True
+    assert posted(calls) == [{"job_id": "7", "response": REPLY}]
 
 
 def test_arc_outage_backs_off_instead_of_draining_queue(sleeps):

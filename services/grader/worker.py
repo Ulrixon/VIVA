@@ -1,4 +1,4 @@
-"""Self-hosted grading worker: polls the VIVA API for a grading job, sends it to ARC once, posts the reply.
+"""Self-hosted grading worker: polls the VIVA API for a grading or draft summary job, sends it to ARC once, posts the reply.
 
 Runs on CS Launch with no ingress, because ARC answers only on the VT network
 (spec docs/superpowers/specs/2026-11-18-arc-grading-worker-design.md). The API builds the
@@ -23,6 +23,8 @@ ARC_TIMEOUT = httpx.Timeout(180, connect=10)  # a live call took ~52 s; the API'
 # ARC refuses calls past its per-user concurrency limit with 429. One wait-and-retry fits the API's
 # 600 s lease (180 + 60 + 180 s, plus posting); a second 429 fails the job as arc_http_429.
 RATE_LIMIT_WAIT = 60
+# Preliminary grading (task 13.2) and draft summaries (task 19.2): the same API secret and ARC model.
+KINDS = ("grading", "summary")
 RESULT_TRIES = 3  # the API ignores a replayed result, so re-posting is safe
 
 log = logging.getLogger("grading-worker")
@@ -90,11 +92,11 @@ def post_result(client: httpx.Client, base: str, headers: dict, body: dict) -> b
     return False
 
 
-def poll_once(client: httpx.Client, api_url: str, secret: str, arc_url: str, arc_key: str) -> bool:
+def poll_once(client: httpx.Client, api_url: str, secret: str, arc_url: str, arc_key: str, kind: str = "grading") -> bool:
     """Run at most one job. True only when ARC's reply was stored, so main sleeps after any failure:
     a systemic fault (VPN loss, revoked key, ARC full) must not fail every queued job in seconds."""
     headers = {"Authorization": f"Bearer {secret}"}
-    base = api_url.rstrip("/") + "/internal/grading"
+    base = api_url.rstrip("/") + f"/internal/{kind}"
     try:
         reply = client.post(f"{base}/next", headers=headers, timeout=30)
     except httpx.HTTPError as error:
@@ -113,7 +115,7 @@ def poll_once(client: httpx.Client, api_url: str, secret: str, arc_url: str, arc
         return False
     start = time.monotonic()
     body = grade(client, arc_url, arc_key, job_id, request)
-    log.info("job %s: %s in %.0fs", job_id, body.get("error", "ok"), time.monotonic() - start)
+    log.info("%s job %s: %s in %.0fs", kind, job_id, body.get("error", "ok"), time.monotonic() - start)
     return post_result(client, base, headers, body) and "response" in body
 
 
@@ -131,7 +133,10 @@ def main(argv: list[str] | None = None) -> int:
     poll_seconds = float(os.environ.get("POLL_SECONDS", "30"))
     with httpx.Client() as client:
         while True:
-            if not poll_once(client, env["VIVA_API_URL"], env["GRADING_WORKER_SECRET"], arc_url, env["ARC_API_KEY"]):
+            # A list, not any(): both queues get a turn every loop.
+            ran = [poll_once(client, env["VIVA_API_URL"], env["GRADING_WORKER_SECRET"], arc_url, env["ARC_API_KEY"], kind)
+                   for kind in KINDS]
+            if not any(ran):
                 time.sleep(poll_seconds)
 
 

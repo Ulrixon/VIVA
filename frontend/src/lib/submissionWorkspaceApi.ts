@@ -41,6 +41,10 @@ export interface SubmissionWorkspaceApi {
   startGrading?(submissionId: string, signal?: AbortSignal): Promise<GradingJob>
   /** Task 13.2: the submission's latest grading job, or null when none was started. */
   gradingStatus?(submissionId: string, signal?: AbortSignal): Promise<GradingJob | null>
+  /** Task 19.2: queue an ARC draft feedback summary for 19.3's review; a duplicate start returns the existing job. */
+  startSummary?(submissionId: string, signal?: AbortSignal): Promise<GradingJob>
+  /** Task 19.2: the submission's latest draft summary job, or null when none was started. */
+  summaryStatus?(submissionId: string, signal?: AbortSignal): Promise<GradingJob | null>
 }
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -114,6 +118,17 @@ export function createSubmissionWorkspaceApi(client: Pick<AuthenticatedApiClient
     if (!isSubmissionId(submissionId)) throw new ApiClientError(400, 'Use a valid submission ID.')
     const reply = await client.get('/PreliminaryGrading', signal, { submission_id: submissionId })
     if (!record(reply) || !('job' in reply)) throw new ApiClientError(503, 'The preliminary grading response could not be verified.')
+    return reply.job === null ? null : parseGradingJob(reply.job, submissionId)
+  },
+  async startSummary(submissionId: string, signal?: AbortSignal) {
+    if (!isSubmissionId(submissionId)) throw new ApiClientError(400, 'Use a valid submission ID.')
+    const reply = await post200.call(client, '/StartDraftSummary', { submission_id: submissionId }, signal)
+    return parseGradingJob(record(reply) ? reply.job : null, submissionId)
+  },
+  async summaryStatus(submissionId: string, signal?: AbortSignal) {
+    if (!isSubmissionId(submissionId)) throw new ApiClientError(400, 'Use a valid submission ID.')
+    const reply = await client.get('/DraftSummary', signal, { submission_id: submissionId })
+    if (!record(reply) || !('job' in reply)) throw new ApiClientError(503, 'The draft summary response could not be verified.')
     return reply.job === null ? null : parseGradingJob(reply.job, submissionId)
   } } : {}) }
 }

@@ -10,6 +10,8 @@ from controllers.exam_settings import router as exam_settings_router
 from controllers.exam_statistics import router as exam_statistics_router
 from controllers.exams import router as exams_router
 from controllers.feedback import router as feedback_router
+from controllers.draft_summary import router as draft_summary_router
+from controllers.draft_summary import worker_router as summary_worker_router
 from controllers.grade_approval import router as grade_approval_router
 from controllers.grade_export import router as grade_export_router
 from controllers.grader_agreement import router as grader_agreement_router
@@ -59,6 +61,8 @@ app.include_router(summary_review_router)
 app.include_router(scores_router)
 app.include_router(grading_jobs_router)
 app.include_router(grading_worker_router)
+app.include_router(draft_summary_router)
+app.include_router(summary_worker_router)
 app.include_router(ta_drift_router)
 app.include_router(exam_statistics_router)
 

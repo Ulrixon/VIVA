@@ -22,6 +22,9 @@ const REASONS: Record<string, string> = {
   illegal_score: 'ARC gave a score outside the rubric.',
   bad_citations: "ARC's evidence could not be read.",
   bad_rationale: "ARC's explanation could not be read.",
+  // Draft summaries (task 19.2).
+  bad_summary: "ARC's summary could not be used.",
+  not_scored: 'A criterion has no score.',
 }
 export function reasonText(reason: string | null): string {
   if (!reason) return ''
@@ -36,6 +39,14 @@ function errorText(error: unknown): string {
   if (status === 409) return "Preliminary grading can't start yet: the transcript or rubric isn't ready, or grades are approved."
   return 'Preliminary grading could not be reached. Check your connection and try again.'
 }
+/** Task 19.2: the same statuses, worded for a draft summary. */
+export function summaryErrorText(error: unknown): string {
+  const status = error instanceof ApiClientError ? error.status : null
+  if (status === 401) return 'Your session has expired. Sign in again to draft a summary.'
+  if (status === 403) return 'You do not have permission to draft a summary for this submission.'
+  if (status === 409) return "A summary can't be drafted yet: Score every criterion first, and grades must not be approved."
+  return 'The draft summary service could not be reached. Check your connection and try again.'
+}
 /** Both methods, or null so the controls stay hidden (the real client until slice B adds the routes). */
 export function gradingApi(api: SubmissionWorkspaceApi): GradingApi | null {
   const { startGrading, gradingStatus } = api
@@ -45,7 +56,7 @@ export const active = (job: GradingJob | null) => job?.state === 'queued' || job
 
 /** Task 13.2 slice C: reads the job once, polls only while queued or running, and calls onDone once when this view sees a job finish. */
 export function watchGradingJob(submissionId: string, api: GradingApi, onView: (view: GradingView) => void, onDone: () => void,
-  pollMs = 5000): { start(): void; dispose(): void } {
+  pollMs = 5000, describe: (error: unknown) => string = errorText): { start(): void; dispose(): void } {
   const abort = new AbortController()
   let view: GradingView = { job: null, busy: true, error: null }
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -56,7 +67,7 @@ export function watchGradingJob(submissionId: string, api: GradingApi, onView: (
     publish({ job, busy: false, error: null })
     if (active(job)) timer = setTimeout(read, pollMs)
   }
-  const fail = (error: unknown) => { if (!abort.signal.aborted) publish({ job: view.job, busy: false, error: errorText(error) }) }
+  const fail = (error: unknown) => { if (!abort.signal.aborted) publish({ job: view.job, busy: false, error: describe(error) }) }
   function read() { api.gradingStatus(submissionId, abort.signal).then(settle, fail) }
   read()
   return {
