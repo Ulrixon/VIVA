@@ -72,5 +72,4 @@ Their `target_type` is `summary_job`.
 - Open decision: keep the draft total in the draft text, or move it to a separate field? Interim: the first line
   of the text, which the grader can edit in 19.3.
 - Open decision: include grader-marked intervals (12.2)? Interim: no, because they have no text.
-- Hosted: section 37 is applied nowhere yet. It needs Anil Kommineni's schema review, and PR #98's block applied
-  first.
+- Deployment requires the summary-review tables and RPCs, followed by section 37, plus a running CS Launch grading worker with summary-job support. Check those steps in the target environment before running a shared-dev grading job. [Database rollout](../../database/README.md)

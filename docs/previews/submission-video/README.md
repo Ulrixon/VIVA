@@ -1,8 +1,8 @@
 # Task 11.4 — instructor review and playback previews
 
-Open the [class submissions overview](https://pr-45.viva-dev.pages.dev/previews/submission-video/#overview) without login, or sign in as an instructor at the [PR application](https://pr-45.viva-dev.pages.dev/instructor/submissions) and choose **Submissions**. The [player recovery demo](https://pr-45.viva-dev.pages.dev/previews/submission-video/) is a second tab in the independent preview. Use the latest successful PR deployment.
+These screenshots come from the synthetic task 11.4 preview. To reproduce it, build and serve the [submission-video preview](../../../frontend/README.md#component-previews), then open `/previews/submission-video/#overview` or `/previews/submission-video/` for player recovery. To review saved cloud submissions, open the [instructor demo](https://viva-dev.pages.dev/demo/instructor) and choose **Submissions**.
 
-The instructor backend is intentionally mocked. Exams, roster members, statuses and work samples are synthetic, read-only data, independent of the student recorder’s local demo receipts. Video playback and PDF opening/downloading work in the browser. No real student records, grades or storage objects are loaded or changed.
+The preview mocks the instructor backend. Exams, roster members, statuses and work samples are synthetic, read-only data, independent of the student recorder’s local demo receipts. Video playback and PDF opening/downloading work in the browser. No real student records, grades or storage objects are loaded or changed.
 
 | View | Screenshot |
 | --- | --- |
@@ -16,6 +16,6 @@ The instructor backend is intentionally mocked. Exams, roster members, statuses 
 
 Additional captures: [320px roster](overview-narrow.png), [320px detail](work-narrow.png), [375px player](mobile.png), [320px player](narrow.png), and [shared authenticated reader with intercepted API](instructor-page.png).
 
-For a presentation: choose Algorithms oral exam → show8students/6submitted/2missing → filter Not submitted → return All students → Review work → play at1.5× and seek → open/download the PDF → refresh its link while the video stays in place → Back → choose Practice oral exam (all8missing). Then use Player link recovery demo for a five-second grant, network retry, denied access and native media failure. The [integration guide](../../frontend/submission-video.md) explains controls and real backend dependencies.
+In the fixture overview, choose **Algorithms oral exam** to see eight students, six submissions and two missing responses. Filter by **Not submitted**, return to all students, choose **Review work**, and play the recording or open the PDF. The player recovery demo covers a five-second viewing grant, retry, access denial and playback failure.
 
-Final expanded local verification:1,823frontendtests, lint/TypeScript/buildguards and37compiledbrowsergroups with synthetic Auth/intercepted APIs. Native PDF navigation and download are checked; the downloaded PDF independently parses as a valid one-page file. A headless browser does not establish PDF viewer painting. The preview does not establish real instructor/TA authorization, R2 signing or student-to-instructor persistence.
+The original local run passed 37 compiled browser groups using synthetic accounts and intercepted APIs. Its PDF check verified that the downloaded file parsed as a one-page document. See the [user guide](../../user-guide.md#4-follow-submissions) for the current instructor workflow.

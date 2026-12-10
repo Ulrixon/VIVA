@@ -1,6 +1,6 @@
 # Class dashboard (task 17.3)
 
-Status (2026-11-26): built by Wei-Ju Li on branch `feat/task-17-3-class-dashboard`. The numbers come from task 17.1 (`viva_exam_statistics`, [contract](../api/exam-statistics-contract.md)) through the task 17.2 endpoint, which is **not built yet**.
+The instructor dashboard reads the selected exam through `GET /ExamStatistics`. The API validates the result of the course-authorized `viva_exam_statistics` SQL function. [Statistics contract](../api/exam-statistics-contract.md)
 
 ## Where
 
@@ -18,7 +18,7 @@ Both charts are drawn with HTML and CSS (no chart library) and each has a visual
 
 ## API
 
-`lib/examStatistics.ts` reads `GET /ExamStatistics?exam_id=` (`STATISTICS_PATH`). **This name is a proposal** until task 17.2 decides it; the reply is assumed to be the SQL reply unchanged (snake_case, decimal strings). The parser refuses anything that does not add up (for example bands that do not sum to the graded count), so the page shows an error rather than a wrong number. Errors: 401, 403 (TAs and other instructors), 404 (also shown if the endpoint is missing), others "could not be loaded".
+The [frontend client](../../frontend/src/lib/examStatistics.ts) requests `GET /ExamStatistics?exam_id=<id>` with the signed-in session. It checks the response shape and verifies that distribution counts add up. The API returns 403 for a caller without course-instructor access, 404 when the exam is missing, and 503 if the statistics service is unavailable or returns an invalid result.
 
 ## Demo
 

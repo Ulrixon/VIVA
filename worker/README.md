@@ -1,5 +1,5 @@
-# Background worker (superseded)
+# Background jobs
 
-This early scaffold planned a Cloudflare Queue consumer that sent recordings to AssemblyAI. It was never deployed and has no handler.
+The running job consumers live in [services/transcriber](../services/transcriber/README.md) and [services/grader](../services/grader/README.md). On CS Launch they poll the [VIVA API](../backend/README.md) for WhisperX transcription, preliminary scoring and draft feedback jobs. Each service README includes its local test and Kubernetes rollout commands.
 
-Transcription now runs in the self-hosted WhisperX worker in [`services/transcriber`](../services/transcriber/README.md), and AI grading in [`services/grader`](../services/grader/README.md). Both run on CS Launch and poll the API for jobs.
+This directory preserves the original Cloudflare Queue consumer design. It contains no executable worker. The [Terraform configuration](../infra/terraform/README.md) still declares the queue resources with the optional consumer disabled by default.

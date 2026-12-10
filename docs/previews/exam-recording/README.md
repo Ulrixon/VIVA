@@ -2,7 +2,7 @@
 
 These October 28, 2026 screenshots show the actual signed-in student page using synthetic Auth/API fixtures, synthetic native camera/audio, and test-only speech results. The screenshot harness is not shipped. No real person, student answer, password, key or signed URL appears here.
 
-Open [PR #39's student preview](https://pr-39.viva-dev.pages.dev/student/recording-demo), sign in as a student, and follow the [complete demo guide](../../frontend/exam-recording.md).
+To try the current interface, open the [student demo](https://viva-dev.pages.dev/demo/student), then choose **Practice recording**. Assigned exams are available under **My Exams**. [Student guide](../../user-guide.md#students)
 
 | Per-question videos and confirmed demo submission | One selected whole-exam video and PDF |
 | --- | --- |
@@ -16,4 +16,4 @@ Open [PR #39's student preview](https://pr-39.viva-dev.pages.dev/student/recordi
 | --- | --- |
 | ![Student recording and submission at 375px with persistent compact sidebar](mobile.png) | ![Student recording and submission at 320px without horizontal overflow](narrow.png) |
 
-The browser recording and IndexedDB persistence are genuine. Upload progress here is explicitly simulated from local File bytes; **Submitted (demo)** is a locally persisted receipt, not a hosted R2/Postgres submission. Real cloud submission still requires the backend finalizer and agreed per-question API/schema. Browser speech support, recognition accuracy and physical camera/microphone testing remain separate from these deterministic captures.
+The browser recording and IndexedDB persistence are genuine. Upload progress here is explicitly simulated from local File bytes; **Submitted (demo)** is a locally persisted receipt, not a hosted R2/Postgres submission. For assigned exams, the current application verifies files in R2 and finalizes the submission through `/SubmitExam`. See the [cloud submission guide](../../frontend/student-cloud-submission.md). Browser speech support, recognition accuracy and physical camera/microphone testing remain separate from these deterministic captures.

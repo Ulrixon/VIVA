@@ -1,34 +1,32 @@
-# Database schema and SQL tests
+# Database schema and tests
 
-The whole application schema is one file, [viva_schema.sql](viva_schema.sql); its header keeps a dated change history. Section 12 (task 6.7) adds five server-only RPCs for transactional settings/grader changes, instructor settings reads, eligible graders, and permission-filtered exam reads/lists. It adds no columns or browser RLS grants. Its API integration contract remains proposed in [exam-settings-contract.md](../docs/api/exam-settings-contract.md). Section 13 (task 8.2) adds `viva_student_exams_list`, the server-only query behind `GET /Exams`: the caller's published, actively rostered exams across their courses, each with their active submission. Its rules are documented in the section 13 header. Section 14 (task 6.4) adds `viva_exam_create`, behind `POST /UploadAssignment`: it saves a draft exam with its questions, rubric and an `exam.created` audit row in one transaction. Section 15 adds `viva_exam_update`, behind `PUT /UpdateAssignment`: it changes a saved exam's content with a revision check, and locks questions and rubric after the first submission. Section 16 adds `viva_exam_read_content`, behind `GET /exams/{exam_id}/content`: the whole exam, for the course's instructors only. The roster functions (tasks 7.3, 7.4) are in a roster block of section 12, with `viva_verified_accounts`, a `SECURITY DEFINER` lookup (service_role only) that tells whether an email belongs to a verified account.
+[viva_schema.sql](viva_schema.sql) is the application schema for an empty Supabase database. Its numbered sections define accounts, courses, exams, submissions, rubric scores, transcripts, evidence, approvals, reporting and audit records. Server-only functions enforce course or submission access using the verified actor supplied by the API. Browser access is restricted by grants and row-level security.
 
-For a hosted project set up through the dashboard (no CLI), run `viva_schema.sql` in the SQL Editor, create the six test accounts under Authentication > Users with Auto Confirm User checked, then run [seed_test_data.sql](seed_test_data.sql) in the SQL Editor to set their roles, create the test course and enroll them. It is safe to rerun and stops without changes if an account is missing or unconfirmed. With the CLI or Python available, `seed_dev_data.py` does the same, including creating the accounts, and also loads the synthetic roster and sample rubrics (see [Seed data](#seed-data-task-52)).
+## Run the tests
 
-## Local SQL verification
-
-Use Node.js **22.22.3 or newer**. This folder has its own package and lockfile; **PGlite 0.5.9 is a development dependency only**, separate from backend and frontend runtime packages.
+Run the following from the repository root. Use Node.js 22.22.3 or newer and Python 3.10 or newer:
 
 ```sh
-cd database
-npm ci --ignore-scripts
-npm test
+(cd database && npm ci --ignore-scripts && npm test)
+python3 -m unittest discover -s database/tests -p 'test_*.py'
+python3 database/generate_roster.py --check
 ```
 
-The tests run the schema, then rerun section 12 on its own, in **PostgreSQL 18.6 through PGlite/WebAssembly**, using an in-memory database, synthetic Auth records, and local `anon`, `authenticated`, and `service_role` roles. They verify permissions, saved reloads, atomic rollback, revision conflicts, timestamps, grader eligibility, and student/TA visibility. No Supabase/cloud credentials, hosted data, or Docker service are used.
+The Node suite executes SQL with the locked PGlite development dependency, synthetic Auth records and local `anon`, `authenticated` and `service_role` roles. The Python tests check the seed data and validation rules. Neither suite needs a cloud account or Docker. PGlite uses a single in-memory connection. Use native PostgreSQL to verify deployment grants, migration history or concurrent locking.
 
-`npm test` uses Node's test runner with `--experimental-test-isolation=none --test-force-exit`. PGlite's WebAssembly lifecycle interfered with the default subprocess runner's report/shutdown; these flags retain the full test/suite report and terminate the in-memory engine after the tests. Both successful tests and an intentionally failing assertion were checked to produce the appropriate process exit code. `VIVA_PGLITE_MODULE` may optionally point to an absolute external PGlite module path; normally the locked development dependency is used.
+## Initialize a disposable local Supabase database
 
-The engine has one connection. These tests **do not establish concurrent lock timing, native hosted PostgreSQL compatibility, hosted migration permissions, or end-to-end Supabase/Worker integration**. The initial schema targets PostgreSQL 15; the local engine's different major version remains a verification limit. They do exercise real SQL transactions and role privileges rather than HTTP mocks.
+Start Docker and install the Supabase CLI. From the repository root run `./database/init_db.sh` to start the local stack, **reset its database**, seed synthetic accounts and verify Auth and enrollment behavior. Use `./database/init_db.sh --no-seed` for an empty initialized database. Existing local data is erased by both commands. The script copies the schema into an initial CLI migration if that file is missing. If an older generated initial migration already exists, the script warns and continues building from the files in `supabase/migrations/`.
 
-## Rollout of section 12
+## Upgrade an existing database
 
-Section 12 remains unapplied to hosted services until a maintainer approves its review and rollout. Review the function signatures, course/assignment authorization, expected revision, and execution grants. The RPCs use `SECURITY INVOKER`, an empty `search_path`, qualified tables, and `EXECUTE` restricted to `service_role`; the backend must supply the actor from verified Auth, never client-provided identity.
+Review the target's installed schema before applying SQL. [database/migrations](migrations/) contains incremental scripts for atomic submission, per-question videos, disagreement review, summary review and student feedback. The last of these installs section 36 of the canonical schema. Section 34 provides the exam statistics RPC. Section 37 provides draft summary jobs and depends on the summary review tables from task 19.3. For a feature without its own incremental file, review the corresponding block of the canonical schema and its dependencies against the target before applying it. [Statistics contract](../docs/api/exam-statistics-contract.md) · [Feedback contract](../docs/api/feedback-contract.md) · [Summary jobs](../docs/api/draft-summary-contract.md)
 
-A new database gets every section with the rest of `viva_schema.sql`. A database built from an earlier version of the file needs the sections added since then applied on their own (section 12 from 2026-10-12 and its roster block, sections 13 and 14 from 2026-10-19, sections 15 and 16 from 2026-10-21), run through an authorized SQL editor; their statements are `CREATE OR REPLACE`/`REVOKE`/`GRANT` and end with a PostgREST schema reload, so rerunning them is safe. Don't rerun the whole file on a database with data. Confirm the installed signatures/grants and exercise a synthetic settings save/reload before claiming hosted acceptance.
+Use the reviewed incremental SQL for a populated target. Replaying the full bootstrap file can fail against existing objects. The scripts under `database/migrations/` are separate from the generated Supabase CLI migration directory. `./database/init_db.sh --remote` links the supplied project ref and pushes pending CLI migrations after confirmation. A previously recorded initial migration does not change when a new block is added to `viva_schema.sql`. The backend deploy workflow only releases the Worker. After a schema change, verify the installed function signatures and grants, then test the corresponding authenticated route with a synthetic record.
 
-`init_db.sh` builds local databases from `supabase/migrations/20260928000000_initial_schema.sql`, a copy of `viva_schema.sql`. On a hosted project where that version is already recorded as applied, `supabase db push` **will not** apply section 12. The Cloudflare backend deployment workflow uploads Worker code and checks health; it **does not run SQL migrations**. Coordinate this explicit database rollout before releasing the new API. Do not reset or seed hosted data to install these functions, and do not treat a green application CI check or `/health` response as proof that they are installed.
+For a fresh demo project set up through the dashboard, install the schema in the SQL Editor, create the six confirmed synthetic Auth users named in [seed_test_data.sql](seed_test_data.sql), then run that script to enroll them in the test course. The [end-to-end test guide](../e2e/README.md) uses separate accounts and [seed_e2e_data.sql](seed_e2e_data.sql).
 
-## Seed data (task 5.2)
+## Seed data
 
 [seed_dev_data.py](seed_dev_data.py) creates the test accounts and the `CS 4520` test course, then loads two data files:
 
@@ -73,12 +71,12 @@ Agree with the team before seeding the shared project. The script:
 
 ```sh
 export SUPABASE_URL="https://<project-ref>.supabase.co"
-export SUPABASE_SERVICE_ROLE_KEY="..."   # Settings > API Keys: a secret key or the legacy service_role key
-export SEED_PASSWORD='VivaDev!2026'      # single quotes, so the shell does not expand "!"
+# Make SUPABASE_SERVICE_ROLE_KEY and SEED_PASSWORD available in this shell
+# from your credential store before running the script.
 python3 database/seed_dev_data.py
 ```
 
-The service role key bypasses Row Level Security. Set it only in your own terminal; never commit it, log it, or paste it into chat. Do not delete or rotate the `viva_dev_api` key, which the backend Worker uses.
+The service role key bypasses Row Level Security. Set it only in your own terminal; never commit it, log it, or paste it into chat. The backend Worker has its own credential.
 
 ### Verify the seed
 

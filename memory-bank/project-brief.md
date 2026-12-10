@@ -1,58 +1,15 @@
-# Project Brief
+# Project brief
 
-## Identity
+VIVA (Voice-Interactive Vetting System) is a Virginia Tech CS 5934 capstone project by Anil Kommineni, Cheng-Shun Chuang, Rahil Desai and Wei-Ju Li. It supports creating, taking and grading recorded oral examinations. The original proposal and design are under [docs](../docs/). The [project README](../README.md) describes the implementation at handoff.
 
-VIVA stands for **Voice-Interactive Vetting System**. It is a proposed web application for creating, taking, reviewing, and reporting on recorded oral examinations.
+## Problem and goal
 
-Project authors named in the source documents: Rahil Desai, Cheng-Shun Chuang, Wei-Ju Li, and Anil Kommineni.
+An instructor reviewing sixty ten-minute recordings would spend ten hours watching them once. Replaying passages while completing a separate rubric takes more time. Students who receive a score and a general comment may struggle to locate the answer the grader discussed. VIVA's goal is to shorten that search and link a grading decision to the recorded evidence supporting it.
 
-## Problem
+## Delivered workflow
 
-Recorded oral exams are costly to grade at class scale. A ten-minute response takes roughly ten minutes to watch, evidence for different rubric criteria is scattered across the recording, and graders repeatedly seek through videos while keeping separate notes. Canvas accepts a final score and comment but does not preserve rubric evidence linked to exact moments in a recording. This creates duplicated work, weak traceability, and opportunities for inconsistent or mistyped grades.
+An instructor publishes an exam and rubric. A student submits video and a PDF, and a transcription worker produces speaker-labeled timestamps. Graders review the rubric alongside the video, check any AI suggestions and choose scores and evidence. The instructor approves the grades. Students can view their feedback and instructors can download a Canvas gradebook CSV. The instructor dashboard uses per-exam statistics. [User guide](../docs/user-guide.md) · [Statistics contract](../docs/api/exam-statistics-contract.md)
 
-## Proposed solution
+## Evaluation and scope
 
-VIVA centralizes the oral-exam lifecycle:
-
-1. An instructor creates an exam with questions, rubric criteria, score levels, and sample answers.
-2. A student records or uploads a response and attaches a written report when required.
-3. The system transcribes the recording into timestamped, speaker-labeled segments.
-4. An AI assistant proposes criterion-level scores, rationales, and references to existing transcript segment IDs.
-5. A human grader verifies the evidence and accepts, overrides, or annotates every score.
-6. The system stores the decision trail, exposes class analytics, gives students evidence-linked feedback, and prepares a Canvas-compatible CSV.
-
-## Primary users
-
-- **Instructors/professors:** define exams, grade, approve final results, review analytics, and export grades.
-- **Teaching assistants:** grade assigned submissions using persistent rubric guidance and consistent benchmarks.
-- **Students:** submit recordings and reports, then view feedback linked to their own recording.
-- **Department/program leadership:** a stakeholder for aggregate consistency and accreditation reporting; the application role and permissions are not yet defined.
-
-## Product principles
-
-- Evidence before automation.
-- Human approval before any AI suggestion becomes a final grade.
-- Timestamp-based traceability from a rubric decision to the recording.
-- Keyboard parity for every voice command.
-- A consistent dashboard shell across creation, submission, grading, and analytics.
-- Protected student recordings should not be exposed more broadly than necessary.
-
-## Documented MVP
-
-- Create oral exams/assignments with questions, rubrics, score levels, and sample answers.
-- Let students submit a recorded video and a written report.
-- Support grading input through voice and keyboard.
-- Present AI-assisted evidence and suggested scores for human review and revision.
-- Persist scores, comments, annotations, and relevant time intervals.
-- Show individual and class-level performance statistics.
-- Export approved results to a Canvas-compatible CSV.
-
-## Stretch scope
-
-- More autonomous AI grading assistance.
-- A rater-disagreement view explaining differences between graders.
-- Fraud or unauthorized-AI-use detection is mentioned only as a possible future idea, not as committed scope.
-
-## Intended outcome
-
-Reduce grading time and repeated playback while making each grade explainable, reviewable, and tied to evidence from the student's actual response.
+The evaluation includes one mock recording scored by hand and by the model. It does not establish time savings or accuracy across a class. A department-chair comparison exists as a preview component; live cross-section reporting still needs an authorization and data model. [Evaluation results](../eval/ai_grading/RESULTS.md) · [Section comparison](../docs/frontend/chair-section-comparison.md)

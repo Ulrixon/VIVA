@@ -1,8 +1,8 @@
 # Speaker-label accuracy (task 10.6)
 
-Latest results: [RESULTS.md](RESULTS.md).
+The [November 2 evaluation](RESULTS.md) compares ten hand-annotated excerpts from four mock oral-exam videos. To check the scoring code without model downloads or credentials, run `python3 -m unittest discover -s eval/speaker_labels` from the repository root.
 
-Measures how well VIVA's planned pipeline labels who is speaking in an oral exam, compared with hand-made speaker logs of mock exams.
+This evaluation runs WhisperX and asks VT ARC to assign interviewer and candidate roles. The [application transcription service](../../services/transcriber/README.md) documents the deployed worker interface.
 
 ```
 YouTube mock exam → WhisperX (transcript + SPEAKER_00/01) → VT ARC LLM (Interviewer / Candidate) → compare with logs/*.csv
@@ -18,14 +18,16 @@ The source is the workbook `VIVA Mock Oral Exams.xlsx`, one sheet per log (V01�
 
 ## Setup
 
-1. `brew install ffmpeg` (any version; WhisperX calls the `ffmpeg` command).
-2. From this folder: `uv sync --group asr --group llm --group logs` (about 1 GB, plus about 3.5 GB of models on first run).
+1. Install ffmpeg (for example, `brew install ffmpeg` on macOS) and uv. This evaluation specifies Python 3.12 or 3.13.
+2. From `eval/speaker_labels/`, run `uv sync --locked --group asr --group llm --group logs`. Allow about 1 GB for dependencies and 3.5 GB for the first model download.
 3. Hugging Face: accept the terms of [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1), create a read token, and run `uv run --group asr hf auth login` (or set `HF_TOKEN`).
 4. VT ARC: personal key from llm.arc.vt.edu (Settings > Account > API keys) in `backend/.dev.vars` as `ARC_API_KEY=...`, and connect to the VT VPN.
 
 Never commit or paste tokens. `pyannote` warns that `torchcodec` cannot load with FFmpeg 8 or later; that is harmless here because WhisperX passes audio to it in memory.
 
-## Run
+## Run the evaluation
+
+Run these commands from `eval/speaker_labels/`. The ground-truth CSVs are already tracked. Regenerate them when the source workbook changes.
 
 ```sh
 uv run --group logs python import_logs.py       # logs/V01.csv … from the workbook
@@ -52,5 +54,5 @@ ARC runs at temperature 0 three times; the report shows the mean and the range.
 ## Limits
 
 - Ground-truth times are estimates (see each log's `Boundary precision` column), so use ±1 s as the headline. ±2 s drops most 1–2 s turns from scoring and overstates accuracy on short answers.
-- WhisperX runs on CPU here (Apple M1, 8 GB): about 2 minutes of processing per minute of audio and up to 4.3 GB of memory. A GPU deployment (CS Launch Endeavour) should give the same labels faster.
+- WhisperX runs on CPU here (Apple M1, 8 GB): about 2 minutes of processing per minute of audio and up to 4.3 GB of memory. The recorded timings describe that machine.
 - The diarizer is told there are exactly two speakers (`--speakers 2`); use `--speakers 0` to let it decide.

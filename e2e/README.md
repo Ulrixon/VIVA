@@ -1,41 +1,46 @@
-# End-to-end test (task 18.1)
+# Hosted end-to-end test
 
-One Playwright scenario drives the hosted dev app (`viva-dev.pages.dev` and `viva-dev-api`) through the whole flow:
+The [Playwright scenario](tests/full-flow.spec.ts) uses two synthetic accounts to exercise the shared dev site. Each run creates a new exam in the dedicated E2E course, uploads a mock recording and PDF, waits for transcription, saves a manual score, approves final grades, and checks the Canvas CSV returned by the export API. The approved exam remains in the course.
 
-1. The instructor signs in and creates an exam with one question and one rubric criterion.
-2. The instructor publishes the exam and uploads a student list with the E2E student.
-3. The student signs in, records an answer and attaches a PDF report, then submits. The fake microphone plays `fixtures/answer.wav`, about 20 seconds of synthetic text-to-speech about binary search trees.
-4. The test waits until the CS Launch WhisperX worker marks the submission **Ready for review**.
-5. The instructor overrides the criterion score and approves the final grades.
-6. The test exports the Canvas CSV through `GET /ExportGrades`.
+For a read-only walkthrough, use the [student](https://viva-dev.pages.dev/demo/student), [TA](https://viva-dev.pages.dev/demo/ta), or [instructor demo](https://viva-dev.pages.dev/demo/instructor). These role links switch the current browser session. The automated scenario uses separate E2E accounts.
 
-Each step is a named `test.step`, so a failing run reports the failing step with a screenshot and video.
+## Set up the test accounts
 
-## Before the first run
+Use an instructor who teaches a dedicated course and a verified student who can take its exams. To provision a new dev environment, create the two synthetic users named in [the E2E seed](../database/seed_e2e_data.sql) in Supabase Auth before applying that SQL. The seed assigns the roles and enrolls the users in `E2E 100`.
 
-- **Two synthetic accounts:** an instructor who teaches a dedicated E2E course, and a verified student. The student must not be staff in that course.
-- **A dedicated course:** every run adds an exam titled `E2E BST <date> <id>` to it. Approved exams can't be deleted, so old runs stay in that course.
+Set the following values in your shell environment or create an ignored `e2e/.env` and fill it in locally:
 
-To set both up, create `viva.e2e.instructor@vt.edu` and `viva.e2e.student@vt.edu` under **Authentication > Users > Add user** with **Auto Confirm User** checked, then run `database/seed_e2e_data.sql` in the SQL Editor. It sets the roles, creates the course `E2E 100` and enrolls both accounts.
+```dotenv
+E2E_INSTRUCTOR_EMAIL=
+E2E_INSTRUCTOR_PASSWORD=
+E2E_STUDENT_EMAIL=
+E2E_STUDENT_PASSWORD=
+E2E_COURSE="E2E 100"
+```
 
-## Run locally
+`E2E_COURSE` must match text in the instructor's course selector. By default, the test targets the shared dev frontend and API. To use a different environment, set both `E2E_BASE_URL` and `E2E_API_URL`. The default wait for transcription is 15 minutes, controlled by `E2E_TRANSCRIPT_TIMEOUT_MIN`. [Runtime settings](support/env.ts)
+
+## Run from the repository root
+
+Use Node.js 24 (minimum 22.22.0):
 
 ```sh
 cd e2e
 npm ci
 npx playwright install chromium
-cp .env.example .env        # fill in the accounts; .env is Git-ignored
-npx playwright test         # about 5–20 minutes, mostly waiting for transcription
-npx playwright show-report  # HTML report with steps, screenshots and the exported CSV
+npm run typecheck
+npx playwright test --list
 ```
 
-`E2E_TRACE=1 npx playwright test` keeps a trace of a failed run for debugging. A trace records typed passwords and bearer tokens, so never share it or use it in CI.
+The commands above install the runner and list the scenario without creating an exam. When ready to run against the configured test course:
 
-## CI
+```sh
+npm test
+npm run report
+```
 
-`.github/workflows/e2e.yml` runs only on demand (**Actions → End-to-end test → Run workflow**), one run at a time. It needs the repository secrets `E2E_INSTRUCTOR_EMAIL`, `E2E_INSTRUCTOR_PASSWORD`, `E2E_STUDENT_EMAIL`, `E2E_STUDENT_PASSWORD` and `E2E_COURSE`. The HTML report is uploaded as an artifact for 14 days.
+Chromium uses a synthetic camera and the recording in `fixtures/answer.wav` for its microphone. The scenario exercises per-question navigation before recording a whole-exam answer. Scoring is manual in the test, so ARC is optional. The final step makes an authenticated `GET /ExportGrades` request and attaches the CSV to the report. The application also offers an **Export Canvas CSV** button after approval.
 
-## Known gaps
+## GitHub Actions
 
-- The instructor view has no Export button (backlog 15.3), so the test calls `GET /ExportGrades` with the instructor's session token, the same call a button would make.
-- The test scores by hand (Override). It doesn't depend on the ARC AI suggestions, so an ARC outage doesn't fail the run.
+Run **Actions → End-to-end test → Run workflow**. The [workflow](../.github/workflows/e2e.yml) reads the five E2E settings above from repository secrets, allows one run at a time, and retains the HTML report for 14 days. Failed runs retain screenshots and video. For local debugging, `E2E_TRACE=1 npm test` also retains a trace on failure. Traces may contain typed credentials and tokens and belong in private local storage.

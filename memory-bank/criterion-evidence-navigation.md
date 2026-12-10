@@ -1,5 +1,7 @@
 # Task 11.7 — AI continuity only
 
+Historical task record. See the [integrated application guide](../docs/frontend/criterion-evidence-navigation.md) and [current handoff](active-context.md) for present behavior.
+
 ## 2026-11-13 publication
 
 Implementation `388f576` is open/non-draft [PR #67](https://github.com/Ulrixon/VIVA/pull/67) to main. MERGEABLE at publication; must merge PR65 first. Description embeds screenshots and links the11.7-only diff and human guides. Pages target is https://pr-67.viva-dev.pages.dev/previews/submission-video/#evidence. The documentation follow-up needs its own live CI/Pages check. Production citation source remains unavailable; no main merge or backend/data mutation was performed. The local implementation checkpoint below predates publication.

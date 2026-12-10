@@ -17,7 +17,7 @@ More comparisons and states:
 - [Missing per-question recordings](question-videos-missing.png).
 - [Sanitized browser results](verification.json).
 
-All **11 browser check groups** pass, plus three final capture checks, with zero page errors or unexpected requests. They cover:
+All **11 browser check groups** passed in that run, plus three final capture checks, with zero page errors or unexpected requests. They cover:
 
 - Native video/PDF file dialogs opened by pointer and Enter; correct accepted types and cancellation.
 - Invalid PDF headers preserve the previous valid report/video selection; replacement/removal updates guidance.
@@ -29,4 +29,4 @@ All **11 browser check groups** pass, plus three final capture checks, with zero
 
 Local validation: **2,024 frontend tests in 79 files**, including 25 upload-view cases (13 new); clean lint/TypeScript; production and all-six-preview builds; all 12 production exclusion/review inclusion guards. The existing bundle-size warning remains non-failing. No backend, schema, storage or upload-controller change is part of this fix.
 
-To try the interface, sign in as a student → **Practice recording**, or **My Exams → Record response** for an eligible exam. Follow the four numbered sections. The application currently labels its uploads/submission as a practice demo and keeps its receipt locally. See the [student walkthrough](../../frontend/exam-recording.md#clearer-submission-controls--2026-11-09).
+Open the [student demo](https://viva-dev.pages.dev/demo/student) and select **Practice recording** for the browser-local workflow shown here. In **My Exams**, eligible students can instead choose **Open exam**, attach the video and PDF, upload and review the files, and select **Submit answers** to receive a cloud submission number. [Assigned-exam walkthrough](../../frontend/student-cloud-submission.md)
