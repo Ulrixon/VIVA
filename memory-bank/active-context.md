@@ -1,5 +1,19 @@
 # Active Context
 
+## Handoff at 2026-12-10
+
+The source baseline is `main` at `9d1271f` (PR #119). Start with the [project README](../README.md) for setup and the [user guide](../docs/user-guide.md) for deployed workflows. The [December handoff](tasks/2026-12-10-project-handoff.md) records which behaviors were verified in source, on the dev site and in CI.
+
+- Students can submit a whole-exam recording or recordings by question, attach a PDF, wait for cloud verification and review the saved receipt. Practice and local drafts are separate browser flows. [Submission workflow](../docs/frontend/student-cloud-submission.md)
+- Instructors and assigned TAs can review video, rubric and speaker-labeled transcript together. The backend validates model citations. The main grader can mark a separate video interval for a student's feedback. [Grading workspace](../docs/frontend/grading-workspace.md) · [Feedback contract](../docs/api/feedback-contract.md)
+- The dashboard API, database query and UI are present. A course instructor can request class statistics. Chair section comparison still needs an authorized cross-section data source and a chair role. [Statistics contract](../docs/api/exam-statistics-contract.md) · [Section comparison](../docs/frontend/chair-section-comparison.md)
+- Preliminary scores can be requested for one submission, or by the instructor for eligible submissions in a class. The grader can request a draft feedback summary when all criteria have scores and grades are unlocked. The grading worker polls a separate summary queue, and accepting a draft sets the submission comment. [Grading jobs](../docs/api/grading-jobs-contract.md) · [Draft summary](../docs/api/draft-summary-contract.md)
+
+The frontend, API, database schema and CS Launch deployments have separate release paths. Use a component-specific check before reporting a feature as working on a hosted installation. Keep per-task evidence under [tasks](tasks/).
+
+<details>
+<summary>Earlier branch, deployment and local-session records through December 2, 2026</summary>
+
 Current task context is recorded in separate [task notes](tasks/) to avoid concurrent PRs rewriting this shared summary. Find relevant notes with `rg --files memory-bank/tasks`; the dated snapshots below remain historical evidence.
 
 For the transcript model shared by the grader UI, transcription and citation checking, see [grader speaker corrections](tasks/grader-speaker-corrections.md).
@@ -30,6 +44,15 @@ Recorded by Anil Kommineni. Both are frontend work on top of routes that already
 - Schema section 25 `viva_report_attach` + column `submissions.report_uploaded_at`; `/CompleteUpload` now completes `kind: report` (reports bucket check, then the RPC); `/UploadUrl` refuses a report before any submission (`409 submission_required`). Contract C2 marked resolved in `docs/api/upload-contract.md`. Decision entry dated 2026-11-11.
 - Applied to local Supabase only. Hosted still needs sections 19-25.
 - 2026-11-11 later: the Take Your Oral Exam page now uses the real uploader when `VITE_R2_UPLOAD_HOSTS` is set (`createHostedSubmissionUploadApi` in `frontend/src/lib/submissionApi.ts`; finalize builds the receipt from the `/CompleteUpload` replies, no extra route). Hosted mode: whole-exam video only (per-question radio disabled), "real submission" notice, no local receipt. Empty setting keeps the demo uploader. Questions are still synthetic (no student-facing exam content route). Checked locally against real R2: report before video 409, video 200, report 200, same submission, status `uploaded`. Not checked in a browser. Pages/hosted need `VITE_R2_UPLOAD_HOSTS` and `UPLOAD_TOKEN_SECRET` (local `.dev.vars` had none until today).
+
+## 2026-11-15 — Local development setup on Ryan's Mac
+
+- User requested reading the memory/READMEs before setting up this checkout, then explicitly selected the existing shared dev services for UI work. Checked-out `main` is `effe72b` (PR #61, with PR #59 already merged); the working tree was clean initially. This is local Git evidence, not a fresh remote/CI audit.
+- Installed checksum-verified, native arm64 Node 24.22.3 and uv 0.12.21 under ignored `.cache/local-dev/`, then uv-managed Python 3.13.15 there. The system Node 21 and existing system Python remain unchanged. Installed locked frontend/database npm dependencies, backend `.venv`, and the transcriber's lightweight dev `.venv`; no ASR models or Docker database were installed.
+- Created ignored `frontend/.env.local` from the committed public example. No private backend keys were available or provisioned. Added `scripts/local-dev.sh`: with no arguments it starts Vite on localhost:5173 with strict port selection; with arguments it runs a command using the local toolchain/caches. It clears an inherited `VIRTUAL_ENV` so another project's active environment is not selected. Human instructions are in root/frontend READMEs.
+- Verified 2,081 frontend, 1,150 backend, 185 PGlite SQL, 20 Python seed-validation and 28 transcriber tests (**3,464 total**), frontend lint and production build. Existing Vite large-chunk and Starlette TestClient warnings remain non-failing. Browser smoke with a fresh headless Chrome profile rendered login and the synthetic Exam Builder preview with no page exceptions. Browser-origin API health and public Supabase Auth settings both returned 200; API health reported `3fba84e`. This does not establish authenticated app/database/media acceptance or backend source parity.
+- Follow-up: stopped Vite at the user's request and verified no listener remains on port 5173. Start again with `./scripts/local-dev.sh`; installed tools and configuration are retained. Browser evidence is in ignored `.cache/local-dev/`. No deployment, SQL application, shared data write, credential rotation, commit or push was performed; hosted submission mock/integration boundaries are unchanged.
+
 
 ## 2026-11-09 — PR #59 integrates main’s transcript API and speaker controls
 
@@ -748,3 +771,25 @@ For the next AI session: read `decisions-and-open-questions.md`, verify this dat
 ## 2026-11-09 — Student submission visibility fix
 
 Implemented independently from main `4712d9b` on `fix/student-submission-guidance` in `/tmp/viva-student-submission-clarity`; task 11.5 stays on separate PR #59. Adds prominent native-dialog chooser buttons, visible filenames, four numbered steps and a next-action explanation to the existing student upload view. No upload/backend/draft contracts changed; current submission remains an explicit local demo. Local 2,024 frontend tests, lint/build and 11 synthetic compiled-browser groups plus 3 final capture checks pass. User requested a fix PR with before/after screenshots; final publication checkpoint is in [student-submission-guidance.md](student-submission-guidance.md). This entry is appended to keep the independent 11.5 AI-memory edits from competing for the same prepend location.
+
+## 2026-11-30 — Capstone talk
+
+The local presentation `VIVA_Capstone_Talk.pptx` follows the status deck’s style and uses the original proposal, grading-workspace design, sample interface screens, and the single-recording evaluation.
+
+## 2026-11-30 — Final-presentation structure
+
+The revised local capstone deck follows the section order of `Group 6 Final Presentation.pptx`: overview, functions, stack, design choices, challenges, demonstration, lessons, and future work. It retains the VIVA status deck’s visual theme.
+
+## 2026-11-30 — Dev R2 per-question uploads
+
+The dev recordings bucket now accepts the conditional browser PUT used by per-question video uploads. The dashboard shows Content-Type and If-None-Match on the upload rule.
+
+## 2026-11-30 — Final talk opening
+
+Slide 2 of the capstone deck states the grading problems and the goal of reducing grading time through timestamped evidence. The demo leads directly into future work.
+
+## 2026-12-02 — Capstone presentation visuals and timing
+
+The local capstone deck uses editable diagrams for the student submission workflow and the software stack. Its product screenshots come from signed-in test views on the shared development website. The demo follows one saved exam submission from the student receipt to transcript playback in the instructor workspace. The video is played separately during slide 7.
+
+</details>

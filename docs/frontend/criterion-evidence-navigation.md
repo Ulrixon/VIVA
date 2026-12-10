@@ -2,7 +2,13 @@
 
 The grading workspace reuses its selected criterion, transcript and Video.js player. Activating a criterion title highlights all accepted citations and jumps to the earliest cited start time. The transcript scrolls within its own panel and pauses automatic following so the evidence can be read. **Resume following** restores playback following.
 
-**Production citation integration is pending.** Main has citation tables, but no authenticated suggestion/citation read response or implemented citation-checker contract. Normal instructor/TA routes therefore show **Cited evidence is currently unavailable**. They do not use fixture citations. Existing rubric, video, transcript, speaker corrections and authorization behavior remain available.
+## Try it on the development website
+
+1. Open the [TA demo](https://viva-dev.pages.dev/demo/ta) and choose **Grading**, or open the [instructor demo](https://viva-dev.pages.dev/demo/instructor) and choose **Submissions**.
+2. Select an assigned exam and open a submitted response. Choose a response with a ready transcript and a supported AI suggestion that cites at least one segment. An eligible grader can request preliminary grading under **Evidence and AI tools** if suggestions are missing.
+3. Activate the rubric criterion title. The cited lines are highlighted and the video seeks to the earliest one. For example, if a criterion cites lines beginning at 0:04 and 0:12, the video seeks to 0:04 and both lines are marked **Cited evidence**.
+
+The authenticated workspace reads checked citations from `GET /SubmissionWorkspace`. A suggestion marked **Unsupported** or **Generation failed** has no cited jump. Graders can also record their own time intervals under **Mark start** and **Mark end**. [Workspace guide](grading-workspace.md)
 
 ## Behavior
 
@@ -14,7 +20,7 @@ The grading workspace reuses its selected criterion, transcript and Video.js pla
 - Refreshing evidence changes highlights without seeking. The initial selection, a new submission and an unavailable source never cause an automatic jump. A queued evidence jump is discarded if its criterion/target is no longer valid before metadata becomes ready.
 - The native player and its existing signed-link refresh are reused. Criterion selection never remounts the player. Manual transcript seeking supersedes a pending evidence jump.
 
-The context exposes `refreshCriterionEvidence()` for a future suggestion/checker consumer to request a fresh snapshot. The older `setCitedTranscriptSegmentIds()` hook can only narrow the accepted set for the current criterion; it cannot add unvalidated references.
+Finishing a preliminary grading job or pressing **Refresh cited evidence** reloads the evidence through `refreshCriterionEvidence()`. The context also exposes `setCitedTranscriptSegmentIds()` to narrow the accepted set for the selected criterion.
 
 ## Development demo
 
@@ -37,11 +43,9 @@ Open `http://127.0.0.1:4287/previews/submission-video/#evidence`.
 
 The review entry and fixtures are excluded from ordinary production artifacts. See the [typed boundary and backend dependencies](../api/criterion-evidence-boundary.md) and [browser evidence](../previews/criterion-evidence/README.md) for verification limits.
 
-## Branch prerequisite
+## Original review
 
-This branch starts from newest main `effe72b` and includes Task 11.6 prerequisite `d3eeee8`, which was still in open PR #65 when checked on November 13, 2026. Task 11.7 does not change that PR or provision cloud resources. Normal main synchronization is needed when the prerequisite merges.
-
-[PR #67](https://github.com/Ulrixon/VIVA/pull/67) contains the implementation and screenshots. **Merge PR #65 first.** After its Pages deployment passes, the review demo is [pr-67.viva-dev.pages.dev/previews/submission-video/#evidence](https://pr-67.viva-dev.pages.dev/previews/submission-video/#evidence). This remains a labeled development fixture demo; production citation integration is pending.
+Transcript synchronization merged on November 16, 2026 in [PR #65](https://github.com/Ulrixon/VIVA/pull/65). The first evidence-navigation implementation merged on November 20 in [PR #67](https://github.com/Ulrixon/VIVA/pull/67). Its screenshots used synthetic citations. The development walkthrough above uses the signed-in grader's assigned submissions.
 
 ## Implementation map
 

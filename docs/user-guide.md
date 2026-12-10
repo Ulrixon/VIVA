@@ -2,7 +2,7 @@
 
 How to use VIVA as an instructor, a teaching assistant (TA) or a student. Open the app at https://viva-dev.pages.dev in a recent Chrome, Edge, Firefox or Safari. Recording needs a camera, a microphone and permission to use them.
 
-The development app is for testing: use synthetic students and mock recordings, never real student data.
+Use synthetic students and mock recordings on the shared development site. To explore the sample exam without creating an account, open one role link at a time: [student demo](https://viva-dev.pages.dev/demo/student), [TA demo](https://viva-dev.pages.dev/demo/ta), or [instructor demo](https://viva-dev.pages.dev/demo/instructor). Each link switches the active browser session to that demo account.
 
 **Contents:** [Accounts and roles](#accounts-and-roles) · [Instructors](#instructors) · [TAs](#teaching-assistants) · [Students](#students) · [Admins](#admins) · [Keyboard shortcuts](#keyboard-shortcuts) · [Troubleshooting](#troubleshooting)
 
@@ -74,7 +74,7 @@ On the Submissions page choose **Grade submission** on a student's row. The work
   - Type **Your points** (or choose a level) and **Save score** to override.
   - Add a **Comment** to annotate.
 - **Marked intervals:** under the video use **Mark start** and **Mark end** to save the parts of the recording that support your decision.
-- **Draft summary:** when a summary draft exists, edit it if needed and choose **Accept as submission comment**, or **Discard draft**. The submission comment is what the student sees and what the comments CSV exports.
+- **Draft summary.** After scoring all criteria and before final approval, a course instructor or the primary TA can choose **Draft summary**. When the worker finishes, review the draft total and text. Choose **Accept as submission comment** to save it, edit it before accepting, or choose **Discard draft**. The accepted comment appears in student feedback and in the comments CSV.
 - **Written report:** the student's PDF is below the workspace.
 
 Every saved score, with its old and new values and the time spent, is written to the audit log.
@@ -100,11 +100,11 @@ On the Submissions page:
 - **TA grading drift** flags a TA whose average on a criterion differs from the instructors' average by more than 10% of its points (with at least 3 scores on each side).
 - **Review grading disagreements** lists double-graded submissions with the largest difference between the two graders first.
 
-A second grader can only be assigned in the database for now (see "Not finished yet" in the README).
+Second-grader assignment currently requires a database assignment. See [remaining work](../README.md#remaining-work).
 
 ### 10. Dashboard
 
-**Dashboard** shows summary cards, a score distribution, averages per criterion and a student table for each exam. *Its data endpoint (task 17.2) is not built yet, so on the dev app it currently shows an error.*
+Open **Dashboard** and choose an exam from a course you teach. The page requests class statistics for that exam. It shows submission and grading counts, a score distribution, per-criterion averages and a student table. When no submissions have been fully graded, expect counts with empty charts. See the [dashboard guide](frontend/class-dashboard.md).
 
 ## Teaching assistants
 

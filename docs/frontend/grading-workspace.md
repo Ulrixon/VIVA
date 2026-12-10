@@ -12,7 +12,7 @@ Use the application's configured Supabase/API connection for normal review. Ther
 
 ## Data and authorization
 
-- `createSubmissionWorkspaceApi` uses the existing authenticated API client for **`GET /SubmissionWorkspace?submission_id=…`**. It loads the saved exam title, submission context and rubric criteria/levels. The existing **`GET /Transcript?submission_id=…`** supplies the transcript independently. The backend reuses `viva_submission_read` and the grader-only `viva_submission_staff_access` helper before reading rubric definitions. An owning student's video access does not grant grading access.
+- `createSubmissionWorkspaceApi` uses the existing authenticated API client for **`GET /SubmissionWorkspace?submission_id=…`**. It loads the exam title, submission context, rubric, grader's saved scores, supported suggestions with their checked segment IDs, and unsupported or failed verdicts. The existing **`GET /Transcript?submission_id=…`** supplies the transcript independently. The backend reuses `viva_submission_read` and the grader-only `viva_submission_staff_access` helper before reading rubric definitions. An owning student's video access does not grant grading access.
 - The workspace uses saved rubric types, decimal string IDs and transcript times in milliseconds. Each segment carries its effective speaker role. [Workspace read contract](../api/submission-workspace-contract.md) · [Transcript and correction contract](../api/transcription-jobs-contract.md)
 - `SubmissionWorkDetails` still shares its initial **`GET /IndividualSubmission`** response between video, submission context and report controls. The existing player renews signed links through that endpoint and retains its position, speed and paused/playing state. Refreshing the transcript does not renew or recreate the player.
 - Both grader routes use `SubmissionTranscriptPanel`. **Swap Speaker** changes one segment between Student and Examiner. For an unidentified voice, the row offers Student or Examiner and can restore its original **Other speaker** label. **All Student Speaker** labels the entire transcript Student for a solo recording. A **Swapped · was …** badge shows the previous label on each changed row, including after reload. Timestamps continue to seek the same player. [Example of a corrected speaker label](../previews/grader-speaker-corrections.png)
@@ -26,14 +26,14 @@ At desktop widths above 900 px, the workspace uses a split grid with a wider sco
 
 `GradingWorkspace` owns the single selected-criterion state. Every criterion keeps its description. Open **Rubric level descriptions** to read the performance levels while reviewing evidence. The existing player receives a stable loader and is keyed only by submission identity; selection does not change its lifetime. Click anywhere on a criterion card to select it, not only its heading. Clicks on controls inside the card (score buttons, inputs, **Rubric level descriptions**) and the end of a text selection do not select; the heading button stays the keyboard and screen reader control (`frontend/src/lib/cardClick.ts`).
 
-Future controls can be passed as `GradingWorkspace` children and call `useGradingWorkspace()` from `frontend/src/hooks/useGradingWorkspace.ts`. The context exposes:
+Controls can be passed as `GradingWorkspace` children and call `useGradingWorkspace()` from `frontend/src/hooks/useGradingWorkspace.ts`. The context exposes:
 
 - `submissionId`, validated workspace `data`, `selectedCriterionId` and `selectedCriterion`.
 - `selectCriterion(id)` for shared criterion selection.
 - `getCurrentTime()` and `seekTo(seconds)` backed by the existing player ref.
 - Task 11.6's `transcriptSegments`, `activeTranscriptSegmentId`, `citedTranscriptSegmentIds`, `setCitedTranscriptSegmentIds(ids)` and `seekToTranscriptSegment(id)` for independent playback/citation state and ID-based integration.
 
-Task 11.6 adds automatic playback highlighting, whole-row keyboard seeking and controllable transcript following through the same player. See the [synchronization rules and three-segment demo](transcript-synchronization.md). These interfaces also support future evidence navigation (11.7), scoring and interval controls. Citation persistence, new score inputs, grading writes and AI generation remain separate tasks. Speaker-label saving, report actions and player controls remain available. Interval marking (11.8) uses them; see below.
+Transcript rows follow playback and can seek the player. Activating a rubric criterion highlights its supported citations and jumps to the earliest matching segment. The same player supplies start and end times when a grader marks an interval. [Transcript synchronization](transcript-synchronization.md) · [Criterion evidence navigation](criterion-evidence-navigation.md)
 
 ## Marked intervals — task 11.8
 
@@ -117,14 +117,12 @@ Open **Evidence and AI tools** under the cited-evidence status in the rubric pan
 | `done` | "Preliminary grading finished." A **Run preliminary grading again** button queues a re-grade (newest suggestion per criterion wins). On finishing, the workspace reloads its data (AI scores) as well as the evidence. A job that was already done when the workspace opened does not trigger a refresh. |
 | `failed` | A plain sentence for the reason, then the reason code, and **Restart preliminary grading**. Known codes: `arc_timeout`, `arc_unreachable`, `arc_http_<status>`, `arc_bad_json`, `bad_job`. Any other code (for example a reply-check rejection) is shown as-is. |
 
-The banner shows no per-criterion scores; showing suggestions is task 13.5.
+The banner shows the job status. Each rubric card shows its suggested points and rationale when the checker supports the suggestion, or an **Unsupported** or **Generation failed** badge when it cannot offer a score.
 
-**Interim frontend contract.** The routes are not built yet (slice B). The slice A design does not define the public job states, so this follows the 13.2 task note's job table (`queued`, `running`, `done`, `failed`). Slice B confirms or changes it. `SubmissionWorkspaceApi` has two optional methods:
+The signed-in instructor and assigned TA workspaces use two authenticated routes. Both check that the grader may access the submission. Approval closes preliminary grading. [Grading jobs contract](../api/grading-jobs-contract.md)
 
-- `startGrading(submissionId)` returns the job `{ jobId, state, reason }`. A duplicate start returns the existing job. After a failure, a start creates a new job.
-- `gradingStatus(submissionId)` returns the latest job, or `null` when none was started.
-
-The real client (`createSubmissionWorkspaceApi`) has neither method, so the button stays hidden on the instructor and TA routes until slice B adds them. 401 and 403 replies show a sign-in or permission message. `docs/Roles and Permissions.pdf` §4.4 lets assigned TAs and the course's instructor start grading; the backend enforces it.
+- `POST /StartPreliminaryGrading` starts a job. Repeating the request for a job that is queued or running returns that job.
+- `GET /PreliminaryGrading` returns the latest job and its state or `null` when the submission has no job.
 
 Try it: in `/previews/submission-video/#overview`, open Synthetic Student 03 and press **Start preliminary grading**. The demo job moves one step per status read: queued, running, then done (about 10 seconds). Synthetic Student 04's job fails with `arc_timeout`, and Restart creates a new job. Demo jobs last until the page reloads.
 
@@ -134,12 +132,12 @@ Code: `frontend/src/lib/preliminaryGrading.ts` (`watchGradingJob`, `gradingApi`,
 
 ## Design reference
 
-The [team's Figma Grading Workspace, node 10:275](https://www.figma.com/design/VhO818H7Uo0Enp1FOXlbXi?node-id=10-275) was inspected with its screenshot and design context. This implementation follows the rubric-left/media-right hierarchy, pale-blue selected criterion, white cards, blue controls and timestamped transcript. It retains the application's existing shell, top-right account menu and submission context. The illustration's AI scores, scoring buttons and interval controls belong to other tasks. The reference does not specify responsive, permission-error or transcription-processing layouts; those follow existing app conventions.
+The [team's Figma Grading Workspace, node 10:275](https://www.figma.com/design/VhO818H7Uo0Enp1FOXlbXi?node-id=10-275) was inspected with its screenshot and design context. This implementation follows the rubric-left/media-right hierarchy, pale-blue selected criterion, white cards, blue controls and timestamped transcript. It retains the application's existing shell, top-right account menu and submission context. The current workspace also includes suggestions, scoring controls and interval marking. The reference does not specify responsive, permission-error or transcription-processing layouts; those follow existing app conventions.
 
 ## Demo
 
 1. At **1366 px**, sign in → **Submissions** → choose an exam → **Grade submission**. Point out the rubric, video and transcript together.
-2. Play the video, select **1.5×**, and seek to a recognizable time. Select a different rubric criterion: the selected card changes while playback and speed continue.
+2. Play the video, select **1.5×**, and seek to a recognizable time. Activate a different rubric criterion. With a supported citation the player seeks to the earliest cited line and keeps its playback speed.
 3. Scroll inside **Transcript segments**. The rubric stays in place. Scroll inside **Rubric definitions** to inspect later definitions; the video and transcript stay in place.
 4. Use **Swap Speaker** beside one utterance. Check its previous-label badge and the neighboring labels, then **Reload transcript**. For a student speaking alone, use **All Student Speaker** and check every row. Use a timestamp to seek and **Refresh viewing link** to test position, speed and play state.
 5. Use **Back to student submissions**, choose another student, and verify that the student, rubric and transcript belong to the new submission. A processing submission shows its status rather than fabricated text.
@@ -156,7 +154,7 @@ Browser evidence and the exact verification limits are in [the screenshot notes]
 | `frontend/src/components/SubmissionWorkDetails.tsx` | Add panel composition and a player-ref connection, check exam identity, retain video/report reads and clear the workspace when access changes. |
 | `frontend/src/lib/submissionWorkspaceApi.ts`, `examBuilderApi.ts` | Add the real authenticated workspace adapter and response checks; reuse the saved-rubric validator. |
 | `frontend/src/pages/InstructorHome.tsx`, `GraderHome.tsx`, `InstructorSubmissionsPage.tsx` | Bind actor-owned services to the instructor and TA (`/grader/submissions`) routes and retain navigation; keep the ID picker on the selection screen. |
-| `backend/src/controllers/submission_workspace.py`, `services/submission_workspace.py`, `repositories/submission_workspace.py`, `schemas/submission_workspace.py`, `app.py` | Register and implement the authorized read-only rubric/context endpoint using existing SQL helpers and tables. Existing `/Transcript` owns transcript reads, so the workspace adds no duplicate transcript query or snapshot. |
+| `backend/src/controllers/submission_workspace.py` and the corresponding modules under `backend/src/services/`, `backend/src/repositories/` and `backend/src/schemas/` | Register and implement the authorized read-only rubric/context endpoint using existing SQL helpers and tables. Existing `/Transcript` owns transcript reads, so the workspace adds no duplicate transcript query or snapshot. |
 | `frontend/src/components/GradingWorkspace.test.tsx`, `GradingRubricPanel.test.tsx`, `SubmissionTranscriptPanel.test.tsx`, `frontend/src/lib/submissionWorkspaceApi.test.ts` | Focused composition, accessible states, contract/cancellation and data-isolation tests. |
 | `backend/tests/test_submission_workspace.py`, `test_route_guards.py` | Exercise real route/service/repository composition with intercepted PostgREST and include the new endpoint in the required authorization matrix. |
 | Root, frontend and backend `README.md`; `docs/api/submission-workspace-contract.md`, `submissions-contract.md`; `docs/frontend/grading-workspace.md`, `submission-video.md`; `docs/previews/grading-workspace/` | Current integration instructions, response contract, demo, verification and synthetic browser evidence. |

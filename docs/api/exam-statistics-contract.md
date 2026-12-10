@@ -1,6 +1,6 @@
 # Exam statistics (task 17.1)
 
-Status (2026-11-26): the SQL function is written and tested by Anil Kommineni (schema section 34, branch `dashboard-queries`). The dashboard endpoint (task 17.2, Rahil Desai) and page (task 17.3, Wei-Ju Li) are not built yet. Not applied to hosted Supabase.
+The [FastAPI route](../../backend/src/controllers/exam_statistics.py) serves `GET /ExamStatistics?exam_id=<id>` for the [instructor dashboard](../frontend/class-dashboard.md). It authenticates the account, calls the section 34 SQL function and validates the reply before returning it with `Cache-Control: no-store`.
 
 Sources:
 - `database/viva_schema.sql` section 34: `viva_exam_statistics(p_actor_id uuid, p_exam_id bigint)`.
@@ -10,14 +10,14 @@ Sources:
 
 Server-only, like the other `viva_*` functions: `service_role` may execute it, browsers may not. The endpoint passes the caller's ID from the verified token as `p_actor_id`. It is read-only and writes no audit row.
 
-| SQLSTATE | Message | Suggested HTTP |
+| SQLSTATE | Message | HTTP status |
 |---|---|---|
 | `PT401` | Account is inactive or missing | 401 |
 | `PT422` | A positive exam ID is required | 422 |
 | `PT404` | Exam not found | 404 |
 | `PT403` | Exam statistics are not permitted | 403 (TAs, and instructors of other courses) |
 
-Only an instructor enrolled in the exam's course may read it, which gives 17.2's "a TA gets 403".
+The API admits instructor and admin account roles. The database also requires an instructor enrollment in the exam’s course. A course TA alone cannot read these statistics.
 
 ## Which grades count
 
@@ -81,4 +81,4 @@ The tests load a 60-student class, with 4 criteria, AI suggestions and review ti
 
 ## Rollout
 
-Apply section 34 of `database/viva_schema.sql` on its own in the SQL Editor. It uses `CREATE INDEX IF NOT EXISTS` and `CREATE OR REPLACE`, so rerunning it is safe. Applying it on hosted needs the team's go-ahead.
+For an environment missing the RPC, review section 34 of the canonical schema against the target database and follow the [database rollout guide](../../database/README.md). The API release and the SQL installation are separate steps.

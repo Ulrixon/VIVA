@@ -22,15 +22,8 @@ Sign out is available only after opening the account dropdown. Escape closes it 
 | --- | --- |
 | ![Desktop account dropdown with Sign out](after-desktop-account-open.png) | ![Mobile account dropdown with Sign out](after-mobile-account-open.png) |
 
-## Review navigation
+## Try the current navigation
 
-[PR #40](https://github.com/Ulrixon/VIVA/pull/40) publishes [the signed-in instructor page](https://pr-40.viva-dev.pages.dev/instructor), [Student List Upload](https://pr-40.viva-dev.pages.dev/instructor/students), and [the no-login Builder demo](https://pr-40.viva-dev.pages.dev/previews/exam-builder/) after its Pages check succeeds.
+Open the [instructor demo](https://viva-dev.pages.dev/demo/instructor). Choose **Student List Upload** to open `/instructor/students`, then **Exams** to return to the builder. On a narrow screen the sidebar uses compact labels. The top-right account menu contains **Sign out**.
 
-1. Open the PR Pages preview at `/instructor` and sign in with an instructor account. Use an account provided by the team; no password is stored in this guide.
-2. Choose **Student List Upload** in the left sidebar. Below 768px its visible label is **Students**, with the full accessible name **Student List Upload**. It opens `/instructor/students`.
-3. Scroll a long exam list: the sidebar stays in view. Switch back to **Exams** to continue the existing Builder flow.
-4. Open the top-right account control to see **Sign out**. Close with Escape or an outside click, then reopen and sign out to return to login.
-
-The PR's `/previews/exam-builder/` entry demonstrates the same sidebar with in-memory exam/settings/roster data and needs no login. It does not show a signed-in account or contact real services. Production receives the fix only after review and merge to `main`.
-
-Automated browser checks also cover 768, 767 and 320px, sticky navigation after scrolling 2000px, normal login form submission with synthetic Auth, retained drafts, pending-write navigation guards, reload and student/admin role isolation. Screenshots illustrate the UI; they are not proof of hosted exam or roster persistence.
+The original [PR #40](https://github.com/Ulrixon/VIVA/pull/40) also tested sticky navigation, keyboard focus, role isolation and draft recovery. Run the synthetic Exam Builder from a local fixture build for an account-free review. [Frontend preview instructions](../../../frontend/README.md#component-previews)

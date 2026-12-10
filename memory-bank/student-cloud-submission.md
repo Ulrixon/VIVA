@@ -1,5 +1,7 @@
 # Student cloud submission — AI continuity only
 
+Historical task record. See the [integrated application guide](../docs/frontend/student-cloud-submission.md) and [current handoff](active-context.md) for present behavior.
+
 ## 2026-11-11 local checkpoint
 
 Branch `feat/student-submission-preview-cloud` starts from fetched main `effe72b`; separate task 11.6 is PR #65. The normal student route now fetches real `/StudentExam` content, stages files through `/UploadUrl`, validates with non-mutating `/VerifyUpload`, confirms the pair with `/SubmitExam`, and reloads saved work through existing submission readers. Student-safe questions exclude answers/rubric. Real readback shows saved video and signed PDF; file previews use the exact selected File objects and release URLs on replacement/unmount. No cloud credentials enter browser code.

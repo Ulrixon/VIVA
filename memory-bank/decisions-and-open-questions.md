@@ -1,5 +1,18 @@
 # Decisions and Open Questions
 
+## Current decisions and remaining questions at 2026-12-10
+
+- **Roles.** Supabase account roles are student, instructor and admin. TA access comes from course enrollment plus the relevant grading assignment. The student, TA and instructor expo links use synthetic demo accounts. [Role implementation](../frontend/src/lib/roles.ts) · [Demo sign-in](tasks/expo-demo-login.md)
+- **Evidence and release.** Suggested scores cite existing transcript segments from the same submission. Graders choose the score, comment and any student-facing interval. Instructor approval locks the grades and makes approved feedback and grade export available. [Citation contract](../docs/api/criterion-evidence-boundary.md) · [Approval contract](../docs/api/grade-approval-contract.md)
+- **Recording timeline.** Per-question uploads retain the individual recordings. The transcriber produces combined playback so evidence uses a single timeline. [Question-video decision](tasks/assigned-exam-question-videos.md)
+- **Summary generation.** PR #119 requires a completed set of criterion scores before generating a draft. The current total appears in the editable text. The contract records the open alternatives. [Draft-summary contract](../docs/api/draft-summary-contract.md)
+- **Open work.** Chair comparison still needs a role and cross-section data authorization. Second-grader assignment still lacks a management screen. A real Canvas-course import, the latest deployed worker revision and the installed database sections require separate evidence. [Chair comparison](../docs/frontend/chair-section-comparison.md) · [Double grading](../docs/api/double-grading-contract.md) · [Canvas CSV](../docs/api/canvas-gradebook-csv.md)
+
+The [December handoff](tasks/2026-12-10-project-handoff.md) records the checks and reasons for this cross-project update. Put later task-specific decisions and verification in the relevant [task note](tasks/).
+
+<details>
+<summary>Earlier branch, deployment and local-session records through December 2, 2026</summary>
+
 New task-specific decisions and open questions belong in separate [task notes](tasks/), with dates and reasons. Find relevant notes with `rg --files memory-bank/tasks`. Shared decisions and earlier histories below remain available for reference.
 
 On 2026-11-21, grader corrections retained the effective speaker on each segment so the transcript UI and grading worker consume the same label. [Speaker data contract decision](tasks/grader-speaker-corrections.md)
@@ -9,6 +22,13 @@ On 2026-11-22, the question-video design kept originals linked to their question
 ## 2026-11-11 — Reports linked to the active submission (upload contract C2), decided by Anil Kommineni
 
 Decision (schema owner): PDF reports are stored in `viva-dev-reports` (already the bucket `/UploadUrl` signs for `kind: report`) and linked to the student's active submission through `submissions.report_r2_key`, with new column `submissions.report_uploaded_at`. Schema section 25 `viva_report_attach`. Rules: video first (`409 submission_required` at `/UploadUrl` and `/CompleteUpload`); one report per submission, a newer one replaces the key (old object stays in R2, retention R1 still open); a newer video starts without a report (frontend already re-uploads it); refused after grade approval (`409 grades_locked`); status unchanged. Reasons: every `submissions` row needs a `video_r2_key`, and the frontend uploads videos before the report, so no separate report table is needed. Resolves C2.
+
+## 2026-11-15 — Use shared dev services for this computer's local UI setup
+
+Decision: the user explicitly selected the existing dev API/Supabase services instead of a separate local Supabase database. Run the frontend on localhost:5173 with the committed public configuration; private backend secrets and local WhisperX models are not required for this UI workflow. Reason: this is the documented lightweight team-development option. Authenticated operations continue to use the shared dev environment; the frontend's existing mock submission behavior is unchanged.
+
+Implementation choice: keep Node 24, uv and Python 3.13 in ignored repo-local tool/cache directories because this Mac's default Node 21 does not satisfy the repo's minimum. Provide a launcher and human README instructions, without changing global shell profiles or replacing system tools. Local tests need no hosted credentials. Backend-local feature development still requires privately supplied `.dev.vars` settings, and the local public health/auth checks do not establish full hosted acceptance.
+
 
 ## 2026-11-09 — Preserve main’s transcript ownership while resolving PR #59
 
@@ -647,3 +667,21 @@ Supersedes: Earlier document/decision, if any.
 Decision: use large, labelled real buttons to open native file dialogs, keep selected filenames in the existing React selection state, and show the four required steps plus the next unmet requirement. Reason: Tailwind's reset left native choose-file controls visually weak; native inputs are reset after selection, so their empty text did not represent the retained valid file. Native dialog/validation handlers and upload/review/confirmation gating stay authoritative; no automatic upload or bypass is added.
 
 Decision: keep this fix on its own main-based branch/worktree while publishing task 11.5 separately as PR #59. Append compact active/progress pointers and keep detailed fix memory in its own AI-only file to reduce conflicts between independent PRs. The user explicitly authorized a fix PR with screenshot comparison. Backend activation and changing required report/per-question contracts remain separate decisions; this UI fix does not resolve them.
+
+## 2026-11-30 — Final-presentation structure
+
+The user selected Group 6’s final-project structure to foreground completed functions and the tool stack. The previous request supplied the VIVA status deck as the visual reference and set a ten-minute talk limit.
+
+## 2026-11-30 — Dev R2 per-question uploads
+
+Applied the existing Terraform upload-header setting directly to the live recordings bucket at the user’s request. The discrepancy was blocking per-question uploads before R2 received the first clip.
+
+## 2026-11-30 — Final talk opening
+
+The user requested explicit problem statements and the main project goal in place of the overview and asked to remove Lessons learned from the final presentation.
+
+## 2026-12-02 — Final demonstration and time limit
+
+The user requested deployed-site screenshots for the demo and reserved two minutes of the ten-minute slot for the video. The slide timings allow 7:40 of speaking and a 20-second switching buffer. A historical R2 verification remains in the Q&A section, distinct from the current demonstration.
+
+</details>

@@ -1,6 +1,6 @@
 # VIVA transcriber
 
-A self-hosted WhisperX transcription and two-speaker diarization worker. It replaces AssemblyAI (see PR #46). Recordings are not sent to any third party. Design: `docs/superpowers/specs/2026-11-05-whisperx-worker-design.md`.
+This worker runs WhisperX on CS Launch to produce timestamped, speaker-labeled transcripts of oral exams. It reads private R2 recordings through short-lived signed links and sends the result to the VIVA API. [Worker API contract](../../docs/api/transcription-jobs-contract.md) · [Original worker design](../../docs/superpowers/specs/2026-11-05-whisperx-worker-design.md)
 
 ## Worker
 
@@ -11,7 +11,7 @@ The worker has no ingress. It loads the models once, then loops:
 3. Run WhisperX, then group the words into utterances.
 4. `POST .../result` with `{"submission_id", "model", "utterances": [{"id", "speaker", "start", "end", "text"}]}`, where times are in seconds. The API validates the utterances, turns them into `transcript_segments` and saves them.
 
-After a stored transcript it polls again at once. Anything else makes it sleep for `POLL_SECONDS` first: a 204 reply, a failed `/next`, a failed job, or a rejected result. That way a fault affecting every job (a bad signer, a database outage) cannot use up every queued recording's attempts. A failed result post is retried up to 3 times if it fails on the network or with a 5xx. A 4xx is not retried. Saving the same result twice replaces it, so a retry is safe. The API's claim step counts attempts, and stops handing out a recording after 3. Failures are logged by error type only. httpx request logging is turned off, so `audio_url`, whose signature is a credential, never reaches the log.
+After storing a transcript, the worker polls again immediately. An empty queue (HTTP 204), a failed claim or job, or a rejected result delays the next poll by `POLL_SECONDS`. The worker makes up to three attempts to post a result after a network or 5xx error and stops immediately on a 4xx. Posting the same transcript again replaces it. The API counts claims and stops handing out a recording after three attempts. Logs record error types and, when available, HTTP status codes. The worker turns off httpx request logging to keep signed audio URLs out of logs.
 
 If the models fail to load at startup (for example, Hugging Face is down), the process exits instead of claiming jobs, and Kubernetes restarts it.
 
@@ -28,42 +28,49 @@ If the models fail to load at startup (for example, Hugging Face is down), the p
 | `OMP_NUM_THREADS` | unset: speech-to-text 4, PyTorch all cores | CPU threads for every model step; match the Deployment's CPU request |
 | `POLL_SECONDS` | `30` | Wait between polls when there is no work |
 
-## Run
+## Test and run locally
 
-```bash
-uv run --group dev pytest -q                     # tests; WhisperX not needed
-# Team image: no Hugging Face token needed. Log in to GHCR with a token that has read:packages.
-docker run --rm --platform linux/amd64 -v viva-models:/models -v "$PWD/clip.wav:/clip.wav:ro" \
+From the repository root, use uv with Python 3.12 or 3.13. The unit suite runs without the WhisperX model group. Install ffmpeg and ffprobe to include the media assembly integration test.
+
+```sh
+cd services/transcriber
+uv run --locked --group dev pytest -q
+```
+
+To transcribe a single local file, sign in to GHCR with read access to the image. Set the source path below to a synthetic recording. File mode writes utterances as JSON and makes no VIVA API calls. The first run may download and cache model files.
+
+```sh
+docker run --rm --platform linux/amd64 \
+  -v viva-models:/models -v "$PWD/clip.wav:/clip.wav:ro" \
   ghcr.io/ulrixon/viva-transcriber:latest \
-  uv run --no-sync python worker.py --file /clip.wav   # one local file, no API calls
+  uv run --no-sync python worker.py --file /clip.wav
 ```
 
-To build it yourself, pass a read-only Hugging Face token as a build secret so the speaker model is included: `HF_TOKEN=... docker build --secret id=hf_token,env=HF_TOKEN -t viva-transcriber .` Without the secret the build still works, and the model is downloaded at startup instead (then `HF_TOKEN` must be set). The `Transcriber image` workflow uses the `HF_TOKEN` repository secret for this.
+To build the image from `services/transcriber/`, supply a read-only `HF_TOKEN` from an account that has accepted the speaker model terms and run:
 
-## CS Launch
-
-The manifests are in `deploy/k8s/whisper-worker/` (one replica, a model-cache PVC, no Service or Ingress). Create the Secret by hand. Never commit it.
-
-The image is a private GHCR package, `ghcr.io/ulrixon/viva-transcriber`. The `Transcriber image` workflow builds it on every push to `main` that changes `services/transcriber/`, and on any branch from "Run workflow" in the Actions tab. Each build is tagged `sha-<commit>`; builds from `main` also move `latest`. The CPU-only PyTorch build keeps it near 3.7 GB; the Discovery cluster has no GPUs. The cluster pulls with a classic GitHub token that has only `read:packages`, from an account with read access to the repository.
-
-```bash
-kubectl create secret docker-registry ghcr-pull --docker-server=ghcr.io \
-  --docker-username=<github user> --docker-password=<read:packages token>
-kubectl patch serviceaccount default -p '{"imagePullSecrets":[{"name":"ghcr-pull"}]}'
-kubectl create secret generic whisper-worker \
-  --from-literal=TRANSCRIPTION_WORKER_SECRET=... --from-literal=HF_TOKEN=...
-kubectl apply -k deploy/k8s/whisper-worker
+```sh
+docker build --secret id=hf_token,env=HF_TOKEN -t viva-transcriber .
 ```
 
-The image turns off pyannote's usage telemetry (`PYANNOTE_METRICS_ENABLED=false`), which would otherwise send each file's duration and speaker count to pyannote.
+The Dockerfile uses a BuildKit secret to include the speaker model. A build without it downloads the model at startup and needs runtime Hugging Face access. The image disables pyannote usage telemetry.
 
-Status (probed 2026-11-06, Discovery cluster): the image from `a659911` runs in a test namespace. It downloaded and loaded every model (`huggingface.co` and `download.pytorch.org` are reachable) and holds about 3.9 GiB idle. It polls `viva-dev-api`, which returns 404 until the internal routes are deployed. Still unknown: R2 egress, the memory peak on a real recording, and real timing. One node, `rb15-re-29-2`, could not mount Ceph volumes (`rbd.csi.ceph.com not found`). If the pod sticks in `ContainerCreating` there, delete it so it reschedules.
+## Deploy to CS Launch
+
+The [image workflow](../../.github/workflows/transcriber-image.yml) publishes `ghcr.io/ulrixon/viva-transcriber:sha-<commit>` for matching changes to `main` and on manual dispatch. Main builds also update `latest`. It builds the image without running the unit tests. The [Kubernetes manifests](../../deploy/k8s/whisper-worker/) configure a single CPU worker, a model-cache PVC, and no public ingress.
+
+In the intended CS Launch namespace, configure the `whisper-worker` Secret with the same `TRANSCRIPTION_WORKER_SECRET` as the API, and configure private GHCR pull access on the service account. Provide `HF_TOKEN` at runtime only if the image needs to download the gated speaker model. From the repository root, set `VIVA_NAMESPACE` to that namespace before running:
+
+```sh
+kubectl -n "$VIVA_NAMESPACE" apply -k deploy/k8s/whisper-worker
+kubectl -n "$VIVA_NAMESPACE" rollout status deployment/whisper-worker
+kubectl -n "$VIVA_NAMESPACE" logs deployment/whisper-worker --tail=50
+```
+
+For a new image behind the same `latest` tag, initiate a rollout with `kubectl -n "$VIVA_NAMESPACE" rollout restart deployment/whisper-worker`, then check status. If a pod cannot start, inspect the Kubernetes events for image pull, volume mount or model download errors. To verify the full runtime path, check that a synthetic submitted recording reaches a saved transcript. API health and image-build status do not cover this step.
 
 ## Model credits
 
 The image includes [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) by pyannote, licensed under [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/).
-
-A GPU needs an Endeavour project, which only CS faculty or staff can create.
 
 ## Submissions with a video for each question
 

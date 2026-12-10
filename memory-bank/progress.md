@@ -1,5 +1,20 @@
 # Progress
 
+## Project status at 2026-12-10
+
+| Area | Latest repository milestone | Evidence |
+| --- | --- | --- |
+| Student portal and grading | Published exams, verified cloud submission, grading, approval, student feedback, and Canvas CSV export have normal application routes. | [User guide](../docs/user-guide.md) · [Submission](../docs/frontend/student-cloud-submission.md) · [Grade export](../docs/api/grade-export-contract.md) |
+| Instructor dashboard | PR #108 merged the statistics API. The shared dev instructor dashboard displayed aggregate scores and a distribution on December 10. | [Statistics contract](../docs/api/exam-statistics-contract.md) |
+| Development demo | PR #117 added direct student, TA and instructor sign-in links for dedicated demo accounts. | [Expo sign-in note](tasks/expo-demo-login.md) |
+| Student feedback | PR #118 added a standalone migration for existing databases. The feedback contract records application to dev on December 3. | [Migration](../database/migrations/2026-12-03-student-feedback.sql) · [Feedback contract](../docs/api/feedback-contract.md) |
+| Draft feedback | PR #119 merged the grader-triggered summary job, ARC worker support, schema section 37 and UI. | [Draft-summary contract](../docs/api/draft-summary-contract.md) |
+
+The [December handoff](tasks/2026-12-10-project-handoff.md) records the latest checks and remaining release questions. Independent task and PR histories are under [tasks](tasks/). Earlier test counts below belong to their named revisions.
+
+<details>
+<summary>Earlier branch, deployment and local-session records through December 2, 2026</summary>
+
 Current task progress and verification are recorded in separate [task notes](tasks/) to avoid concurrent PRs rewriting this shared summary. Find relevant notes with `rg --files memory-bank/tasks`; recheck every dated claim below.
 
 The [grader speaker correction verification](tasks/grader-speaker-corrections.md#verification-and-release) covers both grader routes and the database rollout dependency.
@@ -14,6 +29,14 @@ For recording, upload, media assembly and grading readback, see the [cross-servi
 
 - Tests: database 193 pass (8 new), backend 1112 pass. Not committed; not on hosted.
 - Real student uploader wired on the recording page: frontend 2052 tests, tsc, oxlint, build pass; local API + R2 end-to-end check passed.
+
+## 2026-11-15 — Local setup verified on macOS arm64
+
+- Prepared checked-out main `effe72b` for local UI development using the existing shared services, as explicitly selected by the user. Repo-local Node 24.22.3 / uv 0.12.21 / Python 3.13.15 and locked dependencies are installed in ignored locations. Public frontend configuration is present; private backend configuration remains absent. Added the root-invoked `scripts/local-dev.sh` launcher and README instructions.
+- Fresh checks: **2,081 frontend + 1,150 backend + 185 SQL + 20 seed-validation + 28 transcriber = 3,464 tests passed**, frontend lint/TypeScript/production build and launcher shell syntax passed. No dependency or lockfile changes. Existing chunk-size and TestClient deprecation warnings do not fail checks.
+- Native Chrome smoke: login form and login-free synthetic Exam Builder render without page exceptions; from localhost:5173, hosted API health returns 200/ok (`3fba84e`) and public Supabase Auth settings returns 200. No account credentials were used. Authenticated workflows, hosted SQL installation, uploads and transcription end-to-end were not checked.
+- Follow-up: Vite stopped at the user's request; port 5173 has no listener. Restart with `./scripts/local-dev.sh`; the local setup remains installed. No local Supabase/WhisperX model installation is needed for the chosen mode. No hosted data writes, cloud changes, commits or pushes were performed.
+
 
 ## 2026-11-09 — PR #59 latest-main integration checkpoint
 
@@ -698,3 +721,25 @@ This file is for AI-session continuity, not human-facing reporting. Move an item
 - Implemented on separate `fix/student-submission-guidance` from main `4712d9b`: visible choose/replace buttons and selected filenames, numbered video/PDF/upload/review steps and specific disabled-submit guidance. Actual validation, retries, receipt persistence and demo/backend boundary preserved.
 - Verified: **2,024 frontend tests / 79 files**, 25 focused upload-view cases, clean lint/TypeScript/production and all-six-preview builds; **11 actual compiled-browser groups plus 3 final capture checks** with synthetic Auth/API/media, native file choosers and synthetic-device capture, 375/320 layouts, validation retention, recovery disclosure and both recording-mode demo submissions. Before/after captures are in `docs/previews/student-submission-guidance/`.
 - User explicitly requested fix PR and screenshot comparison. Publication/current-head CI checkpoint: [student-submission-guidance.md](student-submission-guidance.md). No real student/cloud/SQL/secret write or backend deployment performed. Task 11.5 is independently published in PR #59.
+
+## 2026-11-30 — Capstone talk
+
+Reviewed and revised all 11 slides in `VIVA_Capstone_Talk.pptx`. The seven main slides have 8:30 of PowerPoint timings. The four Q&A slides are hidden. A normal export produced seven pages, and an export including hidden slides produced eleven.
+
+## 2026-11-30 — Final-presentation structure
+
+Rendered and reviewed the revised `VIVA_Capstone_Talk.pptx`. The standard show and export contain nine slides with 8:30 of PowerPoint timings. Four hidden Q&A slides bring the full deck to thirteen. The main deck includes a sample from the current Exam Builder and a walkthrough of the grader and student views.
+
+## 2026-11-30 — Dev R2 per-question uploads
+
+Applied the recordings-bucket header from main to the live dev bucket. The preflight from the dev Pages site for PUT with Content-Type and If-None-Match changed from 403 to 204. Whole-exam video PUT, recording GET with Range, and report PUT preflights also returned 204. This check covered browser permission, not a new exam submission.
+
+## 2026-11-30 — Final talk opening
+
+Updated the opening and removed the lessons slide and its script. Verified eight visible slides timed to 7:35 and four hidden Q&A slides. Checked the new slide rendering and the presentation package.
+
+## 2026-12-02 — Final presentation diagrams and dev-site demo
+
+Rendered the 12-slide deck with the new diagrams and cropped development-site screenshots. Verified eight timed slides and four hidden Q&A slides. Narration is budgeted at 7:40, the separate video at 2:00, and the close at 9:40. Read-only browser checks showed a saved student receipt, the approved instructor rubric and a transcript jump to the selected student passage.
+
+</details>

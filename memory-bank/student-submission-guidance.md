@@ -1,5 +1,7 @@
 # Student submission guidance — AI continuity only
 
+Historical task record. See the [integrated application guide](../docs/frontend/student-cloud-submission.md) and [current handoff](active-context.md) for present behavior.
+
 ## 2026-11-09 implementation
 
 - User requested visible file-selection controls and beginner-friendly submission instructions, then explicitly requested a fix PR with before/after screenshots.

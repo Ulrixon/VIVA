@@ -1,6 +1,6 @@
 # AI vs hand grades (task 13.6)
 
-Latest results: [RESULTS.md](RESULTS.md).
+The [November 26 evaluation](RESULTS.md) covers one binary-search-tree recording. The recording was submitted twice, and the final comparison counts it once. For a credential-free check, run `python3 -m unittest discover -s eval/ai_grading` from the repository root.
 
 Measures how closely ARC's suggested scores (task 13.2, checked by 13.3) match the team's hand grades on mock exams graded in VIVA.
 
@@ -10,20 +10,20 @@ hosted database → export.sql (Supabase SQL Editor, Export CSV) → data/export
 
 ## Quick run: re-grade one exam by hand
 
-The simplest fair comparison. Re-grade in a sheet instead of VIVA, so you do not see the AI scores and the scores saved in VIVA stay as they are.
+Use the blank hand-grading sheet to score the recording before viewing the model’s suggestions. The comparison reads the sheet and leaves grades in VIVA unchanged. Run the Python commands from the repository root.
 
-1. Export the exam (step 2 below; `export.sql` is set to exam 17).
+1. Run `mkdir -p eval/ai_grading/data`. Export the exam with [export.sql](export.sql), then save the result as `eval/ai_grading/data/export.csv`. The query defaults to exam 17. See the export steps below to select other exams.
 2. `python3 eval/ai_grading/agreement.py eval/ai_grading/data/export.csv --template > eval/ai_grading/data/hand.csv`
 3. Watch each submission and fill the `points` column of `data/hand.csv` (0 to `max_points`; leave a line blank to skip it). Do not open the AI suggestions while grading.
 4. `python3 eval/ai_grading/agreement.py eval/ai_grading/data/export.csv --hand eval/ai_grading/data/hand.csv`
 
-The report then compares the sheet with the AI scores only; the scores saved in VIVA are not used.
+The report compares the scores in the sheet with the AI suggestions.
 
 ## Run with the scores saved in VIVA
 
 1. Record and grade mock exams in VIVA, and run AI grading on them. For a fair comparison, a grader should save their scores **before** AI grading runs (see "Blind only" below).
 2. In the Supabase SQL Editor, open `export.sql`, set the exam IDs on the `select array[...]` line, run it, and choose **Export > CSV**.
-3. Save the file as `data/export.csv` in this folder. `data/` is Git-ignored: do not commit exports.
+3. Create `eval/ai_grading/data/` if necessary and save the file there as `export.csv`. Keep exports and filled sheets in this Git-ignored folder.
 4. From the repository root:
 
 ```sh

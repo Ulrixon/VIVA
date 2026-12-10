@@ -1,8 +1,8 @@
 # Task 11.7 — Criterion evidence browser verification
 
-Captured November 13, 2026 from the local **compiled opt-in review artifact**, using native Chromium, React and Video.js. Rubric, transcript, citations and viewing links are clearly labeled development fixtures. There is no real account, backend request or grading write. **Production citation integration is incomplete** until the suggestion and citation-checker read contract is available.
+Captured November 13, 2026 from the local **compiled opt-in review artifact**, using native Chromium, React and Video.js. Rubric, transcript, citations and viewing links are clearly labeled development fixtures. There is no real account, backend request or grading write. Current instructor and TA workspaces load supported citations from the authenticated `/SubmissionWorkspace` response. To try a saved submission, use the [TA demo](https://viva-dev.pages.dev/demo/ta) and select a criterion with a supported citation.
 
-All **20 browser groups pass**, with zero page errors or unexpected external requests. The [sanitized verification report](verification.json) records the assertions, geometry and limits.
+All **20 browser groups passed in that run**, with zero page errors or unexpected external requests. The [sanitized verification report](verification.json) records the assertions, geometry and limits.
 
 | Capture | Verified behavior |
 | --- | --- |
@@ -18,7 +18,7 @@ Three additional cases delay **only a local MP4 fixture** before metadata: a val
 
 ## Local demo
 
-Build the existing submission-video review entry with `VIVA_SUBMISSION_VIDEO_PREVIEW=true npm run build`, serve it with the project's preview command, and open `/previews/submission-video/#evidence`. This entry is excluded from ordinary production builds. The validation run used Node 22 and temporary Playwright tooling with an existing Chromium installation; no application dependency was added.
+From `frontend/`, build the submission-video review entry with `VIVA_SUBMISSION_VIDEO_PREVIEW=true npm run build`, serve it with the project's preview command, and open `/previews/submission-video/#evidence`. This entry is excluded from ordinary production builds. The validation run used Node 22 and temporary Playwright tooling with an existing Chromium installation; no application dependency was added.
 
 1. Select **criterion 1**. Both IDs `905` and `913` are cited; the video seeks to 0:04. Scroll the transcript to 0:12 to see the second citation.
 2. Select **criterion 2**. The note says “No cited evidence for this criterion.” The video's time and playback state stay unchanged.
